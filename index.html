@@ -134,14 +134,15 @@ function renderDownsidePaths(target,note,m,windowDays,time,add){
     add(head,"th",title).scope="col";
   const body=table.createTBody();
   const rows=[
-    ["Break below today’s low before PDL retest",rate("lowFirst","eligible"),"Downside extension. Watch for a pullback and bearish 2m confirmation before assessing continuation."],
-    ["PDL retest before a break below today’s low",rate("pdlFirst","eligible"),"Watch the next 1H close to distinguish rejection below PDL from a reclaim."],
-    ["Neither level reached",rate("neither","eligible"),"Wait. Both levels are still in play."],
+    ["Break below today’s low before PDL retest","lowFirst","Downside extension. Watch for a pullback and bearish 2m confirmation before assessing continuation."],
+    ["PDL retest before a break below today’s low","pdlFirst","Watch the next 1H close to distinguish rejection below PDL from a reclaim."],
+    ["Neither level reached","neither","Wait. Both levels are still in play."],
   ];
-  if(count("sameMinute"))rows.push(["Both levels hit in the same minute",rate("sameMinute","eligible"),"The minute candle cannot establish which level came first."]);
-  for(const values of rows){
+  if(count("sameMinute"))rows.push(["Both levels hit in the same minute","sameMinute","The minute candle cannot establish which level came first."]);
+  rows.sort((a,b)=>count(b[1])-count(a[1]));
+  for(const [outcome,key,guidance] of rows){
     const row=body.insertRow();
-    for(const text of values)add(row,"td",text);
+    for(const text of [outcome,rate(key,"eligible"),guidance])add(row,"td",text);
   }
   renderKeyLevelPaths(target,m,windowDays,time,add);
   const guide=add(target,"div","");
