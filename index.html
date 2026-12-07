@@ -272,6 +272,10 @@ main>#panel-performance{grid-column:2;grid-row:2;min-width:0;margin:0;padding:cl
 .outlook-card-grid li.is-live-stat{border-color:var(--terminal-green);background:linear-gradient(145deg,#213831,#171d25);box-shadow:0 0 0 1px #8be7b327,0 0 16px #8be7b323;grid-template-rows:auto auto auto auto 1fr;scroll-margin-top:16px}
 .outlook-card-grid.follow-through-grid li.is-live-stat{grid-template-rows:auto auto auto 1fr}
 .live-stat-badge{justify-self:start;align-self:start;margin-bottom:5px;padding:2px 7px;border-radius:99px;background:#263f37;color:#baf3d0;font-size:10px;font-weight:700}
+
+#seq-overview-results tr.is-live-stat td{background:#213831;border-block:1px solid #5d9987;color:#e9f9f1}
+#seq-overview-results tr.is-live-stat td:first-child{border-left:2px solid var(--terminal-green)}
+tr.is-live-stat .live-stat-badge{display:inline-block;margin:0 7px 0 0;vertical-align:baseline}
 </style><main><header class="masthead"><div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div><div class="masthead-tools"><div class="eyebrow">Research terminal · v0.4</div></div></header><aside class="research-rail" aria-label="Research controls"><div class="asset-start"><label>Asset<select id="asset"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></label></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Market Overview</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button></div></aside><div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview"><div class="market-panels"><div class="market-panel levels-panel"><section id="key-levels-visible" aria-label="Previous day key levels"><h2>Key Levels</h2><div class="key-level-grid" id="key-level-grid"></div><p class="key-level-note" id="key-level-note" role="status"></p></section></div><div class="market-panel state-panel"><section id="auction-visible" aria-label="Current auction state"><div class="auction-line"><h2>Current auction state</h2><strong id="auction-value" aria-live="polite">Checking…</strong><span id="auction-close"></span></div><p id="auction-note" class="key-level-note" role="status"></p></section><section id="price-visible" aria-label="Current price state"><div class="price-line"><h2>Current price state</h2><strong id="price-now" aria-live="polite">—</strong><span id="price-location">Checking…</span><small id="price-time"></small></div><p id="live-stat-focus" class="live-stat-focus" role="status" hidden></p></section><section id="playbook-visible" aria-labelledby="playbook-heading"><div class="playbook-line"><h2 id="playbook-heading">Recommended playbook</h2><strong id="playbook-name" aria-live="polite">Wait</strong></div><p id="playbook-note">Awaiting the latest completed 1H candle.</p></section></div></div><section class="market-panel overview-research" aria-label="Historical market assessment"><div class="seq-head"><h2>Market Outlook &amp; Historical Statistics</h2><div class="seq-controls"><label>History<select id="seq-overview-period"><option value="5" >5D</option><option value="11" >11D</option><option value="22" >22D</option><option value="55" >55D</option><option value="100" >100D</option><option value="200" selected>200D</option></select></label></div></div><p id="seq-overview-path"></p><div id="seq-overview-metrics" class="overview-metrics"></div><div id="seq-overview-results"></div><p id="seq-overview-note" class="key-level-note">Awaiting verified market state.</p></section></div><section id="sequence-visible" class="market-panel" role="tabpanel" aria-labelledby="tab-events" hidden><div class="seq-head"><h2>Event Sequence Navigator</h2><div class="seq-controls"><label>Mode<select id="seq-mode"><option value="live">Live</option><option value="manual" disabled>Manual (paused)</option></select></label><label>Session<select id="seq-session"><option value="All" selected>All Sessions</option><option>Asia</option><option>London</option><option>New York</option></select></label><label>History<select id="seq-period"><option value="5" >5D</option><option value="11" >11D</option><option value="22" >22D</option><option value="55" >55D</option><option value="100" >100D</option><option value="200" selected>200D</option></select></label></div></div><div class="seq-controls seq-view"><label>Display<select id="seq-display"><option value="all">All events</option><option value="registered">Registered events</option><option value="levels">Key-level movements</option><option value="hourly">1H closes</option></select></label><select id="seq-focus" hidden style="display:none!important"><option value="latest">Latest registered event</option></select><button id="seq-latest" type="button">Latest event</button></div><p id="seq-status" role="status">Loading event research…</p><div id="seq-log" aria-live="polite"></div><div class="seq-picker" hidden style="display:none!important"><label>Event<select id="seq-select" disabled></select></label><button id="seq-add" disabled>Add</button><button id="seq-back" disabled>Undo</button><button id="seq-clear" disabled>Reset</button></div><p id="seq-path"></p><div id="seq-results"></div><div id="seq-today" class="seq-possibilities"><h3>Registered events observed today</h3><div id="seq-today-rows"></div></div><div id="seq-possibilities" class="seq-possibilities"><h3>Possible next events</h3><p id="seq-possible-note">Awaiting confirmed market state.</p><div id="seq-possible-rows"></div></div><p class="seq-foot">All Sessions = full UTC day. Individual session timelines show events within that session only. Earlier events are retained for sequence context; historical statistics remain cumulative through the selected session cutoff. Same-minute level events are grouped; intraminute order is unknown. Historical frequencies only for registered canonical paths. Experimental value levels.</p></section><section id="panel-performance" class="market-panel performance-panel" role="tabpanel" aria-labelledby="tab-performance" hidden>
   <div class="performance-heading">
     <h2>Performance</h2>
@@ -493,8 +497,18 @@ function updateLiveStatFocus(){
   const active=document.querySelector(".is-live-stat");
   const previous=active?.id;
   const m=overviewMatch,price=Number(quote.dataset.quote),stamp=Number(quote.dataset.quoteTime);
-  const match=m&&m.state==="below"&&m.belowPdl&&asset.value==="XAUTUSD"&&quote.dataset.symbol===asset.value&&Number.isFinite(price)&&stamp>=m.cut*1000&&stamp<(m.cut+3600)*1000
-    ?liveDownsideFocus(price,m):null;
+  let match=null;
+  if(m&&quote.dataset.symbol===asset.value&&Number.isFinite(price)&&stamp>=m.cut*1000&&stamp<(m.cut+3600)*1000){
+    if(m.state==="below"&&m.belowPdl&&document.getElementById("stat-live-val")){
+      match=liveDownsideFocus(price,m);
+    }else if(document.getElementById("stat-live-hour-inside")){
+      const liveState=price<m.val?"below":price>m.vah?"above":price>m.val&&price<m.vah?"inside":null;
+      const levels={below:"Below VAL",inside:"Inside value",above:"Above VAH"};
+      if(liveState&&liveState!==m.state){
+        match=["hour-"+liveState,levels[liveState]+" · next 1H close","The live quote is in this area. Watch whether the hour closes here."];
+      }
+    }
+  }
   const card=match&&document.getElementById("stat-live-"+match[0]);
   if(card&&card.id===previous)return;
   active?.classList.remove("is-live-stat");
@@ -506,7 +520,7 @@ function updateLiveStatFocus(){
   const badge=document.createElement("span");
   badge.className="live-stat-badge";
   badge.textContent="Live price focus";
-  card.prepend(badge);
+  (card.querySelector("td")||card).prepend(badge);
   const link=document.createElement("a");
   link.href="#"+card.id;
   link.textContent=match[1];
@@ -549,8 +563,6 @@ function renderOverview(){
   const format=(counts,index)=>counts[0]?(100*counts[index]/counts[0]).toFixed(1)+"% ("+counts[index]+"/"+counts[0]+")":"Unavailable";
   const nextClose=time(m.cut+3600);
   if(asset.value==="XAUTUSD"&&m.state==="below"&&m.belowPdl&&m.hour<24){renderDownsidePaths(target,note,m,windowDays,time,add);updateLiveStatFocus();return}
-  updateLiveStatFocus();
-
   if(broad[0]){
     const locations=["below VAL","inside value","above VAH","at a value boundary"];
     const mostCommon=broad.indexOf(Math.max(...broad.slice(1,5)),1);
@@ -566,9 +578,11 @@ function renderOverview(){
   ["Below VAL","Inside value","Above VAH","At value boundary"].forEach((name,index)=>{
     if(index===3&&!exact[4]&&!broad[4])return;
     const row=body.insertRow();
+    if(index<3)row.id="stat-live-hour-"+["below","inside","above"][index];
     for(const value of [name,format(exact,index+1),format(broad,index+1)])add(row,"td",value);
   });
   target.append(table);
+  updateLiveStatFocus();
   add(target,"p","At least one later 1H close inside value by UTC day end (5:30 a.m. IST), including the next close: "+format(exact,6)+" with matching events · "+format(broad,6)+" in the broader sample.");
 
   const guide=add(target,"div","");
