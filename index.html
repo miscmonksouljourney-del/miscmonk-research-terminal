@@ -372,6 +372,9 @@ tr.is-live-stat .live-stat-badge{display:inline-block;margin:0 7px 0 0;vertical-
 #history-comparison-table .comparison-selected{border-inline-color:#765a9e}
 #history-comparison-table thead .comparison-selected{color:#eadfff;background:#33254a}
 #history-comparison-table .comparison-group{color:#e0cfff;background:#241c32;text-align:left}
+
+#hourly-history-details .level-paths-scroll{margin-top:6px}
+#seq-overview-results #hourly-history-details table{min-width:480px}
 </style><main><header class="masthead"><div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div><div class="masthead-tools"><div class="eyebrow">Research terminal · v0.4</div></div></header><aside class="research-rail" aria-label="Research controls"><div class="asset-start"><label>Asset<select id="asset"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></label></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Market Overview</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button></div></aside><div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview"><section id="next-step-panel" class="market-panel" aria-labelledby="next-step-heading">
   <div class="decision-header"><h2 id="next-step-heading">Next step</h2><div class="seq-controls"><button type="button" id="compare-history-button" aria-controls="history-comparison" aria-expanded="false">Compare history</button></div></div>
   <div class="decision-grid">
@@ -385,7 +388,7 @@ tr.is-live-stat .live-stat-badge{display:inline-block;margin:0 7px 0 0;vertical-
       <h3 id="decision-history-heading">What could happen next</h3>
       <p id="decision-history-context">Awaiting comparable history.</p>
       <ul id="decision-odds"></ul>
-      <a href="#market-statistics">View historical details</a>
+      <a id="decision-history-link" href="#market-statistics">View historical details</a>
     </section>
   </div>
   <section id="history-comparison" aria-labelledby="history-comparison-heading" hidden>
@@ -671,6 +674,7 @@ function updateLiveStatFocus(){
   (card.querySelector("td")||card).prepend(badge);
   const link=document.createElement("a");
   link.href="#"+card.id;
+  link.onclick=()=>{const section=card.closest("details");if(section)section.open=true};
   link.textContent=match[1];
   status.append(link,document.createTextNode(" · "+match[2]));
 }
@@ -1040,6 +1044,11 @@ function renderNextStepEvidence(m,windowDays,branch){
   add(details,"p",method);
   add(details,"p","Matched days use the same asset, hour and confirmed state. Triggers and follow-through are measured within each window. The next session uses the same reference levels. Archive through "+nextStepEvidence.end+" UTC.");
 }
+let hourlyDetailsOpen=false;
+document.getElementById("decision-history-link").onclick=()=>{
+  const details=document.getElementById("hourly-history-details");
+  if(details)details.open=true;
+};
 function renderOverview(){
   const m=overviewMatch;
   const windowDays=overviewHistoryDays;
@@ -1078,16 +1087,18 @@ function renderOverview(){
   const nextClose=time(m.cut+3600);
   renderDecisionOdds(m,broad,windowDays,nextClose,add);
   if(asset.value==="XAUTUSD"&&m.state==="below"&&m.belowPdl&&m.hour<24){renderDownsidePaths(target,note,m,windowDays,time,add);updateLiveStatFocus();return}
-  if(broad[0]){
-    const locations=["below VAL","inside value","above VAH","at a value boundary"];
-    const mostCommon=broad.indexOf(Math.max(...broad.slice(1,5)),1);
-    const tied=broad.slice(1,5).filter(count=>count===broad[mostCommon]).length>1;
-    add(target,"p",tied?"Two or more outcomes were equally common in the broader sample.":"Most common next close in the broader sample: "+locations[mostCommon-1]+" · "+format(broad,mostCommon)+".");
-  }
-
+  const drilldown=add(target,"details","");
+  drilldown.id="hourly-history-details";
+  drilldown.className="overview-explanation";
+  drilldown.open=hourlyDetailsOpen;
+  drilldown.ontoggle=()=>{if(drilldown.isConnected)hourlyDetailsOpen=drilldown.open};
+  add(drilldown,"summary","Detailed 1H history");
+  const scroll=add(drilldown,"div","");
+  scroll.className="level-paths-scroll";
   const table=document.createElement("table");
   const head=table.createTHead().insertRow();
-  for(const heading of ["Next 1H close · "+nextClose,"Same event context · "+exact[0]+" days","Same-hour value state · "+broad[0]+" days"])
+  const dayLabel=total=>total+(total===1?" day":" days");
+  for(const heading of ["Next 1H close · "+nextClose,"Same event context · "+dayLabel(exact[0]),"Same-hour value state · "+dayLabel(broad[0])])
     add(head,"th",heading).scope="col";
   const body=table.createTBody();
   ["Below VAL","Inside value","Above VAH","At value boundary"].forEach((name,index)=>{
@@ -1096,11 +1107,11 @@ function renderOverview(){
     if(index<3)row.id="stat-live-hour-"+["below","inside","above"][index];
     for(const value of [name,format(exact,index+1),format(broad,index+1)])add(row,"td",value);
   });
-  target.append(table);
+  scroll.append(table);
   updateLiveStatFocus();
-  add(target,"p","At least one later 1H close inside value by UTC day end (5:30 a.m. IST), including the next close: "+format(exact,6)+" with matching events · "+format(broad,6)+" in the broader sample.");
+  add(drilldown,"p","At least one later 1H close inside value by UTC day end (5:30 a.m. IST), including the next close: "+format(exact,6)+" with matching events · "+format(broad,6)+" in the broader sample.");
 
-  const details=add(target,"details","");
+  const details=add(drilldown,"details","");
   details.className="overview-explanation";
   add(details,"summary","How to read these statistics");
   add(details,"p","Same-hour value state matches the same asset, closing hour and location relative to prior value. Same event context also matches the set of registered events seen by that close. It is a subset of the broader sample.");
