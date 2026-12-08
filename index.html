@@ -424,6 +424,13 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
 #panel-footprint thead{position:sticky;top:0;background:#1b1926}
 #footprint-rows [data-direction="buy"]{color:#89dba8}
 #footprint-rows [data-direction="sell"]{color:#ffa5b2}
+#order-flow-overview,#footprint-analysis{margin:12px 0;padding:10px 12px;border:1px solid var(--terminal-line);border-radius:8px}
+#order-flow-overview h3,#footprint-analysis h3{margin:0 0 6px;font-size:14px}
+#order-flow-overview p,#footprint-analysis p{margin:5px 0}
+#order-flow-timeframes{margin:8px 0}
+#order-flow-timeframes div{display:grid;grid-template-columns:3em minmax(0,1fr);gap:8px;padding:4px 0}
+#order-flow-timeframes dd{margin:0}
+
 </style><main><header class="masthead"><div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div><div class="masthead-tools"><div class="eyebrow">Research terminal · v0.4</div></div></header><aside class="research-rail" aria-label="Research controls"><div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Market Overview</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button><button type="button" role="tab" id="tab-footprint" aria-selected="false" aria-controls="panel-footprint" tabindex="-1">Footprint</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button></div></aside><div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview"><section id="next-step-panel" class="market-panel" aria-labelledby="next-step-heading">
   <div class="decision-header"><h2 id="next-step-heading">Next step</h2><div class="seq-controls"><button type="button" id="compare-history-button" aria-controls="history-comparison" aria-expanded="false">Compare history</button></div></div>
   <div class="decision-grid">
@@ -431,6 +438,16 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
       <div class="decision-headline"><span id="decision-status">Wait</span><h3 id="decision-watch">Awaiting a verified 1H close</h3></div>
       <p id="next-step-narrative" role="status"></p>
       <p id="live-stat-focus" class="live-stat-focus" role="status" hidden></p>
+      <section id="order-flow-overview" aria-labelledby="order-flow-title">
+        <h3 id="order-flow-title">Order flow &amp; next trigger</h3>
+        <p><strong id="order-flow-playbook">Awaiting the verified 1H context</strong></p>
+        <p id="order-flow-read">Waiting for trade data.</p>
+        <p id="order-flow-next"></p>
+        <details>
+          <summary>Supporting timeframes</summary>
+          <dl id="order-flow-timeframes"></dl>
+        </details>
+      </section>
       <div id="decision-branches" aria-label="Next Step scenarios"></div>
     </div>
     <section class="decision-history" aria-labelledby="decision-history-heading">
@@ -580,11 +597,19 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
   <div class="seq-head">
     <div><h2>Delta Footprint</h2><p id="footprint-status" class="comparison-note" role="status"></p></div>
     <div class="seq-controls">
-      <label>View<select id="footprint-mode"><option value="recent">Recent fills</option><option value="forming">Forming 2m bar</option><option value="closed">Last closed 2m bar</option></select></label>
+      <label>View<select id="footprint-mode"><option value="closed30">Last closed 30m bar</option><option value="recent">Recent fills</option><option value="forming30">Forming 30m bar</option><option value="forming">Forming 2m bar</option><option value="closed">Last closed 2m bar</option></select></label>
       <button type="button" id="footprint-refresh">Refresh fills</button>
     </div>
   </div>
   <p id="footprint-coverage" class="comparison-note"></p>
+  <section id="footprint-analysis" aria-labelledby="footprint-analysis-title">
+    <h3 id="footprint-analysis-title">30m footprint read</h3>
+    <p id="footprint-location"></p>
+    <p id="footprint-absorption"></p>
+    <p id="footprint-exhaustion"></p>
+    <p id="footprint-imbalance"></p>
+    <p id="footprint-initiative"></p>
+  </section>
   <div id="footprint-totals" aria-label="Footprint totals"></div>
   <div class="level-paths-scroll">
     <table class="level-paths">
@@ -594,7 +619,7 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
   </div>
   <details class="overview-explanation">
     <summary>How volume is counted</summary>
-    <p>Volumes are in contracts. Ask volume is buyer-initiated, bid volume is seller-initiated, and delta is ask minus bid. Recent fills are a bounded sample. The 2m views and capture CVD use trade updates collected in this tab from the first full bar after subscription. A reconnect restarts that capture.</p>
+    <p>Volumes are in contracts. Ask volume is buyer-initiated, bid volume is seller-initiated, and delta is ask minus bid. Recent fills are a bounded sample. Live bars and capture CVD use Delta fills recorded while this page is open. A reconnect restarts capture. A closed 30m or 2m read requires the captured contract volume to match the exchange candles. The 30m read uses grouped price rows. Absorption, exhaustion and imbalance labels use experimental rules.</p>
   </details>
 </section><section id="panel-performance" class="market-panel" role="tabpanel" aria-labelledby="tab-performance" hidden>
   <div class="seq-head"><h2>Performance</h2></div>
@@ -735,7 +760,12 @@ function show(label,state,detail,stamp="",watch=playbookWatch("")){
   [playbookName.textContent,playbookNote.textContent]=watch;
 }async function auction(force=false){const s=asset.value,now=Math.floor(Date.now()/1000),cut=Math.floor(now/3600)*3600,day=Math.floor(now/86400)*86400,key=s+":"+cut;if(!force&&(done===key||pending===key))return;const n=++seq;pending=key;show("Checking…","","Awaiting latest completed 1H candle.");try{render();const v=await getReferenceProfile(s,day);if(n!==seq||day!==utcDay())return;if(cut===day)throw Error("Awaiting first completed 1H candle of the new UTC day.");if(!v||!Number.isFinite(v.VAH)||!Number.isFinite(v.VAL)||v.VAH<=v.VAL)throw Error("Value area unavailable.");const res=await fetch("https://api.india.delta.exchange/v2/history/candles?resolution=1h&symbol="+encodeURIComponent(s)+"&start="+(cut-7200)+"&end="+now,{cache:"no-store",signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error("Candle feed HTTP "+res.status);const j=await res.json();if(!j.success||!Array.isArray(j.result))throw Error("Invalid candle response.");const rows=j.result.filter(x=>Number(x.time)===cut-3600);if(rows.length!==1||rows[0].close==null||!Number.isFinite(Number(rows[0].close)))throw Error("Latest completed candle unavailable.");const c=Number(rows[0].close);if(n!==seq)return;const st=c>v.VAH?"above":c<v.VAL?"below":c===v.VAH||c===v.VAL?"boundary":"inside";const label={above:"Imbalance · Above VAH",below:"Imbalance · Below VAL",inside:"Balance · Inside value",boundary:"At value boundary"}[st];const stamp=new Date(cut*1000).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true})+" IST · 1H close "+c.toLocaleString("en-US",{maximumFractionDigits:s==="SOLUSD"?4:2});const narrative={above:"Price closed above prior value; watch for acceptance above VAH or a return inside value.",below:"Price closed below prior value; watch for acceptance below VAL or a return inside value.",inside:c>v.POC?"Price is inside value above POC; watch whether it rotates toward VAH or back to POC.":c<v.POC?"Price is inside value below POC; watch whether it rotates toward VAL or back to POC.":"Price is at POC inside value; wait for a confirmed move away from it.",boundary:"Price closed at the value boundary; wait for acceptance outside or a return inside."}[st];const previousRow=cut-day>=7200?j.result.find(x=>Number(x.time)===cut-7200):null;
 const previous=previousRow?.close==null?NaN:Number(previousRow.close);
-show(label,st,narrative,stamp,playbookWatch(st,c,previous,v));done=key}catch(e){if(n===seq)show("Unavailable","",e.message||"Candle feed unavailable.")}finally{if(n===seq)pending=""}}asset.addEventListener("change",()=>{render();auction(true)});render();auction();setInterval(auction,60000);const pn=document.getElementById("price-now"),pl=document.getElementById("price-location"),pt=document.getElementById("price-time");let priceSeq=0,pricePending=false;
+const intrabarExcursion=st==="inside"&&Number(rows[0].low)<v.VAL&&Number(rows[0].high)>v.VAH
+  ? NaN : Number(rows[0].low)<v.VAL ? Number(rows[0].low) : Number(rows[0].high)>v.VAH ? Number(rows[0].high) : NaN;
+const priorExcursion=previous<v.VAL||previous>v.VAH?previous:intrabarExcursion;
+const watch=playbookWatch(st,c,priorExcursion,v);
+show(label,st,narrative,stamp,watch);
+document.dispatchEvent(new CustomEvent("miscmonk:auction",{detail:{symbol:s,cut,close:c,state:st,levels:v,previous:priorExcursion}}));done=key}catch(e){if(n===seq)show("Unavailable","",e.message||"Candle feed unavailable.")}finally{if(n===seq)pending=""}}asset.addEventListener("change",()=>{render();auction(true)});render();auction();setInterval(auction,60000);const pn=document.getElementById("price-now"),pl=document.getElementById("price-location"),pt=document.getElementById("price-time");let priceSeq=0,pricePending=false;
 function setLiveQuote(symbol,value,time){
   pn.dataset.symbol=symbol;
   pn.dataset.quote=String(value);
@@ -1653,4 +1683,4 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js"></script></html>
+})();</script><script src="footprint.js?v=30m-order-flow"></script></html>
