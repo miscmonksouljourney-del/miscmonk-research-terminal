@@ -565,6 +565,47 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   .terminal-header .mm-tabs [role=tab]{padding:6px 8px;font-size:11px}
 }
 
+
+/* Shared candle and footprint workspace. */
+#panel-footprint .market-workspace{grid-template-columns:minmax(0,2.95fr) minmax(0,1.05fr);align-items:stretch}
+#panel-footprint .market-chart-panel{min-width:0;margin:0;padding:10px 12px;border:1px solid #42506c;border-top-color:#9b84c8;border-radius:11px;background:linear-gradient(148deg,#201e34,#151c2a 62%);box-shadow:0 8px 19px #080d1a36}
+#panel-footprint .workspace-context{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.78fr) minmax(0,1fr);gap:0;margin:0 0 11px}
+#panel-footprint .workspace-context>section{min-width:0;margin:0;padding:5px 10px;background:transparent;border:0;border-radius:0}
+#panel-footprint .workspace-context>section+section{border-left:1px solid #42506c}
+#panel-footprint .workspace-context h2{font-size:10px;letter-spacing:.035em}
+#panel-footprint .workspace-context :is(#auction-value,#price-now,#playbook-name){font-size:clamp(12px,1.02vw,16px)}
+#panel-footprint .workspace-context :is(#auction-close,#price-time,#auction-note,#playbook-note){font-size:10px}
+#panel-footprint .workspace-charts{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,.92fr);gap:10px}
+#panel-footprint .workspace-charts>.footprint-chart-card{box-shadow:none}
+#panel-footprint .workspace-charts>.footprint-chart-card:first-child{border-top-color:#8177b3}
+#panel-footprint .workspace-charts>.footprint-chart-card:nth-child(2){border-top-color:#659da8}
+#panel-footprint #key-levels-visible{padding:7px 0 0;margin:7px 0 0;border-top:1px solid #42506c}
+#panel-footprint #key-levels-visible h2{font-size:11px;margin:0 0 5px}
+#panel-footprint #key-level-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(91px,1fr));gap:4px;margin:0}
+#panel-footprint #key-level-grid .key-level-column{display:contents}
+#panel-footprint #key-level-grid .key-level-column h3{display:none}
+#panel-footprint #key-level-grid article{padding:4px 6px;border-radius:6px;background:#111723}
+#panel-footprint #key-level-grid article strong{font-size:12px}
+#panel-footprint #key-level-note{font-size:10px;margin-top:4px}
+#panel-footprint .statistics-heading{margin:0 0 10px;gap:6px}
+#panel-footprint .statistics-heading label{display:flex;align-items:center;gap:6px;font-size:10px}
+#panel-footprint .statistics-heading select{min-width:0}
+#footprint-statistics .history-rate-table{width:100%;min-width:0;margin:5px 0;font-size:11px;font-variant-numeric:tabular-nums}
+#footprint-statistics .history-rate-table :is(th,td){padding:6px 4px}
+#footprint-statistics .history-rate-table thead th{color:#d4baf6;font-size:10px}
+#footprint-statistics .history-rate-table tbody th{text-align:left;font-weight:550}
+#footprint-statistics .history-rate-table td{text-align:right;white-space:nowrap;color:#e2caff}
+#footprint-statistics .history-rate-table td small{display:block;color:var(--terminal-muted);font-size:9px}
+#footprint-statistics .history-rate-table tr[hidden]{display:none}
+@media(max-width:1230px){
+  #panel-footprint .market-workspace{grid-template-columns:minmax(0,1fr)}
+  #panel-footprint .workspace-charts>.footprint-chart-card:first-child{grid-column:auto}
+}
+@media(max-width:760px){
+  #panel-footprint .workspace-context,#panel-footprint .workspace-charts{grid-template-columns:minmax(0,1fr)}
+  #panel-footprint .workspace-context>section+section{border-left:0;border-top:1px solid #42506c}
+}
+
 </style><main><header class="masthead terminal-header">
   <div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div>
   <nav class="header-controls" aria-label="Research controls">
@@ -572,14 +613,21 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   </nav>
 </header>
 <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
-<div class="market-panels"><div class="market-panel levels-panel"><section id="key-levels-visible" aria-label="Previous day key levels"><h2>Key Levels</h2><div class="key-level-grid" id="key-level-grid"></div><p class="key-level-note" id="key-level-note" role="status"></p></section></div><div class="market-panel state-panel"><section id="auction-visible" aria-label="Current auction state"><div class="auction-line"><h2>Current auction state</h2><strong id="auction-value" aria-live="polite">Checking…</strong><span id="auction-close"></span></div><p id="auction-note" class="key-level-note" role="status"></p></section><section id="price-visible" aria-label="Current price state"><div class="price-line"><h2>Current price state</h2><strong id="price-now" aria-live="polite">—</strong><span id="price-location">Checking…</span><small id="price-time"></small></div></section><section id="playbook-visible" aria-labelledby="playbook-heading"><div class="playbook-line"><h2 id="playbook-heading">Recommended playbook</h2><strong id="playbook-name" aria-live="polite">Wait</strong></div><p id="playbook-note">Awaiting the latest completed 1H candle.</p></section></div></div>
+
 <section id="panel-footprint" class="market-panel" aria-labelledby="live-trading-panel-title">
   <header class="seq-head footprint-header">
     <div><h2 id="live-trading-panel-title">Live charts &amp; trade conditions</h2><p id="footprint-status" class="comparison-note" role="status"></p></div>
   </header>
   <section class="footprint-comparison" aria-labelledby="footprint-comparison-title">
     <h3 id="footprint-comparison-title">Candlestick and footprint comparison</h3>
-    <div class="footprint-compare">
+    <div class="footprint-compare market-workspace">
+      <section class="market-chart-panel" aria-labelledby="footprint-comparison-title">
+        <div class="workspace-context state-panel">
+          <section id="auction-visible" aria-label="Current auction state"><div class="auction-line"><h2>Current auction state</h2><strong id="auction-value" aria-live="polite">Checking…</strong><span id="auction-close"></span></div><p id="auction-note" class="key-level-note" role="status"></p></section>
+          <section id="price-visible" aria-label="Current price state"><div class="price-line"><h2>Current price state</h2><strong id="price-now" aria-live="polite">—</strong><span id="price-location">Checking…</span><small id="price-time"></small></div></section>
+          <section id="playbook-visible" aria-labelledby="playbook-heading"><div class="playbook-line"><h2 id="playbook-heading">Recommended playbook</h2><strong id="playbook-name" aria-live="polite">Wait</strong></div><p id="playbook-note">Awaiting the latest completed 1H candle.</p></section>
+        </div>
+        <div class="workspace-charts">
       <section class="footprint-chart-card" aria-labelledby="footprint-candle-title">
         <div class="seq-head"><h4 id="footprint-candle-title">Candlesticks</h4><label>Timeframe<select id="footprint-candle-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label></div>
         <canvas id="footprint-candle-chart" role="img" aria-label="Candlestick chart"></canvas>
@@ -590,15 +638,25 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
         <label class="footprint-bubble-toggle"><input id="footprint-big-trades" type="checkbox" checked> Large-trade bubbles</label>
         <p id="footprint-bubble-status" class="comparison-note"></p>
         <label class="footprint-fit-levels"><input id="footprint-fit-levels" type="checkbox"> Fit all key levels</label>
-        <p id="footprint-candle-levels" class="comparison-note"></p>
+        <p id="footprint-candle-levels" hidden></p>
+        <section id="key-levels-visible" aria-label="Previous day key levels"><h2>Key Levels</h2><div class="key-level-grid" id="key-level-grid"></div><p class="key-level-note" id="key-level-note" role="status"></p></section>
       </section>
       <section class="footprint-chart-card" aria-labelledby="footprint-selected-title">
         <div class="seq-head"><h4 id="footprint-selected-title">Live footprint</h4><label>Timeframe<select id="footprint-order-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option selected>30m</option><option>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label></div>
         <div id="footprint-board"></div>
         <p class="footprint-pattern-legend"><span class="footprint-pattern" data-pattern="absorption">A</span> Possible absorption <span class="footprint-pattern" data-pattern="exhaustion">E</span> Possible exhaustion</p>
       </section>
+        </div>
+      </section>
       <section id="footprint-statistics" class="footprint-chart-card" aria-labelledby="footprint-statistics-title">
-        <h4 id="footprint-statistics-title">Statistical performance</h4>
+        <div class="seq-head statistics-heading">
+          <h4 id="footprint-statistics-title">Statistical performance</h4>
+          <label>Lookback<select id="overview-stats-lookback">
+            <option value="22" selected>22D</option>
+            <option value="200">200D</option>
+            <option value="compare">Compare 22D &amp; 200D</option>
+          </select></label>
+        </div>
         <h5>Historical chances from here</h5>
       <div id="live-trade-chances"><p>Awaiting a verified 5m checkpoint.</p></div>
       <p id="live-trade-location" class="comparison-note" hidden></p>
@@ -606,7 +664,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
       <details class="hour-start-odds">
         <summary>Odds at the start of the hour</summary>
         <p id="decision-history-context">Awaiting comparable history.</p>
-        <ul id="decision-odds"></ul>
+        <div id="decision-odds"></div>
         <a id="decision-history-link" href="#market-statistics" hidden>View historical details</a>
       </details>
       </section>
@@ -1202,41 +1260,77 @@ function renderDecisionPlan(m,time,add,windowDays){
   }
   selectDecisionBranch(selectedDecisionBranch,m,windowDays);
 }
-function renderDecisionOdds(m,broad,windowDays,nextClose,add){
-  const context=document.getElementById("decision-history-context");
-  const list=document.getElementById("decision-odds");
-  list.replaceChildren();
-  if(!m){context.textContent="Awaiting a verified 1H close.";return}
-  const downside=asset.value==="XAUTUSD"&&m.state==="below"&&m.belowPdl&&m.hour<24;
-  const sample=downside?(downsideResearch.windows[windowDays]?.[m.hour]||{}):null;
-  const total=downside?sample.eligible||0:broad[0];
-  const outcomes=downside?[
-    ["Neither level reached",sample.neither||0],
-    ["New day low before PDL retest",sample.lowFirst||0],
-    ["PDL retest before a new day low",sample.pdlFirst||0],
-    ["Both in the same minute",sample.sameMinute||0]
-  ]:[
-    ["1H close below VAL",broad[1],"below"],
-    ["1H close inside value",broad[2],"inside"],
-    ["1H close above VAH",broad[3],"above"],
-    ["1H close at a value boundary",broad[4]]
-  ];
-  if(!total){context.textContent="No comparable next-hour history in the "+windowDays+"D lookback.";return}
-  context.textContent="By "+nextClose+" · "+windowDays+"D · "+total+" comparable days · "+(downside?"below VAL and PDL":"same closing hour and value state")+(total<20?" · Small sample":"");
-  const ranked=outcomes.filter(([,hits,key])=>hits>0||key).sort((a,b)=>b[1]-a[1]);
-  for(const [name,hits,key] of ranked){
-    const row=add(list,"li","");
-    if(key){
-      row.id="stat-live-hour-"+key;
-      row.hidden=hits===0;
-      row.dataset.zeroHistory=String(hits===0);
+const statsLookback=document.getElementById("overview-stats-lookback");
+let overviewHistoryDays=22;
+const selectedHistoryWindows=()=>statsLookback.value==="compare"?[22,200]:[overviewHistoryDays];
+
+function historyRateTable(root,scenarios,cohorts){
+  const add=(parent,tag,copy)=>{
+    const el=document.createElement(tag);
+    el.textContent=copy;
+    parent.append(el);
+    return el;
+  };
+  const table=add(root,"table","");
+  table.className="history-rate-table";
+  const head=add(add(table,"thead",""),"tr","");
+  add(head,"th","Event").scope="col";
+  for(const {days,total} of cohorts){
+    const name=add(head,"th",days+"D");
+    name.scope="col";
+    add(name,"small","n="+total);
+  }
+  const body=add(table,"tbody","");
+  for(const [label,index,key] of scenarios){
+    const row=add(body,"tr","");
+    if(key)row.id="stat-live-hour-"+key;
+    if(key&&cohorts.length===1&&!cohorts[0].hits[index]){
+      row.hidden=true;
+      row.dataset.zeroHistory="true";
     }
-    add(row,"span",name);
-    add(row,"strong",(100*hits/total).toFixed(1)+"% ("+hits+"/"+total+")");
+    add(row,"th",label).scope="row";
+    for(const {total,hits} of cohorts){
+      const rate=add(row,"td",total?(100*hits[index]/total).toFixed(1)+"%":"—");
+      if(total)add(rate,"small",hits[index]+"/"+total);
+      else rate.title="No comparable events in this lookback";
+    }
   }
 }
+
+function renderDecisionOdds(m,nextClose){
+  const context=document.getElementById("decision-history-context");
+  const root=document.getElementById("decision-odds");
+  root.replaceChildren();
+  if(!m){context.textContent="Awaiting a verified 1H close.";return}
+  const downside=asset.value==="XAUTUSD"&&m.state==="below"&&m.belowPdl&&m.hour<24;
+  const bands=decisionResearch.symbols[asset.value]?.[m.hour+"|"+m.state+"|*"]||[];
+  const cohorts=selectedHistoryWindows().map(days=>{
+    if(downside){
+      const sample=downsideResearch.windows[days]?.[m.hour]||{};
+      return {days,total:sample.eligible||0,hits:[sample.neither||0,sample.lowFirst||0,sample.pdlFirst||0,sample.sameMinute||0]};
+    }
+    const broad=Array(5).fill(0);
+    for(const row of bands.slice(0,comparisonWindows.indexOf(days)+1)){
+      row?.forEach((value,index)=>broad[index]+=value);
+    }
+    return {days,total:broad[0],hits:broad.slice(1)};
+  });
+  if(!cohorts.some(cohort=>cohort.total)){
+    context.textContent="No comparable next-hour history for this selection.";
+    return;
+  }
+  const scenarios=downside?[
+    ["Neither level reached",0],["New day low before PDL retest",1],
+    ["PDL retest before a new day low",2],["Both in the same minute",3]
+  ]:[
+    ["1H close below VAL",0,"below"],["1H close inside value",1,"inside"],
+    ["1H close above VAH",2,"above"],["1H close at a value boundary",3]
+  ];
+  context.textContent="By "+nextClose+" · "+(downside?"Below VAL and PDL":"Same closing hour and value state")+
+    (cohorts.some(({total})=>total>0&&total<20)?" · Small sample":"");
+  historyRateTable(root,scenarios.filter(([,index,key])=>key||cohorts.some(row=>row.hits[index])),cohorts);
+}
 const nextStepEvidence=window.miscMonkDailyResearch?.["nextStepEvidence"] ?? {symbols:{},session_symbols:{}};
-const overviewHistoryDays=22;
 const comparisonWindows=[5,11,22,55,100,200];
 const comparisonSessions=["Asia","London","New York"];
 let comparisonKey="",comparisonMetric="";
@@ -1525,13 +1619,14 @@ function priceContext(m,price){
   return {state,zone,level,near};
 }
 function matchedPriceHistory(bands,prefix,near){
-  const recent=bands[0]?.[prefix+near]||Array(8).fill(0);
-  const totalFor=dist=>Array.from({length:8},(_,i)=>(bands[0]?.[prefix+dist]?.[i]||0)+(bands[1]?.[prefix+dist]?.[i]||0));
-  if(recent[0]>=20)return [recent,"22D",false];
-  const full=totalFor(near);
-  if(full[0]>=20)return [full,"200D",false];
-  const expanded=totalFor(1-near).map((n,i)=>n+full[i]);
-  return expanded[0]>full[0]?[expanded,"200D",true]:[full,"200D",false];
+  const exact=(band,dist,index)=>bands[band]?.[prefix+dist]?.[index]||0;
+  const exactTotal=exact(0,near,0)+exact(1,near,0);
+  const pooled=exactTotal<20&&(exact(0,1-near,0)+exact(1,1-near,0))>0;
+  const bandCounts=band=>Array.from({length:8},(_,index)=>exact(band,near,index)+(pooled?exact(band,1-near,index):0));
+  const recent=bandCounts(0), older=bandCounts(1);
+  const counts=[recent,recent.map((hits,index)=>hits+older[index])];
+  const cohorts=counts.map(([total,...hits],index)=>({days:index===0?22:200,total,hits}));
+  return {cohorts,pooled};
 }
 let activeChanceMatch=null;
 function showLiveTradeLocation(){
@@ -1541,7 +1636,7 @@ function showLiveTradeLocation(){
   const now=Date.now();
   result.hidden=true;
   const nextClose=match?(match.m.cut+3600)*1000:0;
-  if(!match?.total||match.m!==overviewMatch||match.symbol!==asset.value||quote.dataset.symbol!==match.symbol||
+  if(!match?.cohorts.some(cohort=>selectedHistoryWindows().includes(cohort.days)&&cohort.total)||match.m!==overviewMatch||match.symbol!==asset.value||quote.dataset.symbol!==match.symbol||
     !Number.isFinite(price)||price<=0||!Number.isFinite(stamp)||stamp<match.checkpoint*1000||
     now>=nextClose||now-stamp>90000)return;
   const current=priceContext(match.m,price);
@@ -1556,51 +1651,45 @@ function showLiveTradeChances(root,match){
   activeChanceMatch=match;
   showLiveTradeLocation();
   root.replaceChildren();
-  const add=(parent,tag,text)=>{
-    const element=document.createElement(tag);
-    element.textContent=text;
-    parent.append(element);
-    return element;
+  const add=(tag,text)=>{
+    const el=document.createElement(tag);
+    el.textContent=text;
+    root.append(el);
+    return el;
   };
-  const {state,level,stamp,horizon,window,pooled,total,below,inside,above,poc,retest,archiveEnd,boundary,touch}=match;
-  add(root,"p",stamp+" · by "+horizon+".");
-  if(!total){
-    add(root,"p","No historical matches for this checkpoint. History through "+archiveEnd+" UTC.");
+  const {state,level,stamp,horizon,pooled,archiveEnd}=match;
+  const cohorts=match.cohorts.filter(cohort=>selectedHistoryWindows().includes(cohort.days));
+  add("p",stamp+" · By "+horizon+".");
+  if(!cohorts.some(cohort=>cohort.total)){
+    add("p","No matches in the selected lookback. History through "+archiveEnd+" UTC.");
     return;
   }
   const scenarios=state==="ap"||state==="a"?[
-    ["Buy watch · close above VAH",above],["Buy watch · "+level+" retest and close above it",retest],
-    ["Sell watch · close back inside value",inside]
+    ["Buy watch · close above VAH",2],["Buy watch · "+level+" retest and close above it",6],
+    ["Sell watch · close back inside value",1]
   ]:state==="bp"||state==="b"?[
-    ["Sell watch · close below VAL",below],["Sell watch · "+level+" retest and close below it",retest],
-    ["Buy watch · close back inside value",inside]
+    ["Sell watch · close below VAL",0],["Sell watch · "+level+" retest and close below it",6],
+    ["Buy watch · close back inside value",1]
   ]:[
-    ["Buy watch · close above VAH",above],["Sell watch · close below VAL",below],["Closes inside value",inside]
+    ["Buy watch · close above VAH",2],["Sell watch · close below VAL",0],["Closes inside value",1]
   ];
-  if(boundary)scenarios.push(["Closes at a value boundary",boundary]);
-  scenarios.push(["Touches "+level,touch]);
-  if(level!=="POC")scenarios.push(["Touches POC",poc]);
-  const list=add(root,"ul","");
-  list.className="price-conditioned-list";
-  for(const [label,hits] of scenarios){
-    const row=add(list,"li","");
-    add(row,"span",label);
-    add(row,"strong",(100*hits/total).toFixed(1)+"% ("+hits+"/"+total+")");
-  }
-  const note=window+" · Same asset, prior 1H state, 5m checkpoint and price zone"+(pooled?" · Distances pooled":" · Matched distance to "+level)+
-    (total<20?" · Small sample":"")+" · History through "+archiveEnd+" UTC. These rates measure the displayed events. Entry triggers use live 2m confirmation.";
-  add(root,"p",note).className="comparison-note";
+  if(cohorts.some(cohort=>cohort.hits[3]))scenarios.push(["Closes at a value boundary",3]);
+  scenarios.push(["Touches "+level,4]);
+  if(level!=="POC")scenarios.push(["Touches POC",5]);
+  historyRateTable(root,scenarios,cohorts);
+  const note="Same asset, prior 1H state, 5m checkpoint and price zone"+(pooled?" · Distances pooled in both windows":" · Matched distance to "+level)+
+    (cohorts.some(({total})=>total>0&&total<20)?" · Small sample":"")+" · History through "+archiveEnd+" UTC. Entry triggers use live 2m confirmation.";
+  add("p",note).className="comparison-note";
 }
 function formatConditionedStats(m,price,checkpoint,archive){
   const context=priceContext(m,price);
   const phase=(checkpoint-m.cut)/(checkpointMinutes*60);
   const key=[m.hour,phase,context.state,context.zone,context.level].join("/")+"/";
-  const [counts,window,pooled]=matchedPriceHistory(archive.symbols[asset.value]||[],key,context.near);
-  const [total,below,inside,above,boundary,touch,poc,retest]=counts;
+  const sample=matchedPriceHistory(archive.symbols[asset.value]||[],key,context.near);
   const at=seconds=>new Date(seconds*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})+" IST";
   const stamp=overviewLevel(price)+" · "+at(checkpoint)+" · "+conditionedZones[context.zone];
-  showLiveTradeChances(document.getElementById("live-trade-chances"),{...context,m,symbol:asset.value,checkpoint,
-    stamp,horizon:at(m.cut+3600),window,pooled,total,below,inside,above,boundary,touch,poc,retest,archiveEnd:archive.end});
+  showLiveTradeChances(document.getElementById("live-trade-chances"),{...context,...sample,m,symbol:asset.value,checkpoint,
+    stamp,horizon:at(m.cut+3600),archiveEnd:archive.end});
 }
 function loadConditionedArchive(){
   if(!conditionedArchive){
@@ -1658,7 +1747,6 @@ function renderOverview(){
   const m=overviewMatch;
   refreshPriceConditioned();
   const windowDays=overviewHistoryDays;
-  const windowIndex=[5,11,22,55,100,200].indexOf(windowDays);
   const target=q("overview-results"),note=q("overview-note");
   const section=document.getElementById("market-statistics");
   const detailLink=document.getElementById("decision-history-link");
@@ -1671,7 +1759,7 @@ function renderOverview(){
   renderDecisionPlan(m,time,add,windowDays);
   const state={below:"Below VAL",inside:"Inside value",above:"Above VAH",boundary:"At value boundary"};
   q("overview-path").textContent=m?"Confirmed 1H close · "+state[m.state]+" · "+time(m.cut):"Awaiting confirmed market state.";
-  if(!m){note.textContent="Awaiting verified completed 1H market state.";renderDecisionOdds(null,[],windowDays,"",add);updateLiveStatFocus();return}
+  if(!m){note.textContent="Awaiting verified completed 1H market state.";renderDecisionOdds(null,"");updateLiveStatFocus();return}
   if(m.firstPdlBreakTime!==null){
     const observed=add(target,"div","");
     observed.className="outlook-observed";
@@ -1685,13 +1773,7 @@ function renderOverview(){
     add(low,"dd",overviewLevel(m.dayLow)+" · first recorded by "+time(m.dayLowTime));
   }
 
-  const bands=decisionResearch.symbols[asset.value]?.[m.hour+"|"+m.state+"|*"]||[];
-  const broad=Array(5).fill(0);
-  for(const row of bands.slice(0,windowIndex+1)){
-    if(row)row.forEach((value,index)=>broad[index]+=value);
-  }
-  const nextClose=time(m.cut+3600);
-  renderDecisionOdds(m,broad,windowDays,nextClose,add);
+  renderDecisionOdds(m,time(m.cut+3600));
   const downside=asset.value==="XAUTUSD"&&m.state==="below"&&m.belowPdl&&m.hour<24;
   if(downside){
     section.hidden=false;
@@ -1738,6 +1820,13 @@ overviewMatch={keyLevelEvents,dayLow:dayLow.l,dayLowTime:dayLow.t+60,firstPdlBre
     if(n===liveGeneration){livePending="";if(overviewMatch)renderOverview()}
   }
 }
+statsLookback.addEventListener("change",()=>{
+  overviewHistoryDays=Number(statsLookback.value)||22;
+  if(activeChanceMatch?.m===overviewMatch){
+    showLiveTradeChances(document.getElementById("live-trade-chances"),activeChanceMatch);
+  }
+  renderOverview();
+});
 asset.addEventListener("change",()=>refreshOverview(true));
 refreshOverview();
 setInterval(refreshOverview,60000);
