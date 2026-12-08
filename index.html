@@ -436,10 +436,42 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
 #order-flow-timeframes div{display:grid;grid-template-columns:3em minmax(0,1fr);gap:8px;padding:4px 0}
 #order-flow-timeframes dd{margin:0}
 
-</style><main><header class="masthead"><div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div><div class="masthead-tools"><div class="eyebrow">Research terminal · v0.4</div></div></header><aside class="research-rail" aria-label="Research controls"><div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Market Overview</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button><button type="button" role="tab" id="tab-footprint" aria-selected="false" aria-controls="panel-footprint" tabindex="-1">Footprint</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button></div></aside><div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview"><section id="next-step-panel" class="market-panel" aria-labelledby="next-step-heading">
-  <div class="decision-header"><h2 id="next-step-heading">Next step</h2><div class="seq-controls"><button type="button" id="compare-history-button" aria-controls="history-comparison" aria-expanded="false">Compare history</button></div></div>
+
+/* Market Overview */
+#panel-overview{--overview-border:#35425b;--overview-surface:#141a27;--overview-sky:#91cef7}
+#panel-overview>.market-panels{margin:0 0 12px;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#panel-overview>.market-panels>.market-panel{padding:13px 15px;border:1px solid var(--overview-border);border-radius:13px;background:linear-gradient(137deg,#1a2334,var(--overview-surface) 70%);box-shadow:0 8px 20px #06091030}
+#panel-overview>.market-panels>.state-panel{background:linear-gradient(137deg,#201d32,var(--overview-surface) 76%)}
+#panel-overview .key-level-grid article{border-radius:7px;background:#111723}
+#panel-overview #next-step-panel{padding:0;border:0;background:none;box-shadow:none}
+#panel-overview .decision-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1.08fr) minmax(0,.85fr);gap:12px;align-items:stretch}
+#panel-overview .decision-grid>:is(.decision-action,.decision-history,#supporting-timeframes){min-width:0;margin:0;padding:13px 14px;border:1px solid var(--overview-border);border-radius:13px;background:var(--overview-surface);box-shadow:0 8px 20px #06091030}
+#panel-overview .decision-grid>.decision-action{border-top-color:#927abf;background:linear-gradient(150deg,#231d34,var(--overview-surface) 68%)}
+#panel-overview .decision-grid>.decision-history{border-top-color:#658eb7}
+#panel-overview .decision-grid>#supporting-timeframes{border-top-color:#63a9bb;background:linear-gradient(140deg,#192936,var(--overview-surface) 77%)}
+#panel-overview .decision-header{gap:6px 8px;margin:0 0 10px}
+#panel-overview .decision-header h2,#panel-overview .decision-history h3,#panel-overview #supporting-timeframes h2{color:#ebedf9;font-size:13px}
+#panel-overview .decision-headline h3{font-size:clamp(17px,1.55vw,23px);letter-spacing:-.018em}
+#panel-overview #order-flow-overview{margin:10px 0;padding:10px;background:#1b3143;border-color:#365771}
+#panel-overview #order-flow-playbook{font-size:clamp(15px,1.26vw,20px);color:var(--overview-sky)}
+#panel-overview #order-flow-timeframes{margin:8px 0 0}
+#panel-overview #order-flow-timeframes>div{grid-template-columns:2.65rem minmax(0,1fr);align-items:baseline;gap:7px;padding:8px 0;border-top:1px solid #738ba134}
+#panel-overview #order-flow-timeframes dt{color:var(--overview-sky);font-variant-numeric:tabular-nums}
+#panel-overview #order-flow-timeframes dd{line-height:1.45}
+@media(max-width:1090px){
+  #panel-overview .decision-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #panel-overview #supporting-timeframes{grid-column:1/-1}
+}
+@media(max-width:700px){
+  #panel-overview>.market-panels,#panel-overview .decision-grid{grid-template-columns:minmax(0,1fr)}
+}
+
+</style><main><header class="masthead"><div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div><div class="masthead-tools"><div class="eyebrow">Research terminal · v0.4</div></div></header><aside class="research-rail" aria-label="Research controls"><div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Market Overview</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button><button type="button" role="tab" id="tab-footprint" aria-selected="false" aria-controls="panel-footprint" tabindex="-1">Footprint</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button></div></aside><div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+<div class="market-panels"><div class="market-panel levels-panel"><section id="key-levels-visible" aria-label="Previous day key levels"><h2>Key Levels</h2><div class="key-level-grid" id="key-level-grid"></div><p class="key-level-note" id="key-level-note" role="status"></p></section></div><div class="market-panel state-panel"><section id="auction-visible" aria-label="Current auction state"><div class="auction-line"><h2>Current auction state</h2><strong id="auction-value" aria-live="polite">Checking…</strong><span id="auction-close"></span></div><p id="auction-note" class="key-level-note" role="status"></p></section><section id="price-visible" aria-label="Current price state"><div class="price-line"><h2>Current price state</h2><strong id="price-now" aria-live="polite">—</strong><span id="price-location">Checking…</span><small id="price-time"></small></div></section><section id="playbook-visible" aria-labelledby="playbook-heading"><div class="playbook-line"><h2 id="playbook-heading">Recommended playbook</h2><strong id="playbook-name" aria-live="polite">Wait</strong></div><p id="playbook-note">Awaiting the latest completed 1H candle.</p></section></div></div>
+<section id="next-step-panel" class="market-panel" aria-labelledby="next-step-heading">
   <div class="decision-grid">
     <div class="decision-action">
+    <div class="decision-header"><h2 id="next-step-heading">Next step</h2><div class="seq-controls"><button type="button" id="compare-history-button" aria-controls="history-comparison" aria-expanded="false">Compare history</button></div></div>
       <div class="decision-headline"><span id="decision-status">Wait</span><h3 id="decision-watch">Awaiting a verified 1H close</h3></div>
       <p id="next-step-narrative" role="status"></p>
       <p id="live-stat-focus" class="live-stat-focus" role="status" hidden></p>
@@ -461,6 +493,11 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
         <a id="decision-history-link" href="#market-statistics" hidden>View historical details</a>
       </details>
     </section>
+    <section id="supporting-timeframes" class="market-panel" aria-labelledby="supporting-timeframes-heading">
+      <h2 id="supporting-timeframes-heading">Supporting timeframes</h2>
+      <dl id="order-flow-timeframes"></dl>
+      <p class="comparison-note">Awaiting a verified 1H close.</p>
+    </section>
   </div>
   <section id="history-comparison" aria-labelledby="history-comparison-heading" hidden>
   <div class="comparison-header">
@@ -472,12 +509,8 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
 </section>
 <section id="next-step-evidence" aria-labelledby="next-step-evidence-title" hidden></section>
 </section>
-<section id="supporting-timeframes" class="market-panel" aria-labelledby="supporting-timeframes-heading">
-  <h2 id="supporting-timeframes-heading">Supporting timeframes</h2>
-  <dl id="order-flow-timeframes"></dl>
-  <p class="comparison-note">Awaiting a verified 1H close.</p>
-</section>
-<div class="market-panels"><div class="market-panel levels-panel"><section id="key-levels-visible" aria-label="Previous day key levels"><h2>Key Levels</h2><div class="key-level-grid" id="key-level-grid"></div><p class="key-level-note" id="key-level-note" role="status"></p></section></div><div class="market-panel state-panel"><section id="auction-visible" aria-label="Current auction state"><div class="auction-line"><h2>Current auction state</h2><strong id="auction-value" aria-live="polite">Checking…</strong><span id="auction-close"></span></div><p id="auction-note" class="key-level-note" role="status"></p></section><section id="price-visible" aria-label="Current price state"><div class="price-line"><h2>Current price state</h2><strong id="price-now" aria-live="polite">—</strong><span id="price-location">Checking…</span><small id="price-time"></small></div></section><section id="playbook-visible" aria-labelledby="playbook-heading"><div class="playbook-line"><h2 id="playbook-heading">Recommended playbook</h2><strong id="playbook-name" aria-live="polite">Wait</strong></div><p id="playbook-note">Awaiting the latest completed 1H candle.</p></section></div></div><section id="market-statistics" class="market-panel overview-research" aria-label="Historical market assessment"><div class="seq-head"><h2 id="market-statistics-heading">Market Outlook &amp; Historical Statistics</h2></div><p id="seq-overview-path"></p><div id="seq-overview-metrics" class="overview-metrics"></div><div id="seq-overview-results"></div><p id="seq-overview-note" class="key-level-note">Awaiting verified market state.</p></section><section id="cme-market-statistics" class="market-panel overview-research" aria-labelledby="cme-stats-heading" hidden>
+
+<section id="market-statistics" class="market-panel overview-research" aria-label="Historical market assessment"><div class="seq-head"><h2 id="market-statistics-heading">Market Outlook &amp; Historical Statistics</h2></div><p id="seq-overview-path"></p><div id="seq-overview-metrics" class="overview-metrics"></div><div id="seq-overview-results"></div><p id="seq-overview-note" class="key-level-note">Awaiting verified market state.</p></section><section id="cme-market-statistics" class="market-panel overview-research" aria-labelledby="cme-stats-heading" hidden>
   <div class="seq-head">
     <h2 id="cme-stats-heading">MGC &amp; MNQ Historical Statistics</h2>
     <div class="seq-controls">
