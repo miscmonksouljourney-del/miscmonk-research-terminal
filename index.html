@@ -415,7 +415,7 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
 #research-chat-question{flex:1;min-width:130px;background:#1b1926;color:#eee7ff;border:1px solid var(--terminal-line);border-radius:6px;padding:8px}
 #research-chat-question:focus-visible{outline:2px solid var(--terminal-violet);outline-offset:2px}
 main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clamp(12px,2vw,22px);border-radius:14px;border-color:#35425b;background:linear-gradient(135deg,#202036,#131924 62%);--footprint-buy:#8deac3;--footprint-sell:#ffadbb}
-#panel-footprint[hidden],#footprint-refresh[hidden]{display:none}
+#panel-footprint[hidden]{display:none}
 #panel-footprint .footprint-header{margin:0 0 14px;gap:8px 12px}
 #panel-footprint h2{margin:0;font-size:clamp(18px,2.15vw,27px);letter-spacing:-.02em}
 #footprint-status[data-state="live"]{color:var(--footprint-buy)}
@@ -668,10 +668,6 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
 </section><section id="panel-footprint" class="market-panel" role="tabpanel" aria-labelledby="tab-footprint" hidden>
   <header class="seq-head footprint-header">
     <div><h2>Delta Footprint</h2><p id="footprint-status" class="comparison-note" role="status"></p></div>
-    <div class="seq-controls">
-      <label>View<select id="footprint-mode"><option value="closed30">Last closed 30m bar</option><option value="forming30">Forming 30m bar</option><option value="closed">Last closed 2m bar</option><option value="forming">Forming 2m bar</option><option value="recent">Recent fills</option></select></label>
-      <button type="button" id="footprint-refresh" hidden>Refresh fills</button>
-    </div>
   </header>
   <section id="footprint-live-narrative" aria-labelledby="footprint-live-title">
     <h3 id="footprint-live-title">Current order-flow narrative</h3>
@@ -688,7 +684,7 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
   </section>
   <div class="footprint-grid">
     <section class="footprint-ladder" aria-labelledby="footprint-ladder-title">
-      <h3 id="footprint-ladder-title">Detailed price ladder</h3>
+      <h3 id="footprint-ladder-title">Live 30m price ladder</h3>
       <p id="footprint-coverage" class="comparison-note"></p>
       <div id="footprint-totals" aria-label="Footprint totals"></div>
       <div class="level-paths-scroll" role="region" aria-labelledby="footprint-ladder-title" tabindex="0">
@@ -709,7 +705,7 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
   </div>
   <details class="overview-explanation">
     <summary>How volume is counted</summary>
-    <p>Volumes are in contracts. Bid volume is seller-initiated, ask volume is buyer-initiated, and delta is ask minus bid. Each timeframe card shows the seven highest-volume rows, ordered by price. Shading scales within each card. Higher timeframes group prices into intervals. Bars use UTC, weeks start Monday, and timestamps are displayed in IST. Recent fills are a bounded sample. Live bars and capture CVD use Delta fills recorded while this page is open. A reconnect restarts capture. A closed 30m or 2m read requires the captured contract volume to match the exchange candles. The 30m read uses grouped price rows. Absorption, exhaustion and imbalance labels use experimental rules.</p>
+    <p>Volumes are in contracts. Bid volume is seller-initiated, ask volume is buyer-initiated, and delta is ask minus bid. Each timeframe card shows the seven highest-volume rows, ordered by price. Shading scales within each card. Higher timeframes group prices into intervals. Bars use UTC, weeks start Monday, and timestamps are displayed in IST. Live bars and capture CVD use Delta fills recorded while this page is open. A reconnect restarts capture. A closed 30m or 2m read requires the captured contract volume to match the exchange candles. The 30m read uses grouped price rows. Absorption, exhaustion and imbalance labels use experimental rules.</p>
   </details>
 </section><section id="panel-performance" class="market-panel" role="tabpanel" aria-labelledby="tab-performance" hidden>
   <div class="seq-head"><h2>Performance</h2></div>
@@ -1776,4 +1772,4 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=multi-timeframe"></script></html>
+})();</script><script src="footprint.js?v=always-live"></script></html>

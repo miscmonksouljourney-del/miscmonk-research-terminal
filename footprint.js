@@ -4,8 +4,6 @@
   const asset=document.getElementById("asset");
   const details=document.getElementById("footprint-status");
   const coverage=document.getElementById("footprint-coverage");
-  const mode=document.getElementById("footprint-mode");
-  const refresh=document.getElementById("footprint-refresh");
   const totals=document.getElementById("footprint-totals");
   const body=document.getElementById("footprint-rows");
   const symbols=["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"];
@@ -23,8 +21,8 @@
 
   let socket, running=false, retry, heartbeat, ticker, lastMessage=0;
   let subscribed=false, firstBar=0, attempts=0;
-  let states=new Map(), snapshot=null, snapshotRequest, snapshotNote="";
-  let observedAsset="", auction, prices, fourHourBars, pricesRequest, fourHourRequest;
+  let states=new Map();
+  let auction, prices, fourHourBars, pricesRequest, fourHourRequest;
   let lastAnalysisKey="", streamStart=0;
   const day=1440*minute, week=7*day;
   const boardFrames=[
@@ -59,7 +57,7 @@
     }
   }
   function bar(){
-    return {levels:new Map(),buys:0,sells:0,count:0,from:null,to:null};
+    return {levels:new Map(),buys:0,sells:0,count:0};
   }
   function trade(price,size,role,time){
     const level=Number(price),volume=Number(size),stamp=Number(time)/1000;
@@ -73,8 +71,6 @@
     if(fill.buy){row.ask+=fill.size;b.buys+=fill.size;}
     else{row.bid+=fill.size;b.sells+=fill.size;}
     b.count++;
-    b.from=b.from===null?fill.time:Math.min(b.from,fill.time);
-    b.to=b.to===null?fill.time:Math.max(b.to,fill.time);
   }
   function invalidate(){
     subscribed=false;
@@ -129,37 +125,6 @@
     connection.addEventListener("error",()=>connection.close());
   }
 
-  async function recent(symbol){
-    snapshotRequest?.abort();
-    snapshot=null;
-    if(!symbols.includes(symbol)){snapshotNote="";return;}
-    const request=new AbortController();
-    snapshotRequest=request;
-    snapshotNote="Loading recent trades…";
-    render();
-    try{
-      const response=await fetch("https://api.india.delta.exchange/v2/trades/"+symbol,
-        {cache:"no-store",signal:AbortSignal.any([request.signal,AbortSignal.timeout(9000)])});
-      if(!response.ok)throw Error("Trade feed unavailable");
-      const data=await response.json();
-      if(!data.success||!Array.isArray(data.result))throw Error("Trade response unavailable");
-      const sample=bar();
-      for(const row of data.result){
-        if(row.symbol!==symbol)continue;
-        const fill=trade(row.price,row.size,row.buyer_role,row.timestamp);
-        if(fill)addFill(sample,fill);
-      }
-      if(snapshotRequest!==request)return;
-      if(!sample.count)throw Error("No verified trades");
-      snapshot=sample;
-      snapshotNote="";
-    }catch{
-      if(snapshotRequest!==request||request.signal.aborted)return;
-      snapshotNote="Recent trade data is unavailable. Try refreshing the sample.";
-    }
-    render();
-  }
-
   function collect(state,start,end){
     const sample=bar();
     for(let stamp=start;stamp<end;stamp+=interval){
@@ -168,8 +133,6 @@
       sample.buys+=part.buys;
       sample.sells+=part.sells;
       sample.count+=part.count;
-      sample.from??=part.from;
-      sample.to=part.to;
       for(const row of part.levels.values()){
         const level=sample.levels.get(row.price)||{price:row.price,bid:0,ask:0};
         level.ask+=row.ask;
@@ -594,43 +557,15 @@
     if(panel.hidden)return;
     const state=states.get(symbol);
     renderBoard(state,symbol,now,next);
-    refresh.hidden=mode.value!=="recent"||!symbols.includes(symbol);
-    let sample=null, label="", cvd=null;
-    if(!symbols.includes(symbol)){
-      label="Live footprint data is available for XAUTUSD.P, BTCUSD.P, ETHUSD.P, and SOLUSD.P.";
-    }else if(mode.value==="recent"){
-      sample=snapshot;
-      label=sample?"Latest "+sample.count+" returned fills · "+clock(sample.from)+"–"+clock(sample.to)+" · sample only":snapshotNote;
-    }else if(mode.value==="closed30"||mode.value==="forming30"){
-      const forming=mode.value==="forming30";
-      const cut=forming?Math.floor(now/halfHour)*halfHour:Math.floor((now-3000)/halfHour)*halfHour-halfHour;
-      if(forming&&subscribed&&firstBar<=cut){
-        sample=collect(state,cut,Math.min(floor(now)+interval,cut+halfHour));
-        label=clock(cut)+"–"+clock(cut+halfHour)+" · Forming 30m bar";
-      }else if(!forming&&next.bar){
-        sample=next.bar;
-        label=clock(cut)+"–"+clock(cut+halfHour)+" · Verified closed 30m bar";
-      }else if(forming&&subscribed){
-        const live=state?.windows?.get("30m");
-        sample=live?.start===cut?live.sample:null;
-        label="Forming 30m bar · "+(streamStart>cut?"Partial capture since "+clock(streamStart):"Capture from bar open");
-      }else label=next.coverage;
-      cvd=subscribed&&now>=firstBar?state.cvd:null;
-    }else if(subscribed&&state&&now>=firstBar){
-      const cutoff=mode.value==="closed"?floor(now-3000)-interval:floor(now);
-      if(cutoff>=firstBar){
-        const closed=mode.value==="closed";
-        sample=closed?verifiedFootprint(state,cutoff,cutoff+interval):state.bars.get(cutoff)||bar();
-        label=sample?clock(cutoff)+"–"+clock(cutoff+interval)+" · "+(closed?"verified closed 2m bar":"forming 2m bar"):
-          "Waiting for the 2m capture to match the exchange’s closed candle volume.";
-      }else label="First fully captured 2m bar closes at "+clock(firstBar+interval)+".";
-      cvd=state.cvd;
-    }else if(subscribed){
-      label="Clean 2m capture starts at "+clock(firstBar)+". Recent fills are available now.";
-    }else{
-      label="Waiting for the live trades connection. Recent fills are available as a separate snapshot.";
-    }
     const supported=symbols.includes(symbol);
+    const cut=Math.floor(now/halfHour)*halfHour;
+    const live=state?.windows.get("30m");
+    const sample=live?.start===cut?live.sample:null;
+    const cvd=state&&now>=firstBar?state.cvd:null;
+    const label=!supported?"Live footprint is available for XAUTUSD.P, BTCUSD.P, ETHUSD.P, and SOLUSD.P.":
+      !subscribed?"Waiting for the Delta trade stream.":
+      clock(cut)+"–"+clock(cut+halfHour)+" · Forming · "+
+        (streamStart>cut?"Partial capture since "+clock(streamStart):"Captured from open");
     const status=!supported?"Delta feed unavailable for "+symbol:subscribed?"Delta trade stream connected":
       socket?"Connecting to Delta trades…":"Delta trade stream reconnecting…";
     if(details.textContent!==status)details.textContent=status;
@@ -688,17 +623,6 @@
     if(cvd!==null)metric("Capture CVD since "+clock(firstBar),signed(cvd),tone(cvd));
   }
 
-  function select(){
-    if(panel.hidden)return;
-    if(asset.value!==observedAsset){
-      observedAsset=asset.value;
-      snapshotRequest?.abort();
-      snapshot=null;
-      snapshotNote="";
-    }
-    if(mode.value==="recent")recent(observedAsset);
-    else render();
-  }
   function activate(){
     if(!running){
       running=true;
@@ -716,8 +640,8 @@
         }
       },5000);
     }
-    select();
     refreshPrices();
+    render();
   }
   new MutationObserver(activate).observe(panel,{attributes:true,attributeFilter:["hidden"]});
   asset.addEventListener("change",()=>{
@@ -730,7 +654,6 @@
     fourHourRequest?.abort();
     pricesRequest=null;
     fourHourRequest=null;
-    select();
     refreshPrices();
     render();
   });
@@ -738,8 +661,6 @@
     auction=event.detail;
     render();
   });
-  mode.addEventListener("change",select);
-  refresh.addEventListener("click",()=>recent(asset.value));
   window.addEventListener("pagehide",()=>{
     running=false;
     clearTimeout(retry);
@@ -748,7 +669,6 @@
     const connection=socket;
     socket=null;
     connection?.close();
-    snapshotRequest?.abort();
     pricesRequest?.abort();
     fourHourRequest?.abort();
     pricesRequest=null;
