@@ -754,6 +754,11 @@
     const state=states.get(symbol);
     renderBoard(state,symbol,now);
     const supported=symbols.includes(symbol);
+    const status=!supported?"Delta feed unavailable for "+symbol:subscribed?"Delta trade stream connected":
+      socket?"Connecting to Delta trades…":"Delta trade stream reconnecting…";
+    if(details.textContent!==status)details.textContent=status;
+    details.dataset.state=supported&&subscribed?"live":"waiting";
+    if(byId("footprint-detail-ladder").hidden)return;
     const cut=Math.floor(now/halfHour)*halfHour;
     const live=state?.windows.get("30m");
     const sample=live?.start===cut?live.sample:null;
@@ -762,10 +767,6 @@
       !subscribed?"Waiting for the Delta trade stream.":
       clock(cut)+"–"+clock(cut+halfHour)+" · Forming · "+
         (streamStart>cut?"Partial capture since "+clock(streamStart):"Captured from open");
-    const status=!supported?"Delta feed unavailable for "+symbol:subscribed?"Delta trade stream connected":
-      socket?"Connecting to Delta trades…":"Delta trade stream reconnecting…";
-    if(details.textContent!==status)details.textContent=status;
-    details.dataset.state=supported&&subscribed?"live":"waiting";
     if(coverage.textContent!==label)coverage.textContent=label;
     totals.replaceChildren();
     body.replaceChildren();

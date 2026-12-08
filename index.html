@@ -415,7 +415,7 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
 #research-chat-question{flex:1;min-width:130px;background:#1b1926;color:#eee7ff;border:1px solid var(--terminal-line);border-radius:6px;padding:8px}
 #research-chat-question:focus-visible{outline:2px solid var(--terminal-violet);outline-offset:2px}
 main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clamp(12px,2vw,22px);border-radius:14px;border-color:#35425b;background:linear-gradient(135deg,#202036,#131924 62%);--footprint-buy:#8deac3;--footprint-sell:#ffadbb}
-#panel-footprint[hidden]{display:none}
+#panel-footprint[hidden],#panel-footprint #footprint-detail-ladder[hidden]{display:none}
 #panel-footprint .footprint-header{margin:0 0 14px;gap:8px 12px}
 #panel-footprint h2{margin:0;font-size:clamp(18px,2.15vw,27px);letter-spacing:-.02em}
 #footprint-status[data-state="live"]{color:var(--footprint-buy)}
@@ -697,7 +697,7 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
       <div id="footprint-combined-narrative"></div>
     </section>
   </section>
-  <div class="footprint-grid">
+  <div id="footprint-detail-ladder" class="footprint-grid" hidden>
     <section class="footprint-ladder" aria-labelledby="footprint-ladder-title">
       <h3 id="footprint-ladder-title">Live 30m price ladder</h3>
       <p id="footprint-coverage" class="comparison-note"></p>
@@ -1783,4 +1783,4 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=candle-comparison"></script></html>
+})();</script><script src="footprint.js?v=split-comparison"></script></html>
