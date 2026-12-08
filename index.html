@@ -386,6 +386,7 @@ tr.is-live-stat .live-stat-badge{display:inline-block;margin:0 7px 0 0;vertical-
 .price-conditioned-list strong{color:var(--terminal-violet);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #price-conditioned-odds summary,.hour-start-odds summary{cursor:pointer;color:var(--terminal-violet);font-size:10px;padding:3px 0}
 .hour-start-odds{border-top:1px solid var(--terminal-line);margin-top:5px;padding-top:3px}
+#cme-market-statistics .level-paths{min-width:570px}#cme-market-statistics th:first-child{text-align:left}
 </style><main><header class="masthead"><div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div><div class="masthead-tools"><div class="eyebrow">Research terminal · v0.4</div></div></header><aside class="research-rail" aria-label="Research controls"><div class="asset-start"><label>Asset<select id="asset"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></label></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Market Overview</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button></div></aside><div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview"><section id="next-step-panel" class="market-panel" aria-labelledby="next-step-heading">
   <div class="decision-header"><h2 id="next-step-heading">Next step</h2><div class="seq-controls"><button type="button" id="compare-history-button" aria-controls="history-comparison" aria-expanded="false">Compare history</button></div></div>
   <div class="decision-grid">
@@ -415,7 +416,67 @@ tr.is-live-stat .live-stat-badge{display:inline-block;margin:0 7px 0 0;vertical-
   <p class="comparison-note">Each cell shows events / eligible days. * Fewer than 20 eligible days. The current-hour rows use the same closing hour as today. The session rows use the first matching confirmed state per day in each session, then measure through that session’s end.</p>
 </section>
 <section id="next-step-evidence" aria-labelledby="next-step-evidence-title" hidden></section>
-</section><div class="market-panels"><div class="market-panel levels-panel"><section id="key-levels-visible" aria-label="Previous day key levels"><h2>Key Levels</h2><div class="key-level-grid" id="key-level-grid"></div><p class="key-level-note" id="key-level-note" role="status"></p></section></div><div class="market-panel state-panel"><section id="auction-visible" aria-label="Current auction state"><div class="auction-line"><h2>Current auction state</h2><strong id="auction-value" aria-live="polite">Checking…</strong><span id="auction-close"></span></div><p id="auction-note" class="key-level-note" role="status"></p></section><section id="price-visible" aria-label="Current price state"><div class="price-line"><h2>Current price state</h2><strong id="price-now" aria-live="polite">—</strong><span id="price-location">Checking…</span><small id="price-time"></small></div></section><section id="playbook-visible" aria-labelledby="playbook-heading"><div class="playbook-line"><h2 id="playbook-heading">Recommended playbook</h2><strong id="playbook-name" aria-live="polite">Wait</strong></div><p id="playbook-note">Awaiting the latest completed 1H candle.</p></section></div></div><section id="market-statistics" class="market-panel overview-research" aria-label="Historical market assessment"><div class="seq-head"><h2 id="market-statistics-heading">Market Outlook &amp; Historical Statistics</h2></div><p id="seq-overview-path"></p><div id="seq-overview-metrics" class="overview-metrics"></div><div id="seq-overview-results"></div><p id="seq-overview-note" class="key-level-note">Awaiting verified market state.</p></section></div><section id="sequence-visible" class="market-panel manual-navigator" role="tabpanel" aria-labelledby="tab-events" hidden>
+</section><div class="market-panels"><div class="market-panel levels-panel"><section id="key-levels-visible" aria-label="Previous day key levels"><h2>Key Levels</h2><div class="key-level-grid" id="key-level-grid"></div><p class="key-level-note" id="key-level-note" role="status"></p></section></div><div class="market-panel state-panel"><section id="auction-visible" aria-label="Current auction state"><div class="auction-line"><h2>Current auction state</h2><strong id="auction-value" aria-live="polite">Checking…</strong><span id="auction-close"></span></div><p id="auction-note" class="key-level-note" role="status"></p></section><section id="price-visible" aria-label="Current price state"><div class="price-line"><h2>Current price state</h2><strong id="price-now" aria-live="polite">—</strong><span id="price-location">Checking…</span><small id="price-time"></small></div></section><section id="playbook-visible" aria-labelledby="playbook-heading"><div class="playbook-line"><h2 id="playbook-heading">Recommended playbook</h2><strong id="playbook-name" aria-live="polite">Wait</strong></div><p id="playbook-note">Awaiting the latest completed 1H candle.</p></section></div></div><section id="market-statistics" class="market-panel overview-research" aria-label="Historical market assessment"><div class="seq-head"><h2 id="market-statistics-heading">Market Outlook &amp; Historical Statistics</h2></div><p id="seq-overview-path"></p><div id="seq-overview-metrics" class="overview-metrics"></div><div id="seq-overview-results"></div><p id="seq-overview-note" class="key-level-note">Awaiting verified market state.</p></section><section id="cme-market-statistics" class="market-panel overview-research" aria-labelledby="cme-stats-heading">
+  <div class="seq-head">
+    <h2 id="cme-stats-heading">MGC &amp; MNQ Historical Statistics</h2>
+    <div class="seq-controls">
+      <label>Contract<select id="cme-contract"><option>MGC</option><option>MNQ</option></select></label>
+      <label>Lookback<select id="cme-lookback"><option value="all">All eligible sessions</option><option value="5">Last 5 sessions</option><option value="11">Last 11 sessions</option><option value="22">Last 22 sessions</option></select></label>
+    </div>
+  </div>
+  <p id="cme-stats-coverage" class="comparison-note" role="status"></p>
+  <div class="level-paths-scroll">
+    <table class="level-paths" aria-labelledby="cme-stats-heading">
+      <thead><tr><th scope="col">Outcome</th><th scope="col">1H close above prior high</th><th scope="col">1H close below prior low</th></tr></thead>
+      <tbody id="cme-stats-results"></tbody>
+    </table>
+  </div>
+  <details class="overview-explanation">
+    <summary>How to read these results</summary>
+    <p>Each direction starts at its first completed 1H close beyond the prior session’s high or low. From the next minute until session close, the first touch of the prior value edge (VAH above, VAL below) is compared with the first new session extreme. The POC row counts later-minute touches after a value-edge-first outcome.</p>
+    <p>Both dates in each pair require all 1,380 minutes from 17:00 to 16:00 Chicago time. This sample uses 70% estimated volume profiles from archived TopstepX minute bars. The export has no contract IDs, so futures rolls are unverified.</p>
+  </details>
+</section><script>
+(()=>{
+  const history={"MGC":{"observedSessions":60,"completeSessions":44,"windows":{"5":{"sessions":5,"start":"2026-03-23","end":"2026-03-27","above":{"confirmed":1,"edgeFirst":0,"extensionFirst":1,"sameMinute":0,"neither":0,"poc":0},"below":{"confirmed":2,"edgeFirst":0,"extensionFirst":2,"sameMinute":0,"neither":0,"poc":0}},"11":{"sessions":11,"start":"2026-03-13","end":"2026-03-27","above":{"confirmed":1,"edgeFirst":0,"extensionFirst":1,"sameMinute":0,"neither":0,"poc":0},"below":{"confirmed":7,"edgeFirst":1,"extensionFirst":5,"sameMinute":0,"neither":1,"poc":0}},"22":{"sessions":22,"start":"2026-02-24","end":"2026-03-27","above":{"confirmed":4,"edgeFirst":0,"extensionFirst":4,"sameMinute":0,"neither":0,"poc":0},"below":{"confirmed":11,"edgeFirst":1,"extensionFirst":9,"sameMinute":0,"neither":1,"poc":0}},"all":{"sessions":40,"start":"2026-01-23","end":"2026-03-27","above":{"confirmed":16,"edgeFirst":2,"extensionFirst":13,"sameMinute":1,"neither":0,"poc":1},"below":{"confirmed":14,"edgeFirst":1,"extensionFirst":11,"sameMinute":0,"neither":2,"poc":0}}}},"MNQ":{"observedSessions":63,"completeSessions":58,"windows":{"5":{"sessions":5,"start":"2026-04-09","end":"2026-04-15","above":{"confirmed":4,"edgeFirst":1,"extensionFirst":3,"sameMinute":0,"neither":0,"poc":0},"below":{"confirmed":1,"edgeFirst":1,"extensionFirst":0,"sameMinute":0,"neither":0,"poc":1}},"11":{"sessions":11,"start":"2026-03-30","end":"2026-04-15","above":{"confirmed":7,"edgeFirst":1,"extensionFirst":6,"sameMinute":0,"neither":0,"poc":0},"below":{"confirmed":3,"edgeFirst":1,"extensionFirst":2,"sameMinute":0,"neither":0,"poc":1}},"22":{"sessions":22,"start":"2026-03-13","end":"2026-04-15","above":{"confirmed":10,"edgeFirst":2,"extensionFirst":8,"sameMinute":0,"neither":0,"poc":0},"below":{"confirmed":10,"edgeFirst":2,"extensionFirst":8,"sameMinute":0,"neither":0,"poc":1}},"all":{"sessions":54,"start":"2026-01-22","end":"2026-04-15","above":{"confirmed":22,"edgeFirst":2,"extensionFirst":20,"sameMinute":0,"neither":0,"poc":0},"below":{"confirmed":22,"edgeFirst":5,"extensionFirst":16,"sameMinute":0,"neither":1,"poc":4}}}}};
+  const contract=document.getElementById("cme-contract");
+  const lookback=document.getElementById("cme-lookback");
+  const coverage=document.getElementById("cme-stats-coverage");
+  const results=document.getElementById("cme-stats-results");
+  const metrics=[
+    ["Sessions with a confirmed break","confirmed","sessions"],
+    ["Prior value edge first","edgeFirst","confirmed"],
+    ["New session extreme first","extensionFirst","confirmed"],
+    ["Both in the same minute","sameMinute","confirmed"],
+    ["Neither by session close","neither","confirmed"],
+    ["Later POC touch after value edge first","poc","edgeFirst"]
+  ];
+  function render(){
+    const stats=history[contract.value];
+    const sample=stats.windows[lookback.value];
+    coverage.textContent="Historical archive · "+sample.start+" to "+sample.end+
+      " (Chicago trading dates) · "+sample.sessions+" eligible session pairs"+
+      " · "+stats.completeSessions+"/"+stats.observedSessions+" observed sessions had full minute coverage.";
+    results.replaceChildren();
+    for(const [label,metric,base] of metrics){
+      const row=results.insertRow();
+      const title=document.createElement("th");
+      title.scope="row";
+      title.textContent=label;
+      row.append(title);
+      for(const direction of ["above","below"]){
+        const stats=sample[direction];
+        const total=base==="sessions"?sample.sessions:stats[base];
+        const hits=stats[metric];
+        row.insertCell().textContent=total?(100*hits/total).toFixed(1)+"% ("+hits+"/"+total+")":"— (0 eligible)";
+      }
+    }
+  }
+  contract.addEventListener("change",render);
+  lookback.addEventListener("change",render);
+  render();
+})();
+</script></div><section id="sequence-visible" class="market-panel manual-navigator" role="tabpanel" aria-labelledby="tab-events" hidden>
   <div class="seq-head">
     <h2>Event Sequence Navigator</h2>
     <div class="seq-controls">
