@@ -305,8 +305,12 @@
     const direction=range&&net/total>=.1&&candle.close>candle.open&&candle.close>vwap&&
       candle.close>=candle.low+.7*range?1:range&&net/total<=-.1&&candle.close<candle.open&&
       candle.close<vwap&&candle.close<=candle.low+.3*range?-1:0;
+    const rejectsSell=absorbedSell||exhaustedSell&&low&&candle.close>low[1];
+    const rejectsBuy=absorbedBuy||exhaustedBuy&&high&&candle.close<high[1];
+    const reversal=rejectsSell&&!rejectsBuy?{direction:1,level:low,evidence:absorbedSell?"Absorption":"Exhaustion"}:
+      rejectsBuy&&!rejectsSell?{direction:-1,level:high,evidence:absorbedBuy?"Absorption":"Exhaustion"}:null;
     return {
-      direction,reversal:absorbedSell&&!absorbedBuy?{direction:1,level:low}:absorbedBuy&&!absorbedSell?{direction:-1,level:high}:null,
+      direction,reversal,
       location:"Close "+price(candle.close)+" · 30m traded VWAP "+price(vwap)+
         (nearest?" · Near "+nearest[0]+" "+price(nearest[1]):"")+divergence,
       absorption:absorption||"No absorption pattern at a tracked level.",
@@ -376,9 +380,12 @@
     const support=[["4H",bias===null?"Awaiting closed bars.":bias===0?"Mixed range structure.":
       (bias===1?"Higher high and higher low.":"Lower high and lower low.")+(direction&&bias!==direction?" Opposes the 1H playbook.":"")],
       ["1H",clock(cut*1000)+" · "+(context.state==="inside"?"Inside prior value":context.state==="above"?"Above prior VAH":context.state==="below"?"Below prior VAL":"At a value boundary")+"."]];
-    if(!direction&&read?.reversal&&context.state==="inside"){
-      ({direction}=read.reversal);
-      [key]=read.reversal.level;
+    const reaction=read?.reversal;
+    const outerReversal=reaction&&direction&&reaction.direction!==direction&&["PDH","PDL"].includes(reaction.level[0]);
+    let evidence="";
+    if(name!=="Failed Auction"&&reaction&&(context.state==="inside"||outerReversal)){
+      ({direction,evidence}=reaction);
+      [key]=reaction.level;
       name="Order Flow Reversal";
       after=Math.max(after,Math.floor(closedCut/halfHour)*halfHour);
     }
@@ -407,7 +414,7 @@
     const last=byTime[2].at(-1);
     const two=structure(byTime[2],direction,after);
     const continuation=name==="Trend Continuation";
-    const broke=last&&last.start>=after&&micro!==null&&(last.close-micro)*direction>0;
+    const broke=last&&last.start>=after&&micro!==null&&(last.close-micro)*direction>0&&(last.close-level)*direction>0;
     const five=byTime[5].at(-1);
     const retest=five&&five.start>=after&&five.low<=level&&five.high>=level&&(five.close-level)*direction>0;
     const signal=continuation?(broke||(retest&&two.signal===last)?last:null):two.signal;
@@ -420,8 +427,8 @@
       signal?"Price trigger "+clock(signal.end)+" · "+(entry?"Delta did not confirm.":"Awaiting verified footprint."):
         two.pullback?(direction===1?"Higher low formed":"Lower high formed")+" · Watch for BOS.":
         two.change?"Structure shifted · Watch for a pullback.":"Awaiting a confirmed structure trigger."]);
-    trigger=continuation?"Watch "+key+" "+decimal.format(level)+" for a retest and 2m break"+
-      (micro===null?".":" or a 2m close "+(direction===1?"above ":"below ")+decimal.format(micro)+" (21-bar range)."):
+    trigger=continuation?"Watch a "+key+" retest and 2m break, or continuation without a retest"+
+      (micro===null?" on a confirmed 2m micro-range break.":" on a 2m close "+(direction===1?"above ":"below ")+decimal.format(micro)+"."):
       "Watch for 2m CHoCH → "+(direction===1?"higher low":"lower high")+" → BOS from "+key+" "+decimal.format(level)+".";
     const targets=name==="Failed Auction"?" First target POC "+decimal.format(POC)+", then "+(direction===1?"VAH.":"VAL."):"";
     const invalidation=" Invalidate if price accepts "+(direction===1?"below ":"above ")+key+".";
@@ -434,7 +441,8 @@
       signal?(entry?side+" price trigger · Delta did not confirm":side+" price trigger · Waiting for verified footprint"):
       side+" watch · Waiting for the 2m trigger";
     return {name:name+" · "+directionLabel+(failed?" · invalidated":pocket?" watch":confirmed?" · 2m trigger fired":" watch"),next:trigger,support,
-      status,side:confirmed&&!failed&&!pocket?side.toLowerCase():""};
+      status,side:confirmed&&!failed&&!pocket?side.toLowerCase():"",
+      history:{name,direction,level:key,evidence,wickOnly:name==="Failed Auction"&&!(context.previousHourly<VAL||context.previousHourly>VAH)}};
   }
 
   function updateAnalysis(now){
@@ -465,6 +473,18 @@
       context?"Wait for a buy or sell setup":"Waiting for the 1H auction context";
     status.dataset.side=plan.side||"";
     byId("live-trade-condition").textContent=plan.next;
+    if(plan.history){
+      const {name,direction,level,evidence}=plan.history;
+      byId("playbook-name").textContent=plan.name;
+      byId("playbook-note").textContent=name==="Trend Continuation"?
+        "Watch "+level+" retest or direct 2m micro-range "+(direction===1?"breakout.":"breakdown."):
+        name==="Order Flow Reversal"?evidence+" near "+level+" · Await 2m structure and delta.":"1H back inside value · First rotation reference POC.";
+    }else if(context){
+      byId("playbook-name").textContent="Wait";
+      byId("playbook-note").textContent=plan.next;
+    }
+    const playbook=plan.history?{...plan.history,symbol,cut:context.cut}:null;
+    document.dispatchEvent(new CustomEvent("miscmonk:playbook",{detail:playbook}));
     const initiative=read?.direction===1?"Buyers":read?.direction===-1?"Sellers":"Unconfirmed";
     const flow=read?"30m closed "+clock(closedCut)+" · "+initiative+" initiative · Delta "+read.delta:"30m · "+coverage;
     byId("order-flow-read").textContent=flow+(read?" · "+read.absorption:"");

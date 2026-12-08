@@ -606,6 +606,36 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   #panel-footprint .workspace-context>section+section{border-left:0;border-top:1px solid #42506c}
 }
 
+
+#panel-footprint .market-workspace{grid-template-columns:minmax(0,2.55fr) minmax(0,1.45fr)}
+#panel-footprint #footprint-statistics{padding:9px 10px}
+#panel-footprint #footprint-statistics .statistics-heading{margin-bottom:5px}
+#panel-footprint #footprint-statistics h5{margin:0 0 4px;color:#dabff5;font-size:11px}
+#panel-footprint #footprint-statistics p{margin:3px 0;font-size:11px;line-height:1.35}
+#panel-footprint #footprint-statistics #live-trade-status{font-size:12px}
+#panel-footprint #footprint-combined-read{margin:6px 0;padding:7px 8px;border-radius:7px}
+#panel-footprint #active-playbook-history{margin:5px 0;padding:6px 0;border:0;background:none}
+#panel-footprint .hour-start-odds{margin:4px 0;padding:6px 0;border-left:0;border-right:0;border-bottom:0;background:none}
+#panel-footprint .lookback-options{display:flex;flex-wrap:wrap;gap:3px;margin:0;padding:0;border:0;min-width:0}
+#panel-footprint .lookback-options legend{padding:0 0 3px;color:var(--terminal-muted);font-size:10px}
+#panel-footprint .lookback-options label{position:relative;display:block;cursor:pointer}
+#panel-footprint .lookback-options input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+#panel-footprint .lookback-options span{display:block;padding:3px 5px;border:1px solid #4a4261;border-radius:5px;color:#c9c2db}
+#panel-footprint .lookback-options input:checked+span{color:#f4e5ff;background:#392b4d;border-color:#a787c3}
+#panel-footprint .lookback-options input:focus-visible+span{outline:2px solid #b995ea;outline-offset:2px}
+#footprint-statistics .history-rates-scroll{overflow-x:auto;margin:3px 0}
+#footprint-statistics .history-rate-table{margin:0}
+#footprint-statistics .history-rate-table :is(th,td){padding:3px 4px;font-size:10px;line-height:1.2}
+#footprint-statistics .history-rate-table td small{font-size:9px}
+#footprint-statistics .checkpoint-history{margin-top:4px}
+#footprint-statistics .checkpoint-history summary,#footprint-statistics #next-step-panel summary{font-size:10px}
+@media(min-width:1231px){
+  main>.terminal-header{margin-bottom:10px;padding-top:9px;padding-bottom:9px}
+  #panel-footprint #footprint-candle-chart{height:clamp(180px,29vh,360px)}
+  #panel-footprint .footprint-header{margin-bottom:7px}
+  #panel-footprint .footprint-comparison>h3{margin-bottom:4px}
+}
+@media(max-width:1230px){#panel-footprint .market-workspace{grid-template-columns:minmax(0,1fr)}}
 </style><main><header class="masthead terminal-header">
   <div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div>
   <nav class="header-controls" aria-label="Research controls">
@@ -637,7 +667,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
         </div>
         <label class="footprint-bubble-toggle"><input id="footprint-big-trades" type="checkbox" checked> Large-trade bubbles</label>
         <p id="footprint-bubble-status" class="comparison-note"></p>
-        <label class="footprint-fit-levels"><input id="footprint-fit-levels" type="checkbox"> Fit all key levels</label>
+        <label class="footprint-fit-levels"><input id="footprint-fit-levels" type="checkbox" checked> Fit all key levels</label>
         <p id="footprint-candle-levels" hidden></p>
         <section id="key-levels-visible" aria-label="Previous day key levels"><h2>Key Levels</h2><div class="key-level-grid" id="key-level-grid"></div><p class="key-level-note" id="key-level-note" role="status"></p></section>
       </section>
@@ -651,31 +681,31 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
       <section id="footprint-statistics" class="footprint-chart-card" aria-labelledby="footprint-statistics-title">
         <div class="seq-head statistics-heading">
           <h4 id="footprint-statistics-title">Statistical performance</h4>
-          <label>Lookback<select id="overview-stats-lookback">
-            <option value="22" selected>22D</option>
-            <option value="200">200D</option>
-            <option value="compare">Compare 22D &amp; 200D</option>
-          </select></label>
+          <fieldset id="overview-stats-lookback" class="lookback-options"><legend>Lookback</legend><label><input type="checkbox" value="5"> <span>5D</span></label><label><input type="checkbox" value="11"> <span>11D</span></label><label><input type="checkbox" value="22" checked> <span>22D</span></label><label><input type="checkbox" value="55"> <span>55D</span></label><label><input type="checkbox" value="100"> <span>100D</span></label><label><input type="checkbox" value="200"> <span>200D</span></label></fieldset>
         </div>
-        <h5>Historical chances from here</h5>
-      <div id="live-trade-chances"><p>Awaiting a verified 5m checkpoint.</p></div>
-      <p id="live-trade-location" class="comparison-note" hidden></p>
-      <p id="live-stat-focus" class="live-stat-focus" role="status" hidden></p>
-      <details class="hour-start-odds">
-        <summary>Odds at the start of the hour</summary>
+        <section id="footprint-combined-read" class="footprint-time-read" aria-labelledby="footprint-combined-title">
+          <h5 id="footprint-combined-title">Live Narrative</h5>
+          <p id="live-trade-status" class="live-trade-status" role="status">Waiting for the 1H auction context</p>
+          <p id="live-trade-condition"></p>
+          <details><summary>Live order flow details</summary><p id="next-step-narrative" class="comparison-note"></p><div id="footprint-combined-narrative"></div></details>
+        </section>
+        <section id="active-playbook-history" aria-labelledby="active-playbook-title">
+          <h5 id="active-playbook-title">Playbook follow-through</h5>
+          <div id="active-playbook-rates"><p>Awaiting a verified setup.</p></div>
+        </section>
+        <section class="hour-start-odds" aria-labelledby="hour-start-title">
+        <h5 id="hour-start-title">Odds at the start of the hour</h5>
         <p id="decision-history-context">Awaiting comparable history.</p>
         <div id="decision-odds"></div>
         <a id="decision-history-link" href="#market-statistics" hidden>View historical details</a>
-      </details>
       </section>
-    </div>
-    <section id="footprint-combined-read" class="footprint-time-read" aria-labelledby="footprint-combined-title">
-      <h4 id="footprint-combined-title">Live Narrative</h4>
-      <p id="live-trade-status" class="live-trade-status" role="status">Waiting for the 1H auction context</p>
-      <p id="next-step-narrative" class="comparison-note"></p>
-      <p id="live-trade-condition"></p>
-      <div id="footprint-combined-narrative"></div>
-      <details id="next-step-panel">
+        <details class="checkpoint-history">
+          <summary>5m checkpoint odds</summary>
+          <div id="live-trade-chances"><p>Awaiting a verified 5m checkpoint.</p></div>
+          <p id="live-trade-location" class="comparison-note" hidden></p>
+          <p id="live-stat-focus" class="live-stat-focus" role="status" hidden></p>
+        </details>
+        <details id="next-step-panel">
         <summary>Supporting timeframes and scenario studies</summary>
             <section id="supporting-timeframes" class="market-panel" aria-labelledby="supporting-timeframes-heading">
       <h2 id="supporting-timeframes-heading">Supporting timeframes</h2>
@@ -696,7 +726,9 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 
         <section id="next-step-evidence" aria-labelledby="next-step-evidence-title" hidden></section>
       </details>
-    </section>
+      </section>
+    </div>
+
   </section>
   <div id="footprint-detail-ladder" class="footprint-grid" hidden>
     <section class="footprint-ladder" aria-labelledby="footprint-ladder-title">
@@ -964,11 +996,11 @@ function render(){
 function playbookWatch(state,close,previous,levels){
   if(state==="below"){
     const level=close<levels.PDL?"PDL":"VAL";
-    return ["Trend Continuation · Short watch","Wait for a failed "+level+" retest and bearish 2m CHoCH/BOS."];
+    return ["Trend Continuation · Short watch","Watch a failed "+level+" retest or a direct 2m micro-range breakdown. Confirm with bearish footprint delta."];
   }
   if(state==="above"){
     const level=close>levels.PDH?"PDH":"VAH";
-    return ["Trend Continuation · Long watch","Wait for a "+level+" retest that holds and bullish 2m CHoCH/BOS."];
+    return ["Trend Continuation · Long watch","Watch a "+level+" retest that holds or a direct 2m micro-range breakout. Confirm with bullish footprint delta."];
   }
   if(state==="inside"&&(previous<levels.VAL||previous>levels.VAH)){
     const fromBelow=previous<levels.VAL;
@@ -987,7 +1019,7 @@ const intrabarExcursion=st==="inside"&&Number(rows[0].low)<v.VAL&&Number(rows[0]
 const priorExcursion=previous<v.VAL||previous>v.VAH?previous:intrabarExcursion;
 const watch=playbookWatch(st,c,priorExcursion,v);
 show(label,st,narrative,stamp,watch);
-document.dispatchEvent(new CustomEvent("miscmonk:auction",{detail:{symbol:s,cut,close:c,state:st,levels:v,previous:priorExcursion}}));done=key}catch(e){if(n===seq)show("Unavailable","",e.message||"Candle feed unavailable.")}finally{if(n===seq)pending=""}}asset.addEventListener("change",()=>{render();auction(true)});render();auction();setInterval(auction,60000);const pn=document.getElementById("price-now"),pl=document.getElementById("price-location"),pt=document.getElementById("price-time");let priceSeq=0,pricePending=false;
+document.dispatchEvent(new CustomEvent("miscmonk:auction",{detail:{symbol:s,cut,close:c,state:st,levels:v,previous:priorExcursion,previousHourly:previous}}));done=key}catch(e){if(n===seq)show("Unavailable","",e.message||"Candle feed unavailable.")}finally{if(n===seq)pending=""}}asset.addEventListener("change",()=>{render();auction(true)});render();auction();setInterval(auction,60000);const pn=document.getElementById("price-now"),pl=document.getElementById("price-location"),pt=document.getElementById("price-time");let priceSeq=0,pricePending=false;
 function setLiveQuote(symbol,value,time){
   pn.dataset.symbol=symbol;
   pn.dataset.quote=String(value);
@@ -1262,7 +1294,7 @@ function renderDecisionPlan(m,time,add,windowDays){
 }
 const statsLookback=document.getElementById("overview-stats-lookback");
 let overviewHistoryDays=22;
-const selectedHistoryWindows=()=>statsLookback.value==="compare"?[22,200]:[overviewHistoryDays];
+const selectedHistoryWindows=()=>Array.from(statsLookback.querySelectorAll("input:checked"),input=>Number(input.value));
 
 function historyRateTable(root,scenarios,cohorts){
   const add=(parent,tag,copy)=>{
@@ -1271,28 +1303,29 @@ function historyRateTable(root,scenarios,cohorts){
     parent.append(el);
     return el;
   };
-  const table=add(root,"table","");
+  const scroll=add(root,"div","");
+  scroll.className="history-rates-scroll";
+  if(cohorts.length>3){scroll.tabIndex=0;scroll.setAttribute("aria-label","Scroll to compare lookbacks");}
+  const table=add(scroll,"table","");
+  if(cohorts.length>3)table.style.minWidth=(114+58*cohorts.length)+"px";
   table.className="history-rate-table";
   const head=add(add(table,"thead",""),"tr","");
   add(head,"th","Event").scope="col";
   for(const {days,total} of cohorts){
     const name=add(head,"th",days+"D");
     name.scope="col";
-    add(name,"small","n="+total);
+    add(name,"small",total==null?"N/A":"n="+total);
   }
   const body=add(table,"tbody","");
   for(const [label,index,key] of scenarios){
     const row=add(body,"tr","");
     if(key)row.id="stat-live-hour-"+key;
-    if(key&&cohorts.length===1&&!cohorts[0].hits[index]){
-      row.hidden=true;
-      row.dataset.zeroHistory="true";
-    }
     add(row,"th",label).scope="row";
-    for(const {total,hits} of cohorts){
-      const rate=add(row,"td",total?(100*hits[index]/total).toFixed(1)+"%":"—");
-      if(total)add(rate,"small",hits[index]+"/"+total);
-      else rate.title="No comparable events in this lookback";
+    for(const {total,hits,eligible} of cohorts){
+      const n=eligible?.[index]??total;
+      const rate=add(row,"td",n?(100*hits[index]/n).toFixed(1)+"%":"—");
+      if(n)add(rate,"small",hits[index]+"/"+n);
+      else rate.title=n==null?"This lookback is unavailable for this study":"No eligible events";
     }
   }
 }
@@ -1316,7 +1349,7 @@ function renderDecisionOdds(m,nextClose){
     return {days,total:broad[0],hits:broad.slice(1)};
   });
   if(!cohorts.some(cohort=>cohort.total)){
-    context.textContent="No comparable next-hour history for this selection.";
+    context.textContent=cohorts.length?"No comparable next-hour history for this selection.":"Choose a lookback to see the odds.";
     return;
   }
   const scenarios=downside?[
@@ -1332,6 +1365,109 @@ function renderDecisionOdds(m,nextClose){
 }
 const nextStepEvidence=window.miscMonkDailyResearch?.["nextStepEvidence"] ?? {symbols:{},session_symbols:{}};
 const comparisonWindows=[5,11,22,55,100,200];
+let activePlaybook=null,activePlaybookKey="";
+function playbookStudy(plan,index){
+  const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  const code=label=>{
+    const id=index.events.indexOf(label);
+    return id<0?null:alphabet[id];
+  };
+  const up=plan.direction===1, level=plan.level;
+  const direction=up?"above":"below", opposite=up?"below":"above";
+  const boundary=up?"VAL":"VAH", outer=up?"VAH":"VAL", target=up?"PDH":"PDL";
+  const fresh="Fresh day "+(up?"high":"low");
+  const failedAuction=plan.name==="Failed Auction",trend=plan.name==="Trend Continuation";
+  const invalid=failedAuction?"1H close "+opposite+" value":trend?"1H close inside value":
+    "1H close "+opposite+" "+(["PDH","PDL"].includes(level)?level:"value");
+  const anchor=failedAuction?"1H return inside from "+opposite+" value":
+    trend?"1H close "+direction+" "+(["PDH","PDL"].includes(level)?level:"value"):level+" retest held "+direction;
+  const scenarios=failedAuction?[
+    "Touches POC before failure","Touches "+outer+" before failure","Touches "+target+" before failure","Fails before reaching POC",
+    "Touches "+outer+" after POC","Retests "+boundary+" before failure"
+  ]:trend?[
+    fresh+" before a "+level+" touch",fresh+" with no "+level+" retest by day close","Confirmed "+level+" retest",
+    fresh+" after a confirmed retest","1H close back inside value"
+  ]:[
+    "Touches POC before failure","Touches "+outer+" before failure","Touches "+target+" before failure","Fails before reaching POC"
+  ];
+  if(trend&&level!==target)scenarios.push("Touches "+target+" before return inside");
+  const summarize=(groups,begin)=>{
+    const after=label=>{
+      const id=code(label);
+      if(!id)return Infinity;
+      const i=groups.findIndex((group,i)=>i>begin&&group.includes(id));
+      return i<0?Infinity:i;
+    };
+    const stop=after(invalid), poc=after("POC touched");
+    if(!trend){
+      const reached=poc<stop, outerCode=code(outer+" touched");
+      return {conditions:[true,true,true,true,reached,true],outcomes:[
+        reached,after(outer+" touched")<stop,after(target+" touched")<stop,stop<poc,
+        reached&&groups.some((group,i)=>i>poc&&i<stop&&group.includes(outerCode)),after(boundary+" touched")<stop
+      ]};
+    }
+    const touch=after(level+" touched"), hold=after(level+" retest held "+direction), extreme=after(fresh);
+    const freshCode=code(fresh);
+    const held=hold<stop;
+    const extensionAfterHold=held&&groups.some((group,i)=>i>hold&&i<stop&&group.includes(freshCode));
+    return {conditions:[true,true,true,held,true,true],outcomes:[
+      extreme<touch&&extreme<stop,extreme<stop&&touch===Infinity,held,extensionAfterHold,Number.isFinite(stop),
+      after(target+" touched")<stop
+    ]};
+  };
+  const bands=index.symbols[plan.symbol]||[];
+  const cohorts=[];
+  let total=0;
+  const hits=scenarios.map(()=>0),eligible=scenarios.map(()=>0);
+  for(const [i,days] of comparisonWindows.entries()){
+    for(const [trace,count] of bands[i]||[]){
+      const groups=trace.split("|").flatMap((part,j)=>part.split(".").slice(j?1:0));
+      const id=code(anchor);
+      const begin=id?groups.findIndex(group=>group.includes(id)):-1;
+      if(begin<0||begin===groups.length-1)continue;
+      total+=count;
+      const {conditions,outcomes}=summarize(groups,begin);
+      for(let k=0;k<scenarios.length;k++){
+        if(conditions[k])eligible[k]+=count;
+        if(outcomes[k])hits[k]+=count;
+      }
+    }
+    cohorts.push({days,total,hits:[...hits],eligible:[...eligible]});
+  }
+  const details=failedAuction?"First hourly reclaim each day after a prior hourly close outside "+boundary+".":
+    trend?"First hourly close outside "+level+". Fresh-extreme sequences stop on a return inside value.":
+    "Price-only analogues after a held "+level+" retest. The archive has no historical absorption or exhaustion tags.";
+  return {scenarios:scenarios.map((label,i)=>[label,i]),cohorts,details};
+}
+function renderActivePlaybook(){
+  const title=document.getElementById("active-playbook-title"),root=document.getElementById("active-playbook-rates");
+  const index=window.miscMonkDailyResearch?.index;
+  root.replaceChildren();
+  title.textContent=activePlaybook?activePlaybook.name+" · Follow-through":"Playbook follow-through";
+  const note=message=>{
+    const paragraph=document.createElement("p");
+    paragraph.className="comparison-note";
+    paragraph.textContent=message;
+    root.append(paragraph);
+  };
+  if(!activePlaybook||activePlaybook.symbol!==asset.value){note("Awaiting an active playbook.");return;}
+  if(!index?.symbols?.[asset.value]){note("No event archive for this asset.");return;}
+  const selected=selectedHistoryWindows();
+  if(!selected.length){note("Choose a lookback to see playbook stats.");return;}
+  const {scenarios,cohorts,details}=playbookStudy(activePlaybook,index);
+  const visible=cohorts.filter(cohort=>selected.includes(cohort.days));
+  if(!visible.some(cohort=>cohort.total)){note("No eligible sequences in the selected lookbacks.");return;}
+  historyRateTable(root,scenarios,visible);
+  note(details+" Events counted through the UTC day close. Archive through "+index.end+" UTC.");
+  if(activePlaybook.wickOnly)note("The live reclaim followed an intrahour excursion. The historical cohort requires a prior hourly close outside value.");
+}
+document.addEventListener("miscmonk:playbook",event=>{
+  const key=JSON.stringify(event.detail);
+  if(key===activePlaybookKey)return;
+  activePlaybookKey=key;
+  activePlaybook=event.detail;
+  renderActivePlaybook();
+});
 const comparisonSessions=["Asia","London","New York"];
 let comparisonKey="",comparisonMetric="";
 function historyComparisonRows(m,state,bands,sessionBands){
@@ -1387,7 +1523,8 @@ function renderHistoryComparison(m,windowDays,branch){
   add(table,"caption",title).className="comparison-caption";
   const head=table.createTHead().insertRow();
   add(head,"th","Window").scope="col";
-  for(const days of comparisonWindows){
+  const selected=selectedHistoryWindows();
+  for(const days of selected){
     const cell=add(head,"th",days+"D");
     cell.scope="col";
     if(days===windowDays)cell.classList.add("comparison-selected");
@@ -1397,7 +1534,7 @@ function renderHistoryComparison(m,windowDays,branch){
     const body=table.createTBody();
     const group=add(body.insertRow(),"th",label);
     group.scope="rowgroup";
-    group.colSpan=comparisonWindows.length+1;
+    group.colSpan=selected.length+1;
     group.className="comparison-group";
     for(const [rowLabel,bands] of rows){
       const row=body.insertRow();
@@ -1406,6 +1543,7 @@ function renderHistoryComparison(m,windowDays,branch){
       comparisonWindows.forEach((days,i)=>{
         hits+=bands[i]?.[numerator]||0;
         total+=bands[i]?.[denominator]||0;
+        if(!selected.includes(days))return;
         const cell=add(row,"td","");
         if(days===windowDays)cell.classList.add("comparison-selected");
         if(!total){
@@ -1658,10 +1796,12 @@ function showLiveTradeChances(root,match){
     return el;
   };
   const {state,level,stamp,horizon,pooled,archiveEnd}=match;
-  const cohorts=match.cohorts.filter(cohort=>selectedHistoryWindows().includes(cohort.days));
+  const cohorts=selectedHistoryWindows().map(days=>match.cohorts.find(cohort=>cohort.days===days)||{days,total:null,hits:[]});
   add("p",stamp+" · By "+horizon+".");
+  if(!cohorts.length){add("p","Choose a lookback to see the odds.");return;}
+  if(cohorts.some(cohort=>cohort.total===null))add("p","The 5m archive covers 22D and 200D. All six lookbacks are available for start-of-hour odds and playbook sequences.").className="comparison-note";
   if(!cohorts.some(cohort=>cohort.total)){
-    add("p","No matches in the selected lookback. History through "+archiveEnd+" UTC.");
+    if(cohorts.some(cohort=>cohort.total===0))add("p","No matches in the selected lookback. History through "+archiveEnd+" UTC.");
     return;
   }
   const scenarios=state==="ap"||state==="a"?[
@@ -1821,13 +1961,15 @@ overviewMatch={keyLevelEvents,dayLow:dayLow.l,dayLowTime:dayLow.t+60,firstPdlBre
   }
 }
 statsLookback.addEventListener("change",()=>{
-  overviewHistoryDays=Number(statsLookback.value)||22;
+  const selected=selectedHistoryWindows();
+  overviewHistoryDays=selected.includes(22)?22:(selected[0]||22);
+  renderActivePlaybook();
   if(activeChanceMatch?.m===overviewMatch){
     showLiveTradeChances(document.getElementById("live-trade-chances"),activeChanceMatch);
   }
   renderOverview();
 });
-asset.addEventListener("change",()=>refreshOverview(true));
+asset.addEventListener("change",()=>{renderActivePlaybook();refreshOverview(true);});
 refreshOverview();
 setInterval(refreshOverview,60000);
 setInterval(refreshPriceConditioned,15000);
@@ -1973,4 +2115,4 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=live-narrative"></script></html>
+})();</script><script src="footprint.js?v=playbook-glance"></script></html>
