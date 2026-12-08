@@ -524,7 +524,54 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
   #panel-overview>.market-panels,#panel-overview .decision-grid{grid-template-columns:minmax(0,1fr)}
 }
 
-</style><main><header class="masthead"><div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div><div class="masthead-tools"><div class="eyebrow">Research terminal · v0.4</div></div></header><aside class="research-rail" aria-label="Research controls"><div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Market Overview</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button></div></aside><div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+
+/* Full-width terminal with navigation in the masthead. */
+main{display:block;width:min(100%,1840px);max-width:none;box-sizing:border-box;margin:0 auto;padding:14px clamp(12px,1.6vw,26px)}
+main>.terminal-header{display:flex;align-items:center;justify-content:space-between;gap:14px 24px;margin:0 0 14px;padding:13px clamp(13px,1.8vw,25px);border:1px solid #423653;border-radius:13px;background:radial-gradient(ellipse at top left,#2c2142 0%,#171626 46%,#151925 100%);box-shadow:0 10px 26px #08071054}
+.terminal-header h1{font-size:clamp(29px,3vw,48px)}
+.terminal-header .header-controls{display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;max-width:100%;min-width:0}
+.terminal-header .asset-start{flex:none;padding:0;border:0}
+.terminal-header .asset-start label{display:flex;align-items:center;gap:7px;color:#c4badb;font-size:10px;letter-spacing:.08em}
+.terminal-header #asset{width:auto;min-width:126px;margin:0;padding:8px 10px;font-size:12px;font-weight:700;letter-spacing:0;border:1px solid #64517c;border-radius:8px;color:#f8f1ff;background:#251d34}
+.terminal-header .mm-tabs{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:3px;margin:0;padding:3px;border:1px solid #3c354d;border-radius:10px;background:#13131f}
+.terminal-header .mm-tabs [role=tab]{flex:0 1 auto;width:auto;margin:0;padding:7px 10px;border:1px solid transparent;border-radius:6px;color:#c2bdd2;background:transparent;white-space:normal}
+.terminal-header .mm-tabs [role=tab][aria-selected="true"]{border-color:#6c548b;color:#f5ecff;background:#302343;box-shadow:inset 0 1px 0 #b896e239}
+.terminal-header .mm-tabs [role=tab]:hover{color:#f5ecff;border-color:#574568}
+.terminal-header :is(button,select):focus-visible{outline:2px solid #b995ea;outline-offset:2px}
+#panel-footprint .footprint-compare{grid-template-columns:minmax(0,2.15fr) minmax(0,.86fr) minmax(0,1.06fr);align-items:stretch}
+#panel-footprint .footprint-chart-card{padding:11px 12px;border-color:#3d4963;background:linear-gradient(155deg,#1b2234,#141a28 58%);box-shadow:0 6px 16px #080d1a2e}
+#panel-footprint .footprint-chart-card:has(#footprint-candle-chart){border-top-color:#8177b3}
+#panel-footprint .footprint-chart-card:has(#footprint-board){border-top-color:#659da8}
+#panel-footprint #footprint-candle-chart{height:clamp(280px,30vw,530px)}
+#panel-footprint #footprint-statistics{border-top-color:#aa86c9;background:linear-gradient(155deg,#29213b,#181c2d 56%)}
+#footprint-statistics>h4{margin:0 0 10px;color:#f3e8ff;font-size:14px}
+#footprint-statistics>h5{margin:0 0 5px;color:#d0b7f3;font-size:11px}
+#footprint-statistics .price-conditioned-list{margin-top:7px}
+#footprint-statistics .price-conditioned-list li{gap:7px;padding:6px 0;align-items:baseline}
+#footprint-statistics .price-conditioned-list strong{white-space:nowrap;color:#e0c6ff}
+#footprint-statistics .hour-start-odds{margin-top:9px}
+#footprint-statistics #live-trade-chances p,#footprint-statistics #live-trade-location{overflow-wrap:anywhere}
+#footprint-statistics #live-trade-chances p:first-child{font-variant-numeric:tabular-nums}
+@media(max-width:1230px){
+  main>.terminal-header{flex-wrap:wrap}
+  .terminal-header .header-controls{justify-content:flex-start}
+  #panel-footprint .footprint-compare{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #panel-footprint .footprint-chart-card:has(#footprint-candle-chart){grid-column:1/-1}
+}
+@media(max-width:640px){
+  #panel-footprint .footprint-compare{grid-template-columns:minmax(0,1fr)}
+  #panel-footprint #footprint-candle-chart{height:255px}
+  .terminal-header .mm-tabs{max-width:100%}
+  .terminal-header .mm-tabs [role=tab]{padding:6px 8px;font-size:11px}
+}
+
+</style><main><header class="masthead terminal-header">
+  <div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div>
+  <nav class="header-controls" aria-label="Research controls">
+    <div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Market Overview</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button></div>
+  </nav>
+</header>
+<div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
 <div class="market-panels"><div class="market-panel levels-panel"><section id="key-levels-visible" aria-label="Previous day key levels"><h2>Key Levels</h2><div class="key-level-grid" id="key-level-grid"></div><p class="key-level-note" id="key-level-note" role="status"></p></section></div><div class="market-panel state-panel"><section id="auction-visible" aria-label="Current auction state"><div class="auction-line"><h2>Current auction state</h2><strong id="auction-value" aria-live="polite">Checking…</strong><span id="auction-close"></span></div><p id="auction-note" class="key-level-note" role="status"></p></section><section id="price-visible" aria-label="Current price state"><div class="price-line"><h2>Current price state</h2><strong id="price-now" aria-live="polite">—</strong><span id="price-location">Checking…</span><small id="price-time"></small></div></section><section id="playbook-visible" aria-labelledby="playbook-heading"><div class="playbook-line"><h2 id="playbook-heading">Recommended playbook</h2><strong id="playbook-name" aria-live="polite">Wait</strong></div><p id="playbook-note">Awaiting the latest completed 1H candle.</p></section></div></div>
 <section id="panel-footprint" class="market-panel" aria-labelledby="live-trading-panel-title">
   <header class="seq-head footprint-header">
@@ -550,14 +597,9 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
         <div id="footprint-board"></div>
         <p class="footprint-pattern-legend"><span class="footprint-pattern" data-pattern="absorption">A</span> Possible absorption <span class="footprint-pattern" data-pattern="exhaustion">E</span> Possible exhaustion</p>
       </section>
-    </div>
-    <section id="footprint-combined-read" class="footprint-time-read" aria-labelledby="footprint-combined-title">
-      <h4 id="footprint-combined-title">Live Narrative</h4>
-      <p id="live-trade-status" class="live-trade-status" role="status">Waiting for the 1H auction context</p>
-      <p id="next-step-narrative" class="comparison-note"></p>
-      <p id="live-trade-condition"></p>
-      <div id="footprint-combined-narrative"></div>
-      <h4>Historical chances from here</h4>
+      <section id="footprint-statistics" class="footprint-chart-card" aria-labelledby="footprint-statistics-title">
+        <h4 id="footprint-statistics-title">Statistical performance</h4>
+        <h5>Historical chances from here</h5>
       <div id="live-trade-chances"><p>Awaiting a verified 5m checkpoint.</p></div>
       <p id="live-trade-location" class="comparison-note" hidden></p>
       <p id="live-stat-focus" class="live-stat-focus" role="status" hidden></p>
@@ -567,6 +609,14 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
         <ul id="decision-odds"></ul>
         <a id="decision-history-link" href="#market-statistics" hidden>View historical details</a>
       </details>
+      </section>
+    </div>
+    <section id="footprint-combined-read" class="footprint-time-read" aria-labelledby="footprint-combined-title">
+      <h4 id="footprint-combined-title">Live Narrative</h4>
+      <p id="live-trade-status" class="live-trade-status" role="status">Waiting for the 1H auction context</p>
+      <p id="next-step-narrative" class="comparison-note"></p>
+      <p id="live-trade-condition"></p>
+      <div id="footprint-combined-narrative"></div>
       <details id="next-step-panel">
         <summary>Supporting timeframes and scenario studies</summary>
             <section id="supporting-timeframes" class="market-panel" aria-labelledby="supporting-timeframes-heading">
