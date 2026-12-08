@@ -404,7 +404,12 @@
     else if(pocket)trigger="POC already traded after the 1H reclaim. Reassess the remaining rotation.";
     else if(confirmed)trigger="2m trigger fired at "+clock(signal.end)+" with supportive delta."+targets+invalidation;
     else trigger+=" Require supportive 2m footprint and delta."+targets+invalidation;
-    return {name:name+" · "+directionLabel+(failed?" · invalidated":pocket?" watch":confirmed?" · 2m trigger fired":" watch"),next:trigger,support};
+    const side=direction===1?"Buy":"Sell";
+    const status=failed?"Setup invalidated":pocket?"POC already traded":confirmed?side+" trigger confirmed":
+      signal?(entry?side+" price trigger · Delta did not confirm":side+" price trigger · Waiting for verified footprint"):
+      side+" watch · Waiting for the 2m trigger";
+    return {name:name+" · "+directionLabel+(failed?" · invalidated":pocket?" watch":confirmed?" · 2m trigger fired":" watch"),next:trigger,support,
+      status,side:confirmed&&!failed&&!pocket?side.toLowerCase():""};
   }
 
   function updateAnalysis(now){
@@ -430,6 +435,10 @@
     const latest=prices?.cut===cut?prices.rows:null;
     const byTime=Object.fromEntries([[2,36],[5,2],[15,2]].map(([size,count])=>[size,timeframe(latest,cut,size*minute,count)]));
     const plan=decide(context,read,byTime,cut,state);
+    const status=byId("live-trade-status");
+    status.textContent=plan.status||(context?"Wait for a buy or sell setup":"Waiting for the 1H auction context");
+    status.dataset.side=plan.side||"";
+    byId("live-trade-condition").textContent=plan.next;
     const initiative=read?.direction===1?"Buyers":read?.direction===-1?"Sellers":"Unconfirmed";
     const flow=read?"30m closed "+clock(closedCut)+" · "+initiative+" initiative · Delta "+read.delta:"30m · "+coverage;
     byId("order-flow-playbook").textContent=plan.name;
@@ -750,7 +759,7 @@
   function render(now=Date.now()){
     const symbol=asset.value;
     updateAnalysis(now);
-    if(panel.hidden)return;
+    if(panel.hidden||byId("panel-overview").hidden||!symbols.includes(symbol))return;
     const state=states.get(symbol);
     renderBoard(state,symbol,now);
     const supported=symbols.includes(symbol);
@@ -852,7 +861,7 @@
     refreshPrices();
     render();
   }
-  new MutationObserver(activate).observe(panel,{attributes:true,attributeFilter:["hidden"]});
+  new MutationObserver(activate).observe(byId("panel-overview"),{attributes:true,attributeFilter:["hidden"]});
   asset.addEventListener("change",()=>{
     auction=null;
     prices=null;

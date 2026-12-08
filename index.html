@@ -389,6 +389,7 @@ tr.is-live-stat .live-stat-badge{display:inline-block;margin:0 7px 0 0;vertical-
 #cme-market-statistics .level-paths{min-width:570px}#cme-market-statistics th:first-child{text-align:left}
 #delta-asset[hidden]{display:none!important}
 html[data-asset-kind="cme"] #next-step-panel,
+html[data-asset-kind="cme"] #panel-footprint,
 html[data-asset-kind="cme"] #supporting-timeframes,
 html[data-asset-kind="cme"] #panel-overview > .market-panels,
 html[data-asset-kind="cme"] #market-statistics,
@@ -414,7 +415,7 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
 #research-chat-form{margin-top:12px}
 #research-chat-question{flex:1;min-width:130px;background:#1b1926;color:#eee7ff;border:1px solid var(--terminal-line);border-radius:6px;padding:8px}
 #research-chat-question:focus-visible{outline:2px solid var(--terminal-violet);outline-offset:2px}
-main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clamp(12px,2vw,22px);border-radius:14px;border-color:#35425b;background:linear-gradient(135deg,#202036,#131924 62%);--footprint-buy:#8deac3;--footprint-sell:#ffadbb}
+#panel-overview>#panel-footprint{min-width:0;margin:0 0 12px;padding:clamp(12px,2vw,22px);border-radius:14px;border-color:#35425b;background:linear-gradient(135deg,#202036,#131924 62%);--footprint-buy:#8deac3;--footprint-sell:#ffadbb}
 #panel-footprint[hidden],#panel-footprint #footprint-detail-ladder[hidden]{display:none}
 #panel-footprint .footprint-header{margin:0 0 14px;gap:8px 12px}
 #panel-footprint h2{margin:0;font-size:clamp(18px,2.15vw,27px);letter-spacing:-.02em}
@@ -452,7 +453,14 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
 #panel-footprint .footprint-fit-levels{display:inline-flex;margin-top:4px}
 #footprint-fit-levels{width:auto;margin:0}
 #footprint-candle-chart{display:block;width:100%;height:clamp(218px,25vw,340px);border-radius:7px;background:#101622}
-#panel-footprint #footprint-combined-read{margin:12px 0 0}
+#panel-footprint .live-trade-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+#panel-footprint .live-trade-grid>section{margin:0}
+#live-trade-status{font-size:15px;font-weight:700;color:#a8d7ff}
+#live-trade-status[data-side="buy"]{color:#99edc1}
+#live-trade-status[data-side="sell"]{color:#ffa8b7}
+#live-trade-chances li+li{margin-top:3px}
+#live-trade-chances .comparison-note{margin-top:7px}
+@media(max-width:880px){#panel-footprint .live-trade-grid{grid-template-columns:minmax(0,1fr)}}
 #footprint-combined-narrative p:last-child{margin-bottom:0}
 @media(max-width:880px){.footprint-compare{grid-template-columns:minmax(0,1fr)}}
 .footprint-time-card{min-width:0;padding:8px 9px;border:1px solid #35425b;border-top-color:#6685ac;border-radius:8px;background:#141a27;font-variant-numeric:tabular-nums}
@@ -506,8 +514,64 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
   #panel-overview>.market-panels,#panel-overview .decision-grid{grid-template-columns:minmax(0,1fr)}
 }
 
-</style><main><header class="masthead"><div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div><div class="masthead-tools"><div class="eyebrow">Research terminal · v0.4</div></div></header><aside class="research-rail" aria-label="Research controls"><div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Market Overview</button><button type="button" role="tab" id="tab-footprint" aria-selected="false" aria-controls="panel-footprint" tabindex="-1">Footprint</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button></div></aside><div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+</style><main><header class="masthead"><div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div><div class="masthead-tools"><div class="eyebrow">Research terminal · v0.4</div></div></header><aside class="research-rail" aria-label="Research controls"><div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Market Overview</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button></div></aside><div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
 <div class="market-panels"><div class="market-panel levels-panel"><section id="key-levels-visible" aria-label="Previous day key levels"><h2>Key Levels</h2><div class="key-level-grid" id="key-level-grid"></div><p class="key-level-note" id="key-level-note" role="status"></p></section></div><div class="market-panel state-panel"><section id="auction-visible" aria-label="Current auction state"><div class="auction-line"><h2>Current auction state</h2><strong id="auction-value" aria-live="polite">Checking…</strong><span id="auction-close"></span></div><p id="auction-note" class="key-level-note" role="status"></p></section><section id="price-visible" aria-label="Current price state"><div class="price-line"><h2>Current price state</h2><strong id="price-now" aria-live="polite">—</strong><span id="price-location">Checking…</span><small id="price-time"></small></div></section><section id="playbook-visible" aria-labelledby="playbook-heading"><div class="playbook-line"><h2 id="playbook-heading">Recommended playbook</h2><strong id="playbook-name" aria-live="polite">Wait</strong></div><p id="playbook-note">Awaiting the latest completed 1H candle.</p></section></div></div>
+<section id="panel-footprint" class="market-panel" aria-labelledby="live-trading-panel-title">
+  <header class="seq-head footprint-header">
+    <div><h2 id="live-trading-panel-title">Live charts &amp; trade conditions</h2><p id="footprint-status" class="comparison-note" role="status"></p></div>
+  </header>
+  <section class="footprint-comparison" aria-labelledby="footprint-comparison-title">
+    <h3 id="footprint-comparison-title">Candlestick and footprint comparison</h3>
+    <div class="footprint-compare">
+      <section class="footprint-chart-card" aria-labelledby="footprint-candle-title">
+        <div class="seq-head"><h4 id="footprint-candle-title">Candlesticks</h4><label>Timeframe<select id="footprint-candle-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label></div>
+        <canvas id="footprint-candle-chart" role="img" aria-label="Candlestick chart"></canvas>
+        <p id="footprint-candle-status" class="comparison-note"></p>
+        <label class="footprint-fit-levels"><input id="footprint-fit-levels" type="checkbox"> Fit all key levels</label>
+        <p id="footprint-candle-levels" class="comparison-note"></p>
+      </section>
+      <section class="footprint-chart-card" aria-labelledby="footprint-selected-title">
+        <div class="seq-head"><h4 id="footprint-selected-title">Live footprint</h4><label>Timeframe<select id="footprint-order-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option selected>30m</option><option>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label></div>
+        <div id="footprint-board"></div>
+      </section>
+    </div>
+    <div class="live-trade-grid">
+      <section id="footprint-combined-read" class="footprint-time-read" aria-labelledby="footprint-combined-title">
+        <h4 id="footprint-combined-title">Live market narrative</h4>
+        <div id="footprint-combined-narrative"></div>
+      </section>
+      <section id="live-trade-decision" class="footprint-time-read" aria-labelledby="live-trade-title">
+        <h4 id="live-trade-title">Buy or sell setup</h4>
+        <p id="live-trade-status" class="live-trade-status" role="status">Waiting for the 1H auction context</p>
+        <p id="live-trade-condition"></p>
+        <h4>Historical chances from here</h4>
+        <div id="live-trade-chances"><p>Awaiting a verified 5m checkpoint.</p></div>
+        <p id="live-trade-location" class="comparison-note" hidden></p>
+      </section>
+    </div>
+  </section>
+  <div id="footprint-detail-ladder" class="footprint-grid" hidden>
+    <section class="footprint-ladder" aria-labelledby="footprint-ladder-title">
+      <h3 id="footprint-ladder-title">Live 30m price ladder</h3>
+      <p id="footprint-coverage" class="comparison-note"></p>
+      <div id="footprint-totals" aria-label="Footprint totals"></div>
+      <div class="level-paths-scroll" role="region" aria-labelledby="footprint-ladder-title" tabindex="0">
+        <table class="level-paths" aria-labelledby="footprint-ladder-title">
+          <thead><tr><th scope="col">Price</th><th scope="col">Bid volume</th><th scope="col">Ask volume</th><th scope="col">Delta</th></tr></thead>
+          <tbody id="footprint-rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="footprint-ladder-read" aria-labelledby="footprint-ladder-read-title">
+      <h3 id="footprint-ladder-read-title">What the ladder shows</h3>
+      <div id="footprint-ladder-narrative"></div>
+    </section>
+  </div>
+  <details class="overview-explanation">
+    <summary>How volume is counted</summary>
+    <p>Volumes are in contracts. Bid volume is seller-initiated, ask volume is buyer-initiated, and delta is ask minus bid. The selected footprint shows the seven highest-volume rows, ordered by price. Shading scales within each card. Higher timeframes group prices into intervals. Bars use UTC, weeks start Monday, and timestamps are displayed in IST. Live bars and capture CVD use Delta fills recorded while this page is open. A reconnect restarts capture. A closed 30m or 2m read requires the captured contract volume to match the exchange candles. The 30m read uses grouped price rows. Absorption, exhaustion and imbalance labels use experimental rules.</p>
+  </details>
+</section>
 <section id="next-step-panel" class="market-panel" aria-labelledby="next-step-heading">
   <div class="decision-grid">
     <div class="decision-action">
@@ -673,51 +737,6 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
     <input id="research-chat-question" type="text" placeholder="Ask about a price target or event sequence…" required maxlength="400" autocomplete="off">
     <button type="submit">Ask</button>
   </form>
-</section><section id="panel-footprint" class="market-panel" role="tabpanel" aria-labelledby="tab-footprint" hidden>
-  <header class="seq-head footprint-header">
-    <div><h2>Delta Footprint</h2><p id="footprint-status" class="comparison-note" role="status"></p></div>
-  </header>
-  <section class="footprint-comparison" aria-labelledby="footprint-comparison-title">
-    <h3 id="footprint-comparison-title">Candlestick and footprint comparison</h3>
-    <div class="footprint-compare">
-      <section class="footprint-chart-card" aria-labelledby="footprint-candle-title">
-        <div class="seq-head"><h4 id="footprint-candle-title">Candlesticks</h4><label>Timeframe<select id="footprint-candle-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label></div>
-        <canvas id="footprint-candle-chart" role="img" aria-label="Candlestick chart"></canvas>
-        <p id="footprint-candle-status" class="comparison-note"></p>
-        <label class="footprint-fit-levels"><input id="footprint-fit-levels" type="checkbox"> Fit all key levels</label>
-        <p id="footprint-candle-levels" class="comparison-note"></p>
-      </section>
-      <section class="footprint-chart-card" aria-labelledby="footprint-selected-title">
-        <div class="seq-head"><h4 id="footprint-selected-title">Live footprint</h4><label>Timeframe<select id="footprint-order-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option selected>30m</option><option>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label></div>
-        <div id="footprint-board"></div>
-      </section>
-    </div>
-    <section id="footprint-combined-read" class="footprint-time-read" aria-labelledby="footprint-combined-title">
-      <h4 id="footprint-combined-title">Combined narrative</h4>
-      <div id="footprint-combined-narrative"></div>
-    </section>
-  </section>
-  <div id="footprint-detail-ladder" class="footprint-grid" hidden>
-    <section class="footprint-ladder" aria-labelledby="footprint-ladder-title">
-      <h3 id="footprint-ladder-title">Live 30m price ladder</h3>
-      <p id="footprint-coverage" class="comparison-note"></p>
-      <div id="footprint-totals" aria-label="Footprint totals"></div>
-      <div class="level-paths-scroll" role="region" aria-labelledby="footprint-ladder-title" tabindex="0">
-        <table class="level-paths" aria-labelledby="footprint-ladder-title">
-          <thead><tr><th scope="col">Price</th><th scope="col">Bid volume</th><th scope="col">Ask volume</th><th scope="col">Delta</th></tr></thead>
-          <tbody id="footprint-rows"></tbody>
-        </table>
-      </div>
-    </section>
-    <section id="footprint-ladder-read" aria-labelledby="footprint-ladder-read-title">
-      <h3 id="footprint-ladder-read-title">What the ladder shows</h3>
-      <div id="footprint-ladder-narrative"></div>
-    </section>
-  </div>
-  <details class="overview-explanation">
-    <summary>How volume is counted</summary>
-    <p>Volumes are in contracts. Bid volume is seller-initiated, ask volume is buyer-initiated, and delta is ask minus bid. The selected footprint shows the seven highest-volume rows, ordered by price. Shading scales within each card. Higher timeframes group prices into intervals. Bars use UTC, weeks start Monday, and timestamps are displayed in IST. Live bars and capture CVD use Delta fills recorded while this page is open. A reconnect restarts capture. A closed 30m or 2m read requires the captured contract volume to match the exchange candles. The 30m read uses grouped price rows. Absorption, exhaustion and imbalance labels use experimental rules.</p>
-  </details>
 </section><section id="panel-performance" class="market-panel" role="tabpanel" aria-labelledby="tab-performance" hidden>
   <div class="seq-head"><h2>Performance</h2></div>
   <p class="comparison-note">Trade performance data is currently unavailable.</p>
@@ -1468,6 +1487,61 @@ function matchedPriceHistory(bands,prefix,near){
   return expanded[0]>full[0]?[expanded,"200D",true]:[full,"200D",false];
 }
 let levelRetestOddsOpen=true;
+let activeChanceMatch=null;
+function showLiveTradeLocation(){
+  const result=document.getElementById("live-trade-location");
+  const quote=document.getElementById("price-now");
+  const match=activeChanceMatch, price=Number(quote.dataset.quote), stamp=Number(quote.dataset.quoteTime);
+  const now=Date.now();
+  result.hidden=true;
+  const nextClose=match?(match.m.cut+3600)*1000:0;
+  if(!match?.total||match.m!==overviewMatch||match.symbol!==asset.value||quote.dataset.symbol!==match.symbol||
+    !Number.isFinite(price)||price<=0||!Number.isFinite(stamp)||stamp<match.checkpoint*1000||
+    now>=nextClose||now-stamp>90000)return;
+  const current=priceContext(match.m,price);
+  const changed=current.zone!==match.zone||current.level!==match.level||(!match.pooled&&current.near!==match.near);
+  result.textContent="Live "+overviewLevel(price)+" · "+conditionedZones[current.zone]+
+    (changed?". Price has moved outside the matched context. The rates above still refer to the last checkpoint.":". Still in the context matched above.");
+  result.hidden=false;
+}
+document.getElementById("price-now").addEventListener("miscmonk:quote",showLiveTradeLocation);
+
+function showLiveTradeChances(root,match){
+  activeChanceMatch=match;
+  showLiveTradeLocation();
+  root.replaceChildren();
+  const add=(parent,tag,text)=>{
+    const element=document.createElement(tag);
+    element.textContent=text;
+    parent.append(element);
+    return element;
+  };
+  const {state,level,stamp,horizon,window,pooled,total,below,inside,above,poc,retest,archiveEnd}=match;
+  add(root,"p",stamp+" · by "+horizon+".");
+  if(!total){
+    add(root,"p","No historical matches for this checkpoint. History through "+archiveEnd+" UTC.");
+    return;
+  }
+  const scenarios=state==="ap"||state==="a"?[
+    ["Buy watch · close above VAH",above],["Buy watch · "+level+" retest and close above it",retest],
+    ["Sell watch · close back inside value",inside]
+  ]:state==="bp"||state==="b"?[
+    ["Sell watch · close below VAL",below],["Sell watch · "+level+" retest and close below it",retest],
+    ["Buy watch · close back inside value",inside]
+  ]:[
+    ["Buy watch · close above VAH",above],["Sell watch · close below VAL",below],["Touches POC",poc]
+  ];
+  const list=add(root,"ul","");
+  list.className="price-conditioned-list";
+  for(const [label,hits] of scenarios){
+    const row=add(list,"li","");
+    add(row,"span",label);
+    add(row,"strong",(100*hits/total).toFixed(1)+"% ("+hits+"/"+total+")");
+  }
+  const note=window+" · Same asset, prior 1H state, 5m checkpoint and price zone"+(pooled?" · Distances pooled":" · Matched distance to "+level)+
+    (total<20?" · Small sample":"")+" · History through "+archiveEnd+" UTC. These rates measure the displayed events. Entry triggers use live 2m confirmation.";
+  add(root,"p",note).className="comparison-note";
+}
 function formatConditionedStats(m,price,checkpoint,archive){
   const root=document.getElementById("price-conditioned-odds");
   const context=priceContext(m,price);
@@ -1477,6 +1551,7 @@ function formatConditionedStats(m,price,checkpoint,archive){
   const [total,below,inside,above,boundary,touch,poc,retest]=counts;
   const at=seconds=>new Date(seconds*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})+" IST";
   const stamp=overviewLevel(price)+" · "+at(checkpoint)+" · "+conditionedZones[context.zone];
+  showLiveTradeChances(document.getElementById("live-trade-chances"),{...context,m,symbol:asset.value,checkpoint,stamp,horizon:at(m.cut+3600),window,pooled,total,below,inside,above,poc,retest,archiveEnd:archive.end});
   const add=(parent,tag,copy)=>{
     const el=document.createElement(tag);
     el.textContent=copy;
@@ -1519,10 +1594,16 @@ function loadConditionedArchive(){
 }
 async function refreshPriceConditioned(){
   const m=overviewMatch,symbol=asset.value,root=document.getElementById("price-conditioned-odds");
-  if(!conditionedDataUrl){root.textContent="Daily research data is unavailable.";return}
+  const chance=document.getElementById("live-trade-chances");
+  const clearLiveMatch=()=>{
+    activeChanceMatch=null;
+    showLiveTradeLocation();
+  };
+  if(!conditionedDataUrl){clearLiveMatch();root.textContent=chance.textContent="Daily research data is unavailable.";return}
   const now=Math.floor(Date.now()/1000);
   if(!m||now<m.cut||now>=m.cut+3600){
-    if(conditionedKey||conditionedPending){conditionedKey="";conditionedPending=null;root.textContent="Awaiting a verified 5m checkpoint."}
+    clearLiveMatch();
+    if(conditionedKey||conditionedPending){conditionedKey="";conditionedPending=null;root.textContent=chance.textContent="Awaiting a verified 5m checkpoint."}
     return;
   }
   const step=checkpointMinutes*60,checkpoint=m.cut+Math.floor((now-m.cut)/step)*step;
@@ -1530,7 +1611,8 @@ async function refreshPriceConditioned(){
   if(conditionedKey===key||conditionedPending?.key===key)return;
   const request={key};
   conditionedPending=request;
-  root.textContent="Matching recent price to historical checkpoints…";
+  clearLiveMatch();
+  root.textContent=chance.textContent="Matching recent price to historical checkpoints…";
   try{
     let price=m.close;
     if(checkpoint>m.cut){
@@ -1548,7 +1630,7 @@ async function refreshPriceConditioned(){
     formatConditionedStats(m,price,checkpoint,archive);
     conditionedKey=key;
   }catch(error){
-    if(asset.value===symbol&&overviewMatch===m&&conditionedPending===request)root.textContent="Recent-price odds are unavailable until the checkpoint and history load.";
+    if(asset.value===symbol&&overviewMatch===m&&conditionedPending===request)root.textContent=chance.textContent="Historical chances are unavailable until the checkpoint and history load.";
   }finally{
     if(conditionedPending===request)conditionedPending=null;
   }
@@ -1783,4 +1865,4 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=split-comparison"></script></html>
+})();</script><script src="footprint.js?v=live-trade-overview"></script></html>
