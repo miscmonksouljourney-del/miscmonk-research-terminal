@@ -453,14 +453,24 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
 #panel-footprint .footprint-fit-levels{display:inline-flex;margin-top:4px}
 #footprint-fit-levels{width:auto;margin:0}
 #footprint-candle-chart{display:block;width:100%;height:clamp(218px,25vw,340px);border-radius:7px;background:#101622}
-#panel-footprint .live-trade-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
-#panel-footprint .live-trade-grid>section{margin:0}
+#panel-footprint #footprint-combined-read{margin:12px 0 0}
+#panel-footprint #footprint-combined-read #next-step-panel{margin:8px 0 0;padding:7px 0 0;border-top:1px solid #3b5270;border-radius:0}
+#panel-footprint #supporting-timeframes{margin-top:9px}
+.footprint-chart-meta{display:flex;gap:6px 12px;align-items:baseline;justify-content:space-between;flex-wrap:wrap;margin-top:4px}
+#footprint-candle-countdown{font-variant-numeric:tabular-nums;color:#9dd7ff;font-size:12px;font-weight:700}
+#footprint-candle-countdown[data-soon]{color:#f6cc82}
+#panel-footprint .footprint-bubble-toggle{display:inline-flex;margin:5px 7px 0 0}
+#footprint-big-trades{width:auto;margin:0}
+.footprint-pattern-legend{font-size:10px;color:var(--terminal-muted)}
+.footprint-pattern{display:inline-flex;align-items:center;justify-content:center;border-radius:4px;min-width:1.45em;margin:0 4px;padding:0 3px;font-size:10px;font-weight:750}
+.footprint-pattern[data-pattern="absorption"]{color:#9aecf3;background:#153b49;border:1px solid #427e8c}
+.footprint-pattern[data-pattern="exhaustion"]{color:#ffe1a0;background:#47351a;border:1px solid #9b7140}
+.footprint-time-card tr[data-pattern-row]{outline:1px solid #8398b470;outline-offset:-1px}
 #live-trade-status{font-size:15px;font-weight:700;color:#a8d7ff}
 #live-trade-status[data-side="buy"]{color:#99edc1}
 #live-trade-status[data-side="sell"]{color:#ffa8b7}
 #live-trade-chances li+li{margin-top:3px}
 #live-trade-chances .comparison-note{margin-top:7px}
-@media(max-width:880px){#panel-footprint .live-trade-grid{grid-template-columns:minmax(0,1fr)}}
 #footprint-combined-narrative p:last-child{margin-bottom:0}
 @media(max-width:880px){.footprint-compare{grid-template-columns:minmax(0,1fr)}}
 .footprint-time-card{min-width:0;padding:8px 9px;border:1px solid #35425b;border-top-color:#6685ac;border-radius:8px;background:#141a27;font-variant-numeric:tabular-nums}
@@ -526,29 +536,59 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
       <section class="footprint-chart-card" aria-labelledby="footprint-candle-title">
         <div class="seq-head"><h4 id="footprint-candle-title">Candlesticks</h4><label>Timeframe<select id="footprint-candle-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label></div>
         <canvas id="footprint-candle-chart" role="img" aria-label="Candlestick chart"></canvas>
-        <p id="footprint-candle-status" class="comparison-note"></p>
+        <div class="footprint-chart-meta">
+          <p id="footprint-candle-status" class="comparison-note"></p>
+          <span><span class="comparison-note">Next candle close </span><span id="footprint-candle-countdown" role="timer">—</span></span>
+        </div>
+        <label class="footprint-bubble-toggle"><input id="footprint-big-trades" type="checkbox" checked> Large-trade bubbles</label>
+        <p id="footprint-bubble-status" class="comparison-note"></p>
         <label class="footprint-fit-levels"><input id="footprint-fit-levels" type="checkbox"> Fit all key levels</label>
         <p id="footprint-candle-levels" class="comparison-note"></p>
       </section>
       <section class="footprint-chart-card" aria-labelledby="footprint-selected-title">
         <div class="seq-head"><h4 id="footprint-selected-title">Live footprint</h4><label>Timeframe<select id="footprint-order-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option selected>30m</option><option>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label></div>
         <div id="footprint-board"></div>
+        <p class="footprint-pattern-legend"><span class="footprint-pattern" data-pattern="absorption">A</span> Possible absorption <span class="footprint-pattern" data-pattern="exhaustion">E</span> Possible exhaustion</p>
       </section>
     </div>
-    <div class="live-trade-grid">
-      <section id="footprint-combined-read" class="footprint-time-read" aria-labelledby="footprint-combined-title">
-        <h4 id="footprint-combined-title">Live market narrative</h4>
-        <div id="footprint-combined-narrative"></div>
-      </section>
-      <section id="live-trade-decision" class="footprint-time-read" aria-labelledby="live-trade-title">
-        <h4 id="live-trade-title">Buy or sell setup</h4>
-        <p id="live-trade-status" class="live-trade-status" role="status">Waiting for the 1H auction context</p>
-        <p id="live-trade-condition"></p>
-        <h4>Historical chances from here</h4>
-        <div id="live-trade-chances"><p>Awaiting a verified 5m checkpoint.</p></div>
-        <p id="live-trade-location" class="comparison-note" hidden></p>
-      </section>
-    </div>
+    <section id="footprint-combined-read" class="footprint-time-read" aria-labelledby="footprint-combined-title">
+      <h4 id="footprint-combined-title">Live Narrative</h4>
+      <p id="live-trade-status" class="live-trade-status" role="status">Waiting for the 1H auction context</p>
+      <p id="next-step-narrative" class="comparison-note"></p>
+      <p id="live-trade-condition"></p>
+      <div id="footprint-combined-narrative"></div>
+      <h4>Historical chances from here</h4>
+      <div id="live-trade-chances"><p>Awaiting a verified 5m checkpoint.</p></div>
+      <p id="live-trade-location" class="comparison-note" hidden></p>
+      <p id="live-stat-focus" class="live-stat-focus" role="status" hidden></p>
+      <details class="hour-start-odds">
+        <summary>Odds at the start of the hour</summary>
+        <p id="decision-history-context">Awaiting comparable history.</p>
+        <ul id="decision-odds"></ul>
+        <a id="decision-history-link" href="#market-statistics" hidden>View historical details</a>
+      </details>
+      <details id="next-step-panel">
+        <summary>Supporting timeframes and scenario studies</summary>
+            <section id="supporting-timeframes" class="market-panel" aria-labelledby="supporting-timeframes-heading">
+      <h2 id="supporting-timeframes-heading">Supporting timeframes</h2>
+      <dl id="order-flow-timeframes"></dl>
+      <p class="comparison-note">Awaiting a verified 1H close.</p>
+    </section>
+        <p id="order-flow-read" class="comparison-note"></p>
+        <div class="seq-controls"><button type="button" id="compare-history-button" aria-controls="history-comparison" aria-expanded="false">Compare history</button></div>
+        <div id="decision-branches" aria-label="Scenario studies"></div>
+          <section id="history-comparison" aria-labelledby="history-comparison-heading" hidden>
+  <div class="comparison-header">
+    <div><h3 id="history-comparison-heading">Compare history across days and sessions</h3><p id="history-comparison-context"></p></div>
+    <label>Event<select id="history-comparison-metric"></select></label>
+  </div>
+  <div class="level-paths-scroll"><table id="history-comparison-table"></table></div>
+  <p class="comparison-note">Each cell shows events / eligible days. * Fewer than 20 eligible days. The current-hour rows use the same closing hour as today. The session rows use the first matching confirmed state per day in each session, then measure through that session’s end.</p>
+</section>
+
+        <section id="next-step-evidence" aria-labelledby="next-step-evidence-title" hidden></section>
+      </details>
+    </section>
   </section>
   <div id="footprint-detail-ladder" class="footprint-grid" hidden>
     <section class="footprint-ladder" aria-labelledby="footprint-ladder-title">
@@ -569,51 +609,9 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
   </div>
   <details class="overview-explanation">
     <summary>How volume is counted</summary>
-    <p>Volumes are in contracts. Bid volume is seller-initiated, ask volume is buyer-initiated, and delta is ask minus bid. The selected footprint shows the seven highest-volume rows, ordered by price. Shading scales within each card. Higher timeframes group prices into intervals. Bars use UTC, weeks start Monday, and timestamps are displayed in IST. Live bars and capture CVD use Delta fills recorded while this page is open. A reconnect restarts capture. A closed 30m or 2m read requires the captured contract volume to match the exchange candles. The 30m read uses grouped price rows. Absorption, exhaustion and imbalance labels use experimental rules.</p>
+    <p>Volumes are in contracts. Bid volume is seller-initiated, ask volume is buyer-initiated, and delta is ask minus bid. The selected footprint shows the seven highest-volume rows and any marked pattern prices, ordered by price. Shading scales within each card. Higher timeframes group prices into intervals. Bars use UTC, weeks start Monday, and timestamps are displayed in IST. Live bars and capture CVD use Delta fills recorded while this page is open. A reconnect restarts capture. A closed 30m or 2m read requires the captured contract volume to match the exchange candles. The 30m read uses grouped price rows. Absorption, exhaustion and imbalance labels use experimental rules.</p>
   </details>
 </section>
-<section id="next-step-panel" class="market-panel" aria-labelledby="next-step-heading">
-  <div class="decision-grid">
-    <div class="decision-action">
-    <div class="decision-header"><h2 id="next-step-heading">Next step</h2><div class="seq-controls"><button type="button" id="compare-history-button" aria-controls="history-comparison" aria-expanded="false">Compare history</button></div></div>
-      <div class="decision-headline"><span id="decision-status">Wait</span><h3 id="decision-watch">Awaiting a verified 1H close</h3></div>
-      <p id="next-step-narrative" role="status"></p>
-      <p id="live-stat-focus" class="live-stat-focus" role="status" hidden></p>
-      <section id="order-flow-overview" aria-labelledby="order-flow-title">
-        <h3 id="order-flow-title">Order flow &amp; next trigger</h3>
-        <p><strong id="order-flow-playbook">Awaiting the verified 1H context</strong></p>
-        <p id="order-flow-read">Waiting for trade data.</p>
-        <p id="order-flow-next"></p>
-      </section>
-      <div id="decision-branches" aria-label="Next Step scenarios"></div>
-    </div>
-    <section class="decision-history" aria-labelledby="decision-history-heading">
-      <h3 id="decision-history-heading">What could happen next</h3>
-      <div id="price-conditioned-odds" aria-label="Odds from recent price" role="region">Awaiting a verified 5m checkpoint.</div>
-      <details class="hour-start-odds" open>
-        <summary>Odds at the start of the hour</summary>
-        <p id="decision-history-context">Awaiting comparable history.</p>
-        <ul id="decision-odds"></ul>
-        <a id="decision-history-link" href="#market-statistics" hidden>View historical details</a>
-      </details>
-    </section>
-    <section id="supporting-timeframes" class="market-panel" aria-labelledby="supporting-timeframes-heading">
-      <h2 id="supporting-timeframes-heading">Supporting timeframes</h2>
-      <dl id="order-flow-timeframes"></dl>
-      <p class="comparison-note">Awaiting a verified 1H close.</p>
-    </section>
-  </div>
-  <section id="history-comparison" aria-labelledby="history-comparison-heading" hidden>
-  <div class="comparison-header">
-    <div><h3 id="history-comparison-heading">Compare history across days and sessions</h3><p id="history-comparison-context"></p></div>
-    <label>Event<select id="history-comparison-metric"></select></label>
-  </div>
-  <div class="level-paths-scroll"><table id="history-comparison-table"></table></div>
-  <p class="comparison-note">Each cell shows events / eligible days. * Fewer than 20 eligible days. The current-hour rows use the same closing hour as today. The session rows use the first matching confirmed state per day in each session, then measure through that session’s end.</p>
-</section>
-<section id="next-step-evidence" aria-labelledby="next-step-evidence-title" hidden></section>
-</section>
-
 <section id="market-statistics" class="market-panel overview-research" aria-label="Historical market assessment"><div class="seq-head"><h2 id="market-statistics-heading">Market Outlook &amp; Historical Statistics</h2></div><p id="seq-overview-path"></p><div id="seq-overview-metrics" class="overview-metrics"></div><div id="seq-overview-results"></div><p id="seq-overview-note" class="key-level-note">Awaiting verified market state.</p></section><section id="cme-market-statistics" class="market-panel overview-research" aria-labelledby="cme-stats-heading" hidden>
   <div class="seq-head">
     <h2 id="cme-stats-heading">MGC &amp; MNQ Historical Statistics</h2>
@@ -1138,7 +1136,6 @@ function renderDecisionPlan(m,time,add,windowDays){
   const plan=nextStepPlan(m,time);
   const context=m?asset.value+":"+m.cut+":"+m.state:"";
   if(context!==decisionContext){selectedDecisionBranch=null;decisionContext=context}
-  document.getElementById("decision-watch").textContent=plan.watch;
   const narrative=document.getElementById("next-step-narrative");
   if(narrative.textContent!==plan.context)narrative.textContent=plan.context;
   const branches=document.getElementById("decision-branches");
@@ -1486,7 +1483,6 @@ function matchedPriceHistory(bands,prefix,near){
   const expanded=totalFor(1-near).map((n,i)=>n+full[i]);
   return expanded[0]>full[0]?[expanded,"200D",true]:[full,"200D",false];
 }
-let levelRetestOddsOpen=true;
 let activeChanceMatch=null;
 function showLiveTradeLocation(){
   const result=document.getElementById("live-trade-location");
@@ -1516,7 +1512,7 @@ function showLiveTradeChances(root,match){
     parent.append(element);
     return element;
   };
-  const {state,level,stamp,horizon,window,pooled,total,below,inside,above,poc,retest,archiveEnd}=match;
+  const {state,level,stamp,horizon,window,pooled,total,below,inside,above,poc,retest,archiveEnd,boundary,touch}=match;
   add(root,"p",stamp+" · by "+horizon+".");
   if(!total){
     add(root,"p","No historical matches for this checkpoint. History through "+archiveEnd+" UTC.");
@@ -1529,8 +1525,11 @@ function showLiveTradeChances(root,match){
     ["Sell watch · close below VAL",below],["Sell watch · "+level+" retest and close below it",retest],
     ["Buy watch · close back inside value",inside]
   ]:[
-    ["Buy watch · close above VAH",above],["Sell watch · close below VAL",below],["Touches POC",poc]
+    ["Buy watch · close above VAH",above],["Sell watch · close below VAL",below],["Closes inside value",inside]
   ];
+  if(boundary)scenarios.push(["Closes at a value boundary",boundary]);
+  scenarios.push(["Touches "+level,touch]);
+  if(level!=="POC")scenarios.push(["Touches POC",poc]);
   const list=add(root,"ul","");
   list.className="price-conditioned-list";
   for(const [label,hits] of scenarios){
@@ -1543,7 +1542,6 @@ function showLiveTradeChances(root,match){
   add(root,"p",note).className="comparison-note";
 }
 function formatConditionedStats(m,price,checkpoint,archive){
-  const root=document.getElementById("price-conditioned-odds");
   const context=priceContext(m,price);
   const phase=(checkpoint-m.cut)/(checkpointMinutes*60);
   const key=[m.hour,phase,context.state,context.zone,context.level].join("/")+"/";
@@ -1551,37 +1549,8 @@ function formatConditionedStats(m,price,checkpoint,archive){
   const [total,below,inside,above,boundary,touch,poc,retest]=counts;
   const at=seconds=>new Date(seconds*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})+" IST";
   const stamp=overviewLevel(price)+" · "+at(checkpoint)+" · "+conditionedZones[context.zone];
-  showLiveTradeChances(document.getElementById("live-trade-chances"),{...context,m,symbol:asset.value,checkpoint,stamp,horizon:at(m.cut+3600),window,pooled,total,below,inside,above,poc,retest,archiveEnd:archive.end});
-  const add=(parent,tag,copy)=>{
-    const el=document.createElement(tag);
-    el.textContent=copy;
-    parent.append(el);
-    return el;
-  };
-  root.replaceChildren();
-  add(root,"p",stamp).className="price-conditioned-stamp";
-  if(!total){add(root,"p","No historical matches for this price location and point in the hour. History through "+archive.end+" UTC.");return}
-  add(root,"p","By "+at(m.cut+3600)+" · History through "+archive.end+" UTC · "+window+" · "+total+" comparable "+(total===1?"day":"days")+(total<20?" · Small sample":""));
-  const list=add(root,"ul","");
-  list.className="price-conditioned-list";
-  function rate(container,name,hits){
-    const row=add(container,"li","");
-    add(row,"span",name);
-    add(row,"strong",(100*hits/total).toFixed(1)+"% ("+hits+"/"+total+")");
-  }
-  const outcomes=[["Closes below VAL",below],["Closes inside value",inside],["Closes above VAH",above],["Closes at a value boundary",boundary]];
-  outcomes.sort((a,b)=>b[1]-a[1]).filter(([name,n])=>n||name==="Closes inside value").forEach(([name,n])=>rate(list,name,n));
-  const details=add(root,"details","");
-  details.open=levelRetestOddsOpen;
-  details.addEventListener("toggle",()=>{levelRetestOddsOpen=details.open;});
-  add(details,"summary","Level and retest odds");
-  const levels=add(details,"ul","");
-  levels.className="price-conditioned-list";
-  rate(levels,"Touches "+context.level,touch);
-  if(context.level!=="POC")rate(levels,"Touches POC",poc);
-  if(context.state==="bp"||context.state==="b")rate(levels,"Retests "+context.level+" and 1H closes below it",retest);
-  if(context.state==="ap"||context.state==="a")rate(levels,"Retests "+context.level+" and 1H closes above it",retest);
-  add(details,"p","Matched on asset, the confirmed hourly state, the same 5m checkpoint, and the recent price zone. "+(pooled?"The sample pools distances to "+context.level+" within this zone.":"Also matched on "+(context.near?"near":"far")+" distance to "+context.level+" (near means within 10% of the prior-day range).")+" Touches are measured after the checkpoint. Retests approach from the original outside side. Archive through "+archive.end+" UTC.");
+  showLiveTradeChances(document.getElementById("live-trade-chances"),{...context,m,symbol:asset.value,checkpoint,
+    stamp,horizon:at(m.cut+3600),window,pooled,total,below,inside,above,boundary,touch,poc,retest,archiveEnd:archive.end});
 }
 function loadConditionedArchive(){
   if(!conditionedArchive){
@@ -1593,17 +1562,17 @@ function loadConditionedArchive(){
   return conditionedArchive;
 }
 async function refreshPriceConditioned(){
-  const m=overviewMatch,symbol=asset.value,root=document.getElementById("price-conditioned-odds");
+  const m=overviewMatch,symbol=asset.value;
   const chance=document.getElementById("live-trade-chances");
   const clearLiveMatch=()=>{
     activeChanceMatch=null;
     showLiveTradeLocation();
   };
-  if(!conditionedDataUrl){clearLiveMatch();root.textContent=chance.textContent="Daily research data is unavailable.";return}
+  if(!conditionedDataUrl){clearLiveMatch();chance.textContent="Daily research data is unavailable.";return}
   const now=Math.floor(Date.now()/1000);
   if(!m||now<m.cut||now>=m.cut+3600){
     clearLiveMatch();
-    if(conditionedKey||conditionedPending){conditionedKey="";conditionedPending=null;root.textContent=chance.textContent="Awaiting a verified 5m checkpoint."}
+    if(conditionedKey||conditionedPending){conditionedKey="";conditionedPending=null;chance.textContent="Awaiting a verified 5m checkpoint."}
     return;
   }
   const step=checkpointMinutes*60,checkpoint=m.cut+Math.floor((now-m.cut)/step)*step;
@@ -1612,7 +1581,7 @@ async function refreshPriceConditioned(){
   const request={key};
   conditionedPending=request;
   clearLiveMatch();
-  root.textContent=chance.textContent="Matching recent price to historical checkpoints…";
+  chance.textContent="Matching recent price to historical checkpoints…";
   try{
     let price=m.close;
     if(checkpoint>m.cut){
@@ -1630,7 +1599,7 @@ async function refreshPriceConditioned(){
     formatConditionedStats(m,price,checkpoint,archive);
     conditionedKey=key;
   }catch(error){
-    if(asset.value===symbol&&overviewMatch===m&&conditionedPending===request)root.textContent=chance.textContent="Historical chances are unavailable until the checkpoint and history load.";
+    if(asset.value===symbol&&overviewMatch===m&&conditionedPending===request)chance.textContent="Historical chances are unavailable until the checkpoint and history load.";
   }finally{
     if(conditionedPending===request)conditionedPending=null;
   }
@@ -1865,4 +1834,4 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=live-trade-overview"></script></html>
+})();</script><script src="footprint.js?v=live-narrative"></script></html>

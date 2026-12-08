@@ -42,6 +42,30 @@
     return Math.floor((time-offset)/span)*span+offset;
   }
 
+  function candleEnd(label,span,start){
+    const date=new Date(start);
+    return label==="Monthly"?Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,1):start+span;
+  }
+
+  function groupedPrice(price,step){
+    return step?Number((Math.floor(price/step+1e-9)*step).toFixed(8)):price;
+  }
+
+  const bubbleWindow=60*minute, bubbleCapacity=1024;
+  function captureBubble(state,fill){
+    state.tradeTape[state.fillSequence%bubbleCapacity]=fill;
+    state.fillSequence++;
+  }
+
+  function largeTrades(tape,now){
+    const fills=(tape||[]).filter(fill=>fill.time>=now-bubbleWindow&&fill.time<=now);
+    if(fills.length<30)return {fills:[],waiting:true};
+    const ranked=fills.sort((a,b)=>b.size-a.size||b.time-a.time);
+    const cutoff=ranked[Math.ceil(ranked.length*.05)-1].size;
+    const median=ranked[Math.floor(ranked.length/2)].size;
+    return {fills:ranked.filter(fill=>fill.size>=cutoff&&fill.size>median).slice(0,48),waiting:false};
+  }
+
   function captureBoard(state,symbol,fill){
     for(const [label,span,group] of boardFrames){
       const start=boardStart(label,span,fill.time);
@@ -52,7 +76,7 @@
       }
       if(start!==window.start)continue;
       const step=priceSteps[symbol]*group;
-      const price=step?Number((Math.floor(fill.price/step+1e-9)*step).toFixed(8)):fill.price;
+      const price=groupedPrice(fill.price,step);
       const sample=window.sample;
       if(sample.openTime===undefined||fill.time<sample.openTime){
         sample.openTime=fill.time;
@@ -111,7 +135,7 @@
         subscribed=true;
         streamStart=Date.now();
         firstBar=floor(streamStart)+interval;
-        states=new Map(symbols.map(symbol=>[symbol,{bars:new Map(),windows:new Map(),cvd:0,revision:0}]));
+        states=new Map(symbols.map(symbol=>[symbol,{bars:new Map(),windows:new Map(),tradeTape:[],fillSequence:0,cvd:0,revision:0}]));
         return;
       }
       if(!subscribed||data.type!=="trades")return;
@@ -119,6 +143,7 @@
       const fill=trade(data.p,data.s,{m:"maker",t:"taker"}[data.r],data.t);
       if(!state||!fill||fill.time<streamStart||fill.time>Date.now()+2000)return;
       captureBoard(state,data.sy,fill);
+      captureBubble(state,fill);
       if(fill.time<firstBar)return;
       const start=floor(fill.time);
       if(start<floor(Date.now())-retained)return;
@@ -436,14 +461,13 @@
     const byTime=Object.fromEntries([[2,36],[5,2],[15,2]].map(([size,count])=>[size,timeframe(latest,cut,size*minute,count)]));
     const plan=decide(context,read,byTime,cut,state);
     const status=byId("live-trade-status");
-    status.textContent=plan.status||(context?"Wait for a buy or sell setup":"Waiting for the 1H auction context");
+    status.textContent=plan.status?plan.name.split(" · ")[0]+" · "+plan.status:
+      context?"Wait for a buy or sell setup":"Waiting for the 1H auction context";
     status.dataset.side=plan.side||"";
     byId("live-trade-condition").textContent=plan.next;
     const initiative=read?.direction===1?"Buyers":read?.direction===-1?"Sellers":"Unconfirmed";
     const flow=read?"30m closed "+clock(closedCut)+" · "+initiative+" initiative · Delta "+read.delta:"30m · "+coverage;
-    byId("order-flow-playbook").textContent=plan.name;
     byId("order-flow-read").textContent=flow+(read?" · "+read.absorption:"");
-    byId("order-flow-next").textContent=plan.next;
     const list=byId("order-flow-timeframes");
     list.replaceChildren();
     for(const [name,description] of plan.support){
@@ -494,7 +518,7 @@
     }
   }
 
-  function boardCard(root,narrative,frame,start,sample,flow,symbol){
+  function boardCard(root,narrative,frame,start,sample,flow,symbol,signal){
     const [label,,group]=frame;
     const card=put(root,"article","");
     card.className="footprint-time-card";
@@ -526,13 +550,33 @@
     }
     const ranked=[...sample.levels.values()].sort((a,b)=>(b.bid+b.ask)-(a.bid+a.ask)||b.price-a.price);
     describeFlow(narrative,sample,flow,ranked[0],step);
-    const top=ranked.slice(0,7).sort((a,b)=>b.price-a.price);
+    const markers=new Map();
+    for(const type of ["absorption","exhaustion"]){
+      for(const event of signal?.[type]||[]){
+        const price=groupedPrice(event.price,step);
+        if(!markers.has(price))markers.set(price,[]);
+        markers.get(price).push({type,event});
+      }
+    }
+    const shown=new Map(ranked.slice(0,7).map(row=>[row.price,row]));
+    for(const price of markers.keys()){
+      if(sample.levels.has(price))shown.set(price,sample.levels.get(price));
+    }
+    const top=[...shown.values()].sort((a,b)=>b.price-a.price);
     const max=Math.max(...top.map(row=>Math.max(row.bid,row.ask)));
     for(const row of top){
       const tr=put(body,"tr","");
       const price=put(tr,"th",priceLabel(row.price,step));
       price.scope="row";
       if(step)price.title="From "+decimal.format(row.price)+" up to "+decimal.format(row.price+step)+" (exclusive)";
+      for(const {type,event} of markers.get(row.price)||[]){
+        tr.dataset.patternRow="";
+        const badge=put(price,"span",type==="absorption"?"A":"E");
+        badge.className="footprint-pattern";
+        badge.dataset.pattern=type;
+        badge.title="Possible "+type+" · "+event.text;
+        badge.setAttribute("aria-label",badge.title);
+      }
       for(const [amount,side] of [[row.bid,"sell"],[row.ask,"buy"]]){
         const cell=put(tr,"td",decimal.format(amount));
         if(amount){
@@ -545,6 +589,19 @@
 
   const chartFrame=byId("footprint-candle-frame"), orderFrame=byId("footprint-order-frame");
   const fitLevels=byId("footprint-fit-levels"), chart=byId("footprint-candle-chart");
+  const showBubbles=byId("footprint-big-trades"), bubbleStatus=byId("footprint-bubble-status");
+  const countdown=byId("footprint-candle-countdown");
+  let bubbleHits=[];
+  function updateCountdown([label,span],start,now){
+    const end=candleEnd(label,span,start);
+    const seconds=Math.max(0,Math.ceil((end-now)/1000));
+    const days=Math.floor(seconds/86400);
+    const parts=[Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60];
+    const value=(days?days+"d ":"")+parts.map(part=>String(part).padStart(2,"0")).join(":");
+    if(countdown.textContent!==value)countdown.textContent=value;
+    countdown.toggleAttribute("data-soon",seconds<=15);
+    countdown.title="Closes "+boardStamp.format(end)+" IST";
+  }
   const levelColors={VAH:"#c7a7ff",POC:"#f8ca7e",VAL:"#c7a7ff",PDH:"#82dfb0",PDL:"#ff9ead"};
   const candleSources={"1m":"1m","2m":"1m","3m":"3m","5m":"5m","15m":"15m","30m":"30m",
     "1H":"1h","4H":"4h",Daily:"1d",Weekly:"1d",Monthly:"1d"};
@@ -555,7 +612,7 @@
     const current=boardStart(label,span,now);
     const base=label==="2m"?minute:label==="Weekly"||label==="Monthly"?day:span;
     const result=[];
-    let end=label==="Monthly"?Date.UTC(new Date(current).getUTCFullYear(),new Date(current).getUTCMonth()+1,1):current+span;
+    let end=candleEnd(label,span,current);
     let start=current;
     for(let i=0;i<24;i++){
       const observedEnd=end>now?Math.floor(now/base)*base+base:end;
@@ -608,7 +665,9 @@
     return rows.slice(-24);
   }
 
-  function drawCandles(rows,levels,selection){
+  function drawCandles(rows,levels,frame,bubbles){
+    const [selection,span]=frame;
+    bubbleHits=[];
     const width=chart.clientWidth||350,height=chart.clientHeight||240;
     const scale=window.devicePixelRatio||1;
     chart.width=width*scale;
@@ -651,6 +710,22 @@
       ctx.fillRect(x-bodyWidth/2,Math.min(y(row.open),y(row.close)),bodyWidth,Math.max(1,Math.abs(y(row.open)-y(row.close))));
       ctx.globalAlpha=1;
     });
+    const indexByStart=new Map(rows.map((row,index)=>[row.start,index]));
+    const visibleFills=bubbles.filter(fill=>indexByStart.has(boardStart(selection,span,fill.time))&&fill.price>=low&&fill.price<=high);
+    const largest=Math.max(1,...visibleFills.map(fill=>fill.size));
+    for(const fill of [...visibleFills].reverse()){
+      const start=boardStart(selection,span,fill.time), index=indexByStart.get(start);
+      const fraction=(fill.time-start)/(candleEnd(selection,span,start)-start);
+      const x=left+slot*(index+.2+.6*fraction), at=y(fill.price);
+      const radius=3+8*Math.sqrt(fill.size/largest);
+      ctx.beginPath();
+      ctx.arc(x,at,radius,0,Math.PI*2);
+      ctx.fillStyle=fill.buy?"#5bdda76e":"#ff809873";
+      ctx.fill();
+      ctx.strokeStyle=fill.buy?"#93f3c9":"#ffa9b9";
+      ctx.stroke();
+      bubbleHits.push({x,y:at,radius,fill});
+    }
     const visibleLevels=guideList.filter(([name])=>levels[name]>=low&&levels[name]<=high)
       .sort(([a],[b])=>levels[b]-levels[a]);
     let labelY=top-15;
@@ -691,10 +766,10 @@
       if(!rejection)continue;
       const edge=bins[edgeIndex][field], other=bins[edgeIndex][opposite], nearby=bins[nextIndex][field];
       const share=Math.round(100*edge/total), price=decimal.format(extreme);
-      if(edge>=total*.18&&edge>=other*1.5)absorption.push(side+" aggression near "+price+
-        " made up "+share+"% of captured volume, then price moved away from that extreme");
-      if(edge+other>0&&edge<=total*.05&&nearby>=total*.12)exhaustion.push(side+" aggression thinned near "+price+
-        " ("+share+"% of volume at the edge vs "+Math.round(100*nearby/total)+"% in the adjacent band), then price moved away");
+      if(edge>=total*.18&&edge>=other*1.5)absorption.push({price:extreme,text:side+" aggression near "+price+
+        " made up "+share+"% of captured volume, then price moved away from that extreme"});
+      if(edge+other>0&&edge<=total*.05&&nearby>=total*.12)exhaustion.push({price:extreme,text:side+" aggression thinned near "+price+
+        " ("+share+"% of volume at the edge vs "+Math.round(100*nearby/total)+"% in the adjacent band), then price moved away"});
     }
     return {absorption,exhaustion};
   }
@@ -706,10 +781,12 @@
     const supported=symbols.includes(symbol);
     if(supported)refreshComparison(symbol,candle,now);
     const candleStart=boardStart(candle[0],candle[1],now), start=boardStart(footprint[0],footprint[1],now);
+    updateCountdown(candle,candleStart,now);
     const window=state?.windows?.get(footprint[0]), liveCandle=state?.windows?.get(candle[0]);
     const sample=window?.start===start?window.sample:null;
     const levels=auction?.symbol===symbol&&auction.cut*1000===Math.floor(now/3600000)*3600000?auction.levels:null;
-    const key=[symbol,candle[0],footprint[0],chartVersion,fitLevels.checked,chart.clientWidth,streamStart,start,
+    const key=[symbol,candle[0],footprint[0],chartVersion,fitLevels.checked,showBubbles.checked,chart.clientWidth,streamStart,start,
+      showBubbles.checked?Math.floor(now/minute):0,state?.fillSequence,
       sample?.count,candleStart,liveCandle?.sample.count,...Object.keys(levelColors).map(name=>levels?.[name])].join("|");
     if(key===boardKey)return;
     boardKey=key;
@@ -717,14 +794,18 @@
     narrative.replaceChildren();
     const status=byId("footprint-candle-status");
     if(!supported){
-      drawCandles([],null,candle[0]);
+      drawCandles([],null,candle,[]);
+      bubbleStatus.textContent="";
       status.textContent="Live comparison is unavailable for "+symbol+".";
       put(root,"p","Select a Delta instrument.");
       return;
     }
     const data=chartData?.key===symbol+":"+candle[0]?chartData:null;
     const rows=displayedCandles(data,liveCandle,candleStart);
-    drawCandles(rows,levels,candle[0]);
+    const big=showBubbles.checked?largeTrades(state?.tradeTape,now):null;
+    drawCandles(rows,levels,candle,big?.fills||[]);
+    bubbleStatus.textContent=!big?"":big.waiting?"Large-trade overlay is sampling live executions.":
+      bubbleHits.length+" large executions shown · Green buy · Red sell · Size by contracts. Top 5% of up to 1,024 captured trades in the last hour.";
     const latest=rows.at(-1);
     status.textContent=data?.error?"Exchange candles could not refresh. "+(rows.length?"Showing available data.":""):
       !rows.length?"Loading exchange candles…":latest.partial?"Latest candle shows live capture only.":
@@ -739,14 +820,14 @@
       put(narrative,"p",candle[0]+" "+(latest.partial?"captured segment":latest.forming?"forming candle":"last closed candle")+" is "+direction+
         " from "+decimal.format(latest.open)+" to "+decimal.format(latest.close)+"."+agrees);
     }
-    boardCard(root,narrative,footprint,start,sample,flow,symbol);
     const signal=sample?footprintPatterns(sample,priceSteps[symbol]*footprint[2]):null;
+    boardCard(root,narrative,footprint,start,sample,flow,symbol,signal);
     if(!signal){
       put(narrative,"p","Absorption and exhaustion: awaiting enough captured trades across the window.");
       return;
     }
-    put(narrative,"p",signal.absorption.length?"Possible absorption: "+signal.absorption.join(" · ")+".":"Absorption: no clear concentration of aggressive flow followed by rejection.");
-    put(narrative,"p",signal.exhaustion.length?"Possible exhaustion: "+signal.exhaustion.join(" · ")+".":"Exhaustion: no clear thinning of aggressive flow at a rejected extreme.");
+    put(narrative,"p",signal.absorption.length?"Possible absorption: "+signal.absorption.map(event=>event.text).join(" · ")+".":"Absorption: no clear concentration of aggressive flow followed by rejection.");
+    put(narrative,"p",signal.exhaustion.length?"Possible exhaustion: "+signal.exhaustion.map(event=>event.text).join(" · ")+".":"Exhaustion: no clear thinning of aggressive flow at a rejected extreme.");
     if(streamStart>start)put(narrative,"p","The footprint covers trades since "+boardStamp.format(streamStart)+" IST. Pattern reads can change as the candle forms.");
   }
 
@@ -879,7 +960,14 @@
     auction=event.detail;
     render();
   });
-  for(const control of [chartFrame,orderFrame,fitLevels])control.addEventListener("change",()=>render());
+  for(const control of [chartFrame,orderFrame,fitLevels,showBubbles])control.addEventListener("change",()=>render());
+  chart.addEventListener("pointermove",event=>{
+    const rect=chart.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
+    const hit=bubbleHits.findLast(point=>Math.hypot(x-point.x,y-point.y)<=point.radius);
+    chart.title=hit?(hit.fill.buy?"Buyer":"Seller")+"-initiated · "+decimal.format(hit.fill.size)+
+      " contracts at "+decimal.format(hit.fill.price)+" · "+clock(hit.fill.time):"";
+  });
+  chart.addEventListener("pointerleave",()=>{chart.title="";});
   window.addEventListener("resize",()=>{boardKey="";render();});
   window.addEventListener("pagehide",()=>{
     chartRequest?.controller.abort();
