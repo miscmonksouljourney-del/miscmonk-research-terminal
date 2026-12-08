@@ -636,6 +636,27 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   #panel-footprint .footprint-comparison>h3{margin-bottom:4px}
 }
 @media(max-width:1230px){#panel-footprint .market-workspace{grid-template-columns:minmax(0,1fr)}}
+
+#panel-footprint .live-trading-header{display:grid;grid-template-columns:minmax(210px,.85fr) minmax(0,2.1fr);align-items:center;gap:9px 18px;margin-bottom:10px;padding:7px 0 10px;border-bottom:1px solid #414764}
+#panel-footprint #live-trading-panel-title{font-size:clamp(21px,2.35vw,40px);font-weight:750;line-height:1.06;letter-spacing:-.045em;color:#d8d3ff}
+@supports (background-clip:text){#panel-footprint #live-trading-panel-title{background:linear-gradient(105deg,#eef4ff,#c6b1fb 62%,#9dd7f2);background-clip:text;color:transparent}}
+#panel-footprint #live-trading-panel-title span{font-family:Georgia,serif;font-weight:500;font-style:italic}
+#panel-footprint #footprint-status{display:flex;align-items:center;gap:7px;margin:9px 0 0;font-size:10px}
+#panel-footprint #footprint-status[data-state="live"]::before{content:"";width:6px;height:6px;border-radius:50%;background:#87eac1;box-shadow:0 0 9px #87eac16a}
+#panel-footprint #footprint-combined-read.footprint-live-strip{margin:0;padding:7px 9px;border:1px solid #526186;border-radius:9px;background:linear-gradient(120deg,#203345,#1b2034 74%)}
+#panel-footprint .footprint-live-strip h5{margin:0 0 3px;color:#adbfdb;font-size:10px;letter-spacing:.05em}
+#panel-footprint .footprint-live-strip #live-trade-status{margin:0 0 3px;font-size:13px}
+#panel-footprint .footprint-live-strip #live-trade-condition{font-size:11px;line-height:1.35;margin:0 0 6px}
+#panel-footprint .live-strip-metrics{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1fr) minmax(0,1.45fr);gap:5px;margin:0 0 4px;font-variant-numeric:tabular-nums}
+#panel-footprint .live-strip-metrics>div{min-width:0;padding:4px 6px;border:1px solid #445570;border-radius:5px;background:#131e2bc7}
+#panel-footprint .live-strip-metrics dt{font-size:9px;color:#a6bada}
+#panel-footprint .live-strip-metrics dd{margin:1px 0;font-size:12px;font-weight:680;overflow-wrap:anywhere}
+#panel-footprint .live-strip-metrics small{display:block;font-size:9px;color:var(--terminal-muted)}
+#panel-footprint .footprint-live-strip summary{font-size:10px}
+#panel-footprint #footprint-comparison-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:840px){#panel-footprint .live-trading-header{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){#panel-footprint .live-strip-metrics{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#panel-footprint .live-strip-metrics>div:last-child{grid-column:1/-1}}
+
 </style><main><header class="masthead terminal-header">
   <div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div>
   <nav class="header-controls" aria-label="Research controls">
@@ -645,8 +666,22 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
 
 <section id="panel-footprint" class="market-panel" aria-labelledby="live-trading-panel-title">
-  <header class="seq-head footprint-header">
-    <div><h2 id="live-trading-panel-title">Live charts &amp; trade conditions</h2><p id="footprint-status" class="comparison-note" role="status"></p></div>
+  <header class="footprint-header live-trading-header">
+    <div class="live-trading-name">
+      <h2 id="live-trading-panel-title">Live charts <span>&amp;</span> trade conditions</h2>
+      <p id="footprint-status" class="comparison-note" role="status"></p>
+    </div>
+        <section id="footprint-combined-read" class="footprint-time-read footprint-live-strip" aria-labelledby="footprint-combined-title">
+          <h5 id="footprint-combined-title">Live order details</h5>
+          <p id="live-trade-status" class="live-trade-status" role="status">Waiting for the 1H auction context</p>
+          <p id="live-trade-condition"></p>
+          <dl class="live-strip-metrics">
+            <div><dt id="tape-delta-label">Footprint delta</dt><dd><span id="tape-delta">—</span><small id="tape-coverage"></small></dd></div>
+            <div><dt>Buy / sell volume</dt><dd><span id="tape-volume">—</span><small>Contracts</small></dd></div>
+            <div><dt>Last execution</dt><dd><span id="tape-execution">—</span><small id="tape-execution-time"></small></dd></div>
+          </dl>
+          <details><summary>Live order flow details</summary><p id="next-step-narrative" class="comparison-note"></p><div id="footprint-combined-narrative"></div></details>
+        </section>
   </header>
   <section class="footprint-comparison" aria-labelledby="footprint-comparison-title">
     <h3 id="footprint-comparison-title">Candlestick and footprint comparison</h3>
@@ -683,12 +718,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
           <h4 id="footprint-statistics-title">Statistical performance</h4>
           <fieldset id="overview-stats-lookback" class="lookback-options"><legend>Lookback</legend><label><input type="checkbox" value="5"> <span>5D</span></label><label><input type="checkbox" value="11"> <span>11D</span></label><label><input type="checkbox" value="22" checked> <span>22D</span></label><label><input type="checkbox" value="55"> <span>55D</span></label><label><input type="checkbox" value="100"> <span>100D</span></label><label><input type="checkbox" value="200"> <span>200D</span></label></fieldset>
         </div>
-        <section id="footprint-combined-read" class="footprint-time-read" aria-labelledby="footprint-combined-title">
-          <h5 id="footprint-combined-title">Live Narrative</h5>
-          <p id="live-trade-status" class="live-trade-status" role="status">Waiting for the 1H auction context</p>
-          <p id="live-trade-condition"></p>
-          <details><summary>Live order flow details</summary><p id="next-step-narrative" class="comparison-note"></p><div id="footprint-combined-narrative"></div></details>
-        </section>
         <section id="active-playbook-history" aria-labelledby="active-playbook-title">
           <h5 id="active-playbook-title">Playbook follow-through</h5>
           <div id="active-playbook-rates"><p>Awaiting a verified setup.</p></div>
@@ -2115,4 +2144,4 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=playbook-glance"></script></html>
+})();</script><script src="footprint.js?v=live-order-strip"></script></html>

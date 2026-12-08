@@ -55,6 +55,7 @@
   function captureBubble(state,fill){
     state.tradeTape[state.fillSequence%bubbleCapacity]=fill;
     state.fillSequence++;
+    if(!state.latestFill||fill.time>=state.latestFill.time)state.latestFill=fill;
   }
 
   function largeTrades(tape,now){
@@ -794,6 +795,21 @@
     return {absorption,exhaustion};
   }
 
+  function renderOrderStrip(state,frame,start,sample){
+    const deltaLabel=byId("tape-delta-label"),deltaValue=byId("tape-delta"),coverage=byId("tape-coverage");
+    const mix=byId("tape-volume"),last=byId("tape-execution"),stamp=byId("tape-execution-time");
+    const flow=boardFlow(sample);
+    const fill=state?.latestFill;
+    deltaLabel.textContent=frame[0]+" footprint delta";
+    deltaValue.textContent=flow?signed(delta(sample))+" · "+(flow.share>0?"+":"")+flow.share.toFixed(1)+"%":"—";
+    deltaValue.dataset.direction=flow?.direction||"";
+    coverage.textContent=flow?(streamStart>start?"Partial · since "+clock(streamStart):"Captured from candle open"):"Awaiting trades";
+    mix.textContent=flow?decimal.format(sample.buys)+" / "+decimal.format(sample.sells):"—";
+    last.textContent=fill?(fill.buy?"Buy ":"Sell ")+decimal.format(fill.size)+" @ "+decimal.format(fill.price):"—";
+    last.dataset.direction=fill?(fill.buy?"buy":"sell"):"";
+    stamp.textContent=fill?clock(fill.time)+" · "+(fill.buy?"Buyer":"Seller")+"-initiated":"";
+  }
+
   function renderBoard(state,symbol,now){
     const root=byId("footprint-board"), narrative=byId("footprint-combined-narrative");
     const candle=boardFrames.find(frame=>frame[0]===chartFrame.value);
@@ -810,6 +826,7 @@
       sample?.count,candleStart,liveCandle?.sample.count,...Object.keys(levelColors).map(name=>levels?.[name])].join("|");
     if(key===boardKey)return;
     boardKey=key;
+    renderOrderStrip(state,footprint,start,sample);
     root.replaceChildren();
     narrative.replaceChildren();
     const status=byId("footprint-candle-status");
