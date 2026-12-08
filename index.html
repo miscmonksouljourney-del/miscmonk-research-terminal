@@ -407,6 +407,8 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
 #research-chat-log h3{color:#eee7ff;font-size:14px}
 #research-chat-log h4{font-size:12px}
 #research-chat-log ul{padding-left:18px}
+#research-chat-log .chat-choices{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#research-chat-log .chat-choices button{width:auto}
 #research-chat-log small{color:var(--terminal-muted)}
 #research-chat-form{margin-top:12px}
 #research-chat-question{flex:1;min-width:130px;background:#1b1926;color:#eee7ff;border:1px solid var(--terminal-line);border-radius:6px;padding:8px}
@@ -550,16 +552,17 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
   </details>
 </section><section id="panel-research-chat" class="market-panel" role="tabpanel" aria-labelledby="tab-research-chat" hidden>
   <div class="seq-head"><h2>Ask MiscMonk</h2></div>
-  <p class="comparison-note">Find event frequencies and see what followed in the Delta archive. The chat uses the selected Asset and Event Sequence Navigator filters unless you specify others.</p>
+  <p class="comparison-note">Ask about a price target or historical event sequence. The chat uses the selected Asset and Navigator lookback unless you specify others.</p>
   <div id="research-chat-examples" class="seq-controls" aria-label="Example questions">
     <button type="button">Opened inside value, broke VAH, then touched PDH over 55 days</button>
+    <button type="button">What are the chances price reaches 4,800?</button>
     <button type="button">What happened after a 1H close below PDL?</button>
     <button type="button">Show available events</button>
   </div>
   <div id="research-chat-log" role="log" aria-label="Conversation" tabindex="0"></div>
   <form id="research-chat-form" class="seq-controls">
     <label for="research-chat-question">Question</label>
-    <input id="research-chat-question" type="text" placeholder="Ask about a historical sequence…" required maxlength="400" autocomplete="off">
+    <input id="research-chat-question" type="text" placeholder="Ask about a price target or event sequence…" required maxlength="400" autocomplete="off">
     <button type="submit">Ask</button>
   </form>
 </section><section id="panel-performance" class="market-panel" role="tabpanel" aria-labelledby="tab-performance" hidden>
