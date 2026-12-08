@@ -471,7 +471,6 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
 #live-trade-status[data-side="sell"]{color:#ffa8b7}
 #live-trade-chances li+li{margin-top:3px}
 #live-trade-chances .comparison-note{margin-top:7px}
-#footprint-combined-narrative p:last-child{margin-bottom:0}
 @media(max-width:880px){.footprint-compare{grid-template-columns:minmax(0,1fr)}}
 .footprint-time-card{min-width:0;padding:8px 9px;border:1px solid #35425b;border-top-color:#6685ac;border-radius:8px;background:#141a27;font-variant-numeric:tabular-nums}
 .footprint-time-card h4{margin:0 0 3px;font-size:14px;color:#bddfff}
@@ -669,6 +668,26 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #footprint-statistics .event-mark{display:block;color:#c8c3f2;font-size:9px;font-weight:500}
 #footprint-statistics tr[data-event-mark="observed"] .event-mark{color:#9ee4c5}
 @media(max-width:540px){#panel-footprint .event-strip{grid-template-columns:minmax(0,1fr)}}
+
+#panel-footprint .live-trading-header{display:block;margin-bottom:7px;padding:0 0 6px}
+#panel-footprint .live-trading-name{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 14px;margin:0 0 6px}
+#panel-footprint #live-trading-panel-title{font-size:clamp(18px,1.7vw,28px);line-height:1.1}
+#panel-footprint #footprint-status{margin:0}
+#panel-footprint #footprint-combined-read.footprint-live-strip{display:grid;grid-template-columns:minmax(190px,1fr) minmax(0,2.2fr);align-items:baseline;gap:3px 8px;padding:4px 7px}
+#panel-footprint .footprint-live-strip #live-trade-status,#panel-footprint .footprint-live-strip #live-trade-condition{margin:0}
+#panel-footprint .event-strip{grid-column:1/-1;margin:0}
+#panel-footprint .event-strip>div{padding:3px 6px}
+#panel-footprint .event-strip dd{margin:0}
+#panel-footprint #footprint-pattern-details{margin:6px 0 0}
+#panel-footprint #footprint-pattern-details p{margin:3px 0;font-size:10px;line-height:1.35}
+#panel-footprint #footprint-pattern-details strong{font-size:inherit;color:#a1e6ee}
+#panel-footprint #footprint-pattern-details strong[data-pattern="exhaustion"]{color:#f5d796}
+@media(min-width:1231px){
+  #panel-footprint .market-workspace{grid-template-columns:minmax(0,2.8fr) minmax(0,1.2fr)}
+  #panel-footprint .workspace-charts{grid-template-columns:minmax(0,2.7fr) minmax(0,.9fr)}
+  #panel-footprint #footprint-candle-chart{height:clamp(220px,36vh,410px)}
+}
+@media(max-width:720px){#panel-footprint #footprint-combined-read.footprint-live-strip{grid-template-columns:minmax(0,1fr)}}
 </style><main><header class="masthead terminal-header">
   <div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div>
   <nav class="header-controls" aria-label="Research controls">
@@ -683,8 +702,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
       <h2 id="live-trading-panel-title">Live charts <span>&amp;</span> trade conditions</h2>
       <p id="footprint-status" class="comparison-note" role="status"></p>
     </div>
-        <section id="footprint-combined-read" class="footprint-time-read footprint-live-strip" aria-labelledby="footprint-combined-title">
-          <h5 id="footprint-combined-title">Live order details</h5>
+        <section id="footprint-combined-read" class="footprint-time-read footprint-live-strip" aria-label="Live trade decision">
           <p id="live-trade-status" class="live-trade-status" role="status">Waiting for the 1H auction context</p>
           <p id="live-trade-condition"></p>
           <dl class="live-strip-metrics event-strip">
@@ -692,7 +710,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
             <div><dt id="live-next-label">Most likely event</dt><dd id="live-next-event">—</dd><small id="live-next-detail"></small></div>
             <div><dt>What happened</dt><dd id="live-observed-event">—</dd><small id="live-observed-detail"></small></div>
           </dl>
-          <details><summary>Live order flow details</summary><p id="next-step-narrative" class="comparison-note"></p><div id="footprint-combined-narrative"></div></details>
         </section>
   </header>
   <section class="footprint-comparison" aria-labelledby="footprint-comparison-title">
@@ -721,6 +738,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
       <section class="footprint-chart-card" aria-labelledby="footprint-selected-title">
         <div class="seq-head"><h4 id="footprint-selected-title">Live footprint</h4><label>Timeframe<select id="footprint-order-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option selected>30m</option><option>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label></div>
         <div id="footprint-board"></div>
+        <div id="footprint-pattern-details" aria-label="Footprint absorption and exhaustion"></div>
         <p class="footprint-pattern-legend"><span class="footprint-pattern" data-pattern="absorption">A</span> Possible absorption <span class="footprint-pattern" data-pattern="exhaustion">E</span> Possible exhaustion</p>
       </section>
         </div>
@@ -1322,8 +1340,6 @@ function renderDecisionPlan(m,time,add,windowDays){
   const plan=nextStepPlan(m,time);
   const context=m?asset.value+":"+m.cut+":"+m.state:"";
   if(context!==decisionContext){selectedDecisionBranch=null;decisionContext=context}
-  const narrative=document.getElementById("next-step-narrative");
-  if(narrative.textContent!==plan.context)narrative.textContent=plan.context;
   const branches=document.getElementById("decision-branches");
   branches.replaceChildren();
   for(const [key,condition,meaning] of plan.branches){
@@ -2364,4 +2380,4 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=live-event-watch"></script></html>
+})();</script><script src="footprint.js?v=compact-footprint"></script></html>

@@ -545,7 +545,7 @@
     }
   }
 
-  function boardCard(root,narrative,frame,start,sample,flow,symbol,signal){
+  function boardCard(root,frame,start,sample,flow,symbol,signal){
     const [label,,group]=frame;
     const card=put(root,"article","");
     card.className="footprint-time-card";
@@ -569,14 +569,12 @@
     }
     const body=put(table,"tbody","");
     if(!sample?.count){
-      describeFlow(narrative,null,null,null,step);
       const empty=put(put(body,"tr",""),"td","No captured trades");
       empty.className="footprint-empty";
       empty.colSpan=3;
       return;
     }
     const ranked=[...sample.levels.values()].sort((a,b)=>(b.bid+b.ask)-(a.bid+a.ask)||b.price-a.price);
-    describeFlow(narrative,sample,flow,ranked[0],step);
     const markers=new Map();
     for(const type of ["absorption","exhaustion"]){
       for(const event of signal?.[type]||[]){
@@ -801,8 +799,28 @@
     return {absorption,exhaustion};
   }
 
+  function renderFootprintPatterns(root,signal){
+    if(!signal){
+      put(root,"p","Awaiting enough trades to assess absorption or exhaustion.");
+      return;
+    }
+    const types=["absorption","exhaustion"];
+    if(!types.some(type=>signal[type].length)){
+      put(root,"p","No clear absorption or exhaustion.");
+      return;
+    }
+    for(const type of types){
+      for(const event of signal[type]){
+        const line=put(root,"p","");
+        const label=put(line,"strong","Possible "+type);
+        label.dataset.pattern=type;
+        line.append(" · "+event.text+".");
+      }
+    }
+  }
+
   function renderBoard(state,symbol,now){
-    const root=byId("footprint-board"), narrative=byId("footprint-combined-narrative");
+    const root=byId("footprint-board"), patterns=byId("footprint-pattern-details");
     const candle=boardFrames.find(frame=>frame[0]===chartFrame.value);
     const footprint=boardFrames.find(frame=>frame[0]===orderFrame.value);
     const supported=symbols.includes(symbol);
@@ -818,7 +836,7 @@
     if(key===boardKey)return;
     boardKey=key;
     root.replaceChildren();
-    narrative.replaceChildren();
+    patterns.replaceChildren();
     const status=byId("footprint-candle-status");
     if(!supported){
       drawCandles([],null,candle,[]);
@@ -838,24 +856,9 @@
       !rows.length?"Loading exchange candles…":latest.partial?"Latest candle shows live capture only.":
       rows.length+" candles · "+(latest.forming?"Latest bar is forming.":"Latest bar is closed.");
     const flow=boardFlow(sample);
-    put(narrative,"p",candle[0]+" candles + "+footprint[0]+" footprint");
-    if(latest){
-      const movement=Math.sign(latest.close-latest.open);
-      const direction=movement>0?"up":movement<0?"down":"flat";
-      const agrees=flow&&movement&&flow.direction!=="mixed"?
-        ((movement>0)===(flow.direction==="buy")?" The footprint flow aligns with that candle.":" The footprint flow runs against that candle."):"";
-      put(narrative,"p",candle[0]+" "+(latest.partial?"captured segment":latest.forming?"forming candle":"last closed candle")+" is "+direction+
-        " from "+decimal.format(latest.open)+" to "+decimal.format(latest.close)+"."+agrees);
-    }
     const signal=sample?footprintPatterns(sample,priceSteps[symbol]*footprint[2]):null;
-    boardCard(root,narrative,footprint,start,sample,flow,symbol,signal);
-    if(!signal){
-      put(narrative,"p","Absorption and exhaustion: awaiting enough captured trades across the window.");
-      return;
-    }
-    put(narrative,"p",signal.absorption.length?"Possible absorption: "+signal.absorption.map(event=>event.text).join(" · ")+".":"Absorption: no clear concentration of aggressive flow followed by rejection.");
-    put(narrative,"p",signal.exhaustion.length?"Possible exhaustion: "+signal.exhaustion.map(event=>event.text).join(" · ")+".":"Exhaustion: no clear thinning of aggressive flow at a rejected extreme.");
-    if(streamStart>start)put(narrative,"p","The footprint covers trades since "+boardStamp.format(streamStart)+" IST. Pattern reads can change as the candle forms.");
+    boardCard(root,footprint,start,sample,flow,symbol,signal);
+    renderFootprintPatterns(patterns,signal);
   }
 
   function put(parent,tag,value){
