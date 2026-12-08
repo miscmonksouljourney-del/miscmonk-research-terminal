@@ -453,7 +453,7 @@
     const next=updateAnalysis(now);
     if(panel.hidden)return;
     const state=states.get(symbol);
-    refresh.disabled=mode.value!=="recent"||!symbols.includes(symbol);
+    refresh.hidden=mode.value!=="recent"||!symbols.includes(symbol);
     let sample=null, label="", cvd=null;
     if(!symbols.includes(symbol)){
       label="Live footprint data is available for XAUTUSD.P, BTCUSD.P, ETHUSD.P, and SOLUSD.P.";
@@ -469,6 +469,8 @@
       }else if(!forming&&next.bar){
         sample=next.bar;
         label=clock(cut)+"–"+clock(cut+halfHour)+" · Verified closed 30m bar";
+      }else if(forming&&subscribed){
+        label="Full 30m capture starts at "+clock(Math.ceil(firstBar/halfHour)*halfHour)+".";
       }else label=next.coverage;
       cvd=subscribed&&now>=firstBar?state.cvd:null;
     }else if(subscribed&&state&&now>=firstBar){
@@ -485,32 +487,62 @@
     }else{
       label="Waiting for the live trades connection. Recent fills are available as a separate snapshot.";
     }
-    const status=subscribed?"Delta trade stream connected":socket?"Connecting to Delta trades…":"Delta trade stream reconnecting…";
+    const supported=symbols.includes(symbol);
+    const status=!supported?"Delta feed unavailable for "+symbol:subscribed?"Delta trade stream connected":
+      socket?"Connecting to Delta trades…":"Delta trade stream reconnecting…";
     if(details.textContent!==status)details.textContent=status;
+    details.dataset.state=supported&&subscribed?"live":"waiting";
     if(coverage.textContent!==label)coverage.textContent=label;
     totals.replaceChildren();
     body.replaceChildren();
+
+    function metric(name,value,direction){
+      const tile=put(totals,"span","");
+      put(tile,"small",name);
+      const number=put(tile,"strong",value);
+      if(direction)number.dataset.direction=direction;
+    }
+    const tone=value=>value>0?"buy":value<0?"sell":"";
     if(sample){
-      for(const [name,value] of [["Bid volume",decimal.format(sample.sells)],["Ask volume",decimal.format(sample.buys)],["Delta",signed(sample.buys-sample.sells)],["Fills",decimal.format(sample.count)]]){
-        const metric=put(totals,"span","");
-        put(metric,"small",name);
-        put(metric,"strong",value);
+      const total=volume(sample), net=delta(sample);
+      metric("Bid volume",decimal.format(sample.sells),sample.sells?"sell":"");
+      metric("Ask volume",decimal.format(sample.buys),sample.buys?"buy":"");
+      metric("Delta",signed(net),tone(net));
+      if(total)metric("Delta %",(net>0?"+":"")+(100*net/total).toFixed(1)+"%",tone(net));
+      metric("Fills",decimal.format(sample.count));
+      const rows=[...sample.levels.values()].sort((a,b)=>b.price-a.price);
+      let maxPrint=0, peakVolume=0;
+      for(const row of rows){
+        maxPrint=Math.max(maxPrint,row.bid,row.ask);
+        peakVolume=Math.max(peakVolume,row.bid+row.ask);
       }
-      for(const row of [...sample.levels.values()].sort((a,b)=>b.price-a.price)){
+      function fillCell(tr,size,direction){
+        const cell=put(tr,"td",decimal.format(size));
+        if(size){
+          cell.dataset.direction=direction;
+          cell.style.setProperty("--footprint-fill",100*size/maxPrint+"%");
+        }
+      }
+      for(const row of rows){
         const tr=put(body,"tr","");
-        const price=put(tr,"th",decimal.format(row.price));price.scope="row";
-        put(tr,"td",decimal.format(row.bid));
-        put(tr,"td",decimal.format(row.ask));
-        const delta=put(tr,"td",signed(row.ask-row.bid));
-        if(row.ask!==row.bid)delta.dataset.direction=row.ask>row.bid?"buy":"sell";
+        const price=put(tr,"th",decimal.format(row.price));
+        price.scope="row";
+        if(row.bid+row.ask===peakVolume){
+          tr.dataset.peak="";
+          price.title="Most traded price in this view";
+        }
+        fillCell(tr,row.bid,"sell");
+        fillCell(tr,row.ask,"buy");
+        const change=row.ask-row.bid;
+        put(tr,"td",signed(change)).dataset.direction=tone(change);
       }
-      if(!sample.count)put(put(body,"tr",""),"td","No fills captured in this bar.").colSpan=4;
     }
-    if(cvd!==null){
-      const metric=put(totals,"span","");
-      put(metric,"small","Capture CVD since "+clock(firstBar));
-      put(metric,"strong",signed(cvd));
+    if(!sample?.count){
+      const empty=put(put(body,"tr",""),"td",sample?"No fills captured in this window.":"No price levels available for this view yet.");
+      empty.className="footprint-empty";
+      empty.colSpan=4;
     }
+    if(cvd!==null)metric("Capture CVD since "+clock(firstBar),signed(cvd),tone(cvd));
   }
 
   function select(){

@@ -414,20 +414,36 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
 #research-chat-form{margin-top:12px}
 #research-chat-question{flex:1;min-width:130px;background:#1b1926;color:#eee7ff;border:1px solid var(--terminal-line);border-radius:6px;padding:8px}
 #research-chat-question:focus-visible{outline:2px solid var(--terminal-violet);outline-offset:2px}
-main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clamp(12px,2vw,22px)}
-#panel-footprint[hidden]{display:none}
-#panel-footprint h2{font-size:15px}
-#footprint-totals{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
-#footprint-totals span{display:grid;gap:3px;padding:7px 10px;border:1px solid var(--terminal-line);border-radius:7px}
-#footprint-totals small{color:var(--terminal-muted)}
-#panel-footprint .level-paths{min-width:380px;font-variant-numeric:tabular-nums}
-#panel-footprint .level-paths-scroll{max-height:430px;overflow:auto}
-#panel-footprint thead{position:sticky;top:0;background:#1b1926}
-#footprint-rows [data-direction="buy"]{color:#89dba8}
-#footprint-rows [data-direction="sell"]{color:#ffa5b2}
-#order-flow-overview,#footprint-analysis{margin:12px 0;padding:10px 12px;border:1px solid var(--terminal-line);border-radius:8px}
-#order-flow-overview h3,#footprint-analysis h3{margin:0 0 6px;font-size:14px}
-#order-flow-overview p,#footprint-analysis p{margin:5px 0}
+main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clamp(12px,2vw,22px);border-radius:14px;border-color:#35425b;background:linear-gradient(135deg,#202036,#131924 62%);--footprint-buy:#8deac3;--footprint-sell:#ffadbb}
+#panel-footprint[hidden],#footprint-refresh[hidden]{display:none}
+#panel-footprint .footprint-header{margin:0 0 14px;gap:8px 12px}
+#panel-footprint h2{margin:0;font-size:clamp(18px,2.15vw,27px);letter-spacing:-.02em}
+#footprint-status[data-state="live"]{color:var(--footprint-buy)}
+#panel-footprint .footprint-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:12px;align-items:start}
+#panel-footprint .footprint-ladder,#panel-footprint #footprint-analysis{min-width:0;margin:0;padding:12px 14px;border:1px solid #35425b;border-radius:11px;background:#141a27}
+#panel-footprint #footprint-analysis{border-top-color:#71a6cb;background:linear-gradient(145deg,#1b3042,#141a27 75%)}
+#panel-footprint .footprint-grid h3{margin:0 0 6px;font-size:14px}
+#footprint-initiative:not(:empty){padding:8px 9px;border:1px solid #3a5972;border-radius:7px;background:#132434;color:#a0d8ff;font-weight:650}
+#footprint-analysis p:not(:empty){margin:0;padding:9px 0}
+#footprint-analysis p:not(:empty)~p:not(:empty){border-top:1px solid #738ba134}
+#footprint-analysis #footprint-initiative:not(:empty){margin-bottom:4px;padding:7px 9px}
+#footprint-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,86px),1fr));gap:7px;margin:8px 0}
+#footprint-totals:empty{display:none}
+#footprint-totals span{display:grid;align-content:start;gap:3px;padding:7px 8px;border:1px solid #334159;border-radius:7px;background:#111723}
+#footprint-totals small{color:var(--terminal-muted);font-size:10px}
+#footprint-totals strong{font-size:clamp(13px,1.33vw,19px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#panel-footprint .level-paths{min-width:315px;font-variant-numeric:tabular-nums}
+#panel-footprint .level-paths-scroll{max-height:min(57vh,560px);overflow:auto;border:1px solid #334159;border-radius:7px}
+#panel-footprint thead{position:sticky;top:0;z-index:1;background:#222a3d}
+#footprint-rows tr[data-peak] th{box-shadow:inset 2px 0 #d7b6f7;color:#ecd8ff}
+#panel-footprint [data-direction="buy"]{color:var(--footprint-buy);--footprint-heat:#4ccf9b29}
+#panel-footprint [data-direction="sell"]{color:var(--footprint-sell);--footprint-heat:#f5779229}
+#footprint-rows td[data-direction]{background-image:linear-gradient(var(--footprint-heat),var(--footprint-heat));background-size:var(--footprint-fill,0%) 100%;background-position:right center;background-repeat:no-repeat}
+#footprint-rows .footprint-empty{text-align:left;color:var(--terminal-muted);padding:12px}
+@media(max-width:880px){#panel-footprint .footprint-grid{grid-template-columns:minmax(0,1fr)}#panel-footprint #footprint-analysis{grid-row:1}}
+#order-flow-overview{margin:12px 0;padding:10px 12px;border:1px solid var(--terminal-line);border-radius:8px}
+#order-flow-overview h3{margin:0 0 6px;font-size:14px}
+#order-flow-overview p{margin:5px 0}
 #supporting-timeframes{margin:0 0 10px;padding:12px 14px}
 #supporting-timeframes h2{margin:0;font-size:13px}
 #order-flow-timeframes{margin:6px 0 0}
@@ -634,32 +650,37 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
     <button type="submit">Ask</button>
   </form>
 </section><section id="panel-footprint" class="market-panel" role="tabpanel" aria-labelledby="tab-footprint" hidden>
-  <div class="seq-head">
+  <header class="seq-head footprint-header">
     <div><h2>Delta Footprint</h2><p id="footprint-status" class="comparison-note" role="status"></p></div>
     <div class="seq-controls">
-      <label>View<select id="footprint-mode"><option value="closed30">Last closed 30m bar</option><option value="recent">Recent fills</option><option value="forming30">Forming 30m bar</option><option value="forming">Forming 2m bar</option><option value="closed">Last closed 2m bar</option></select></label>
-      <button type="button" id="footprint-refresh">Refresh fills</button>
+      <label>View<select id="footprint-mode"><option value="closed30">Last closed 30m bar</option><option value="forming30">Forming 30m bar</option><option value="closed">Last closed 2m bar</option><option value="forming">Forming 2m bar</option><option value="recent">Recent fills</option></select></label>
+      <button type="button" id="footprint-refresh" hidden>Refresh fills</button>
     </div>
-  </div>
-  <p id="footprint-coverage" class="comparison-note"></p>
-  <section id="footprint-analysis" aria-labelledby="footprint-analysis-title">
-    <h3 id="footprint-analysis-title">30m footprint read</h3>
-    <p id="footprint-location"></p>
-    <p id="footprint-absorption"></p>
-    <p id="footprint-exhaustion"></p>
-    <p id="footprint-imbalance"></p>
-    <p id="footprint-initiative"></p>
-  </section>
-  <div id="footprint-totals" aria-label="Footprint totals"></div>
-  <div class="level-paths-scroll">
-    <table class="level-paths">
-      <thead><tr><th scope="col">Price</th><th scope="col">Bid volume</th><th scope="col">Ask volume</th><th scope="col">Delta</th></tr></thead>
-      <tbody id="footprint-rows"></tbody>
-    </table>
+  </header>
+  <div class="footprint-grid">
+    <section class="footprint-ladder" aria-labelledby="footprint-ladder-title">
+      <h3 id="footprint-ladder-title">Price ladder</h3>
+      <p id="footprint-coverage" class="comparison-note"></p>
+      <div id="footprint-totals" aria-label="Footprint totals"></div>
+      <div class="level-paths-scroll" role="region" aria-labelledby="footprint-ladder-title" tabindex="0">
+        <table class="level-paths" aria-labelledby="footprint-ladder-title">
+          <thead><tr><th scope="col">Price</th><th scope="col">Bid volume</th><th scope="col">Ask volume</th><th scope="col">Delta</th></tr></thead>
+          <tbody id="footprint-rows"></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="footprint-analysis" aria-labelledby="footprint-analysis-title">
+      <h3 id="footprint-analysis-title">Last closed 30m read</h3>
+      <p id="footprint-initiative"></p>
+      <p id="footprint-location"></p>
+      <p id="footprint-absorption"></p>
+      <p id="footprint-exhaustion"></p>
+      <p id="footprint-imbalance"></p>
+    </section>
   </div>
   <details class="overview-explanation">
     <summary>How volume is counted</summary>
-    <p>Volumes are in contracts. Ask volume is buyer-initiated, bid volume is seller-initiated, and delta is ask minus bid. Recent fills are a bounded sample. Live bars and capture CVD use Delta fills recorded while this page is open. A reconnect restarts capture. A closed 30m or 2m read requires the captured contract volume to match the exchange candles. The 30m read uses grouped price rows. Absorption, exhaustion and imbalance labels use experimental rules.</p>
+    <p>Volumes are in contracts. Bid volume is seller-initiated, ask volume is buyer-initiated, and delta is ask minus bid. Shading scales to the largest bid or ask print in the displayed window. Recent fills are a bounded sample. Live bars and capture CVD use Delta fills recorded while this page is open. A reconnect restarts capture. A closed 30m or 2m read requires the captured contract volume to match the exchange candles. The 30m read uses grouped price rows. Absorption, exhaustion and imbalance labels use experimental rules.</p>
   </details>
 </section><section id="panel-performance" class="market-panel" role="tabpanel" aria-labelledby="tab-performance" hidden>
   <div class="seq-head"><h2>Performance</h2></div>
@@ -1726,4 +1747,4 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=30m-order-flow"></script></html>
+})();</script><script src="footprint.js?v=price-ladder"></script></html>
