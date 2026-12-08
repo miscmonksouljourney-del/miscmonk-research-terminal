@@ -25,7 +25,39 @@
   let subscribed=false, firstBar=0, attempts=0;
   let states=new Map(), snapshot=null, snapshotRequest, snapshotNote="";
   let observedAsset="", auction, prices, fourHourBars, pricesRequest, fourHourRequest;
-  let lastAnalysisKey="";
+  let lastAnalysisKey="", streamStart=0;
+  const day=1440*minute, week=7*day;
+  const boardFrames=[
+    ["1m",minute,0],["2m",interval,0],["3m",3*minute,0],["5m",5*minute,0],
+    ["15m",15*minute,0],["30m",halfHour,0],["1H",60*minute,1],
+    ["4H",fourHours,2],["Daily",day,4],["Weekly",week,8],["Monthly",0,16]
+  ];
+  const priceSteps={XAUTUSD:.25,BTCUSD:5,ETHUSD:.25,SOLUSD:.01};
+  const boardStamp=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+
+  function boardStart(label,span,time){
+    if(label==="Monthly"){
+      const date=new Date(time);
+      return Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),1);
+    }
+    const offset=label==="Weekly"?4*day:0;
+    return Math.floor((time-offset)/span)*span+offset;
+  }
+
+  function captureBoard(state,symbol,fill){
+    for(const [label,span,group] of boardFrames){
+      const start=boardStart(label,span,fill.time);
+      let window=state.windows.get(label);
+      if(!window||start>window.start){
+        window={start,sample:bar()};
+        state.windows.set(label,window);
+      }
+      if(start!==window.start)continue;
+      const step=priceSteps[symbol]*group;
+      const price=step?Number((Math.floor(fill.price/step+1e-9)*step).toFixed(8)):fill.price;
+      addFill(window.sample,{...fill,price});
+    }
+  }
   function bar(){
     return {levels:new Map(),buys:0,sells:0,count:0,from:null,to:null};
   }
@@ -47,6 +79,7 @@
   function invalidate(){
     subscribed=false;
     firstBar=0;
+    streamStart=0;
     states=new Map();
   }
   function connect(){
@@ -69,14 +102,17 @@
         if(subscribed||!data.channels?.some(channel=>channel.name==="trades"&&symbols.every(s=>channel.symbols?.includes(s))))return;
         attempts=0;
         subscribed=true;
-        firstBar=floor(Date.now())+interval;
-        states=new Map(symbols.map(symbol=>[symbol,{bars:new Map(),cvd:0,revision:0}]));
+        streamStart=Date.now();
+        firstBar=floor(streamStart)+interval;
+        states=new Map(symbols.map(symbol=>[symbol,{bars:new Map(),windows:new Map(),cvd:0,revision:0}]));
         return;
       }
       if(!subscribed||data.type!=="trades")return;
       const state=states.get(data.sy);
       const fill=trade(data.p,data.s,{m:"maker",t:"taker"}[data.r],data.t);
-      if(!state||!fill||fill.time<firstBar||fill.time>Date.now()+2000)return;
+      if(!state||!fill||fill.time<streamStart||fill.time>Date.now()+2000)return;
+      captureBoard(state,data.sy,fill);
+      if(fill.time<firstBar)return;
       const start=floor(fill.time);
       if(start<floor(Date.now())-retained)return;
       if(!state.bars.has(start))state.bars.set(start,bar());
@@ -438,8 +474,112 @@
     byId("footprint-exhaustion").textContent=read?"Exhaustion · "+read.exhaustion:"";
     byId("footprint-imbalance").textContent=read?"Imbalances · "+read.imbalance:"";
     byId("footprint-initiative").textContent=read?flow:"";
-    lastAnalysis={bar:sample,coverage};
+    lastAnalysis={bar:sample,coverage,plan,read};
     return lastAnalysis;
+  }
+
+  function boardFlow(sample){
+    if(!sample?.count)return null;
+    const share=100*delta(sample)/volume(sample);
+    return {label:share>=10?"buy-led":share<=-10?"sell-led":"mixed",
+      direction:share>=10?"buy":share<=-10?"sell":"mixed", share};
+  }
+
+  function boardCard(root,frame,start,sample,flow,symbol){
+    const [label,,group]=frame;
+    const card=put(root,"article","");
+    card.className="footprint-time-card";
+    put(card,"h4",label);
+    put(card,"p",boardStamp.format(start)+" IST · Forming");
+    const capture=streamStart>start?"Partial since "+boardStamp.format(streamStart)+" IST":
+      streamStart?"Captured from open":"Awaiting stream";
+    put(card,"p",capture);
+    const description=flow?"Δ "+(flow.share>0?"+":"")+flow.share.toFixed(1)+"% · "+decimal.format(volume(sample))+" contracts":"Awaiting trades";
+    const headline=put(card,"p",description);
+    headline.className="footprint-card-delta";
+    if(flow)headline.dataset.direction=flow.direction;
+
+    const table=put(card,"table","");
+    table.setAttribute("aria-label",label+" footprint");
+    const header=put(put(table,"thead",""),"tr","");
+    const step=priceSteps[symbol]*group;
+    for(const name of [step?"Price band":"Price","Bid","Ask"]){
+      const cell=put(header,"th",name);
+      cell.scope="col";
+    }
+    const body=put(table,"tbody","");
+    if(!sample?.count){
+      const empty=put(put(body,"tr",""),"td","No captured trades");
+      empty.className="footprint-empty";
+      empty.colSpan=3;
+      return;
+    }
+    const top=[...sample.levels.values()].sort((a,b)=>(b.bid+b.ask)-(a.bid+a.ask)||b.price-a.price)
+      .slice(0,7).sort((a,b)=>b.price-a.price);
+    const max=Math.max(...top.map(row=>Math.max(row.bid,row.ask)));
+    for(const row of top){
+      const tr=put(body,"tr","");
+      const price=put(tr,"th",step?decimal.format(row.price)+"–"+decimal.format(row.price+step):decimal.format(row.price));
+      price.scope="row";
+      if(step)price.title="From "+decimal.format(row.price)+" up to "+decimal.format(row.price+step)+" (exclusive)";
+      for(const [amount,side] of [[row.bid,"sell"],[row.ask,"buy"]]){
+        const cell=put(tr,"td",decimal.format(amount));
+        if(amount){
+          cell.dataset.direction=side;
+          cell.style.setProperty("--footprint-fill",100*amount/max+"%");
+        }
+      }
+    }
+  }
+
+  let boardKey="";
+  function renderBoard(state,symbol,now,analysis){
+    const root=byId("footprint-board"), summary=byId("footprint-live-summary");
+    const playbook=byId("footprint-live-playbook"), coverage=byId("footprint-live-capture");
+    const supported=symbols.includes(symbol);
+    const windows=boardFrames.map(frame=>{
+      const start=boardStart(frame[0],frame[1],now);
+      const live=state?.windows?.get(frame[0]);
+      const sample=live?.start===start?live.sample:null;
+      return {frame,start,sample,flow:boardFlow(sample)};
+    });
+    const key=[symbol,streamStart,analysis.plan?.name,analysis.plan?.next,analysis.read?.delta,
+      ...windows.flatMap(({start,sample})=>[start,sample?.count])].join("|");
+    if(key===boardKey)return;
+    boardKey=key;
+    root.replaceChildren();
+    for(const {frame,start,sample,flow} of windows)boardCard(root,frame,start,sample,flow,symbol);
+    playbook.textContent="";
+    coverage.textContent="";
+    if(!supported){
+      summary.textContent="A live footprint feed is unavailable for "+symbol+".";
+      return;
+    }
+
+    const active=windows.filter(window=>window.flow);
+    if(!active.length){
+      summary.textContent=subscribed?"Connected. Waiting for trades in the selected instrument.":"Waiting for the Delta trade stream.";
+    }else{
+      const byHorizon=[
+        ["Execution",[0,4]],["Intraday",[4,7]],["Higher timeframes",[7,11]]
+      ].map(([horizon,[start,end]])=>{
+        const reads=windows.slice(start,end).filter(window=>window.flow);
+        if(!reads.length)return horizon+" awaiting trades";
+        const directions=new Set(reads.map(window=>window.flow.label));
+        if(directions.size===1)return horizon+" "+reads[0].flow.label+" ("+reads.map(window=>window.frame[0]).join(", ")+")";
+        return horizon+" split ("+reads.map(window=>window.frame[0]+" "+window.flow.label).join(", ")+")";
+      });
+      summary.textContent=byHorizon.join(" · ")+".";
+      const partial=active.filter(window=>streamStart>window.start).map(window=>window.frame[0]);
+      coverage.textContent="Live since "+boardStamp.format(streamStart)+" IST."+
+        (partial.length?" Partial candles: "+partial.join(", ")+".":" All displayed candles were captured from their open.")+
+        " Timeframes share trades. The forming readings can change.";
+    }
+    const closed=analysis.read;
+    const confirmed=closed?"Last verified 30m: "+(closed.direction===1?"buyer initiative":closed.direction===-1?"seller initiative":"initiative unconfirmed")+
+      ", delta "+closed.delta+". ":"";
+    const plan=analysis.plan;
+    playbook.textContent=confirmed+(plan?plan.name+" · "+plan.next:"");
   }
 
   function put(parent,tag,value){
@@ -453,6 +593,7 @@
     const next=updateAnalysis(now);
     if(panel.hidden)return;
     const state=states.get(symbol);
+    renderBoard(state,symbol,now,next);
     refresh.hidden=mode.value!=="recent"||!symbols.includes(symbol);
     let sample=null, label="", cvd=null;
     if(!symbols.includes(symbol)){
@@ -470,7 +611,9 @@
         sample=next.bar;
         label=clock(cut)+"–"+clock(cut+halfHour)+" · Verified closed 30m bar";
       }else if(forming&&subscribed){
-        label="Full 30m capture starts at "+clock(Math.ceil(firstBar/halfHour)*halfHour)+".";
+        const live=state?.windows?.get("30m");
+        sample=live?.start===cut?live.sample:null;
+        label="Forming 30m bar · "+(streamStart>cut?"Partial capture since "+clock(streamStart):"Capture from bar open");
       }else label=next.coverage;
       cvd=subscribed&&now>=firstBar?state.cvd:null;
     }else if(subscribed&&state&&now>=firstBar){

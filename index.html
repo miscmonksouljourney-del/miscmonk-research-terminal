@@ -440,6 +440,22 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
 #panel-footprint [data-direction="sell"]{color:var(--footprint-sell);--footprint-heat:#f5779229}
 #footprint-rows td[data-direction]{background-image:linear-gradient(var(--footprint-heat),var(--footprint-heat));background-size:var(--footprint-fill,0%) 100%;background-position:right center;background-repeat:no-repeat}
 #footprint-rows .footprint-empty{text-align:left;color:var(--terminal-muted);padding:12px}
+#footprint-live-narrative{margin:0 0 14px;padding:13px 15px;border:1px solid #3c5770;border-radius:11px;background:linear-gradient(125deg,#203447,#181d2e 78%)}
+#footprint-live-narrative h3,#panel-footprint .footprint-comparison h3{margin:0 0 6px;font-size:14px}
+#footprint-live-summary{color:#e7f3ff;font-weight:650;line-height:1.5}
+#footprint-live-playbook:empty,#footprint-live-capture:empty{display:none}
+#panel-footprint .footprint-comparison{margin:0 0 14px;padding:0;border:0;background:none}
+.footprint-board-scroll{overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-color:#5d6d93 #171c2b;padding:2px 0 9px}
+#footprint-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(198px,1fr);gap:8px}
+.footprint-time-card{min-width:0;padding:8px 9px;border:1px solid #35425b;border-top-color:#6685ac;border-radius:8px;background:#141a27;font-variant-numeric:tabular-nums}
+.footprint-time-card h4{margin:0 0 3px;font-size:14px;color:#bddfff}
+.footprint-time-card p{margin:3px 0;font-size:10px;color:var(--terminal-muted)}
+.footprint-time-card .footprint-card-delta{font-size:12px;font-weight:650}
+.footprint-time-card table{min-width:0;width:100%;table-layout:fixed;font-size:10px}
+.footprint-time-card th,.footprint-time-card td{padding:4px 3px;overflow-wrap:anywhere}
+.footprint-time-card :is(th,td):first-child{width:39%}
+.footprint-time-card td[data-direction]{background-image:linear-gradient(var(--footprint-heat),var(--footprint-heat));background-size:var(--footprint-fill,0%) 100%;background-repeat:no-repeat;background-position:right}
+.footprint-time-card td.footprint-empty{width:auto;text-align:left;color:var(--terminal-muted)}
 @media(max-width:880px){#panel-footprint .footprint-grid{grid-template-columns:minmax(0,1fr)}#panel-footprint #footprint-analysis{grid-row:1}}
 #order-flow-overview{margin:12px 0;padding:10px 12px;border:1px solid var(--terminal-line);border-radius:8px}
 #order-flow-overview h3{margin:0 0 6px;font-size:14px}
@@ -657,9 +673,22 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
       <button type="button" id="footprint-refresh" hidden>Refresh fills</button>
     </div>
   </header>
+  <section id="footprint-live-narrative" aria-labelledby="footprint-live-title">
+    <h3 id="footprint-live-title">Current order-flow narrative</h3>
+    <p id="footprint-live-summary">Waiting for the Delta trade stream.</p>
+    <p id="footprint-live-playbook"></p>
+    <p id="footprint-live-capture" class="comparison-note"></p>
+  </section>
+  <section class="footprint-comparison" aria-labelledby="footprint-comparison-title">
+    <h3 id="footprint-comparison-title">Live footprint by timeframe</h3>
+    <p class="comparison-note">Scroll across to compare all 11 timeframes.</p>
+    <div class="footprint-board-scroll" role="region" aria-labelledby="footprint-comparison-title" tabindex="0">
+      <div id="footprint-board"></div>
+    </div>
+  </section>
   <div class="footprint-grid">
     <section class="footprint-ladder" aria-labelledby="footprint-ladder-title">
-      <h3 id="footprint-ladder-title">Price ladder</h3>
+      <h3 id="footprint-ladder-title">Detailed price ladder</h3>
       <p id="footprint-coverage" class="comparison-note"></p>
       <div id="footprint-totals" aria-label="Footprint totals"></div>
       <div class="level-paths-scroll" role="region" aria-labelledby="footprint-ladder-title" tabindex="0">
@@ -680,7 +709,7 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
   </div>
   <details class="overview-explanation">
     <summary>How volume is counted</summary>
-    <p>Volumes are in contracts. Bid volume is seller-initiated, ask volume is buyer-initiated, and delta is ask minus bid. Shading scales to the largest bid or ask print in the displayed window. Recent fills are a bounded sample. Live bars and capture CVD use Delta fills recorded while this page is open. A reconnect restarts capture. A closed 30m or 2m read requires the captured contract volume to match the exchange candles. The 30m read uses grouped price rows. Absorption, exhaustion and imbalance labels use experimental rules.</p>
+    <p>Volumes are in contracts. Bid volume is seller-initiated, ask volume is buyer-initiated, and delta is ask minus bid. Each timeframe card shows the seven highest-volume rows, ordered by price. Shading scales within each card. Higher timeframes group prices into intervals. Bars use UTC, weeks start Monday, and timestamps are displayed in IST. Recent fills are a bounded sample. Live bars and capture CVD use Delta fills recorded while this page is open. A reconnect restarts capture. A closed 30m or 2m read requires the captured contract volume to match the exchange candles. The 30m read uses grouped price rows. Absorption, exhaustion and imbalance labels use experimental rules.</p>
   </details>
 </section><section id="panel-performance" class="market-panel" role="tabpanel" aria-labelledby="tab-performance" hidden>
   <div class="seq-head"><h2>Performance</h2></div>
@@ -1747,4 +1776,4 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=price-ladder"></script></html>
+})();</script><script src="footprint.js?v=multi-timeframe"></script></html>
