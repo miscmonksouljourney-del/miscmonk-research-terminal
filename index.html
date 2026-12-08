@@ -657,6 +657,18 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 @media(max-width:840px){#panel-footprint .live-trading-header{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:420px){#panel-footprint .live-strip-metrics{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#panel-footprint .live-strip-metrics>div:last-child{grid-column:1/-1}}
 
+
+#panel-footprint .event-strip{grid-template-columns:minmax(95px,.55fr) minmax(0,1.3fr) minmax(0,1.15fr)}
+#panel-footprint #live-direction{font-size:14px;color:#f5cc84}
+#panel-footprint #live-direction[data-side="buy"]{color:#91e6b7}
+#panel-footprint #live-direction[data-side="sell"]{color:#ff9da8}
+#footprint-statistics .observed-event-stat{padding:4px 6px;border-left:2px solid #87eac1;background:#1d3935;color:#bcf3da}
+#panel-footprint #live-event-statistics{margin:4px 0;padding:6px 0;border:0;background:none}
+#footprint-statistics .history-rate-table tr[data-event-mark="lead"]{background:#26344b;box-shadow:inset 2px 0 #9eb8fa}
+#footprint-statistics .history-rate-table tr[data-event-mark="observed"]{background:#1d3935;box-shadow:inset 2px 0 #87eac1}
+#footprint-statistics .event-mark{display:block;color:#c8c3f2;font-size:9px;font-weight:500}
+#footprint-statistics tr[data-event-mark="observed"] .event-mark{color:#9ee4c5}
+@media(max-width:540px){#panel-footprint .event-strip{grid-template-columns:minmax(0,1fr)}}
 </style><main><header class="masthead terminal-header">
   <div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div>
   <nav class="header-controls" aria-label="Research controls">
@@ -675,10 +687,10 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
           <h5 id="footprint-combined-title">Live order details</h5>
           <p id="live-trade-status" class="live-trade-status" role="status">Waiting for the 1H auction context</p>
           <p id="live-trade-condition"></p>
-          <dl class="live-strip-metrics">
-            <div><dt id="tape-delta-label">Footprint delta</dt><dd><span id="tape-delta">—</span><small id="tape-coverage"></small></dd></div>
-            <div><dt>Buy / sell volume</dt><dd><span id="tape-volume">—</span><small>Contracts</small></dd></div>
-            <div><dt>Last execution</dt><dd><span id="tape-execution">—</span><small id="tape-execution-time"></small></dd></div>
+          <dl class="live-strip-metrics event-strip">
+            <div><dt>Decision</dt><dd id="live-direction">Wait</dd><small>2m structure and footprint</small></div>
+            <div><dt id="live-next-label">Most likely event</dt><dd id="live-next-event">—</dd><small id="live-next-detail"></small></div>
+            <div><dt>What happened</dt><dd id="live-observed-event">—</dd><small id="live-observed-detail"></small></div>
           </dl>
           <details><summary>Live order flow details</summary><p id="next-step-narrative" class="comparison-note"></p><div id="footprint-combined-narrative"></div></details>
         </section>
@@ -716,8 +728,13 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
       <section id="footprint-statistics" class="footprint-chart-card" aria-labelledby="footprint-statistics-title">
         <div class="seq-head statistics-heading">
           <h4 id="footprint-statistics-title">Statistical performance</h4>
-          <fieldset id="overview-stats-lookback" class="lookback-options"><legend>Lookback</legend><label><input type="checkbox" value="5"> <span>5D</span></label><label><input type="checkbox" value="11"> <span>11D</span></label><label><input type="checkbox" value="22" checked> <span>22D</span></label><label><input type="checkbox" value="55"> <span>55D</span></label><label><input type="checkbox" value="100"> <span>100D</span></label><label><input type="checkbox" value="200"> <span>200D</span></label></fieldset>
+          <fieldset id="overview-stats-lookback" class="lookback-options"><legend>Lookback</legend><label><input type="checkbox" value="5" checked> <span>5D</span></label><label><input type="checkbox" value="11" checked> <span>11D</span></label><label><input type="checkbox" value="22" checked> <span>22D</span></label><label><input type="checkbox" value="55"> <span>55D</span></label><label><input type="checkbox" value="100"> <span>100D</span></label><label><input type="checkbox" value="200"> <span>200D</span></label></fieldset>
         </div>
+        <section id="live-event-statistics" aria-labelledby="live-event-heading">
+          <h5 id="live-event-heading">Live event odds</h5>
+          <p id="live-event-scope" class="comparison-note">Awaiting matched historical events.</p>
+          <div id="live-event-rates"></div>
+        </section>
         <section id="active-playbook-history" aria-labelledby="active-playbook-title">
           <h5 id="active-playbook-title">Playbook follow-through</h5>
           <div id="active-playbook-rates"><p>Awaiting a verified setup.</p></div>
@@ -1346,8 +1363,9 @@ function historyRateTable(root,scenarios,cohorts){
     add(name,"small",total==null?"N/A":"n="+total);
   }
   const body=add(table,"tbody","");
-  for(const [label,index,key] of scenarios){
+  for(const [label,index,key,eventKey] of scenarios){
     const row=add(body,"tr","");
+    if(eventKey)row.dataset.eventKey=eventKey;
     if(key)row.id="stat-live-hour-"+key;
     add(row,"th",label).scope="row";
     for(const {total,hits,eligible} of cohorts){
@@ -1385,8 +1403,8 @@ function renderDecisionOdds(m,nextClose){
     ["Neither level reached",0],["New day low before PDL retest",1],
     ["PDL retest before a new day low",2],["Both in the same minute",3]
   ]:[
-    ["1H close below VAL",0,"below"],["1H close inside value",1,"inside"],
-    ["1H close above VAH",2,"above"],["1H close at a value boundary",3]
+    ["1H close below VAL",0,"below","close:below"],["1H close inside value",1,"inside","close:inside"],
+    ["1H close above VAH",2,"above","close:above"],["1H close at a value boundary",3,null,"close:boundary"]
   ];
   context.textContent="By "+nextClose+" · "+(downside?"Below VAL and PDL":"Same closing hour and value state")+
     (cohorts.some(({total})=>total>0&&total<20)?" · Small sample":"");
@@ -1833,22 +1851,12 @@ function showLiveTradeChances(root,match){
     if(cohorts.some(cohort=>cohort.total===0))add("p","No matches in the selected lookback. History through "+archiveEnd+" UTC.");
     return;
   }
-  const scenarios=state==="ap"||state==="a"?[
-    ["Buy watch · close above VAH",2],["Buy watch · "+level+" retest and close above it",6],
-    ["Sell watch · close back inside value",1]
-  ]:state==="bp"||state==="b"?[
-    ["Sell watch · close below VAL",0],["Sell watch · "+level+" retest and close below it",6],
-    ["Buy watch · close back inside value",1]
-  ]:[
-    ["Buy watch · close above VAH",2],["Sell watch · close below VAL",0],["Closes inside value",1]
-  ];
-  if(cohorts.some(cohort=>cohort.hits[3]))scenarios.push(["Closes at a value boundary",3]);
-  scenarios.push(["Touches "+level,4]);
-  if(level!=="POC")scenarios.push(["Touches POC",5]);
+  const scenarios=checkpointEventRows(match);
   historyRateTable(root,scenarios,cohorts);
   const note="Same asset, prior 1H state, 5m checkpoint and price zone"+(pooled?" · Distances pooled in both windows":" · Matched distance to "+level)+
     (cohorts.some(({total})=>total>0&&total<20)?" · Small sample":"")+" · History through "+archiveEnd+" UTC. Entry triggers use live 2m confirmation.";
   add("p",note).className="comparison-note";
+  renderEventWatch();
 }
 function formatConditionedStats(m,price,checkpoint,archive){
   const context=priceContext(m,price);
@@ -1860,6 +1868,210 @@ function formatConditionedStats(m,price,checkpoint,archive){
   showLiveTradeChances(document.getElementById("live-trade-chances"),{...context,...sample,m,symbol:asset.value,checkpoint,
     stamp,horizon:at(m.cut+3600),archiveEnd:archive.end});
 }
+const hourCloseEvents=[
+  ["1H close below VAL",0,null,"close:below"],["1H close inside value",1,null,"close:inside"],
+  ["1H close above VAH",2,null,"close:above"],["1H close at a value boundary",3,null,"close:boundary"]
+];
+function checkpointEventRows({level,state}){
+  const rows=[...hourCloseEvents,["Touches "+level,4,null,"touch:"+level]];
+  if(level!=="POC")rows.push(["Touches POC",5,null,"touch:POC"]);
+  if(["ap","a","bp","b"].includes(state)){
+    const side=state==="ap"||state==="a"?"above":"below";
+    rows.push([level+" retest and 1H closes "+side+" it",6,null,"retest:"+level+":"+side]);
+  }
+  return rows;
+}
+
+let latestMinuteFeed=null,formingMinute=null,watchedHour="",eventForecasts=new Map(),eventModelKey="",lastEventSnapshot=null,lastClosedEvent=null;
+function touchesInHour(m,feed){
+  if(!feed)return [];
+  const beginning=m.cut*1000, end=Math.min(feed.cut,beginning+3600000);
+  const seen=new Set(), records=[];
+  for(let stamp=beginning;stamp<end;stamp+=60000){
+    const bar=feed.rows.get(stamp);
+    if(!bar)break;
+    const levels=conditionedLevels.filter(name=>{
+      const price=m.keyLevelEvents[name].level;
+      return !seen.has(name)&&bar.low<=price&&bar.high>=price;
+    });
+    if(!levels.length)continue;
+    levels.forEach(level=>seen.add(level));
+    records.push({levels,start:stamp,end:stamp+60000});
+  }
+  return records;
+}
+
+function historicalAfterTouch(m,symbol,records,index){
+  const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  const code=label=>{
+    const id=index.events.indexOf(label);
+    return id<0?null:alphabet[id];
+  };
+  const context=code({above:"1H close above value",below:"1H close below value",
+    inside:"1H close inside value",boundary:"1H close at a value boundary"}[m.state]);
+  const anchor=records.at(-1).levels.map(level=>code(level+" touched"));
+  if(!context||anchor.some(id=>!id))return null;
+  const encountered=new Set(records.flatMap(row=>row.levels));
+  const events=conditionedLevels.filter(level=>!encountered.has(level)).map(level=>["Touches "+level,"touch:"+level,code(level+" touched")]);
+  events.push(...hourCloseEvents.map(([label,,,key],i)=>[label,key,
+    code(["1H close below value","1H close inside value","1H close above value","1H close at a value boundary"][i])]));
+  const catalogue=events.filter(([, , id])=>id);
+  const cohorts=[],hits=catalogue.map(()=>0);
+  let total=0;
+  for(const [i,days] of comparisonWindows.entries()){
+    for(const [trace,weight] of index.symbols[symbol]?.[i]||[]){
+      const groups=trace.split("|").flatMap((part,j)=>part.split(".").slice(j?1:0));
+      const first=groups.findIndex(group=>group.includes(context));
+      if(first<0)continue;
+      const touch=groups.findIndex((group,j)=>j>first&&anchor.every(id=>group.includes(id)));
+      if(touch<0)continue;
+      total+=weight;
+      const next=groups.find((group,j)=>j>touch&&catalogue.some(([, , id])=>group.includes(id)));
+      if(next)catalogue.forEach(([, , id],j)=>{if(next.includes(id))hits[j]+=weight;});
+    }
+    cohorts.push({days,total,hits:[...hits]});
+  }
+  return {cohorts,rows:catalogue.map(([label,key],i)=>[label,i,null,key])};
+}
+
+function highlightLiveEvents(leader,observed){
+  for(const row of document.querySelectorAll("#footprint-statistics tr[data-event-key]")){
+    const key=row.dataset.eventKey;
+    const mark=observed.has(key)?"observed":key===leader?"lead":"";
+    const cell=row.querySelector("th");
+    row.querySelector(".event-mark")?.remove();
+    if(!mark){delete row.dataset.eventMark;continue;}
+    row.dataset.eventMark=mark;
+    const badge=document.createElement("small");
+    badge.className="event-mark";
+    badge.textContent=mark==="observed"?"Observed this hour":"Leading event";
+    cell?.append(badge);
+  }
+}
+
+function renderEventWatch(force=false){
+  const symbol=asset.value, m=overviewMatch, now=Date.now();
+  const current=m&&Math.floor(now/3600000)*3600===m.cut?m:null;
+  const selected=selectedHistoryWindows();
+  const feed=latestMinuteFeed?.symbol===symbol?latestMinuteFeed:null;
+  const forming=formingMinute?.symbol===symbol&&Math.floor(now/60000)*60000===formingMinute.start?formingMinute:null;
+  const key=[symbol,current?.cut,feed?.cut,forming?.start,forming?.low,forming?.high,activeChanceMatch?.checkpoint,selected.join(",")].join("|");
+  if(!force&&eventModelKey===key)return;
+  eventModelKey=key;
+  const hour=[symbol,current?.cut].join("|");
+  if(current&&hour!==watchedHour){
+    const previous=watchedHour===symbol+"|"+(current.cut-3600);
+    const closeKey="close:"+current.state;
+    let matched=previous?eventForecasts.get(closeKey):null;
+    let retest=null;
+    if(previous){
+      for(const [key,forecast] of eventForecasts){
+        const [kind,level,side]=key.split(":");
+        if(kind!=="retest"||!current.lastHourReactions?.[level]?.includes(side))continue;
+        const price=current.keyLevelEvents[level].level;
+        if(side==="above"?current.close>price:current.close<price){matched=forecast;retest={level,side};break;}
+      }
+    }
+    lastClosedEvent={cut:current.cut,matched,retest};
+    watchedHour=hour;
+    eventForecasts=new Map();
+    lastEventSnapshot=null;
+  }
+  const root=document.getElementById("live-event-rates"), scope=document.getElementById("live-event-scope");
+  const upcoming=document.getElementById("live-next-event"), nextLabel=document.getElementById("live-next-label"), nextDetail=document.getElementById("live-next-detail");
+  const actual=document.getElementById("live-observed-event"), actualDetail=document.getElementById("live-observed-detail");
+  root.replaceChildren();
+  upcoming.textContent="—";nextDetail.textContent="";
+  nextLabel.textContent="Most likely event";
+  actual.textContent="—";actualDetail.textContent="";
+  const at=time=>new Date(time).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})+" IST";
+  if(!current){scope.textContent="Awaiting a verified 1H state.";highlightLiveEvents(null,new Set());return;}
+  const records=touchesInHour(m,feed);
+  const observedKeys=new Set(records.flatMap(record=>record.levels.map(level=>"touch:"+level)));
+  const latest=records.at(-1);
+  const provisional=forming?conditionedLevels.filter(level=>{
+    const value=m.keyLevelEvents[level].level;
+    return !observedKeys.has("touch:"+level)&&forming.low<=value&&forming.high>=value;
+  }):[];
+  const observedDetail=latest?at(latest.end)+" · 1m candle verified":"Confirmed at "+at(m.cut*1000);
+  const prior=latest&&latest.levels.map(level=>eventForecasts.get("touch:"+level))
+    .find(forecast=>forecast&&forecast.after<=latest.start);
+  const previousClose=lastClosedEvent?.cut===m.cut?lastClosedEvent:null;
+  if(provisional.length){
+    actual.textContent=provisional.join(" / ")+" in live range";
+    actualDetail.textContent="Awaiting the 1m close."+(latest?" Last verified: "+latest.levels.join(" / ")+".":"");
+  }else if(latest){
+    actual.textContent=latest.levels.join(" / ")+" touched";
+    actualDetail.textContent=observedDetail+(prior?" · Previously leading at "+prior.rate+".":"");
+  }else{
+    actual.textContent=previousClose?.retest?previousClose.retest.level+" retested · 1H closed "+previousClose.retest.side:
+      ({above:"1H closed above VAH",below:"1H closed below VAL",inside:"1H closed inside value",boundary:"1H closed at a value edge"})[m.state];
+    actualDetail.textContent=observedDetail+(previousClose?.matched?" · Previously leading at "+previousClose.matched.rate+".":"");
+  }
+  const archive=window.miscMonkDailyResearch?.index;
+  const follow=latest&&archive?.symbols?.[symbol]?historicalAfterTouch(m,symbol,records,archive):null;
+  if(activeChanceMatch?.m===m)lastEventSnapshot=activeChanceMatch;
+  const snapshot=lastEventSnapshot;
+  if(latest){
+    const observed=document.createElement("p");
+    observed.className="observed-event-stat";
+    observed.textContent="Observed · "+latest.levels.join(" / ")+" touched at "+at(latest.end)+".";
+    root.append(observed);
+  }
+  let rows=follow?.rows||[],cohorts=follow?.cohorts.filter(item=>selected.includes(item.days))||[];
+  let primaryDays=cohorts.find(item=>item.days===22&&item.total)?.days||cohorts.find(item=>item.total)?.days;
+  let timing=follow?"By UTC day close":snapshot?"By "+snapshot.horizon:"";
+  if(!follow&&snapshot&&!latest){
+    cohorts=snapshot.cohorts.filter(item=>selected.includes(item.days)&&item.total);
+    rows=checkpointEventRows(snapshot).filter(row=>!observedKeys.has(row[3]));
+    primaryDays=cohorts.find(item=>item.days===22)?.days||cohorts.at(-1)?.days;
+  }
+  let hourlyFallback=false;
+  if(!latest&&!cohorts.some(item=>item.total)&&selected.length){
+    const bands=decisionResearch.symbols[symbol]?.[m.hour+"|"+m.state+"|*"]||[];
+    cohorts=selected.map(days=>{
+      const counts=Array(5).fill(0);
+      bands.slice(0,comparisonWindows.indexOf(days)+1).forEach(band=>band?.forEach((n,i)=>counts[i]+=n));
+      return {days,total:counts[0],hits:counts.slice(1)};
+    });
+    rows=hourCloseEvents;
+    primaryDays=cohorts.find(item=>item.days===22&&item.total)?.days||cohorts.find(item=>item.total)?.days;
+    timing="By "+at((m.cut+3600)*1000);
+    hourlyFallback=true;
+  }
+  const primary=cohorts.find(item=>item.days===primaryDays);
+  const ranked=primary?rows.filter(([,i])=>primary.hits[i]>0).sort((a,b)=>primary.hits[b[1]]-primary.hits[a[1]]||
+    Number(b[3].startsWith("touch:"))-Number(a[3].startsWith("touch:"))):[];
+  const leader=ranked[0];
+  if(!leader){
+    scope.textContent=!selected.length?"Choose a lookback to rank events.":latest?
+      "No matched follow-through in the selected windows.":snapshot?"No matched checkpoint outcomes in the selected windows.":"Awaiting a verified checkpoint for event odds.";
+    highlightLiveEvents(null,observedKeys);
+    return;
+  }
+  const [label,i,,eventKey]=leader;
+  const rate=(100*primary.hits[i]/primary.total).toFixed(1)+"%";
+  const after=latest?.end??(hourlyFallback?m.cut*1000:snapshot?.checkpoint*1000);
+  if(Number.isFinite(after)&&!observedKeys.has(eventKey)&&!eventForecasts.has(eventKey)){
+    eventForecasts.set(eventKey,{rate,after});
+  }
+  nextLabel.textContent=follow?"Most likely next event":"Most likely event";
+  upcoming.textContent=label;
+  nextDetail.textContent=rate+" ("+primary.hits[i]+"/"+primary.total+") · "+primaryDays+"D · "+timing;
+  scope.textContent=follow?"After "+latest.levels.join(" / ")+" touch · "+timing+". Same 1H state, then this touch. Next new level touch or hourly close. Same-minute events may tie.":
+    (hourlyFallback?"Start-of-hour close odds":"At the last verified 5m checkpoint")+" · "+timing+". Ranked on "+primaryDays+"D.";
+  historyRateTable(root,ranked.slice(0,3),cohorts);
+  highlightLiveEvents(eventKey,observedKeys);
+}
+
+document.addEventListener("miscmonk:minute-feed",event=>{
+  latestMinuteFeed=event.detail;
+  renderEventWatch();
+});
+document.addEventListener("miscmonk:forming-minute",event=>{
+  formingMinute=event.detail;
+  renderEventWatch();
+});
 function loadConditionedArchive(){
   if(!conditionedArchive){
     conditionedArchive=fetch(conditionedDataUrl).then(result=>{
@@ -1928,7 +2140,7 @@ function renderOverview(){
   renderDecisionPlan(m,time,add,windowDays);
   const state={below:"Below VAL",inside:"Inside value",above:"Above VAH",boundary:"At value boundary"};
   q("overview-path").textContent=m?"Confirmed 1H close · "+state[m.state]+" · "+time(m.cut):"Awaiting confirmed market state.";
-  if(!m){note.textContent="Awaiting verified completed 1H market state.";renderDecisionOdds(null,"");updateLiveStatFocus();return}
+  if(!m){note.textContent="Awaiting verified completed 1H market state.";renderDecisionOdds(null,"");renderEventWatch(true);updateLiveStatFocus();return}
   if(m.firstPdlBreakTime!==null){
     const observed=add(target,"div","");
     observed.className="outlook-observed";
@@ -1943,6 +2155,7 @@ function renderOverview(){
   }
 
   renderDecisionOdds(m,time(m.cut+3600));
+  renderEventWatch(true);
   const downside=asset.value==="XAUTUSD"&&m.state==="below"&&m.belowPdl&&m.hour<24;
   if(downside){
     section.hidden=false;
@@ -1978,7 +2191,14 @@ const keyLevelEvents=Object.fromEntries(["PDL","VAL","POC","VAH","PDH"].map(key=
   const touch=fullRows.find(bar=>bar.l<=level&&bar.h>=level);
   return [key,{level,firstTouch:touch?touch.t+60:null}];
 }));
-overviewMatch={keyLevelEvents,dayLow:dayLow.l,dayLowTime:dayLow.t+60,firstPdlBreakTime:firstPdlBreak?firstPdlBreak.t+60:null,hour:fullMins/60,cut:fullCut,close:lastFull.c,val:lo,vah:hi,pdl:v.PDL,belowPdl:lastFull.c<v.PDL,abovePdh:lastFull.c>v.PDH,state:lastFull.c>hi?"above":lastFull.c<lo?"below":lastFull.c===hi||lastFull.c===lo?"boundary":"inside"};
+const lastHourReactions=Object.fromEntries(Object.entries(keyLevelEvents).map(([name,{level}])=>{
+  const sides=new Set();
+  for(const bar of fullRows.slice(-60)){
+    if(bar.l<=level&&bar.h>=level&&bar.o!==level)sides.add(bar.o>level?"above":"below");
+  }
+  return [name,[...sides]];
+}));
+overviewMatch={keyLevelEvents,lastHourReactions,dayLow:dayLow.l,dayLowTime:dayLow.t+60,firstPdlBreakTime:firstPdlBreak?firstPdlBreak.t+60:null,hour:fullMins/60,cut:fullCut,close:lastFull.c,val:lo,vah:hi,pdl:v.PDL,belowPdl:lastFull.c<v.PDL,abovePdh:lastFull.c>v.PDH,state:lastFull.c>hi?"above":lastFull.c<lo?"below":lastFull.c===hi||lastFull.c===lo?"boundary":"inside"};
     liveKey=key;
   }catch(error){
     if(n===liveGeneration){
@@ -2144,4 +2364,4 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=live-order-strip"></script></html>
+})();</script><script src="footprint.js?v=live-event-watch"></script></html>

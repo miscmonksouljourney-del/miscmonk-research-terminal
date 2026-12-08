@@ -55,7 +55,7 @@
   function captureBubble(state,fill){
     state.tradeTape[state.fillSequence%bubbleCapacity]=fill;
     state.fillSequence++;
-    if(!state.latestFill||fill.time>=state.latestFill.time)state.latestFill=fill;
+
   }
 
   function largeTrades(tape,now){
@@ -205,7 +205,10 @@
       pricesRetry=now+15000;
       candles(symbol,"1m",cut-90*minute,cut,AbortSignal.any([request.signal,AbortSignal.timeout(12000)]))
         .then(rows=>{
-          if(pricesRequest===request&&rows.has(cut-minute))prices={symbol,cut,rows};
+          if(pricesRequest===request&&rows.has(cut-minute)){
+            prices={symbol,cut,rows};
+            document.dispatchEvent(new CustomEvent("miscmonk:minute-feed",{detail:prices}));
+          }
         }).catch(()=>{}).finally(()=>{if(pricesRequest===request)pricesRequest=null;});
     }
     if(!fourHourRequest&&fourHourBars?.cut!==fourCut&&now>=fourHourRetry){
@@ -473,6 +476,9 @@
     status.textContent=plan.status?plan.name.split(" · ")[0]+" · "+plan.status:
       context?"Wait for a buy or sell setup":"Waiting for the 1H auction context";
     status.dataset.side=plan.side||"";
+    const direction=byId("live-direction");
+    direction.textContent=plan.side==="buy"?"Buy":plan.side==="sell"?"Sell":"Wait";
+    direction.dataset.side=plan.side||"wait";
     byId("live-trade-condition").textContent=plan.next;
     if(plan.history){
       const {name,direction,level,evidence}=plan.history;
@@ -795,21 +801,6 @@
     return {absorption,exhaustion};
   }
 
-  function renderOrderStrip(state,frame,start,sample){
-    const deltaLabel=byId("tape-delta-label"),deltaValue=byId("tape-delta"),coverage=byId("tape-coverage");
-    const mix=byId("tape-volume"),last=byId("tape-execution"),stamp=byId("tape-execution-time");
-    const flow=boardFlow(sample);
-    const fill=state?.latestFill;
-    deltaLabel.textContent=frame[0]+" footprint delta";
-    deltaValue.textContent=flow?signed(delta(sample))+" · "+(flow.share>0?"+":"")+flow.share.toFixed(1)+"%":"—";
-    deltaValue.dataset.direction=flow?.direction||"";
-    coverage.textContent=flow?(streamStart>start?"Partial · since "+clock(streamStart):"Captured from candle open"):"Awaiting trades";
-    mix.textContent=flow?decimal.format(sample.buys)+" / "+decimal.format(sample.sells):"—";
-    last.textContent=fill?(fill.buy?"Buy ":"Sell ")+decimal.format(fill.size)+" @ "+decimal.format(fill.price):"—";
-    last.dataset.direction=fill?(fill.buy?"buy":"sell"):"";
-    stamp.textContent=fill?clock(fill.time)+" · "+(fill.buy?"Buyer":"Seller")+"-initiated":"";
-  }
-
   function renderBoard(state,symbol,now){
     const root=byId("footprint-board"), narrative=byId("footprint-combined-narrative");
     const candle=boardFrames.find(frame=>frame[0]===chartFrame.value);
@@ -826,7 +817,6 @@
       sample?.count,candleStart,liveCandle?.sample.count,...Object.keys(levelColors).map(name=>levels?.[name])].join("|");
     if(key===boardKey)return;
     boardKey=key;
-    renderOrderStrip(state,footprint,start,sample);
     root.replaceChildren();
     narrative.replaceChildren();
     const status=byId("footprint-candle-status");
@@ -874,11 +864,23 @@
     parent.append(node);
     return node;
   }
+  let formingMinuteKey="";
+  function publishFormingMinute(state,symbol,now){
+    const live=state?.windows.get("1m");
+    const start=Math.floor(now/minute)*minute;
+    const sample=live?.start===start?live.sample:null;
+    const key=[symbol,start,sample?.low,sample?.high].join("|");
+    if(key===formingMinuteKey)return;
+    formingMinuteKey=key;
+    document.dispatchEvent(new CustomEvent("miscmonk:forming-minute",{detail:sample?{symbol,start,low:sample.low,high:sample.high}:null}));
+  }
+
   function render(now=Date.now()){
     const symbol=asset.value;
     updateAnalysis(now);
     if(panel.hidden||byId("panel-overview").hidden||!symbols.includes(symbol))return;
     const state=states.get(symbol);
+    publishFormingMinute(state,symbol,now);
     renderBoard(state,symbol,now);
     const supported=symbols.includes(symbol);
     const status=!supported?"Delta feed unavailable for "+symbol:subscribed?"Delta trade stream connected":
