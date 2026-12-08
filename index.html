@@ -413,7 +413,18 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
 #research-chat-form{margin-top:12px}
 #research-chat-question{flex:1;min-width:130px;background:#1b1926;color:#eee7ff;border:1px solid var(--terminal-line);border-radius:6px;padding:8px}
 #research-chat-question:focus-visible{outline:2px solid var(--terminal-violet);outline-offset:2px}
-</style><main><header class="masthead"><div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div><div class="masthead-tools"><div class="eyebrow">Research terminal · v0.4</div></div></header><aside class="research-rail" aria-label="Research controls"><div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Market Overview</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button></div></aside><div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview"><section id="next-step-panel" class="market-panel" aria-labelledby="next-step-heading">
+main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clamp(12px,2vw,22px)}
+#panel-footprint[hidden]{display:none}
+#panel-footprint h2{font-size:15px}
+#footprint-totals{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+#footprint-totals span{display:grid;gap:3px;padding:7px 10px;border:1px solid var(--terminal-line);border-radius:7px}
+#footprint-totals small{color:var(--terminal-muted)}
+#panel-footprint .level-paths{min-width:380px;font-variant-numeric:tabular-nums}
+#panel-footprint .level-paths-scroll{max-height:430px;overflow:auto}
+#panel-footprint thead{position:sticky;top:0;background:#1b1926}
+#footprint-rows [data-direction="buy"]{color:#89dba8}
+#footprint-rows [data-direction="sell"]{color:#ffa5b2}
+</style><main><header class="masthead"><div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div><div class="masthead-tools"><div class="eyebrow">Research terminal · v0.4</div></div></header><aside class="research-rail" aria-label="Research controls"><div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Market Overview</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button><button type="button" role="tab" id="tab-footprint" aria-selected="false" aria-controls="panel-footprint" tabindex="-1">Footprint</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button></div></aside><div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview"><section id="next-step-panel" class="market-panel" aria-labelledby="next-step-heading">
   <div class="decision-header"><h2 id="next-step-heading">Next step</h2><div class="seq-controls"><button type="button" id="compare-history-button" aria-controls="history-comparison" aria-expanded="false">Compare history</button></div></div>
   <div class="decision-grid">
     <div class="decision-action">
@@ -565,6 +576,26 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
     <input id="research-chat-question" type="text" placeholder="Ask about a price target or event sequence…" required maxlength="400" autocomplete="off">
     <button type="submit">Ask</button>
   </form>
+</section><section id="panel-footprint" class="market-panel" role="tabpanel" aria-labelledby="tab-footprint" hidden>
+  <div class="seq-head">
+    <div><h2>Delta Footprint</h2><p id="footprint-status" class="comparison-note" role="status"></p></div>
+    <div class="seq-controls">
+      <label>View<select id="footprint-mode"><option value="recent">Recent fills</option><option value="forming">Forming 2m bar</option><option value="closed">Last closed 2m bar</option></select></label>
+      <button type="button" id="footprint-refresh">Refresh fills</button>
+    </div>
+  </div>
+  <p id="footprint-coverage" class="comparison-note"></p>
+  <div id="footprint-totals" aria-label="Footprint totals"></div>
+  <div class="level-paths-scroll">
+    <table class="level-paths">
+      <thead><tr><th scope="col">Price</th><th scope="col">Bid volume</th><th scope="col">Ask volume</th><th scope="col">Delta</th></tr></thead>
+      <tbody id="footprint-rows"></tbody>
+    </table>
+  </div>
+  <details class="overview-explanation">
+    <summary>How volume is counted</summary>
+    <p>Volumes are in contracts. Ask volume is buyer-initiated, bid volume is seller-initiated, and delta is ask minus bid. Recent fills are a bounded sample. The 2m views and capture CVD use trade updates collected in this tab from the first full bar after subscription. A reconnect restarts that capture.</p>
+  </details>
 </section><section id="panel-performance" class="market-panel" role="tabpanel" aria-labelledby="tab-performance" hidden>
   <div class="seq-head"><h2>Performance</h2></div>
   <p class="comparison-note">Trade performance data is currently unavailable.</p>
@@ -1622,4 +1653,4 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script></html>
+})();</script><script src="footprint.js"></script></html>
