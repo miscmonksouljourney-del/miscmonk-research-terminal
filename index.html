@@ -389,6 +389,7 @@ tr.is-live-stat .live-stat-badge{display:inline-block;margin:0 7px 0 0;vertical-
 #cme-market-statistics .level-paths{min-width:570px}#cme-market-statistics th:first-child{text-align:left}
 #delta-asset[hidden]{display:none!important}
 html[data-asset-kind="cme"] #next-step-panel,
+html[data-asset-kind="cme"] #supporting-timeframes,
 html[data-asset-kind="cme"] #panel-overview > .market-panels,
 html[data-asset-kind="cme"] #market-statistics,
 html[data-asset-kind="cme"] #sequence-visible > :not(#cme-sequence-note){display:none!important}
@@ -427,7 +428,11 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
 #order-flow-overview,#footprint-analysis{margin:12px 0;padding:10px 12px;border:1px solid var(--terminal-line);border-radius:8px}
 #order-flow-overview h3,#footprint-analysis h3{margin:0 0 6px;font-size:14px}
 #order-flow-overview p,#footprint-analysis p{margin:5px 0}
-#order-flow-timeframes{margin:8px 0}
+#supporting-timeframes{margin:0 0 10px;padding:12px 14px}
+#supporting-timeframes h2{margin:0;font-size:13px}
+#order-flow-timeframes{margin:6px 0 0}
+#order-flow-timeframes:not(:empty)+p{display:none}
+#order-flow-timeframes dt{font-weight:650}
 #order-flow-timeframes div{display:grid;grid-template-columns:3em minmax(0,1fr);gap:8px;padding:4px 0}
 #order-flow-timeframes dd{margin:0}
 
@@ -443,17 +448,13 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
         <p><strong id="order-flow-playbook">Awaiting the verified 1H context</strong></p>
         <p id="order-flow-read">Waiting for trade data.</p>
         <p id="order-flow-next"></p>
-        <details>
-          <summary>Supporting timeframes</summary>
-          <dl id="order-flow-timeframes"></dl>
-        </details>
       </section>
       <div id="decision-branches" aria-label="Next Step scenarios"></div>
     </div>
     <section class="decision-history" aria-labelledby="decision-history-heading">
       <h3 id="decision-history-heading">What could happen next</h3>
       <div id="price-conditioned-odds" aria-label="Odds from recent price" role="region">Awaiting a verified 5m checkpoint.</div>
-      <details class="hour-start-odds">
+      <details class="hour-start-odds" open>
         <summary>Odds at the start of the hour</summary>
         <p id="decision-history-context">Awaiting comparable history.</p>
         <ul id="decision-odds"></ul>
@@ -470,7 +471,13 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
   <p class="comparison-note">Each cell shows events / eligible days. * Fewer than 20 eligible days. The current-hour rows use the same closing hour as today. The session rows use the first matching confirmed state per day in each session, then measure through that session’s end.</p>
 </section>
 <section id="next-step-evidence" aria-labelledby="next-step-evidence-title" hidden></section>
-</section><div class="market-panels"><div class="market-panel levels-panel"><section id="key-levels-visible" aria-label="Previous day key levels"><h2>Key Levels</h2><div class="key-level-grid" id="key-level-grid"></div><p class="key-level-note" id="key-level-note" role="status"></p></section></div><div class="market-panel state-panel"><section id="auction-visible" aria-label="Current auction state"><div class="auction-line"><h2>Current auction state</h2><strong id="auction-value" aria-live="polite">Checking…</strong><span id="auction-close"></span></div><p id="auction-note" class="key-level-note" role="status"></p></section><section id="price-visible" aria-label="Current price state"><div class="price-line"><h2>Current price state</h2><strong id="price-now" aria-live="polite">—</strong><span id="price-location">Checking…</span><small id="price-time"></small></div></section><section id="playbook-visible" aria-labelledby="playbook-heading"><div class="playbook-line"><h2 id="playbook-heading">Recommended playbook</h2><strong id="playbook-name" aria-live="polite">Wait</strong></div><p id="playbook-note">Awaiting the latest completed 1H candle.</p></section></div></div><section id="market-statistics" class="market-panel overview-research" aria-label="Historical market assessment"><div class="seq-head"><h2 id="market-statistics-heading">Market Outlook &amp; Historical Statistics</h2></div><p id="seq-overview-path"></p><div id="seq-overview-metrics" class="overview-metrics"></div><div id="seq-overview-results"></div><p id="seq-overview-note" class="key-level-note">Awaiting verified market state.</p></section><section id="cme-market-statistics" class="market-panel overview-research" aria-labelledby="cme-stats-heading" hidden>
+</section>
+<section id="supporting-timeframes" class="market-panel" aria-labelledby="supporting-timeframes-heading">
+  <h2 id="supporting-timeframes-heading">Supporting timeframes</h2>
+  <dl id="order-flow-timeframes"></dl>
+  <p class="comparison-note">Awaiting a verified 1H close.</p>
+</section>
+<div class="market-panels"><div class="market-panel levels-panel"><section id="key-levels-visible" aria-label="Previous day key levels"><h2>Key Levels</h2><div class="key-level-grid" id="key-level-grid"></div><p class="key-level-note" id="key-level-note" role="status"></p></section></div><div class="market-panel state-panel"><section id="auction-visible" aria-label="Current auction state"><div class="auction-line"><h2>Current auction state</h2><strong id="auction-value" aria-live="polite">Checking…</strong><span id="auction-close"></span></div><p id="auction-note" class="key-level-note" role="status"></p></section><section id="price-visible" aria-label="Current price state"><div class="price-line"><h2>Current price state</h2><strong id="price-now" aria-live="polite">—</strong><span id="price-location">Checking…</span><small id="price-time"></small></div></section><section id="playbook-visible" aria-labelledby="playbook-heading"><div class="playbook-line"><h2 id="playbook-heading">Recommended playbook</h2><strong id="playbook-name" aria-live="polite">Wait</strong></div><p id="playbook-note">Awaiting the latest completed 1H candle.</p></section></div></div><section id="market-statistics" class="market-panel overview-research" aria-label="Historical market assessment"><div class="seq-head"><h2 id="market-statistics-heading">Market Outlook &amp; Historical Statistics</h2></div><p id="seq-overview-path"></p><div id="seq-overview-metrics" class="overview-metrics"></div><div id="seq-overview-results"></div><p id="seq-overview-note" class="key-level-note">Awaiting verified market state.</p></section><section id="cme-market-statistics" class="market-panel overview-research" aria-labelledby="cme-stats-heading" hidden>
   <div class="seq-head">
     <h2 id="cme-stats-heading">MGC &amp; MNQ Historical Statistics</h2>
     <div class="seq-controls">
@@ -1370,6 +1377,7 @@ function matchedPriceHistory(bands,prefix,near){
   const expanded=totalFor(1-near).map((n,i)=>n+full[i]);
   return expanded[0]>full[0]?[expanded,"200D",true]:[full,"200D",false];
 }
+let levelRetestOddsOpen=true;
 function formatConditionedStats(m,price,checkpoint,archive){
   const root=document.getElementById("price-conditioned-odds");
   const context=priceContext(m,price);
@@ -1399,6 +1407,8 @@ function formatConditionedStats(m,price,checkpoint,archive){
   const outcomes=[["Closes below VAL",below],["Closes inside value",inside],["Closes above VAH",above],["Closes at a value boundary",boundary]];
   outcomes.sort((a,b)=>b[1]-a[1]).filter(([name,n])=>n||name==="Closes inside value").forEach(([name,n])=>rate(list,name,n));
   const details=add(root,"details","");
+  details.open=levelRetestOddsOpen;
+  details.addEventListener("toggle",()=>{levelRetestOddsOpen=details.open;});
   add(details,"summary","Level and retest odds");
   const levels=add(details,"ul","");
   levels.className="price-conditioned-list";
