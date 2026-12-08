@@ -62,6 +62,8 @@
         sample.lastTime=fill.time;
         sample.last=fill.price;
       }
+      sample.high=Math.max(sample.high??fill.price,fill.price);
+      sample.low=Math.min(sample.low??fill.price,fill.price);
       addFill(sample,{...fill,price});
     }
   }
@@ -483,11 +485,9 @@
     }
   }
 
-  function boardCard(root,frame,start,sample,flow,symbol){
+  function boardCard(root,narrative,frame,start,sample,flow,symbol){
     const [label,,group]=frame;
-    const pair=put(root,"div","");
-    pair.className="footprint-time-pair";
-    const card=put(pair,"article","");
+    const card=put(root,"article","");
     card.className="footprint-time-card";
     put(card,"h4",label);
     put(card,"p",boardStamp.format(start)+" IST · Forming");
@@ -508,9 +508,6 @@
       cell.scope="col";
     }
     const body=put(table,"tbody","");
-    const narrative=put(pair,"article","");
-    narrative.className="footprint-time-read";
-    put(narrative,"h4",label+" order flow");
     if(!sample?.count){
       describeFlow(narrative,null,null,null,step);
       const empty=put(put(body,"tr",""),"td","No captured trades");
@@ -537,23 +534,211 @@
     }
   }
 
-  let boardKey="";
-  function renderBoard(state,symbol,now){
-    const root=byId("footprint-board");
-    const windows=boardFrames.map(frame=>{
-      const start=boardStart(frame[0],frame[1],now);
-      const live=state?.windows?.get(frame[0]);
-      return {frame,start,sample:live?.start===start?live.sample:null};
+  const chartFrame=byId("footprint-candle-frame"), orderFrame=byId("footprint-order-frame");
+  const fitLevels=byId("footprint-fit-levels"), chart=byId("footprint-candle-chart");
+  const levelColors={VAH:"#c7a7ff",POC:"#f8ca7e",VAL:"#c7a7ff",PDH:"#82dfb0",PDL:"#ff9ead"};
+  const candleSources={"1m":"1m","2m":"1m","3m":"3m","5m":"5m","15m":"15m","30m":"30m",
+    "1H":"1h","4H":"4h",Daily:"1d",Weekly:"1d",Monthly:"1d"};
+  let chartData,chartRequest,chartRetry=0,chartVersion=0,boardKey="";
+
+  function comparisonRows(rows,frame,now){
+    const [label,span]=frame;
+    const current=boardStart(label,span,now);
+    const base=label==="2m"?minute:label==="Weekly"||label==="Monthly"?day:span;
+    const result=[];
+    let end=label==="Monthly"?Date.UTC(new Date(current).getUTCFullYear(),new Date(current).getUTCMonth()+1,1):current+span;
+    let start=current;
+    for(let i=0;i<24;i++){
+      const observedEnd=end>now?Math.floor(now/base)*base+base:end;
+      const row=aggregate(rows,start,observedEnd,base);
+      if(row)result.unshift({...row,start,end,forming:end>now});
+      end=start;
+      start=boardStart(label,span,start-1);
+    }
+    return result;
+  }
+
+  function refreshComparison(symbol,frame,now){
+    if(!symbols.includes(symbol))return;
+    const [label,span]=frame;
+    const key=symbol+":"+label;
+    if(chartRequest?.key===key||now<chartRetry&&chartData?.key===key)return;
+    chartRequest?.controller.abort();
+    const controller=new AbortController();
+    const request=chartRequest={key,controller};
+    chartRetry=now+15000;
+    if(chartData?.key!==key)chartData={key};
+    const start=boardStart(label,span,now-(span||32*day)*25);
+    candles(symbol,candleSources[label],start,Math.floor(now/1000)*1000,AbortSignal.any([controller.signal,AbortSignal.timeout(10000)]))
+      .then(rows=>{
+        if(chartRequest!==request)return;
+        const history=comparisonRows(rows,frame,now);
+        chartData={key,history,fetchedAt:now};
+      }).catch(()=>{
+        if(chartRequest===request)chartData={...chartData,error:true};
+      }).finally(()=>{
+        if(chartRequest!==request)return;
+        chartRequest=null;
+        chartVersion++;
+        render();
+      });
+  }
+
+  function displayedCandles(data,live,start){
+    const rows=(data?.history||[]).filter(row=>row.start<=start&&(!row.forming||row.start===start)).map(row=>({...row,forming:row.start===start}));
+    if(live?.start!==start||!live.sample.count)return rows;
+    const sample=live.sample;
+    const last=rows.at(-1);
+    if(last?.start===start){
+      if(sample.lastTime>=data.fetchedAt){
+        last.high=Math.max(last.high,sample.high);
+        last.low=Math.min(last.low,sample.low);
+        last.close=sample.last;
+      }
+    }else rows.push({start,forming:true,partial:true,open:sample.open,high:sample.high,low:sample.low,close:sample.last});
+    return rows.slice(-24);
+  }
+
+  function drawCandles(rows,levels,selection){
+    const width=chart.clientWidth||350,height=chart.clientHeight||240;
+    const scale=window.devicePixelRatio||1;
+    chart.width=width*scale;
+    chart.height=height*scale;
+    const ctx=chart.getContext("2d");
+    const guideList=Object.entries(levelColors).filter(([name])=>Number.isFinite(levels?.[name]));
+    byId("footprint-candle-levels").textContent=guideList.length?guideList.map(([name])=>name+" "+decimal.format(levels[name])).join(" · "):
+      "Key levels appear after the 1H auction context loads.";
+    chart.setAttribute("aria-label",selection+" candlestick chart"+(rows.length?" showing "+rows.length+" candles":" awaiting data"));
+    if(!ctx||!rows.length)return;
+    ctx.scale(scale,scale);
+    ctx.font="11px system-ui";
+    const left=12,right=width-91,top=13,bottom=height-27;
+    if(right<=left)return;
+    let high=Math.max(...rows.map(row=>row.high)),low=Math.min(...rows.map(row=>row.low));
+    if(fitLevels.checked&&guideList.length){
+      high=Math.max(high,...guideList.map(([name])=>levels[name]));
+      low=Math.min(low,...guideList.map(([name])=>levels[name]));
+    }
+    const space=Math.max((high-low)*.08,high*1e-6);
+    high+=space;
+    low-=space;
+    const y=price=>top+(high-price)/(high-low)*(bottom-top);
+    const line=(x1,y1,x2,y2,color)=>{
+      ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+    };
+    for(let i=0;i<5;i++){
+      const price=high-(high-low)*i/4;
+      const at=y(price);
+      line(left,at,right,at,"#29364b");
+      ctx.fillStyle="#91a9c4";
+      ctx.fillText(price.toLocaleString("en-US",{maximumFractionDigits:price<100?4:2}),right+6,at+4);
+    }
+    const slot=(right-left)/rows.length, bodyWidth=Math.max(1,Math.min(14,slot*.59));
+    rows.forEach((row,i)=>{
+      const x=left+slot*(i+.5), color=row.close>=row.open?"#79d8ad":"#f28da1";
+      line(x,y(row.high),x,y(row.low),color);
+      ctx.fillStyle=color;
+      ctx.globalAlpha=row.forming ? .62 : 1;
+      ctx.fillRect(x-bodyWidth/2,Math.min(y(row.open),y(row.close)),bodyWidth,Math.max(1,Math.abs(y(row.open)-y(row.close))));
+      ctx.globalAlpha=1;
     });
-    const key=[symbol,streamStart,...windows.flatMap(({start,sample})=>[start,sample?.count])].join("|");
+    const visibleLevels=guideList.filter(([name])=>levels[name]>=low&&levels[name]<=high)
+      .sort(([a],[b])=>levels[b]-levels[a]);
+    let labelY=top-15;
+    for(const [name,color] of visibleLevels){
+      const at=y(levels[name]);
+      ctx.setLineDash([4,3]);
+      line(left,at,right,at,color);
+      ctx.setLineDash([]);
+      labelY=Math.max(at,labelY+14);
+      if(labelY>bottom+2)continue;
+      ctx.fillStyle="#101622";
+      ctx.fillRect(left+1,labelY-8,30,12);
+      ctx.fillStyle=color;
+      ctx.fillText(name,left+3,labelY+1);
+    }
+    const at=stamp=>selection==="Daily"||selection==="Weekly"||selection==="Monthly"?
+      new Date(stamp).toLocaleDateString("en-IN",{month:"short",day:"numeric",timeZone:"Asia/Kolkata"}):clock(stamp).replace(/:\d{2} IST$/,"");
+    ctx.fillStyle="#a6b9d1";
+    ctx.fillText(at(rows[0].start),left,height-8);
+    ctx.textAlign="right";
+    ctx.fillText(at(rows.at(-1).start)+" IST",right,height-8);
+  }
+
+  function footprintPatterns(sample,step){
+    const range=sample.high-sample.low;
+    if(sample.count<12||sample.levels.size<4||range<=step*4||range<=0)return null;
+    const bins=Array.from({length:8},()=>({bid:0,ask:0}));
+    for(const row of sample.levels.values()){
+      const index=Math.max(0,Math.min(7,Math.floor(8*(row.price+step/2-sample.low)/range)));
+      bins[index].bid+=row.bid;
+      bins[index].ask+=row.ask;
+    }
+    const total=volume(sample), absorption=[], exhaustion=[];
+    for(const [side,field,opposite,edgeIndex,nextIndex,extreme,rejection] of [
+      ["sell","bid","ask",0,1,sample.low,sample.last>=sample.low+.35*range],
+      ["buy","ask","bid",7,6,sample.high,sample.last<=sample.high-.35*range]
+    ]){
+      if(!rejection)continue;
+      const edge=bins[edgeIndex][field], other=bins[edgeIndex][opposite], nearby=bins[nextIndex][field];
+      const share=Math.round(100*edge/total), price=decimal.format(extreme);
+      if(edge>=total*.18&&edge>=other*1.5)absorption.push(side+" aggression near "+price+
+        " made up "+share+"% of captured volume, then price moved away from that extreme");
+      if(edge+other>0&&edge<=total*.05&&nearby>=total*.12)exhaustion.push(side+" aggression thinned near "+price+
+        " ("+share+"% of volume at the edge vs "+Math.round(100*nearby/total)+"% in the adjacent band), then price moved away");
+    }
+    return {absorption,exhaustion};
+  }
+
+  function renderBoard(state,symbol,now){
+    const root=byId("footprint-board"), narrative=byId("footprint-combined-narrative");
+    const candle=boardFrames.find(frame=>frame[0]===chartFrame.value);
+    const footprint=boardFrames.find(frame=>frame[0]===orderFrame.value);
+    const supported=symbols.includes(symbol);
+    if(supported)refreshComparison(symbol,candle,now);
+    const candleStart=boardStart(candle[0],candle[1],now), start=boardStart(footprint[0],footprint[1],now);
+    const window=state?.windows?.get(footprint[0]), liveCandle=state?.windows?.get(candle[0]);
+    const sample=window?.start===start?window.sample:null;
+    const levels=auction?.symbol===symbol&&auction.cut*1000===Math.floor(now/3600000)*3600000?auction.levels:null;
+    const key=[symbol,candle[0],footprint[0],chartVersion,fitLevels.checked,chart.clientWidth,streamStart,start,
+      sample?.count,candleStart,liveCandle?.sample.count,...Object.keys(levelColors).map(name=>levels?.[name])].join("|");
     if(key===boardKey)return;
     boardKey=key;
     root.replaceChildren();
-    if(!symbols.includes(symbol)){
-      put(root,"p","A live footprint feed is unavailable for "+symbol+".");
+    narrative.replaceChildren();
+    const status=byId("footprint-candle-status");
+    if(!supported){
+      drawCandles([],null,candle[0]);
+      status.textContent="Live comparison is unavailable for "+symbol+".";
+      put(root,"p","Select a Delta instrument.");
       return;
     }
-    for(const {frame,start,sample} of windows)boardCard(root,frame,start,sample,boardFlow(sample),symbol);
+    const data=chartData?.key===symbol+":"+candle[0]?chartData:null;
+    const rows=displayedCandles(data,liveCandle,candleStart);
+    drawCandles(rows,levels,candle[0]);
+    const latest=rows.at(-1);
+    status.textContent=data?.error?"Exchange candles could not refresh. "+(rows.length?"Showing available data.":""):
+      !rows.length?"Loading exchange candles…":latest.partial?"Latest candle shows live capture only.":
+      rows.length+" candles · "+(latest.forming?"Latest bar is forming.":"Latest bar is closed.");
+    const flow=boardFlow(sample);
+    put(narrative,"p",candle[0]+" candles + "+footprint[0]+" footprint");
+    if(latest){
+      const movement=Math.sign(latest.close-latest.open);
+      const direction=movement>0?"up":movement<0?"down":"flat";
+      const agrees=flow&&movement&&flow.direction!=="mixed"?
+        ((movement>0)===(flow.direction==="buy")?" The footprint flow aligns with that candle.":" The footprint flow runs against that candle."):"";
+      put(narrative,"p",candle[0]+" "+(latest.partial?"captured segment":latest.forming?"forming candle":"last closed candle")+" is "+direction+
+        " from "+decimal.format(latest.open)+" to "+decimal.format(latest.close)+"."+agrees);
+    }
+    boardCard(root,narrative,footprint,start,sample,flow,symbol);
+    const signal=sample?footprintPatterns(sample,priceSteps[symbol]*footprint[2]):null;
+    if(!signal){
+      put(narrative,"p","Absorption and exhaustion: awaiting enough captured trades across the window.");
+      return;
+    }
+    put(narrative,"p",signal.absorption.length?"Possible absorption: "+signal.absorption.join(" · ")+".":"Absorption: no clear concentration of aggressive flow followed by rejection.");
+    put(narrative,"p",signal.exhaustion.length?"Possible exhaustion: "+signal.exhaustion.join(" · ")+".":"Exhaustion: no clear thinning of aggressive flow at a rejected extreme.");
+    if(streamStart>start)put(narrative,"p","The footprint covers trades since "+boardStamp.format(streamStart)+" IST. Pattern reads can change as the candle forms.");
   }
 
   function put(parent,tag,value){
@@ -684,7 +869,12 @@
     auction=event.detail;
     render();
   });
+  for(const control of [chartFrame,orderFrame,fitLevels])control.addEventListener("change",()=>render());
+  window.addEventListener("resize",()=>{boardKey="";render();});
   window.addEventListener("pagehide",()=>{
+    chartRequest?.controller.abort();
+    chartRequest=null;
+    chartRetry=0;
     running=false;
     clearTimeout(retry);
     clearInterval(ticker);

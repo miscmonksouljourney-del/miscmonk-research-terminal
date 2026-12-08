@@ -440,13 +440,21 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
 #footprint-rows .footprint-empty{text-align:left;color:var(--terminal-muted);padding:12px}
 #panel-footprint .footprint-comparison{margin:0 0 14px;padding:0;border:0;background:none}
 #panel-footprint .footprint-comparison h3{margin:0 0 6px;font-size:14px}
-#footprint-board{display:grid;gap:9px}
-#footprint-board .footprint-time-pair{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:12px;margin:0;padding:0;border:0;background:none}
 .footprint-time-read{min-width:0;padding:10px 12px;border:1px solid #35425b;border-top-color:#71a6cb;border-radius:8px;background:linear-gradient(145deg,#1b3042,#141a27 80%)}
 .footprint-time-read h4{margin:0 0 6px;font-size:13px;color:#d7eeff}
 .footprint-time-read p{margin:6px 0;line-height:1.5}
 .footprint-time-read p+p,#footprint-ladder-narrative p+p{border-top:1px solid #738ba134;padding-top:6px}
-@media(max-width:880px){#footprint-board .footprint-time-pair{grid-template-columns:minmax(0,1fr)}}
+.footprint-compare{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px}
+#panel-footprint .footprint-chart-card{min-width:0;margin:0;padding:12px;border:1px solid #35425b;border-radius:10px;background:#141a27}
+.footprint-chart-card .seq-head{margin:0 0 8px;align-items:center}
+.footprint-chart-card .seq-head h4{margin:0;color:#d7eeff;font-size:14px}
+.footprint-chart-card label{display:flex;align-items:center;gap:6px;font-size:11px}
+#panel-footprint .footprint-fit-levels{display:inline-flex;margin-top:4px}
+#footprint-fit-levels{width:auto;margin:0}
+#footprint-candle-chart{display:block;width:100%;height:clamp(218px,25vw,340px);border-radius:7px;background:#101622}
+#panel-footprint #footprint-combined-read{margin:12px 0 0}
+#footprint-combined-narrative p:last-child{margin-bottom:0}
+@media(max-width:880px){.footprint-compare{grid-template-columns:minmax(0,1fr)}}
 .footprint-time-card{min-width:0;padding:8px 9px;border:1px solid #35425b;border-top-color:#6685ac;border-radius:8px;background:#141a27;font-variant-numeric:tabular-nums}
 .footprint-time-card h4{margin:0 0 3px;font-size:14px;color:#bddfff}
 .footprint-time-card p{margin:3px 0;font-size:10px;color:var(--terminal-muted)}
@@ -670,8 +678,24 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
     <div><h2>Delta Footprint</h2><p id="footprint-status" class="comparison-note" role="status"></p></div>
   </header>
   <section class="footprint-comparison" aria-labelledby="footprint-comparison-title">
-    <h3 id="footprint-comparison-title">Live footprint by timeframe</h3>
-    <div id="footprint-board"></div>
+    <h3 id="footprint-comparison-title">Candlestick and footprint comparison</h3>
+    <div class="footprint-compare">
+      <section class="footprint-chart-card" aria-labelledby="footprint-candle-title">
+        <div class="seq-head"><h4 id="footprint-candle-title">Candlesticks</h4><label>Timeframe<select id="footprint-candle-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label></div>
+        <canvas id="footprint-candle-chart" role="img" aria-label="Candlestick chart"></canvas>
+        <p id="footprint-candle-status" class="comparison-note"></p>
+        <label class="footprint-fit-levels"><input id="footprint-fit-levels" type="checkbox"> Fit all key levels</label>
+        <p id="footprint-candle-levels" class="comparison-note"></p>
+      </section>
+      <section class="footprint-chart-card" aria-labelledby="footprint-selected-title">
+        <div class="seq-head"><h4 id="footprint-selected-title">Live footprint</h4><label>Timeframe<select id="footprint-order-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option selected>30m</option><option>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label></div>
+        <div id="footprint-board"></div>
+      </section>
+    </div>
+    <section id="footprint-combined-read" class="footprint-time-read" aria-labelledby="footprint-combined-title">
+      <h4 id="footprint-combined-title">Combined narrative</h4>
+      <div id="footprint-combined-narrative"></div>
+    </section>
   </section>
   <div class="footprint-grid">
     <section class="footprint-ladder" aria-labelledby="footprint-ladder-title">
@@ -692,7 +716,7 @@ main>#panel-footprint{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
   </div>
   <details class="overview-explanation">
     <summary>How volume is counted</summary>
-    <p>Volumes are in contracts. Bid volume is seller-initiated, ask volume is buyer-initiated, and delta is ask minus bid. Each timeframe card shows the seven highest-volume rows, ordered by price. Shading scales within each card. Higher timeframes group prices into intervals. Bars use UTC, weeks start Monday, and timestamps are displayed in IST. Live bars and capture CVD use Delta fills recorded while this page is open. A reconnect restarts capture. A closed 30m or 2m read requires the captured contract volume to match the exchange candles. The 30m read uses grouped price rows. Absorption, exhaustion and imbalance labels use experimental rules.</p>
+    <p>Volumes are in contracts. Bid volume is seller-initiated, ask volume is buyer-initiated, and delta is ask minus bid. The selected footprint shows the seven highest-volume rows, ordered by price. Shading scales within each card. Higher timeframes group prices into intervals. Bars use UTC, weeks start Monday, and timestamps are displayed in IST. Live bars and capture CVD use Delta fills recorded while this page is open. A reconnect restarts capture. A closed 30m or 2m read requires the captured contract volume to match the exchange candles. The 30m read uses grouped price rows. Absorption, exhaustion and imbalance labels use experimental rules.</p>
   </details>
 </section><section id="panel-performance" class="market-panel" role="tabpanel" aria-labelledby="tab-performance" hidden>
   <div class="seq-head"><h2>Performance</h2></div>
@@ -1759,4 +1783,4 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=paired-narratives"></script></html>
+})();</script><script src="footprint.js?v=candle-comparison"></script></html>
