@@ -526,14 +526,8 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
 
 /* Full-width terminal with navigation in the masthead. */
 main{display:block;width:min(100%,1840px);max-width:none;box-sizing:border-box;margin:0 auto;padding:14px clamp(12px,1.6vw,26px)}
-main>.terminal-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 24px;margin:0 0 14px;padding:13px clamp(13px,1.8vw,25px);border:1px solid #423653;border-radius:13px;background:radial-gradient(ellipse at top left,#2c2142 0%,#171626 46%,#151925 100%);box-shadow:0 10px 26px #08071054}
+main>.terminal-header{display:flex;align-items:center;justify-content:space-between;gap:14px 24px;margin:0 0 14px;padding:13px clamp(13px,1.8vw,25px);border:1px solid #423653;border-radius:13px;background:radial-gradient(ellipse at top left,#2c2142 0%,#171626 46%,#151925 100%);box-shadow:0 10px 26px #08071054}
 .terminal-header h1{font-size:clamp(29px,3vw,48px)}
-.terminal-header .header-events{flex:0 0 100%;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;min-width:0;margin:0;padding:5px 9px}
-.terminal-header .header-events[hidden]{display:none}
-.terminal-header .header-events h2{margin:0;color:#eee4ff;font-size:12px}
-.terminal-header .header-events dl{gap:3px 16px;margin:0}
-.terminal-header .header-events dl>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px}
-.terminal-header .header-events dd{margin:0;font-size:12px}
 .terminal-header .header-controls{display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;max-width:100%;min-width:0}
 .terminal-header .asset-start{flex:none;padding:0;border:0}
 .terminal-header .asset-start label{display:flex;align-items:center;gap:7px;color:#c4badb;font-size:10px;letter-spacing:.08em}
@@ -558,6 +552,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #footprint-statistics #live-trade-chances p,#footprint-statistics #live-trade-location{overflow-wrap:anywhere}
 #footprint-statistics #live-trade-chances p:first-child{font-variant-numeric:tabular-nums}
 @media(max-width:1230px){
+  main>.terminal-header{flex-wrap:wrap}
   .terminal-header .header-controls{justify-content:flex-start}
   #panel-footprint .footprint-compare{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   #panel-footprint .footprint-chart-card:has(#footprint-candle-chart){grid-column:1/-1}
@@ -675,6 +670,12 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 @media(max-width:540px){#panel-footprint .event-strip{grid-template-columns:minmax(0,1fr)}}
 
 #panel-footprint .live-trading-header{display:block;margin-bottom:7px;padding:0 0 6px}
+#panel-footprint .today-events{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;min-width:0;margin:6px 0 0;padding:5px 9px}
+#panel-footprint .today-events[hidden]{display:none}
+#panel-footprint .today-events h3{font-size:12px}
+#panel-footprint .today-events dl{gap:3px 16px;margin:0}
+#panel-footprint .today-events dl>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px}
+#panel-footprint .today-events dd{margin:0;font-size:12px}
 #panel-footprint .live-trading-name{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 14px;margin:0 0 6px}
 #panel-footprint #live-trading-panel-title{font-size:clamp(18px,1.7vw,28px);line-height:1.1}
 #panel-footprint #footprint-status{margin:0}
@@ -698,13 +699,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <nav class="header-controls" aria-label="Research controls">
     <div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Market Overview</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button></div>
   </nav>
-  <section id="header-events" class="header-events outlook-observed" aria-labelledby="header-events-heading" hidden>
-    <h2 id="header-events-heading">Today’s events</h2>
-    <dl>
-      <div><dt>PDL broken</dt><dd id="header-pdl-break"></dd></div>
-      <div><dt>Day low at the confirmed close</dt><dd id="header-day-low"></dd></div>
-    </dl>
-  </section>
 </header>
 <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
 
@@ -723,6 +717,13 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
             <div><dt>What happened</dt><dd id="live-observed-event">—</dd><small id="live-observed-detail"></small></div>
           </dl>
         </section>
+    <section id="today-events" class="today-events outlook-observed" aria-labelledby="today-events-heading" hidden>
+      <h3 id="today-events-heading">Today’s events</h3>
+      <dl>
+        <div><dt>PDL broken</dt><dd id="today-pdl-break"></dd></div>
+        <div><dt>Day low at the confirmed close</dt><dd id="today-day-low"></dd></div>
+      </dl>
+    </section>
   </header>
   <section class="footprint-comparison" aria-labelledby="footprint-comparison-title">
     <h3 id="footprint-comparison-title">Candlestick and footprint comparison</h3>
@@ -2168,11 +2169,11 @@ function renderOverview(){
   renderDecisionPlan(m,time,add,windowDays);
   const state={below:"Below VAL",inside:"Inside value",above:"Above VAH",boundary:"At value boundary"};
   q("overview-path").textContent=m?"Confirmed 1H close · "+state[m.state]+" · "+time(m.cut):"Awaiting confirmed market state.";
-  const events=document.getElementById("header-events");
+  const events=document.getElementById("today-events");
   events.hidden=!m||m.firstPdlBreakTime===null;
   if(!events.hidden){
-    document.getElementById("header-pdl-break").textContent=overviewLevel(m.pdl)+" · by "+time(m.firstPdlBreakTime);
-    document.getElementById("header-day-low").textContent=overviewLevel(m.dayLow)+" · first recorded by "+time(m.dayLowTime);
+    document.getElementById("today-pdl-break").textContent=overviewLevel(m.pdl)+" · by "+time(m.firstPdlBreakTime);
+    document.getElementById("today-day-low").textContent=overviewLevel(m.dayLow)+" · first recorded by "+time(m.dayLowTime);
   }
   if(!m){note.textContent="Awaiting verified completed 1H market state.";renderDecisionOdds(null,"");renderEventWatch(true);updateLiveStatFocus();return}
 
