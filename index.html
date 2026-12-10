@@ -742,7 +742,8 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
 #panel-liquidity .liq-heat h3{margin:0;color:#e4edf9}
 #panel-liquidity .liq-heat canvas{display:block;width:100%;height:clamp(270px,42vh,440px)}
 #panel-liquidity .liq-legend{display:flex;flex-wrap:wrap;gap:6px 15px;padding:8px 12px;color:#bdcee0;font-size:11px}
-#panel-liquidity .liq-key{display:inline-block;vertical-align:middle;width:30px;height:7px;border-radius:4px;margin-right:5px;background:linear-gradient(90deg,#152942,#176581,#d77d37,#ffe274)}
+#panel-liquidity .liq-key{display:inline-block;vertical-align:middle;width:30px;height:7px;border-radius:4px;margin-right:5px;background:linear-gradient(90deg,#0e4b3a,#7df795)}
+#panel-liquidity .liq-key.liq-ask-key{background:linear-gradient(90deg,#42226c,#d5a4ff)}
 #panel-liquidity .liq-mid-key{display:inline-block;vertical-align:middle;width:16px;border-top:2px solid #b7f4ff;margin-right:5px}
 #panel-liquidity .liq-tools{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 0;color:#dbe9fa}
 #panel-liquidity .liq-tools label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
@@ -1067,7 +1068,9 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
         <header><h3 id="liq-heat-title">Order-book heatmap</h3><small id="liq-heat-count"></small></header>
         <canvas id="liq-heat-canvas" role="img" aria-label="Resting order size by price and time, with midpoint, selected trading levels and latest sampled depth at right"></canvas>
         <div class="liq-legend">
-          <span><i class="liq-key"></i>Less → more visible size</span>
+          <span><i class="liq-key"></i>Resting bids</span>
+          <span><i class="liq-key liq-ask-key"></i>Resting asks</span>
+          <span>Brighter = more visible size</span>
           <span><i class="liq-mid-key"></i>Midpoint, not last trade</span>
           <span>Right bars: latest depth · Green bid / pink ask</span>
         </div>
@@ -2212,7 +2215,8 @@ setInterval(refreshPriceConditioned,15000);
   const heat=$("liq-heat"), canvas=$("liq-heat-canvas");
   const samples=[],historyMs=180000;
   const heatTime=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hourCycle:"h23",hour:"2-digit",minute:"2-digit",second:"2-digit"});
-  const ramp=[[20,42,69],[19,107,139],[242,132,67],[255,228,107]];
+  const bidRamp=[[9,28,31],[14,75,58],[28,153,92],[125,247,149]],
+    askRamp=[[25,16,44],[66,34,108],[133,71,202],[213,164,255]];
   const minute=60000, day=86400000, radius=.25;
   const focus=$("liq-focus"), overlayNote=$("liq-overlay-note");
   const priorNames=["PDH","VAH","POC","VAL","PDL"];
@@ -2347,7 +2351,7 @@ setInterval(refreshPriceConditioned,15000);
     }
     drawHeat();
   }
-  function heatColor(ratio){
+  function heatColor(ratio,ramp){
     const j=Math.max(0,Math.min(1,ratio))*3,i=Math.min(2,Math.floor(j)),f=j-i;
     return "rgb("+ramp[i].map((v,k)=>Math.round(v+(ramp[i+1][k]-v)*f)).join(",")+")";
   }
@@ -2393,8 +2397,8 @@ setInterval(refreshPriceConditioned,15000);
       // Each frame is a sampled interval. Do not stretch over missing snapshots.
       const right=Math.min(next?.stamp??end,p.stamp+every*1.15);
       const lx=x(p.stamp),w=Math.max(1,x(right)-lx);
-      for(const bands of [p.bids,p.asks])for(const [k,size] of bands){
-        ctx.fillStyle=heatColor(intensity(size));
+      for(const [bands,ramp] of [[p.bids,bidRamp],[p.asks,askRamp]])for(const [k,size] of bands){
+        ctx.fillStyle=heatColor(intensity(size),ramp);
         const a=y((k+1)*.1),b=y(k*.1);
         ctx.fillRect(lx,a,w,Math.max(1,b-a+.15));
       }
@@ -2440,7 +2444,7 @@ setInterval(refreshPriceConditioned,15000);
     ctx.restore();
     ctx.font="11px system-ui";ctx.fillStyle="#b5c9df";ctx.strokeStyle="#3a5066";ctx.lineWidth=1;
     ctx.beginPath();ctx.moveTo(plotRight,top);ctx.lineTo(plotRight,bottom);ctx.stroke();
-    for(const [bands,color] of [[latest.bids,"#76dcb0"],[latest.asks,"#f694ab"]]){
+    for(const [bands,color] of [[latest.bids,"#76dcb0"],[latest.asks,"#c094ff"]]){
       ctx.fillStyle=color;
       for(const [k,size] of bands){
         const py=y((k+.5)*.1);if(py<top||py>bottom)continue;
