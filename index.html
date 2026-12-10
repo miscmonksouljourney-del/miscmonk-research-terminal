@@ -1062,6 +1062,7 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
         <label><input id="liq-sigma2" type="checkbox"> ±2σ</label>
         <label><input id="liq-sigma3" type="checkbox"> ±3σ</label>
         <label><input id="liq-fit" type="checkbox"> Fit overlays</label>
+        <label><input id="liq-trades" type="checkbox" checked> Big trades</label>
       </div>
       <p id="liq-overlay-note" class="liq-note"></p>
       <section class="liq-heat" id="liq-heat" aria-labelledby="liq-heat-title" hidden>
@@ -1072,14 +1073,16 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
           <span><i class="liq-key liq-ask-key"></i>Resting asks</span>
           <span>Brighter = more visible size</span>
           <span><i class="liq-mid-key"></i>Midpoint, not last trade</span>
-          <span>Right bars: latest depth · Green bid / pink ask</span>
+          <span>Right bars: latest depth</span>
         </div>
       </section>
+      <p id="liq-trade-note" class="liq-note"></p>
       <section class="liq-focus" aria-labelledby="liq-focus-title">
         <h3 id="liq-focus-title">Depth at a trading level</h3>
         <label>Focus <select id="liq-focus"><option value="auto">Nearest enabled overlay</option></select></label>
         <p id="liq-focus-price"></p>
         <p id="liq-focus-depth"></p>
+        <p id="liq-flow"></p>
         <p id="liq-focus-read" class="liq-note"></p>
         <details><summary>How strength is measured</summary>
           <p>Count resting contracts within ±$0.25 of the level. Each side is compared with the median of nearby, non-overlapping $0.50 windows on that side of the same snapshot. Strong is at least 1.5× the baseline; thin is below 0.67×. Incomplete coverage or fewer than two comparison windows means no strength rating. These thresholds are descriptive, not backtested signals.</p>
@@ -2223,7 +2226,104 @@ setInterval(refreshPriceConditioned,15000);
   const colors={PDH:"#f3a8be",VAH:"#e9aafc",POC:"#efc487",VAL:"#a9c0ff",PDL:"#97dfb4",
     VWAP:"#ffffff",1:"#8edbf9",2:"#b5b8ff",3:"#e0a8e9"};
   const checked=id=>$("liq-"+id).checked;
-  let guide, lastBook=null;
+  let guide, lastBook=null, bubbles=[], hits=[], tape=[], connection=null, reconnect=0, connectedSince=0, lastMessage=0;
+  const tapeMax=3000, bubbleMax=160;
+  let gate=null, gateUntil=0;
+  function classifyPrint(d,now,since){
+    const price=Number(d.p),size=Number(d.s),stamp=Number(d.t)/1000;
+    if(d.type!=="trades"||d.sy!=="XAUTUSD"||!["m","t"].includes(d.r)||
+      ![price,size,stamp].every(Number.isFinite)||price<=0||size<=0||stamp<since||stamp>now+2000)return null;
+    return {price,size,stamp,buy:d.r==="t"};
+  }
+  function trimPrints(now){
+    tape=tape.filter(t=>t.stamp>=now-historyMs).slice(-tapeMax);
+    bubbles=bubbles.filter(t=>t.stamp>=now-historyMs).slice(-bubbleMax);
+  }
+  function sizeGate(tape,stamp){
+    const prior=tape.filter(t=>t.stamp<stamp&&t.stamp>=stamp-historyMs).map(t=>t.size);
+    if(prior.length<30)return null;
+    prior.sort((a,b)=>a-b);
+    const q=prior[Math.ceil(.95*prior.length)-1],median=prior[Math.floor(prior.length/2)];
+    return {q,median};
+  }
+  function syncTape(){
+    const active=enabled()&&checked("trades");
+    if(!active){
+      clearTimeout(reconnect);reconnect=0;connectedSince=0;
+      const c=connection;connection=null;c?.close();
+      tape=[];bubbles=[];hits=[];gate=null;gateUntil=0;
+      return;
+    }
+    if(connection&&Date.now()-lastMessage>35000){connection.close();return;}
+    if(connection||reconnect)return;
+    const c=connection=new WebSocket("wss://public-socket.india.delta.exchange");
+    lastMessage=Date.now();
+    c.addEventListener("open",()=>{
+      if(c!==connection)return;
+      c.send(JSON.stringify({type:"enable_heartbeat"}));
+      c.send(JSON.stringify({type:"subscribe",payload:{channels:[{name:"trades",symbols:["XAUTUSD"]}]}}));
+    });
+    c.addEventListener("message",evt=>{
+      if(c!==connection)return;
+      const now=lastMessage=Date.now();
+      let d;try{d=JSON.parse(evt.data);}catch{return;}
+      if(d.type==="subscriptions"&&d.channels?.some(ch=>ch.name==="trades"&&ch.symbols?.includes("XAUTUSD"))){
+        if(!connectedSince)connectedSince=now;
+        return;
+      }
+      if(!connectedSince)return;
+      const t=classifyPrint(d,now,connectedSince);
+      if(!t)return;
+      if(now>=gateUntil||tape.length===30){trimPrints(now);gate=sizeGate(tape,t.stamp);gateUntil=now+2000;}
+      if(gate&&t.size>=gate.q&&t.size>gate.median)bubbles.push({...t,cutoff:gate.q});
+      tape.push(t);if(tape.length>tapeMax)tape.shift();
+    });
+    c.addEventListener("close",()=>{
+      if(c!==connection)return;
+      connection=null;connectedSince=0;tape=[];bubbles=[];hits=[];gate=null;gateUntil=0;
+      if(enabled()&&checked("trades")){
+        renderGuide();reconnect=setTimeout(()=>{reconnect=0;syncTape();},3000);
+      }
+    });
+    c.addEventListener("error",()=>c.close());
+  }
+  function priceAt(level,stamp){
+    if(level.multiple===undefined)return level.price;
+    const p=guide?.series.points.get(Math.floor(stamp/minute)*minute);
+    return p?p.mean+level.multiple*p.sd:NaN;
+  }
+  function nearLevel(level,trade){
+    return Math.abs(priceAt(level,trade.stamp)-trade.price)<=radius+1e-8;
+  }
+  function paintPrint(ctx,left,top,r,trade){
+    ctx.beginPath();ctx.arc(left,top,r,0,2*Math.PI);
+    ctx.fillStyle=trade.buy?"rgba(90,236,134,.52)":"rgba(173,107,255,.54)";ctx.fill();
+    ctx.strokeStyle=trade.buy?"#b2ffca":"#e1bdff";ctx.lineWidth=1.2;ctx.stroke();
+  }
+  function flowRead(level){
+    if(!checked("trades"))return "";
+    if(!connectedSince)return "Trade tape connecting. No large-print read yet.";
+    if(tape.length<30)return "Collecting at least 30 live trades to establish what counts as large.";
+    if(!level)return "Enable a level to assess nearby trades.";
+    const matches=bubbles.filter(t=>nearLevel(level,t));
+    if(!matches.length)return "No qualifying large prints near "+level.name+" in the captured window. That is not a read on absorption.";
+    const buy=matches.reduce((a,t)=>a+(t.buy?t.size:0),0),sell=matches.reduce((a,t)=>a+(t.buy?0:t.size),0);
+    const latest=matches.reduce((a,t)=>a.stamp>t.stamp?a:t);
+    const next=tape.reduce((a,t)=>!a||t.stamp>a.stamp?t:a,null);
+    const at=priceAt(level,latest.stamp);
+    let reaction="Too early to judge the response to the latest print.";
+    if(next&&next.stamp-latest.stamp>=15000&&Date.now()-next.stamp<30000){
+      if(next.price>at+radius)reaction="Subsequent trades are above that level’s zone.";
+      else if(next.price<at-radius)reaction="Subsequent trades are below that level’s zone.";
+      else reaction="Subsequent trades are still inside the zone.";
+      if(buy>sell&&next.price<=at+radius)reaction+=" Larger buy flow hasn’t cleared the zone; watch for rejection, not a confirmed short.";
+      else if(sell>buy&&next.price>=at-radius)reaction+=" Larger sell flow hasn’t cleared the zone; watch for a reclaim, not a confirmed long.";
+      else if((buy>sell&&next.price>at+radius)||(sell>buy&&next.price<at-radius))
+        reaction+=" Price made progress with the larger prints; watch whether a retest holds.";
+    }
+    return "Large prints near "+level.name+": "+num.format(buy)+" buy / "+num.format(sell)+" sell contracts ("+
+      matches.length+" prints). "+reaction;
+  }
   function buildVwap(map,from,cut,series){
     let {weight,mean,m2}=series;
     const points=new Map(series.points);
@@ -2331,8 +2431,10 @@ setInterval(refreshPriceConditioned,15000);
         guide?.vwapError?"VWAP/bands unavailable: incomplete session":"Awaiting completed VWAP candles…");
     }
     overlayNote.textContent=parts.join(" | ");
+    $("liq-trade-note").textContent=checked("trades")?"Big trades · green buy / violet sell · captured live, no backfill · ≥95th percentile of preceding trades (min. 30) · within ±$0.25 of enabled levels":"";
     const l=selectedLevel(levels,lastBook), label=$("liq-focus-price"), detail=$("liq-focus-depth"), read=$("liq-focus-read");
     label.textContent=l?l.name+" "+usd.format(l.price):"No overlay selected or ready";
+    $("liq-flow").textContent=flowRead(l);
     if(!l||!lastBook||gold.dataset.stale==="true"){
       detail.textContent="";read.textContent=l?"Wait for a fresh order-book snapshot.":"Turn on a chart overlay to inspect its depth.";
     }else{
@@ -2432,6 +2534,17 @@ setInterval(refreshPriceConditioned,15000);
     }
     ctx.setLineDash([]);ctx.globalAlpha=1;
     labels.sort((a,b)=>Number(b.focused)-Number(a.focused)||Math.abs(a.py-y(latest.mid))-Math.abs(b.py-y(latest.mid)));
+    hits=[];
+    if(checked("trades")&&connectedSince&&levels.length){
+      const visible=bubbles.filter(t=>t.stamp>=start&&t.stamp<=end&&y(t.price)>=top&&y(t.price)<=bottom)
+        .map(t=>({t,near:levels.filter(l=>nearLevel(l,t))})).filter(p=>p.near.length)
+        .sort((a,b)=>b.t.size-a.t.size||b.t.stamp-a.t.stamp).slice(0,32);
+      for(const {t,near} of visible){
+        const bx=x(t.stamp),by=y(t.price),r=Math.min(22,4+5*Math.sqrt(t.size/Math.max(t.cutoff,1)));
+        paintPrint(ctx,bx,by,r,t);
+        hits.push({x:bx,y:by,r,t,near});
+      }
+    }
     const written=[];
     ctx.textAlign="left";ctx.font="bold 11px system-ui";
     for(const {l,py} of labels){
@@ -2501,6 +2614,7 @@ setInterval(refreshPriceConditioned,15000);
   async function sample(){
     if(!enabled())return;
     refreshGuides(Date.now());
+    trimPrints(Date.now());syncTape();
     if(activeRequest)return;
     const request=activeRequest=new AbortController();
     try {
@@ -2546,12 +2660,20 @@ setInterval(refreshPriceConditioned,15000);
       if(!timer){sample();timer=setInterval(sample,every);}
     }else{
       clearInterval(timer);timer=null;activeRequest?.abort();activeRequest=null;
-      continuity.clear();lastBook=null;book.hidden=true;heat.hidden=true;status.textContent="Loading Delta order book…";$("liq-method").textContent="";
+      syncTape();continuity.clear();lastBook=null;book.hidden=true;heat.hidden=true;status.textContent="Loading Delta order book…";$("liq-method").textContent="";
     }
   }
   $("liq-select-gold").addEventListener("click",()=>{asset.value="XAUTUSD";asset.dispatchEvent(new Event("change",{bubbles:true}));});
   for(const name of ["prior","vwap","sigma1","sigma2","sigma3","fit"])
     $("liq-"+name).addEventListener("change",()=>{if(enabled())refreshGuides(Date.now());renderGuide();});
+  $("liq-trades").addEventListener("change",()=>{syncTape();renderGuide();});
+  canvas.addEventListener("pointermove",e=>{
+    const box=canvas.getBoundingClientRect(), x=e.clientX-box.left, y=e.clientY-box.top;
+    const hit=hits.findLast(p=>Math.hypot(p.x-x,p.y-y)<=p.r);
+    canvas.title=hit?(hit.t.buy?"Buyer":"Seller")+"-initiated · "+num.format(hit.t.size)+" contracts at "+
+      usd.format(hit.t.price)+" · "+time.format(hit.t.stamp)+" IST · "+hit.near.map(l=>l.name).join("/"):"";
+  });
+  canvas.addEventListener("pointerleave",()=>{canvas.title="";});
   focus.addEventListener("change",renderGuide);
   asset.addEventListener("change",sync);
   new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:["hidden"]});
