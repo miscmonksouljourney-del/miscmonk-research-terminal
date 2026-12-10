@@ -282,8 +282,6 @@ main>#panel-performance{grid-column:2;grid-row:2;min-width:0;margin:0;padding:cl
 @media(max-width:620px){.performance-chart{grid-template-columns:1fr}.performance-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.performance-gauge-card{grid-row:auto}}
 @media(max-width:350px){.performance-metrics{grid-template-columns:1fr}}
 
-.live-stat-focus[hidden]{display:none}.live-stat-focus{margin:6px 0 0;padding:6px 8px;border-left:2px solid var(--terminal-green);border-radius:4px;background:#162b28;color:#cee7dd;font-size:11px}
-.live-stat-focus a{color:var(--terminal-green);font-weight:700;text-underline-offset:2px}
 .outlook-card-grid li.is-live-stat{border-color:var(--terminal-green);background:linear-gradient(145deg,#213831,#171d25);box-shadow:0 0 0 1px #8be7b327,0 0 16px #8be7b323;grid-template-rows:auto auto auto auto 1fr;scroll-margin-top:16px}
 .outlook-card-grid.follow-through-grid li.is-live-stat{grid-template-rows:auto auto auto 1fr}
 .live-stat-badge{justify-self:start;align-self:start;margin-bottom:5px;padding:2px 7px;border-radius:99px;background:#263f37;color:#baf3d0;font-size:10px;font-weight:700}
@@ -484,8 +482,6 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
 #live-trade-status{font-size:15px;font-weight:700;color:#a8d7ff}
 #live-trade-status[data-side="buy"]{color:#99edc1}
 #live-trade-status[data-side="sell"]{color:#ffa8b7}
-#live-trade-chances li+li{margin-top:3px}
-#live-trade-chances .comparison-note{margin-top:7px}
 @media(max-width:880px){.footprint-compare{grid-template-columns:minmax(0,1fr)}}
 .footprint-time-card{min-width:0;padding:8px 9px;border:1px solid #35425b;border-top-color:#6685ac;border-radius:8px;background:#141a27;font-variant-numeric:tabular-nums}
 .footprint-time-card h4{margin:0 0 3px;font-size:14px;color:#bddfff}
@@ -564,8 +560,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #footprint-statistics .price-conditioned-list li{gap:7px;padding:6px 0;align-items:baseline}
 #footprint-statistics .price-conditioned-list strong{white-space:nowrap;color:#e0c6ff}
 #footprint-statistics .hour-start-odds{margin-top:9px}
-#footprint-statistics #live-trade-chances p,#footprint-statistics #live-trade-location{overflow-wrap:anywhere}
-#footprint-statistics #live-trade-chances p:first-child{font-variant-numeric:tabular-nums}
 @media(max-width:1230px){
   main>.terminal-header{flex-wrap:wrap}
   .terminal-header .header-controls{justify-content:flex-start}
@@ -643,8 +637,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #footprint-statistics .history-rate-table{margin:0}
 #footprint-statistics .history-rate-table :is(th,td){padding:3px 4px;font-size:10px;line-height:1.2}
 #footprint-statistics .history-rate-table td small{font-size:9px}
-#footprint-statistics .checkpoint-history{margin-top:4px}
-#footprint-statistics .checkpoint-history summary,#footprint-statistics #next-step-panel summary{font-size:10px}
+#footprint-statistics #next-step-panel summary{font-size:10px}
 @media(min-width:1231px){
   main>.terminal-header{margin-bottom:10px;padding-top:9px;padding-bottom:9px}
   #panel-footprint #footprint-candle-chart{height:clamp(180px,29vh,360px)}
@@ -738,7 +731,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 </style><main><header class="masthead terminal-header">
   <div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div>
   <nav class="header-controls" aria-label="Research controls">
-    <div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Market Overview</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button></div>
+    <div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Market Overview</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button></div>
   </nav>
 </header>
 <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
@@ -845,12 +838,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
         <div id="decision-odds"></div>
         <a id="decision-history-link" href="#market-statistics" hidden>View historical details</a>
       </section>
-        <details class="checkpoint-history">
-          <summary>5m checkpoint odds</summary>
-          <div id="live-trade-chances"><p>Awaiting a verified 5m checkpoint.</p></div>
-          <p id="live-trade-location" class="comparison-note" hidden></p>
-          <p id="live-stat-focus" class="live-stat-focus" role="status" hidden></p>
-        </details>
       </section>
     </div>
 
@@ -1324,14 +1311,13 @@ function renderDownsidePaths(target,note,m,windowDays,time,add){
   note.textContent=windowDays+"-day lookback · "+count("eligible")+" matching days · archive through "+downsideResearch.end+" UTC · XAUTUSD.P event frequencies";
 }
 function liveDownsideFocus(price,m){
-  if(price>m.val&&price<m.vah)return ["val","VAL reclaim watch","Price is inside prior value. A 1H close inside is still pending."];
-  if(price>=m.pdl&&price<=m.val)return ["pdl","PDL retest / reclaim watch","Price has returned to PDL or above it. Watch the 1H close for rejection or reclaim."];
-  if(price<m.dayLow)return ["low","Fresh day low","Price is below the low recorded at the last 1H close. The quote alone does not establish which level moved first."];
+  if(price>m.val&&price<m.vah)return "val";
+  if(price>=m.pdl&&price<=m.val)return "pdl";
+  if(price<m.dayLow)return "low";
   return null;
 }
 function updateLiveStatFocus(){
   const quote=document.getElementById("price-now");
-  const status=document.getElementById("live-stat-focus");
   const active=document.querySelector(".is-live-stat");
   const previous=active?.id;
   const m=overviewMatch,price=Number(quote.dataset.quote),stamp=Number(quote.dataset.quoteTime);
@@ -1341,19 +1327,14 @@ function updateLiveStatFocus(){
       match=liveDownsideFocus(price,m);
     }else if(document.getElementById("stat-live-hour-inside")){
       const liveState=price<m.val?"below":price>m.vah?"above":price>m.val&&price<m.vah?"inside":null;
-      const levels={below:"Below VAL",inside:"Inside value",above:"Above VAH"};
-      if(liveState&&liveState!==m.state){
-        match=["hour-"+liveState,levels[liveState]+" · next 1H close","The live quote is in this area. Watch whether the hour closes here."];
-      }
+      if(liveState&&liveState!==m.state)match="hour-"+liveState;
     }
   }
-  const card=match&&document.getElementById("stat-live-"+match[0]);
+  const card=match&&document.getElementById("stat-live-"+match);
   if(card&&card.id===previous)return;
   if(active?.dataset.zeroHistory==="true")active.hidden=true;
   active?.classList.remove("is-live-stat");
   active?.querySelector(".live-stat-badge")?.remove();
-  status.replaceChildren();
-  status.hidden=!card;
   if(!card)return;
   card.hidden=false;
   card.classList.add("is-live-stat");
@@ -1361,11 +1342,6 @@ function updateLiveStatFocus(){
   badge.className="live-stat-badge";
   badge.textContent="Live price focus";
   (card.querySelector("td")||card).prepend(badge);
-  const link=document.createElement("a");
-  link.href="#"+card.id;
-  link.onclick=()=>{const details=card.closest("details");if(details)details.open=true};
-  link.textContent=match[1];
-  status.append(link,document.createTextNode(" · "+match[2]));
 }
 document.getElementById("price-now").addEventListener("miscmonk:quote",updateLiveStatFocus);
 const statsLookback=document.getElementById("overview-stats-lookback");
@@ -1601,7 +1577,6 @@ const sessionClockTime=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",
 const conditionedDataUrl=window.miscMonkDailyResearch?.["conditionedDataUrl"] ?? null;
 let conditionedArchive,conditionedKey="",conditionedPending=null;
 const conditionedLevels=["PDL","VAL","POC","VAH","PDH"];
-const conditionedZones=["Below PDL","PDL to VAL","VAL to POC","POC to VAH","VAH to PDH","Above PDH"];
 const checkpointMinutes=5;
 function priceContext(m,price){
   const state={below:m.belowPdl?"bp":"b",above:m.abovePdh?"ap":"a",inside:"i",boundary:"e"}[m.state];
@@ -1619,63 +1594,17 @@ function matchedPriceHistory(bands,prefix,near){
   const bandCounts=band=>Array.from({length:8},(_,index)=>exact(band,near,index)+(pooled?exact(band,1-near,index):0));
   const recent=bandCounts(0), older=bandCounts(1);
   const counts=[recent,recent.map((hits,index)=>hits+older[index])];
-  const cohorts=counts.map(([total,...hits],index)=>({days:index===0?22:200,total,hits}));
-  return {cohorts,pooled};
+  return counts.map(([total,...hits],index)=>({days:index===0?22:200,total,hits}));
 }
 let activeChanceMatch=null;
-function showLiveTradeLocation(){
-  const result=document.getElementById("live-trade-location");
-  const quote=document.getElementById("price-now");
-  const match=activeChanceMatch, price=Number(quote.dataset.quote), stamp=Number(quote.dataset.quoteTime);
-  const now=Date.now();
-  result.hidden=true;
-  const nextClose=match?(match.m.cut+3600)*1000:0;
-  if(!match?.cohorts.some(cohort=>selectedHistoryWindows().includes(cohort.days)&&cohort.total)||match.m!==overviewMatch||match.symbol!==asset.value||quote.dataset.symbol!==match.symbol||
-    !Number.isFinite(price)||price<=0||!Number.isFinite(stamp)||stamp<match.checkpoint*1000||
-    now>=nextClose||now-stamp>90000)return;
-  const current=priceContext(match.m,price);
-  const changed=current.zone!==match.zone||current.level!==match.level||(!match.pooled&&current.near!==match.near);
-  result.textContent="Live "+overviewLevel(price)+" · "+conditionedZones[current.zone]+
-    (changed?". Price has moved outside the matched context. The rates above still refer to the last checkpoint.":". Still in the context matched above.");
-  result.hidden=false;
-}
-document.getElementById("price-now").addEventListener("miscmonk:quote",showLiveTradeLocation);
-
-function showLiveTradeChances(root,match){
-  activeChanceMatch=match;
-  showLiveTradeLocation();
-  root.replaceChildren();
-  const add=(tag,text)=>{
-    const el=document.createElement(tag);
-    el.textContent=text;
-    root.append(el);
-    return el;
-  };
-  const {state,level,stamp,horizon,pooled,archiveEnd}=match;
-  const cohorts=selectedHistoryWindows().map(days=>match.cohorts.find(cohort=>cohort.days===days)||{days,total:null,hits:[]});
-  add("p",stamp+" · By "+horizon+".");
-  if(!cohorts.length){add("p","Choose a lookback to see the odds.");return;}
-  if(cohorts.some(cohort=>cohort.total===null))add("p","The 5m archive covers 22D and 200D. All six lookbacks are available for start-of-hour odds and playbook sequences.").className="comparison-note";
-  if(!cohorts.some(cohort=>cohort.total)){
-    if(cohorts.some(cohort=>cohort.total===0))add("p","No matches in the selected lookback. History through "+archiveEnd+" UTC.");
-    return;
-  }
-  const scenarios=checkpointEventRows(match);
-  historyRateTable(root,scenarios,cohorts);
-  const note="Same asset, prior 1H state, 5m checkpoint and price zone"+(pooled?" · Distances pooled in both windows":" · Matched distance to "+level)+
-    (cohorts.some(({total})=>total>0&&total<20)?" · Small sample":"")+" · History through "+archiveEnd+" UTC. Entry triggers use live 2m confirmation.";
-  add("p",note).className="comparison-note";
-  renderEventWatch();
-}
-function formatConditionedStats(m,price,checkpoint,archive){
+function updateCheckpointMatch(m,price,checkpoint,archive){
   const context=priceContext(m,price);
   const phase=(checkpoint-m.cut)/(checkpointMinutes*60);
   const key=[m.hour,phase,context.state,context.zone,context.level].join("/")+"/";
-  const sample=matchedPriceHistory(archive.symbols[asset.value]||[],key,context.near);
+  const cohorts=matchedPriceHistory(archive.symbols[asset.value]||[],key,context.near);
   const at=seconds=>new Date(seconds*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})+" IST";
-  const stamp=overviewLevel(price)+" · "+at(checkpoint)+" · "+conditionedZones[context.zone];
-  showLiveTradeChances(document.getElementById("live-trade-chances"),{...context,...sample,m,symbol:asset.value,checkpoint,
-    stamp,horizon:at(m.cut+3600),archiveEnd:archive.end});
+  activeChanceMatch={state:context.state,level:context.level,cohorts,m,checkpoint,horizon:at(m.cut+3600)};
+  renderEventWatch();
 }
 const hourCloseEvents=[
   ["1H close below VAL",0,null,"close:below"],["1H close inside value",1,null,"close:inside"],
@@ -1905,16 +1834,12 @@ function loadConditionedArchive(){
 }
 async function refreshPriceConditioned(){
   const m=overviewMatch,symbol=asset.value;
-  const chance=document.getElementById("live-trade-chances");
-  const clearLiveMatch=()=>{
-    activeChanceMatch=null;
-    showLiveTradeLocation();
-  };
-  if(!conditionedDataUrl){clearLiveMatch();chance.textContent="Daily research data is unavailable.";return}
+  if(!conditionedDataUrl){activeChanceMatch=null;return}
   const now=Math.floor(Date.now()/1000);
   if(!m||now<m.cut||now>=m.cut+3600){
-    clearLiveMatch();
-    if(conditionedKey||conditionedPending){conditionedKey="";conditionedPending=null;chance.textContent="Awaiting a verified 5m checkpoint."}
+    activeChanceMatch=null;
+    conditionedKey="";
+    conditionedPending=null;
     return;
   }
   const step=checkpointMinutes*60,checkpoint=m.cut+Math.floor((now-m.cut)/step)*step;
@@ -1922,8 +1847,7 @@ async function refreshPriceConditioned(){
   if(conditionedKey===key||conditionedPending?.key===key)return;
   const request={key};
   conditionedPending=request;
-  clearLiveMatch();
-  chance.textContent="Matching recent price to historical checkpoints…";
+  activeChanceMatch=null;
   try{
     let price=m.close;
     if(checkpoint>m.cut){
@@ -1938,10 +1862,10 @@ async function refreshPriceConditioned(){
     if(!Number.isFinite(price)||price<=0)throw Error("Invalid checkpoint price");
     const archive=await loadConditionedArchive();
     if(asset.value!==symbol||overviewMatch!==m||conditionedPending!==request)return;
-    formatConditionedStats(m,price,checkpoint,archive);
+    updateCheckpointMatch(m,price,checkpoint,archive);
     conditionedKey=key;
-  }catch(error){
-    if(asset.value===symbol&&overviewMatch===m&&conditionedPending===request)chance.textContent="Historical chances are unavailable until the checkpoint and history load.";
+  }catch{
+    // Retry on the next refresh if the checkpoint could not be verified.
   }finally{
     if(conditionedPending===request)conditionedPending=null;
   }
@@ -2022,9 +1946,6 @@ statsLookback.addEventListener("change",()=>{
   const selected=selectedHistoryWindows();
   overviewHistoryDays=selected.includes(22)?22:(selected[0]||22);
   renderActivePlaybook();
-  if(activeChanceMatch?.m===overviewMatch){
-    showLiveTradeChances(document.getElementById("live-trade-chances"),activeChanceMatch);
-  }
   renderOverview();
 });
 asset.addEventListener("change",()=>{renderActivePlaybook();refreshOverview(true);});
