@@ -482,6 +482,8 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
 #live-trade-status{font-size:15px;font-weight:700;color:#a8d7ff}
 #live-trade-status[data-side="buy"]{color:#99edc1}
 #live-trade-status[data-side="sell"]{color:#ffa8b7}
+#live-trade-status[data-side="wait"]{color:#ffe19a}
+#live-trade-condition strong{font-size:inherit;color:inherit}
 @media(max-width:880px){.footprint-compare{grid-template-columns:minmax(0,1fr)}}
 .footprint-time-card{min-width:0;padding:8px 9px;border:1px solid #35425b;border-top-color:#6685ac;border-radius:8px;background:#141a27;font-variant-numeric:tabular-nums}
 .footprint-time-card h4{margin:0 0 3px;font-size:14px;color:#bddfff}
@@ -736,10 +738,10 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #panel-liquidity[hidden],#panel-liquidity [hidden]{display:none!important}
 
 #panel-liquidity .liq-wrap{min-width:0}
-#panel-liquidity .liq-toolbar,#panel-liquidity .liq-masthead,#panel-liquidity .liq-modebar{
+#panel-liquidity .liq-toolbar,#panel-liquidity .liq-modebar{
   display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
-#panel-liquidity .liq-toolbar{margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid var(--liq-border)}
-#panel-liquidity .liq-masthead{flex:1 0 auto;min-width:0;max-width:100%;justify-content:space-between}
+#panel-liquidity .liq-toolbar{margin-bottom:5px}
+#panel-liquidity .liq-toolbar:has(>.liq-controls[hidden]){display:none}
 #panel-liquidity #liq-status{display:inline-flex;align-items:baseline;gap:7px;color:var(--liq-muted);font-size:12px;font-variant-numeric:tabular-nums}
 #panel-liquidity #liq-status::before{content:"";width:6px;height:6px;flex:none;border-radius:50%;background:#8799b4}
 #panel-liquidity #liq-status[data-live="true"]::before{background:#8eecd0;box-shadow:0 0 8px #8eecd070}
@@ -763,10 +765,10 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #panel-liquidity #liq-poc-odds{font-variant-numeric:tabular-nums}
 #panel-liquidity .liq-chart-panel{min-width:0}
 #panel-liquidity #liq-candle-close{position:absolute;width:1px;height:1px;padding:0;border:0;clip-path:inset(50%);overflow:hidden}
-#panel-liquidity .liq-heat{margin:0;padding:0;border:1px solid #465572;border-radius:11px;background:#0b1425;overflow:hidden}
-#panel-liquidity .liq-heat header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;
-  padding:5px 9px;background:linear-gradient(105deg,#222940,#171e31);border-bottom:1px solid var(--liq-border)}
-#panel-liquidity .liq-heat h3{margin:0;color:var(--liq-ink);font-size:14px}
+#panel-liquidity .liq-heat{margin:0;padding:0;border:1px solid #465572;border-top:0;border-radius:0 0 8px 8px;background:#0b1425;overflow:hidden}
+#panel-liquidity .liq-chart-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;
+  padding:5px 9px;background:linear-gradient(105deg,#222940,#171e31);border:1px solid var(--liq-border);border-radius:8px 8px 0 0}
+#panel-liquidity .liq-chart-heading h3{margin:0;color:var(--liq-ink);font-size:14px}
 #panel-liquidity .liq-chart-meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;color:var(--liq-muted)}
 #panel-liquidity .liq-chart-meta small{font-size:12px}
 #panel-liquidity #liq-candle-close{padding:2px 6px;border:1px solid #685a42;border-radius:5px;color:var(--liq-gold);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -842,13 +844,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 <section id="panel-liquidity" aria-label="Live market chart">
   <div class="liq-wrap">
       <div class="liq-toolbar">
-        <div class="liq-masthead">
-          <span id="liq-status">Loading order book…</span>
-          <div class="liq-modebar">
-          <label>View <select id="liq-chart-mode"><option value="candles" selected>Candles + live depth</option><option value="heat">Heatmap</option><option value="standard">Candles + drawing tools</option></select></label>
-          <label id="liq-frame-wrap" hidden>Timeframe <select id="liq-chart-frame"><option value="1m">1m</option><option value="2m">2m</option><option value="5m">5m</option><option value="15m">15m</option><option value="30m">30m</option><option value="1h" selected>1H</option><option value="4h">4H</option></select></label>
-          </div>
-        </div>
+        <span id="liq-status">Loading order book…</span>
         <div class="liq-controls">
           <div class="liq-tools" role="group" aria-label="Key levels on chart">
             <span class="liq-tools-label">Levels</span>
@@ -883,16 +879,21 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
           </details>
         </div>
       </div>
-    <div id="liq-gold" data-stale="false">
-      <div class="liq-chart-panel">
-        <section class="liq-heat" id="liq-heat" aria-labelledby="liq-heat-title" hidden>
-          <header>
-            <h3 id="liq-heat-title">Order-book heatmap</h3>
+          <header class="liq-chart-header">
+            <div class="liq-chart-heading"><h3 id="liq-heat-title">Candles + live depth</h3>
             <div class="liq-chart-meta">
               <small id="liq-candle-close" role="timer" aria-live="off" hidden></small>
               <small id="liq-heat-count"></small>
-            </div>
+            </div></div>
+          <div class="liq-modebar">
+          <label>View <select id="liq-chart-mode"><option value="candles" selected>Candles + live depth</option><option value="heat">Heatmap</option><option value="standard">Candles + drawing tools</option></select></label>
+          <label id="liq-frame-wrap" hidden>Timeframe <select id="liq-chart-frame"><option value="1m">1m</option><option value="2m">2m</option><option value="5m">5m</option><option value="15m">15m</option><option value="30m">30m</option><option value="1h" selected>1H</option><option value="4h">4H</option></select></label>
+          <label id="standard-frame-wrap" hidden>Timeframe<select id="footprint-candle-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
+          </div>
           </header>
+    <div id="liq-gold" data-stale="false">
+      <div class="liq-chart-panel">
+        <section class="liq-heat" id="liq-heat" aria-labelledby="liq-heat-title" hidden>
           <div class="liq-legend">
             <label><input id="liq-show-bids" type="checkbox" checked><i class="liq-key" aria-hidden="true"></i>Resting bids</label>
             <label><input id="liq-show-asks" type="checkbox" checked><i class="liq-key liq-ask-key" aria-hidden="true"></i>Resting asks</label>
@@ -908,8 +909,8 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
         <p id="liq-method" class="liq-note"></p>
       </div>
     </div>
-      <section id="candlestick-panel" class="footprint-chart-card" aria-labelledby="footprint-candle-title" hidden>
-        <div class="seq-head"><h4 id="footprint-candle-title">Candlesticks</h4><div class="chart-panel-controls">
+      <section id="candlestick-panel" class="footprint-chart-card" aria-labelledby="liq-heat-title" hidden>
+        <div class="seq-head"><div class="chart-panel-controls">
           <button type="button" id="chart-maximize" aria-controls="chart-panel-content" aria-pressed="false">Maximize</button>
           <button type="button" id="chart-minimize" aria-controls="chart-panel-content" aria-expanded="true">Minimize</button>
         </div></div>
@@ -920,7 +921,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
           <button type="button" data-chart-tool="ray" aria-pressed="false">Ray</button>
           <button type="button" data-chart-tool="trend" aria-pressed="false">Trend line</button>
           <button type="button" id="chart-undo" disabled>Undo drawing</button>
-          <label>Timeframe<select id="footprint-candle-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
         </div>
         <p id="chart-tool-hint" class="comparison-note" role="status" hidden></p>
         <div class="chart-canvas-wrap">
@@ -2234,7 +2234,7 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=shared-large-trades-1"></script><script defer src="failed-auction-replay.js?v=playbook-cards"></script><script>(()=>{
+})();</script><script src="footprint.js?v=live-playbook-1"></script><script defer src="failed-auction-replay.js?v=playbook-cards"></script><script>(()=>{
   "use strict";
   const $=id=>document.getElementById(id);
   const panel=$("panel-overview"), asset=$("asset"), gold=$("liq-gold");
@@ -2261,6 +2261,12 @@ setInterval(refreshPriceConditioned,15000);
     depthControls.hidden=!showDepth;
     status.hidden=!showDepth;
     $("liq-frame-wrap").hidden=!showDepth||chartMode.value!=="candles";
+    $("standard-frame-wrap").hidden=showDepth;
+    $("liq-heat-count").hidden=!showDepth;
+    if(!showDepth){
+      $("liq-heat-title").textContent="Candles + drawing tools";
+      $("liq-candle-close").hidden=true;
+    }
   }
   const candleSpans={"1m":60000,"2m":120000,"5m":300000,"15m":900000,"30m":1800000,"1h":3600000,"4h":14400000};
   const candleTime=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hourCycle:"h23",hour:"2-digit",minute:"2-digit"});
