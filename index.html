@@ -768,6 +768,26 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #live-chart-workspace .liq-chart-notes :empty:not(i){display:none}
 @media(max-width:950px){#panel-footprint #footprint-statistics{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:650px){#live-chart-workspace .liq-modebar{justify-content:flex-start}}
+#live-chart-workspace .chart-decision,#live-chart-workspace .chart-detail-panel{grid-column:1/-1;min-width:0}
+#live-chart-workspace .chart-decision{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 10px;
+  padding:6px 9px;border-bottom:1px solid var(--liq-border);background:#1a2236}
+#live-chart-workspace .chart-decision-heading,#live-chart-workspace .chart-panel-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;min-width:0}
+#live-chart-workspace #live-trade-status{margin:0}
+#live-chart-workspace .chart-decision-price{color:#c4d3ea;font-size:12px;font-variant-numeric:tabular-nums}
+#live-chart-workspace .chart-decision-price:empty,#live-chart-workspace #live-trade-condition:empty,#live-chart-workspace #live-trade-reason:empty{display:none}
+#live-chart-workspace #live-trade-condition{grid-column:1/-1;margin:0;color:#e2eafa;font-size:12px;line-height:1.35}
+#live-chart-workspace .chart-panel-buttons button{width:auto;margin:0;padding:4px 7px;min-height:27px;border:1px solid #566581;border-radius:6px;
+  background:#222e45;color:#edf3ff;font-size:12px}
+#live-chart-workspace .chart-panel-buttons button::before{content:"▸";margin-right:5px;color:#c4cdeb}
+#live-chart-workspace .chart-panel-buttons button[aria-expanded="true"]{border-color:#a388d8;background:#372b4b}
+#live-chart-workspace .chart-panel-buttons button[aria-expanded="true"]::before{content:"▾"}
+#live-chart-workspace .chart-detail-panel{padding:7px 9px;border-bottom:1px solid var(--liq-border)}
+#live-chart-workspace #footprint-combined-read{grid-template-columns:minmax(0,1fr)}
+#live-chart-workspace #live-trade-reason{margin:0;color:#dce8fa;font-size:12px}
+#live-chart-workspace .workspace-context{margin:0}
+#live-chart-workspace .footprint-confirmation-note{margin:4px 0;color:#b4c5df;font-size:11px}
+@media(max-width:760px){#live-chart-workspace .chart-decision{grid-template-columns:minmax(0,1fr)}
+  #live-chart-workspace #live-trade-condition{grid-row:2}}
 </style><main><header class="masthead terminal-header">
   <div class="terminal-brand"><h1>MiscMonk</h1><div><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div></div>
   <nav class="header-controls" aria-label="Research controls">
@@ -777,47 +797,10 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
 
 <section id="panel-footprint" class="market-panel" aria-labelledby="live-trading-panel-title">
-  <header class="footprint-header live-trading-header">
-    <div class="live-trading-name">
-      <h2 id="live-trading-panel-title">Live charts <span>&amp;</span> trade conditions</h2>
-      <div class="session-clock" aria-label="Research session timing">
-        <span>Research sessions</span><time id="session-clock-actual"></time>
-        <span id="session-clock-current"></span><span id="session-clock-next"></span>
-        <span id="session-clock-remaining" role="timer"></span>
-      </div>
-      <p id="footprint-status" class="comparison-note" role="status"></p>
-    </div>
-        <section id="footprint-combined-read" class="footprint-time-read footprint-live-strip" aria-label="Live trade decision">
-          <p id="live-trade-status" class="live-trade-status" role="status">Waiting for the 1H auction context</p>
-          <p id="live-trade-condition"></p>
-          <div class="live-strip-metrics event-strip">
-            <dl class="decision-summary">
-              <div><dt>Decision</dt><dd id="live-direction">Wait</dd><dd><small>2m structure and footprint</small></dd></div>
-              <div><dt>Recommended playbook</dt><dd id="playbook-name" aria-live="polite">Wait</dd><dd><small id="playbook-note">Awaiting the latest completed 1H candle.</small></dd></div>
-            </dl>
-            <dl>
-              <dt>Most likely to happen</dt>
-              <dd><span id="live-next-event">Awaiting a verified 1H close</span><small id="live-next-detail"></small><ul id="live-next-lookback-rates" class="event-lookback-rates" aria-label="Other selected lookbacks"></ul></dd>
-            </dl>
-            <dl><dt>What happened</dt><dd id="live-observed-event">—</dd><dd><small id="live-observed-detail"></small></dd></dl>
-          </div>
-        </section>
-    <section id="today-events" class="today-events outlook-observed" aria-labelledby="today-events-heading" hidden>
-      <h3 id="today-events-heading">Today’s events</h3>
-      <dl>
-        <div><dt>PDL broken</dt><dd id="today-pdl-break"></dd></div>
-        <div><dt>Day low at the confirmed close</dt><dd id="today-day-low"></dd></div>
-      </dl>
-    </section>
-  </header>
   <section class="footprint-comparison" aria-labelledby="footprint-comparison-title">
     <h3 id="footprint-comparison-title">Candlestick and footprint comparison</h3>
     <div class="footprint-compare market-workspace">
       <section class="market-chart-panel" aria-labelledby="footprint-comparison-title">
-        <div class="workspace-context state-panel">
-          <section id="auction-visible" aria-label="Current auction state"><div class="auction-line"><h2>Current auction state</h2><strong id="auction-value" aria-live="polite">Checking…</strong><span id="auction-close"></span></div><p id="auction-note" class="key-level-note" role="status"></p></section>
-          <section id="price-visible" aria-label="Current price state"><div class="price-line"><h2>Current price state</h2><strong id="price-now" aria-live="polite">—</strong><span id="price-location">Checking…</span><small id="price-time"></small></div></section>
-        </div>
         <section id="live-chart-workspace" class="workspace-charts" aria-label="Chart workspace">
           <header class="liq-chart-header">
             <div class="liq-chart-heading"><h3 id="liq-heat-title">Candles + live depth</h3>
@@ -876,6 +859,79 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
             </details>
           </div>
           </header>
+          <div class="chart-decision" aria-label="Current trade decision">
+            <div class="chart-decision-heading">
+              <p id="live-trade-status" class="live-trade-status" role="status">WAIT · confirming the hourly close</p>
+              <span id="live-decision-price" class="chart-decision-price"></span>
+            </div>
+            <div class="chart-panel-buttons" role="group" aria-label="Chart information panels">
+              <button type="button" aria-expanded="false" aria-controls="chart-conditions-panel">Live charts &amp; trade conditions</button>
+              <button type="button" aria-expanded="false" aria-controls="chart-statistics-panel">Statistical performance</button>
+            </div>
+            <p id="live-trade-condition"></p>
+          </div>
+          <div id="chart-conditions-panel" class="chart-detail-panel" hidden>
+  <header class="footprint-header live-trading-header">
+    <div class="live-trading-name">
+      <h2 id="live-trading-panel-title">Live charts <span>&amp;</span> trade conditions</h2>
+      <div class="session-clock" aria-label="Research session timing">
+        <span>Research sessions</span><time id="session-clock-actual"></time>
+        <span id="session-clock-current"></span><span id="session-clock-next"></span>
+        <span id="session-clock-remaining" role="timer"></span>
+      </div>
+      <p id="footprint-status" class="comparison-note" role="status"></p>
+    </div>
+        <section id="footprint-combined-read" class="footprint-time-read footprint-live-strip" aria-label="Live trade decision">
+          <p id="live-trade-reason"></p>
+          <div class="live-strip-metrics event-strip">
+            <dl class="decision-summary">
+              <div><dt>Decision</dt><dd id="live-direction">Wait</dd><dd><small>2m structure and footprint</small></dd></div>
+              <div><dt>Recommended playbook</dt><dd id="playbook-name" aria-live="polite">Wait</dd><dd><small id="playbook-note">Awaiting the latest completed 1H candle.</small></dd></div>
+            </dl>
+            <dl>
+              <dt>Most likely to happen</dt>
+              <dd><span id="live-next-event">Awaiting a verified 1H close</span><small id="live-next-detail"></small><ul id="live-next-lookback-rates" class="event-lookback-rates" aria-label="Other selected lookbacks"></ul></dd>
+            </dl>
+            <dl><dt>What happened</dt><dd id="live-observed-event">—</dd><dd><small id="live-observed-detail"></small></dd></dl>
+          </div>
+        </section>
+    <section id="today-events" class="today-events outlook-observed" aria-labelledby="today-events-heading" hidden>
+      <h3 id="today-events-heading">Today’s events</h3>
+      <dl>
+        <div><dt>PDL broken</dt><dd id="today-pdl-break"></dd></div>
+        <div><dt>Day low at the confirmed close</dt><dd id="today-day-low"></dd></div>
+      </dl>
+    </section>
+  </header>
+        <div class="workspace-context state-panel">
+          <section id="auction-visible" aria-label="Current auction state"><div class="auction-line"><h2>Current auction state</h2><strong id="auction-value" aria-live="polite">Checking…</strong><span id="auction-close"></span></div><p id="auction-note" class="key-level-note" role="status"></p></section>
+          <section id="price-visible" aria-label="Current price state"><div class="price-line"><h2>Current price state</h2><strong id="price-now" aria-live="polite">—</strong><span id="price-location">Checking…</span><small id="price-time"></small></div></section>
+        </div>
+          </div>
+          <div id="chart-statistics-panel" class="chart-detail-panel" hidden>
+      <section id="footprint-statistics" class="footprint-chart-card" aria-labelledby="footprint-statistics-title">
+        <div class="seq-head statistics-heading">
+          <h4 id="footprint-statistics-title">Statistical performance</h4>
+          <fieldset id="overview-stats-lookback" class="lookback-options"><legend>Lookback</legend><label><input type="checkbox" value="5" checked> <span>5D</span></label><label><input type="checkbox" value="11" checked> <span>11D</span></label><label><input type="checkbox" value="22" checked> <span>22D</span></label><label><input type="checkbox" value="55"> <span>55D</span></label><label><input type="checkbox" value="100"> <span>100D</span></label><label><input type="checkbox" value="200"> <span>200D</span></label></fieldset>
+        </div>
+        <p class="comparison-note">Cumulative odds divide total hits by total eligible cases across selected lookbacks. An overlapping day contributes to each selected window.</p>
+        <section id="live-event-statistics" aria-labelledby="live-event-heading">
+          <h5 id="live-event-heading">Live event odds</h5>
+          <p id="live-event-scope" class="comparison-note">Awaiting matched historical events.</p>
+          <div id="live-event-rates"></div>
+        </section>
+        <section id="active-playbook-history" aria-labelledby="active-playbook-title">
+          <h5 id="active-playbook-title">Playbook follow-through</h5>
+          <div id="active-playbook-rates"><p>Awaiting a verified setup.</p></div>
+        </section>
+        <section class="hour-start-odds" aria-labelledby="hour-start-title">
+        <h5 id="hour-start-title">Odds at the start of the hour</h5>
+        <p id="decision-history-context">Awaiting comparable history.</p>
+        <div id="decision-odds"></div>
+        <a id="decision-history-link" href="#market-statistics" hidden>View historical details</a>
+      </section>
+      </section>
+          </div>
 <section id="panel-liquidity" aria-label="Live market chart">
   <div class="liq-wrap">
     <div id="liq-gold" data-stale="false">
@@ -929,32 +985,11 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
       <section id="workspace-footprint" class="workspace-footprint" aria-labelledby="footprint-selected-title">
         <div class="seq-head"><h4 id="footprint-selected-title">Live footprint</h4></div>
         <div id="footprint-board"></div>
+        <p class="comparison-note footprint-confirmation-note">Entry confirmation uses closed 2m structure and verified footprint delta.</p>
         <div id="footprint-pattern-details" aria-label="Footprint absorption and exhaustion"></div>
         <p class="footprint-pattern-legend"><span class="footprint-pattern" data-pattern="absorption">A</span> Possible absorption <span class="footprint-pattern" data-pattern="exhaustion">E</span> Possible exhaustion</p>
       </section>
         </section>
-      </section>
-      <section id="footprint-statistics" class="footprint-chart-card" aria-labelledby="footprint-statistics-title">
-        <div class="seq-head statistics-heading">
-          <h4 id="footprint-statistics-title">Statistical performance</h4>
-          <fieldset id="overview-stats-lookback" class="lookback-options"><legend>Lookback</legend><label><input type="checkbox" value="5" checked> <span>5D</span></label><label><input type="checkbox" value="11" checked> <span>11D</span></label><label><input type="checkbox" value="22" checked> <span>22D</span></label><label><input type="checkbox" value="55"> <span>55D</span></label><label><input type="checkbox" value="100"> <span>100D</span></label><label><input type="checkbox" value="200"> <span>200D</span></label></fieldset>
-        </div>
-        <p class="comparison-note">Cumulative odds divide total hits by total eligible cases across selected lookbacks. An overlapping day contributes to each selected window.</p>
-        <section id="live-event-statistics" aria-labelledby="live-event-heading">
-          <h5 id="live-event-heading">Live event odds</h5>
-          <p id="live-event-scope" class="comparison-note">Awaiting matched historical events.</p>
-          <div id="live-event-rates"></div>
-        </section>
-        <section id="active-playbook-history" aria-labelledby="active-playbook-title">
-          <h5 id="active-playbook-title">Playbook follow-through</h5>
-          <div id="active-playbook-rates"><p>Awaiting a verified setup.</p></div>
-        </section>
-        <section class="hour-start-odds" aria-labelledby="hour-start-title">
-        <h5 id="hour-start-title">Odds at the start of the hour</h5>
-        <p id="decision-history-context">Awaiting comparable history.</p>
-        <div id="decision-odds"></div>
-        <a id="decision-history-link" href="#market-statistics" hidden>View historical details</a>
-      </section>
       </section>
     </div>
 
@@ -2083,6 +2118,15 @@ setInterval(refreshPriceConditioned,15000);
   const linkedTab = panels.findIndex(panel => target && panel.contains(target));
   const overviewLink = hashId === "market-statistics" || hashId.startsWith("stat-live-");
   show(linkedTab >= 0 ? linkedTab : overviewLink ? tabs.findIndex(tab => tab.id === "tab-overview") : 0);
+  for(const button of document.querySelectorAll(".chart-panel-buttons button")){
+    const detail=document.getElementById(button.getAttribute("aria-controls"));
+    const setExpanded=expanded=>{
+      detail.hidden=!expanded;
+      button.setAttribute("aria-expanded",String(expanded));
+    };
+    button.onclick=()=>setExpanded(detail.hidden);
+    if(target&&detail.contains(target))setExpanded(true);
+  }
 })();</script><script src="research-chat.js?v=target-study-1"></script><script>(()=>{
   const index=window.miscMonkDailyResearch?.["index"] ?? null;
   const {alphabet,analyze}=window.miscMonkSequences??{};
@@ -2196,7 +2240,7 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=live-playbook-markers-2"></script><script defer src="failed-auction-replay.js?v=playbook-cards"></script><script>(()=>{
+})();</script><script src="footprint.js?v=chart-decision-3"></script><script defer src="failed-auction-replay.js?v=playbook-cards"></script><script>(()=>{
   "use strict";
   const $=id=>document.getElementById(id);
   const panel=$("panel-overview"), asset=$("asset"), gold=$("liq-gold");
