@@ -775,6 +775,16 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
 #panel-liquidity .liq-history h3{margin:0;color:#d9cbff}
 #panel-liquidity .liq-history p{color:var(--liq-muted);font-size:12px;font-variant-numeric:tabular-nums}
 #panel-liquidity .liq-chart-panel{min-width:0}
+#panel-liquidity .liq-chart-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,300px);gap:10px;align-items:start}
+#panel-liquidity .liq-chart-grid>*{min-width:0}
+#panel-liquidity .liq-chart-grid .liq-read-card{grid-template-columns:minmax(0,1fr);margin:0}
+#panel-liquidity .liq-chart-grid .liq-read-item+.liq-read-item{border-left:0;border-top:1px solid var(--liq-border)}
+#panel-liquidity .liq-chart-grid .liq-history{display:block}
+#panel-liquidity #liq-read-decision{display:block;margin:0 0 4px;font-size:15px;color:#ffe18a}
+#panel-liquidity #liq-read-decision[data-tone="watch"]{color:#b1e7ff}
+#panel-liquidity #liq-read-next{margin-top:5px;font-weight:600}
+#panel-liquidity #liq-candle-close{position:absolute;width:1px;height:1px;padding:0;border:0;clip-path:inset(50%);overflow:hidden}
+@media(max-width:980px){#panel-liquidity .liq-chart-grid{grid-template-columns:minmax(0,1fr)}}
 #panel-liquidity .liq-heat{margin:0;padding:0;border:1px solid #465572;border-radius:11px;background:#0b1425;overflow:hidden}
 #panel-liquidity .liq-heat header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;
   padding:7px 11px;background:linear-gradient(105deg,#222940,#171e31);border-bottom:1px solid var(--liq-border)}
@@ -1126,26 +1136,8 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
           </details>
         </div>
       </div>
-      <section class="liq-read-card" aria-label="Liquidity read">
-        <div class="liq-read-item">
-          <h3>Last trade</h3>
-          <p id="liq-read-price">—</p>
-          <p id="liq-read-location">Waiting for the latest trade.</p>
-        </div>
-        <div class="liq-read-item">
-          <h3>Resting depth</h3>
-          <p id="liq-read-depth"></p>
-        </div>
-        <div class="liq-read-item">
-          <h3>Playbook watch</h3>
-          <p id="liq-read-watch"></p>
-        </div>
-        <div class="liq-history">
-          <h3>Historical scenarios</h3>
-          <p id="liq-read-history"></p>
-        </div>
-      </section>
       <div class="liq-chart-panel">
+        <div class="liq-chart-grid">
         <section class="liq-heat" id="liq-heat" aria-labelledby="liq-heat-title" hidden>
           <header>
             <h3 id="liq-heat-title">Order-book heatmap</h3>
@@ -1163,6 +1155,28 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
           </div>
           <canvas id="liq-heat-canvas" role="img" aria-label="Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth"></canvas>
         </section>
+        <aside class="liq-read-card" aria-label="Playbook read">
+        <div class="liq-read-item">
+          <h3>Playbook watch</h3>
+          <strong id="liq-read-decision" data-tone="wait">Wait</strong>
+          <p id="liq-read-watch"></p>
+          <p id="liq-read-next"></p>
+        </div>
+        <div class="liq-history">
+          <h3>Historical scenarios</h3>
+          <p id="liq-read-history"></p>
+        </div>
+        <div class="liq-read-item">
+          <h3>Last trade</h3>
+          <p id="liq-read-price">—</p>
+          <p id="liq-read-location">Waiting for the latest trade.</p>
+        </div>
+        <div class="liq-read-item">
+          <h3>Resting depth</h3>
+          <p id="liq-read-depth"></p>
+        </div>
+        </aside>
+        </div>
         <p id="liq-overlay-note" class="liq-note"></p>
         <p id="liq-method" class="liq-note"></p>
       </div>
@@ -1311,7 +1325,7 @@ const intrabarExcursion=st==="inside"&&Number(rows[0].low)<v.VAL&&Number(rows[0]
 const priorExcursion=previous<v.VAL||previous>v.VAH?previous:intrabarExcursion;
 const watch=playbookWatch(st,c,priorExcursion,v);
 show(label,st,narrative,stamp,watch);
-auctionRead={symbol:s,cut,watch};
+auctionRead={symbol:s,cut,watch,close:c,state:st,levels:v};
 document.dispatchEvent(new CustomEvent("miscmonk:auction",{detail:{symbol:s,cut,close:c,state:st,levels:v,previous:priorExcursion,previousHourly:previous}}));done=key}catch(e){if(n===seq)show("Unavailable","",e.message||"Candle feed unavailable.")}finally{if(n===seq)pending=""}}asset.addEventListener("change",()=>{render();auction(true)});render();auction();setInterval(auction,60000);const pn=document.getElementById("price-now"),pl=document.getElementById("price-location"),pt=document.getElementById("price-time");let priceSeq=0,pricePending=false;
 function setLiveQuote(symbol,value,time){
   pn.dataset.symbol=symbol;
@@ -1792,6 +1806,19 @@ function checkpointEventRows({level,state}){
 let latestMinuteFeed=null,formingMinute=null,watchedHour="",eventForecasts=new Map(),eventModelKey="",lastEventSnapshot=null,lastClosedEvent=null;
 let liquidityHistory=null;
 window.miscMonkLiquidityHistory=()=>liquidityHistory;
+window.miscMonkGoldHourRange=cut=>{
+  if(asset.value!=="XAUTUSD")return null;
+  const range={low:Infinity,high:-Infinity}, from=cut*1000,to=from+3600000,now=Date.now();
+  const add=(bar,stamp)=>{if(bar&&stamp>=from&&stamp<to&&stamp<=now&&Number.isFinite(bar.low)&&Number.isFinite(bar.high)){
+    range.low=Math.min(range.low,bar.low);range.high=Math.max(range.high,bar.high);
+  }};
+  if(latestMinuteFeed?.symbol==="XAUTUSD"){
+    const end=Math.min(to,latestMinuteFeed.cut,now);
+    for(let stamp=from;stamp<end;stamp+=60000)add(latestMinuteFeed.rows.get(stamp),stamp);
+  }
+  if(formingMinute?.symbol==="XAUTUSD"&&Math.floor(now/60000)*60000===formingMinute.start)add(formingMinute,formingMinute.start);
+  return Number.isFinite(range.low)?range:null;
+};
 function touchesInHour(m,feed){
   if(!feed)return [];
   const beginning=m.cut*1000, end=Math.min(feed.cut,beginning+3600000);
@@ -1965,7 +1992,8 @@ function renderEventWatch(force=false){
     return;
   }
   liquidityHistory={...liquidityHistory,kind:follow?"touch":hourlyFallback?"hour":"checkpoint",timing,
-    days:primary.days,total:primary.total,ranked:ranked.slice(0,2).map(([label,index])=>({label,hits:primary.hits[index]}))};
+    days:primary.days,total:primary.total,ranked:ranked.slice(0,2).map(([label,index])=>({label,hits:primary.hits[index]})),
+    outcomes:rows.map(([label,index,,key])=>({label,key,hits:primary.hits[index]}))};
   const [label,i,,eventKey]=leader;
   const rateFor=({hits,total})=>(100*hits[i]/total).toFixed(1)+"%";
   const rate=rateFor(primary);
@@ -2584,13 +2612,60 @@ setInterval(refreshPriceConditioned,15000);
       "All approaches and hours pooled. Touches in the same recorded moment are unresolved. Through "+historyIndex.end+" UTC. Counts in displayed order: "+r.counts.join(", ")+" of "+r.eligible+"."+
       (r.eligible<20?" Small sample.":"");
   }
-  function playbookLine(now){
-    const auction=window.miscMonkAuctionRead?.();
-    if(auction?.symbol!=="XAUTUSD"||auction.cut!==Math.floor(now/3600000)*3600)
-      return "Wait for a verified 1H close.";
-    const [name,rule]=auction.watch;
-    if(name==="Wait")return "Wait for a 1H break outside value or a reclaim after an excursion.";
-    return name+" · "+rule;
+  function liquidityDecision(auction,trade,forming,now){
+    const cut=Math.floor(now/3600000)*3600;
+    const wait=(title,because,next)=>({title,tone:"wait",because,next});
+    if(auction?.symbol!=="XAUTUSD"||auction.cut!==cut)
+      return wait("Wait · confirming the hourly close","The last completed hour is not verified yet.","Don't read the new candle as confirmation.");
+    const {VAL,VAH,POC}=auction.levels||{};
+    if(![VAL,VAH,POC].every(Number.isFinite))
+      return wait("Wait · value levels unavailable","I can't place price against verified prior value.","");
+    if(!trade||!Number.isFinite(trade.price)||now-trade.stamp>30000)
+      return wait("Wait · latest trade is stale","The hourly close is known, but live price is not current.","");
+    const price=trade.price, below=forming?.low<VAL||price<VAL, above=forming?.high>VAH||price>VAH;
+    const inside=price>VAL&&price<VAH;
+    const [name,rule,edge]=auction.watch;
+    const level=n=>usd.format(n);
+    if(auction.state==="inside"&&below&&above)
+      return wait("Wait · both value edges swept","This hour traded beyond both VAL and VAH. That's not a clean Failed Auction.","Let the 1H close establish which side held.");
+    if(auction.state==="inside"&&(below||above)){
+      const e=below?"VAL":"VAH", boundary=below?VAL:VAH, side=below?"long":"short", lean=below?"bullish":"bearish";
+      return {...wait("Wait · Failed Auction "+side+" candidate",
+        inside?"Price swept "+e+" ("+level(boundary)+") and is back inside value, but the 1H candle is still open.":
+          "Price tested outside "+e+" ("+level(boundary)+"). This hour has not closed back inside value.",
+        "First, a 1H close back inside. Then look for "+lean+" 2m structure and footprint delta. A close outside "+e+" cancels this candidate."),edge:e};
+    }
+    if(name.startsWith("Failed Auction")){
+      const long=edge==="VAL", beyond=long?price<=VAL:price>=VAH;
+      if(beyond)return wait("Wait · reclaim under pressure","The last 1H closed back inside, but price is back at or through "+edge+".","Don't count the earlier reclaim as confirmation that this retest held.");
+      const reached=long?forming?.high>=POC||price>=POC:forming?.low<=POC||price<=POC;
+      if(reached)return wait("Skip · first target already traded","Price has reached POC ("+level(POC)+") since the reclaim close.","A move beyond POC is a different setup.");
+      return {title:name,tone:"watch",because:"The 1H reclaim is confirmed. POC ("+level(POC)+") is the first target if still untouched.",
+        next:"Wait for "+(long?"bullish":"bearish")+" 2m CHoCH/BOS and supportive footprint delta. Check room to POC against the structural stop."};
+    }
+    if((auction.state==="below"&&price>=VAL)||(auction.state==="above"&&price<=VAH)){
+      const e=auction.state==="below"?"VAL":"VAH";
+      return {...wait("Wait · reclaim attempt", "The last 1H closed outside value. Live price is now at or through "+e+".",
+        "If the 1H closes back inside, reassess as Failed Auction. Don't treat the intrabar move as a confirmed reversal."),edge:e};
+    }
+    if(name.startsWith("Trend Continuation"))
+      return {title:name,tone:"watch",because:"The last 1H closed outside prior value. That sets the bias, not an entry.",next:rule};
+    return wait("Wait · no confirmed setup","No clean reclaim or acceptance outside value is confirmed.",
+      "Watch the next 1H close at VAL or VAH.");
+  }
+  function renderLiquidityDecision(now){
+    const cut=Math.floor(now/3600000)*3600, from=cut*1000;
+    const native=candleState?.frame==="1h"&&!candleState.error&&now-candleState.fetched<=45000?candleState.bars.at(-1):null;
+    const minutes=window.miscMonkGoldHourRange?.(cut);
+    const range=native?.t===from?{low:Math.min(native.low,minutes?.low??Infinity),high:Math.max(native.high,minutes?.high??-Infinity)}:minutes;
+    const d=liquidityDecision(window.miscMonkAuctionRead?.(),lastTrade,range,now);
+    const title=$("liq-read-decision");
+    if(title.textContent!==d.title)title.textContent=d.title;
+    title.dataset.tone=d.tone;
+    for(const [id,value] of [["liq-read-watch",d.because],["liq-read-next",d.next]]){
+      const el=$(id);if(el.textContent!==value)el.textContent=value;
+    }
+    return d;
   }
   function narrative(levels,last,trade,stale,now){
     const chosen=chosenLevels(levels), l=selectedLevel(levels,last), vwap=levels.find(x=>x.name==="VWAP");
@@ -2600,10 +2675,10 @@ setInterval(refreshPriceConditioned,15000);
     const price=trade?usd.format(trade.price):"—";
     const locationText=trade?[time.format(trade.stamp)+" IST",...refs.map(level=>location(trade,level))].join(" · "):
       "Waiting for the latest trade.";
-    if(!l)return {price,location:locationText,depth:"Waiting for a visible trading level.",watch:playbookLine(now)};
-    if(stale||!last)return {price,location:locationText,depth:"Order-book depth is not current.",watch:playbookLine(now)};
+    if(!l)return {price,location:locationText,depth:"Waiting for a visible trading level."};
+    if(stale||!last)return {price,location:locationText,depth:"Order-book depth is not current."};
     if(!trade||!connectedSince||now-trade.stamp>30000)
-      return {price,location:locationText,depth:"The order book is live, but there’s no recent confirmed trade in the feed.",watch:playbookLine(now)};
+      return {price,location:locationText,depth:"The order book is live, but there’s no recent confirmed trade in the feed."};
     const b=depthAt(last.bids,last.ask,true,l.price),a=depthAt(last.asks,last.bid,false,l.price);
     const missing=d=>["Outside depth","Other side","Not covered"].includes(d.state);
     let depth;
@@ -2631,9 +2706,9 @@ setInterval(refreshPriceConditioned,15000);
       else depth+=" "+corridor.name+" shows "+num.format(d.bid)+" bid / "+num.format(d.ask)+" ask contracts.";
     }
     const flow=flowRead(l,now);
-    return {price,location:locationText,depth:depth+(flow?" "+flow:""),watch:playbookLine(now)};
+    return {price,location:locationText,depth:depth+(flow?" "+flow:"")};
   }
-  function renderLiquidityHistory(now){
+  function renderLiquidityHistory(now,decision){
     const el=$("liq-read-history"), h=window.miscMonkLiquidityHistory?.();
     const current=h?.symbol==="XAUTUSD"&&h.cut===Math.floor(now/3600000)*3600;
     let copy;
@@ -2644,7 +2719,9 @@ setInterval(refreshPriceConditioned,15000);
       const prior={inside:"inside value",below:"below value",above:"above value",boundary:"at a value edge"}[h.state];
       const context=h.kind==="touch"?"After "+h.anchor.join(" / ")+" touch · preceding 1H close "+prior:
         h.kind==="checkpoint"?"Last verified 5m checkpoint":"Start of hour (not live-price odds)";
-      const lines=h.ranked.map(({label,hits})=>label+" "+(100*hits/h.total).toFixed(1)+"% ("+hits+"/"+h.total+")");
+      const compare=decision?.edge&&h.kind==="touch"&&h.anchor.includes(decision.edge)?
+        ["close:inside",decision.edge==="VAL"?"close:below":"close:above"].map(key=>h.outcomes?.find(o=>o.key===key)).filter(Boolean):[];
+      const lines=(compare.length===2?compare:h.ranked).map(({label,hits})=>label+" "+(100*hits/h.total).toFixed(1)+"% ("+hits+"/"+h.total+")");
       copy=context+" · "+h.days+"D · "+h.timing+". "+lines.join(" · ")+
         (h.total<20?" · Small sample.":".")+" Event frequencies, not trade win rates.";
     }
@@ -2654,9 +2731,9 @@ setInterval(refreshPriceConditioned,15000);
     const levels=guides();
     const now=Date.now();
     renderPocScenarios(now);
-    renderLiquidityHistory(now);
+    renderLiquidityHistory(now,renderLiquidityDecision(now));
     const n=narrative(levels,lastBook,lastTrade,gold.dataset.stale==="true",now);
-    for(const k of ["price","location","depth","watch"]){
+    for(const k of ["price","location","depth"]){
       const el=$("liq-read-"+k);
       if(el.textContent!==n[k])el.textContent=n[k];
     }
@@ -2801,7 +2878,9 @@ setInterval(refreshPriceConditioned,15000);
     const upper=Math.max(...highs,...fit),lower=Math.min(...lows,...fit),pad=Math.max(.25,(upper-lower)*.07),
       hi=upper+pad,lo=lower-pad,y=p=>top+(hi-p)/(hi-lo)*(bottom-top);
     const latestPrice=lastTrade&&now-lastTrade.stamp<60000?lastTrade.price:null;
-    const tags=nodeAxisTags(levels,y,top,bottom,latestPrice===null?null:y(latestPrice));
+    const priceY=latestPrice===null?null:y(latestPrice);
+    const timerY=priceY===null?null:priceY+(priceY+27<=bottom?17:-17);
+    const tags=nodeAxisTags(levels,y,top,bottom,priceY);
     ctx.fillStyle="#101d30";ctx.fillRect(left,top,right-left,bottom-top);
     ctx.fillStyle=liveBook?"#131e32":"#151a26";ctx.fillRect(right,top,axisLeft-right,bottom-top);
     ctx.strokeStyle="#314359";ctx.beginPath();ctx.moveTo(right,top-5);ctx.lineTo(right,bottom);ctx.stroke();
@@ -2824,7 +2903,7 @@ setInterval(refreshPriceConditioned,15000);
     for(let i=0;i<=5;i++){
       const level=lo+(hi-lo)*i/5,py=y(level);
       ctx.strokeStyle="#24364c";ctx.beginPath();ctx.moveTo(left,py);ctx.lineTo(right,py);ctx.stroke();
-      if(latestPrice===null||Math.abs(py-y(latestPrice))>=15){ctx.fillStyle="#b2c6dc";ctx.fillText(usd.format(level),axisLeft+6,py+4);}
+      if(priceY===null||(Math.abs(py-priceY)>=15&&Math.abs(py-timerY)>=13)){ctx.fillStyle="#b2c6dc";ctx.fillText(usd.format(level),axisLeft+6,py+4);}
     }
     ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
     for(const b of bars){
@@ -2877,6 +2956,13 @@ setInterval(refreshPriceConditioned,15000);
       ctx.strokeStyle=priceColor;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(left,py);ctx.lineTo(axisLeft,py);ctx.stroke();ctx.setLineDash([]);
       ctx.fillStyle=priceColor;ctx.fillRect(axisLeft+2,py-8,Math.min(axis-3,ctx.measureText(tag).width+9),16);
       ctx.fillStyle="#1a2030";ctx.fillText(tag,axisLeft+6,py+4);
+      const countdown=formatCandleTimer(now,span).countdown;
+      ctx.font="bold 10px system-ui";
+      ctx.fillStyle="#293247";ctx.fillRect(axisLeft+2,timerY-7,Math.min(axis-3,ctx.measureText(countdown).width+9),14);
+      ctx.fillStyle="#ffe18a";ctx.fillText(countdown,axisLeft+6,timerY+3);
+    }else{
+      const countdown=formatCandleTimer(now,span).countdown;
+      ctx.font="bold 10px system-ui";ctx.fillStyle="#ffe18a";ctx.fillText(countdown,axisLeft+6,top-8);
     }
     ctx.font="11px system-ui";ctx.fillStyle="#a6bdd6";
     ctx.fillText(candleTime.format(start),left,height-8);
@@ -3101,7 +3187,7 @@ setInterval(refreshPriceConditioned,15000);
     if(enabled())refreshCandleChart(Date.now());
     drawHeat();
   }
-  setInterval(()=>{if(enabled()){updateCandleTimer();renderLiquidityHistory(Date.now());}},1000);
+  setInterval(()=>{if(enabled()){const now=Date.now();updateCandleTimer();renderLiquidityHistory(now,renderLiquidityDecision(now));if(candlesEnabled())drawHeat();}},1000);
   chartMode.addEventListener("change",switchLiquidityChart);
   chartFrame.addEventListener("change",switchLiquidityChart);
   canvas.addEventListener("pointermove",e=>{
