@@ -746,6 +746,10 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
 #panel-liquidity .liq-toolbar .liq-read-card h3{font-size:12px;margin:0 0 2px}
 #panel-liquidity .liq-toolbar .liq-read-card p{margin:3px 0}
 #panel-liquidity .liq-toolbar .liq-read-card p:empty{display:none}
+#panel-liquidity .liq-history{border-top:1px solid #344a65;padding-top:4px}
+#panel-liquidity .liq-history strong{color:#b9ddff}
+#panel-liquidity .liq-chart-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+#panel-liquidity #liq-candle-close{font-variant-numeric:tabular-nums;color:#ffe18a;white-space:nowrap}
 #panel-liquidity .liq-toolbar .liq-poc{padding:4px 0 0;margin:4px 0 0}
 #panel-liquidity .liq-poc-row{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px}
 #panel-liquidity .liq-poc p{margin:3px 0}
@@ -1121,11 +1125,12 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
         <p id="liq-read-price">Waiting for the latest trade.</p>
         <p id="liq-read-depth"></p>
         <p id="liq-read-watch"></p>
+        <p id="liq-read-history" class="liq-history"></p>
       </section>
       </div>
       <div class="liq-chart-panel">
       <section class="liq-heat" id="liq-heat" aria-labelledby="liq-heat-title" hidden>
-        <header><h3 id="liq-heat-title">Order-book heatmap</h3><small id="liq-heat-count"></small></header>
+        <header><h3 id="liq-heat-title">Order-book heatmap</h3><div class="liq-chart-meta"><small id="liq-candle-close" role="timer" aria-live="off" hidden></small><small id="liq-heat-count"></small></div></header>
         <canvas id="liq-heat-canvas" role="img" aria-label="Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth"></canvas>
         <div class="liq-legend">
           <span><i class="liq-key"></i>Resting bids</span>
@@ -1762,6 +1767,8 @@ function checkpointEventRows({level,state}){
 }
 
 let latestMinuteFeed=null,formingMinute=null,watchedHour="",eventForecasts=new Map(),eventModelKey="",lastEventSnapshot=null,lastClosedEvent=null;
+let liquidityHistory=null;
+window.miscMonkLiquidityHistory=()=>liquidityHistory;
 function touchesInHour(m,feed){
   if(!feed)return [];
   const beginning=m.cut*1000, end=Math.min(feed.cut,beginning+3600000);
@@ -1838,6 +1845,7 @@ function renderEventWatch(force=false){
   const key=[symbol,current?.cut,feed?.cut,forming?.start,forming?.low,forming?.high,activeChanceMatch?.checkpoint,primaryDays,selected.join(",")].join("|");
   if(!force&&eventModelKey===key)return;
   eventModelKey=key;
+  liquidityHistory=null;
   const hour=[symbol,current?.cut].join("|");
   if(current&&hour!==watchedHour){
     const previous=watchedHour===symbol+"|"+(current.cut-3600);
@@ -1874,6 +1882,7 @@ function renderEventWatch(force=false){
     const value=m.keyLevelEvents[level].level;
     return !observedKeys.has("touch:"+level)&&forming.low<=value&&forming.high>=value;
   }):[];
+  liquidityHistory={symbol,cut:current.cut,state:current.state,pending:provisional,anchor:latest?.levels??[],ranked:[]};
   const observedDetail=latest?at(latest.end)+" · 1m candle verified":"Confirmed at "+at(m.cut*1000);
   const prior=latest&&latest.levels.map(level=>eventForecasts.get("touch:"+level))
     .find(forecast=>forecast&&forecast.after<=latest.start);
@@ -1932,6 +1941,8 @@ function renderEventWatch(force=false){
     highlightLiveEvents(null,observedKeys);
     return;
   }
+  liquidityHistory={...liquidityHistory,kind:follow?"touch":hourlyFallback?"hour":"checkpoint",timing,
+    days:primary.days,total:primary.total,ranked:ranked.slice(0,2).map(([label,index])=>({label,hits:primary.hits[index]}))};
   const [label,i,,eventKey]=leader;
   const rateFor=({hits,total})=>(100*hits[i]/total).toFixed(1)+"%";
   const rate=rateFor(primary);
@@ -2599,10 +2610,31 @@ setInterval(refreshPriceConditioned,15000);
     const flow=flowRead(l,now);
     return {price,depth:depth+(flow?" "+flow:""),watch:playbookLine(now)};
   }
+  function renderLiquidityHistory(now){
+    const el=$("liq-read-history"), h=window.miscMonkLiquidityHistory?.();
+    const current=h?.symbol==="XAUTUSD"&&h.cut===Math.floor(now/3600000)*3600;
+    let copy;
+    if(!current)copy="Waiting for a verified 1H context.";
+    else if(h.pending.length)copy=h.pending.join(" / ")+" in the live range. Waiting for the 1m close before updating the stats.";
+    else if(!h.ranked.length)copy=h.anchor.length?"No matched historical outcomes after "+h.anchor.join(" / ")+".":"No matched historical outcomes for this state.";
+    else{
+      const prior={inside:"inside value",below:"below value",above:"above value",boundary:"at a value edge"}[h.state];
+      const context=h.kind==="touch"?"After "+h.anchor.join(" / ")+" touch · preceding 1H close "+prior:
+        h.kind==="checkpoint"?"Last verified 5m checkpoint":"Start of hour (not live-price odds)";
+      const lines=h.ranked.map(({label,hits})=>label+" "+(100*hits/h.total).toFixed(1)+"% ("+hits+"/"+h.total+")");
+      copy=context+" · "+h.days+"D · "+h.timing+". "+lines.join(" · ")+
+        (h.total<20?" · Small sample.":".")+" Event frequencies, not trade win rates.";
+    }
+    if(el.dataset.copy===copy)return;
+    el.dataset.copy=copy;
+    const title=document.createElement("strong");title.textContent="Historical scenarios: ";
+    el.replaceChildren(title,document.createTextNode(copy));
+  }
   function renderGuide(){
     const levels=guides();
     const now=Date.now();
     renderPocScenarios(now);
+    renderLiquidityHistory(now);
     const n=narrative(levels,lastBook,lastTrade,gold.dataset.stale==="true",now);
     for(const k of ["price","depth","watch"]){
       const el=$("liq-read-"+k);
@@ -2670,8 +2702,22 @@ setInterval(refreshPriceConditioned,15000);
       }).catch(()=>{if(req===candleRequest)candleState={...(candleState?.frame===frame?candleState:{frame}),error:true};})
       .finally(()=>{if(req===candleRequest){candleRequest=null;if(enabled())renderGuide();}});
   }
+  function formatCandleTimer(now,span){
+    const close=Math.floor(now/span)*span+span, remaining=Math.ceil((close-now)/1000);
+    const pad=n=>String(n).padStart(2,"0"), h=Math.floor(remaining/3600), m=Math.floor(remaining/60)%60, sec=remaining%60;
+    return {close,countdown:(h?pad(h)+":":"")+pad(m)+":"+pad(sec)};
+  }
+  function updateCandleTimer(){
+    const el=$("liq-candle-close"), span=candleSpans[chartFrame.value];
+    el.hidden=!candlesEnabled()||!span;
+    if(el.hidden)return;
+    const {close,countdown}=formatCandleTimer(Date.now(),span);
+    el.textContent=chartFrame.value.toUpperCase()+" closes in "+countdown;
+    el.title="Scheduled candle close: "+time.format(close)+" IST";
+  }
   function updateChartMode(){
     const candles=candlesEnabled();
+    updateCandleTimer();
     $("liq-frame-wrap").hidden=!candles;
     $("liq-heat-title").textContent=candles?"Candles + live depth":"Order-book heatmap";
     $("liq-chart-legend").textContent=candles?"Depth bars are orders resting now, not historical liquidity":"Brighter = more visible size";
@@ -3033,6 +3079,7 @@ setInterval(refreshPriceConditioned,15000);
     if(enabled())refreshCandleChart(Date.now());
     drawHeat();
   }
+  setInterval(()=>{if(enabled()){updateCandleTimer();renderLiquidityHistory(Date.now());}},1000);
   chartMode.addEventListener("change",switchLiquidityChart);
   chartFrame.addEventListener("change",switchLiquidityChart);
   canvas.addEventListener("pointermove",e=>{
