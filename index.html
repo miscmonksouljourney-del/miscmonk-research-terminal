@@ -2680,6 +2680,22 @@ setInterval(refreshPriceConditioned,15000);
       "Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth");
     heat.hidden=!candles&&!samples.length;
   }
+  function drawNodeLabels(ctx,labels,right,top,bottom){
+    const nodes=labels.filter(({l,py})=>l.kind&&py>=top&&py<=bottom).sort((a,b)=>a.py-b.py);
+    if(!nodes.length)return;
+    const min=top+9, max=bottom-8, spacing=15;
+    const positions=nodes.map(({py},i)=>Math.max(min+i*spacing,Math.min(py,max-(nodes.length-1-i)*spacing)));
+    for(let i=1;i<nodes.length;i++)positions[i]=Math.max(positions[i],positions[i-1]+spacing);
+    ctx.font="bold 11px system-ui";ctx.textAlign="left";
+    nodes.forEach(({l,py},i)=>{
+      const y=positions[i], label=l.name+" "+usd.format(l.price), w=ctx.measureText(label).width+9, x=right-w-9;
+      if(Math.abs(y-py)>2){
+        ctx.strokeStyle=l.color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(right-2,py);ctx.lineTo(right-10,y);ctx.stroke();
+      }
+      ctx.fillStyle="#101829";ctx.fillRect(x,y-8,w,15);
+      ctx.fillStyle=l.color;ctx.fillText(label,x+4,y+4);
+    });
+  }
   function drawCandleMode(ctx,width,height){
     const frame=chartFrame.value,span=candleSpans[frame],now=Date.now(),count=24;
     const end=Math.floor(now/span)*span+span,start=end-count*span;
@@ -2773,11 +2789,12 @@ setInterval(refreshPriceConditioned,15000);
     labels.sort((a,b)=>Number(b.l.name===selected?.name)-Number(a.l.name===selected?.name));
     const written=[];ctx.font="bold 11px system-ui";
     for(const {l,py} of labels){
-      if(py<top+8||py>bottom-5||written.some(v=>Math.abs(v-py)<14))continue;
+      if(l.kind||py<top+8||py>bottom-5||written.some(v=>Math.abs(v-py)<14))continue;
       written.push(py);const label=l.name+" "+usd.format(l.price);
       ctx.fillStyle="#101829";ctx.fillRect(left+3,py-8,ctx.measureText(label).width+9,15);
       ctx.fillStyle=l.color;ctx.fillText(label,left+7,py+4);
     }
+    drawNodeLabels(ctx,labels,right,top,bottom);
     ctx.restore();
     if(latestPrice!==null){
       const py=y(latestPrice),tag=usd.format(latestPrice);
@@ -2904,12 +2921,13 @@ setInterval(refreshPriceConditioned,15000);
     const written=[];
     ctx.textAlign="left";ctx.font="bold 11px system-ui";
     for(const {l,py} of labels){
-      if(written.some(p=>Math.abs(p-py)<15))continue;
+      if(l.kind||written.some(p=>Math.abs(p-py)<15))continue;
       written.push(py);
       const text=l.name+" "+usd.format(l.price);
       ctx.fillStyle="#101829";ctx.fillRect(plotLeft+3,py-8,ctx.measureText(text).width+8,15);
       ctx.fillStyle=l.color;ctx.fillText(text,plotLeft+7,py+4);
     }
+    drawNodeLabels(ctx,labels,plotRight,top,bottom);
     ctx.restore();
     ctx.font="11px system-ui";ctx.fillStyle="#b5c9df";ctx.strokeStyle="#3a5066";ctx.lineWidth=1;
     ctx.beginPath();ctx.moveTo(plotRight,top);ctx.lineTo(plotRight,bottom);ctx.stroke();
