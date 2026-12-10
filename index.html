@@ -1118,7 +1118,7 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
             <label><input id="liq-sigma2" type="checkbox"> ±2σ</label>
             <label><input id="liq-sigma3" type="checkbox"> ±3σ</label>
             <label><input id="liq-fit" type="checkbox"> Fit visible levels</label>
-            <label><input id="liq-trades" type="checkbox" checked> Big trades</label>
+            <label title="Candles retain captured marks up to 24h in this browser tab. Heatmap shows the recent window only. No backfill."><input id="liq-trades" type="checkbox" checked> Big trades</label>
           </div>
           <details class="liq-poc" id="liq-poc" hidden>
             <summary>POC scenarios</summary>
@@ -2333,7 +2333,21 @@ setInterval(refreshPriceConditioned,15000);
     VWAP:"#ffffff",HVN:"#82dacb",LVN:"#e8b783",1:"#8edbf9",2:"#b5b8ff",3:"#e0a8e9"};
   const checked=id=>$("liq-"+id).checked;
   let guide, lastBook=null, bubbles=[], hits=[], tape=[], connection=null, reconnect=0, connectedSince=0, lastMessage=0;
-  const tapeMax=3000, bubbleMax=160;
+  const tapeMax=3000, bubbleMax=4000, printHistoryMs=day, printStoreKey="miscmonk-xaut-captured-prints-v1";
+  let printsDirty=false;
+  function prunePrints(rows,now){
+    return rows.filter(t=>Number.isFinite(t?.stamp)&&t.stamp>=now-printHistoryMs&&t.stamp<=now+2000&&
+      Number.isFinite(t.price)&&Number.isFinite(t.size)&&Number.isFinite(t.cutoff)&&typeof t.buy==="boolean"&&
+      Array.isArray(t.refs)&&t.refs.length&&t.refs.every(r=>typeof r?.name==="string"&&Number.isFinite(r.price)))
+      .sort((a,b)=>a.stamp-b.stamp).slice(-bubbleMax);
+  }
+  try{bubbles=prunePrints(JSON.parse(sessionStorage.getItem(printStoreKey)||"[]"),Date.now());}catch{}
+  function savePrints(){
+    if(!printsDirty)return;
+    try{sessionStorage.setItem(printStoreKey,JSON.stringify(bubbles));printsDirty=false;}catch{}
+  }
+  window.addEventListener("pagehide",savePrints);
+  setInterval(savePrints,10000);
   let gate=null, gateUntil=0, lastTrade=null, priceTimer=0, seedRequest=null, seedAfter=0;
   const priceColor="#ffe18a";
   function acceptLastTrade(t){
@@ -2363,7 +2377,7 @@ setInterval(refreshPriceConditioned,15000);
   }
   function trimPrints(now){
     tape=tape.filter(t=>t.stamp>=now-historyMs).slice(-tapeMax);
-    bubbles=bubbles.filter(t=>t.stamp>=now-historyMs).slice(-bubbleMax);
+    if(bubbles[0]?.stamp<now-printHistoryMs||bubbles.length>bubbleMax){bubbles=prunePrints(bubbles,now);printsDirty=true;}
   }
   function sizeGate(tape,stamp){
     const prior=tape.filter(t=>t.stamp<stamp&&t.stamp>=stamp-historyMs).map(t=>t.size);
@@ -2379,7 +2393,7 @@ setInterval(refreshPriceConditioned,15000);
       const c=connection;connection=null;c?.close();
       clearTimeout(priceTimer);priceTimer=0;
       seedRequest?.abort();seedRequest=null;seedAfter=0;lastTrade=null;
-      tape=[];bubbles=[];hits=[];gate=null;gateUntil=0;
+      tape=[];hits=[];gate=null;gateUntil=0;savePrints();
       return;
     }
     if(connection&&Date.now()-lastMessage>35000){connection.close();return;}
@@ -2405,14 +2419,17 @@ setInterval(refreshPriceConditioned,15000);
       acceptLastTrade(t);
       if(checked("trades")){
         if(now>=gateUntil||tape.length===30){trimPrints(now);gate=sizeGate(tape,t.stamp);gateUntil=now+2000;}
-        if(gate&&t.size>=gate.q&&t.size>gate.median)bubbles.push({...t,cutoff:gate.q});
+        if(gate&&t.size>=gate.q&&t.size>gate.median){
+          const refs=capturePrintRefs(t);
+          if(refs.length){bubbles.push({...t,cutoff:gate.q,refs});printsDirty=true;}
+        }
       }
       tape.push(t);if(tape.length>tapeMax)tape.shift();
       if(!priceTimer)priceTimer=setTimeout(()=>{priceTimer=0;if(enabled())renderGuide();},500);
     });
     c.addEventListener("close",()=>{
       if(c!==connection)return;
-      connection=null;connectedSince=0;tape=[];bubbles=[];hits=[];gate=null;gateUntil=0;
+      connection=null;connectedSince=0;tape=[];hits=[];gate=null;gateUntil=0;savePrints();
       if(enabled()){
         renderGuide();reconnect=setTimeout(()=>{reconnect=0;syncTape();},3000);
       }
@@ -2424,8 +2441,26 @@ setInterval(refreshPriceConditioned,15000);
     const p=guide?.series.points.get(Math.floor(stamp/minute)*minute);
     return p?p.mean+level.multiple*p.sd:NaN;
   }
-  function nearLevel(level,trade){
-    return Math.abs(priceAt(level,trade.stamp)-trade.price)<=radius+1e-8;
+  function capturePrintRefs(trade){
+    return guides().map(level=>({name:level.name,price:priceAt(level,trade.stamp)}))
+      .filter(l=>Number.isFinite(l.price)&&Math.abs(l.price-trade.price)<=radius+1e-8);
+  }
+  function printLevelEnabled(name){
+    if(priorNames.includes(name))return keyChecked(name);
+    if(name==="VWAP")return checked("vwap");
+    const band=name.match(/^[+−]([123])σ$/);
+    if(band)return checked("sigma"+band[1]);
+    return /^(HVN|LVN)( |$)/.test(name)&&checked("nodes");
+  }
+  function visiblePrints(rows,start,end,y,top,bottom,enabled,span,budget=6){
+    const perBar=new Map();
+    const results=rows.filter(t=>t.stamp>=start&&t.stamp<end&&y(t.price)>=top&&y(t.price)<=bottom)
+      .map(t=>({t,near:t.refs.filter(l=>enabled(l.name))})).filter(p=>p.near.length)
+      .sort((a,b)=>b.t.size-a.t.size||b.t.stamp-a.t.stamp);
+    return results.filter(({t})=>{
+      const bin=span?Math.floor(t.stamp/span):0, seen=perBar.get(bin)||0;
+      perBar.set(bin,seen+1);return seen<budget;
+    });
   }
   function paintPrint(ctx,left,top,r,trade){
     ctx.beginPath();ctx.arc(left,top,r,0,2*Math.PI);
@@ -2434,12 +2469,12 @@ setInterval(refreshPriceConditioned,15000);
   }
   function flowRead(level,now){
     if(!checked("trades")||!connectedSince||tape.length<30)return null;
-    const matches=bubbles.filter(t=>t.stamp>=now-historyMs&&nearLevel(level,t));
+    const matches=bubbles.filter(t=>t.stamp>=Math.max(connectedSince,now-historyMs)&&t.refs.some(r=>r.name===level.name));
     if(!matches.length)return null;
     const buy=matches.reduce((a,t)=>a+(t.buy?t.size:0),0),sell=matches.reduce((a,t)=>a+(t.buy?0:t.size),0);
     if(buy===sell)return "Large buy and sell trades are evenly matched near "+level.name+".";
     const buyLed=buy>sell, latest=matches.reduce((a,t)=>a.stamp>t.stamp?a:t);
-    const at=priceAt(level,latest.stamp);
+    const at=latest.refs.find(r=>r.name===level.name).price;
     const lead="Large "+(buyLed?"buys":"sells")+" lead at "+level.name;
     if(!lastTrade||lastTrade.stamp-latest.stamp<15000||now-lastTrade.stamp>=30000)return lead+"; too early to judge the reaction.";
     const moved=buyLed?lastTrade.price>at+radius:lastTrade.price<at-radius;
@@ -2944,10 +2979,8 @@ setInterval(refreshPriceConditioned,15000);
       ctx.stroke();labels.push({l,py});
     }
     ctx.setLineDash([]);
-    if(checked("trades")&&connectedSince){
-      const visible=bubbles.filter(t=>t.stamp>=start&&t.stamp<end&&y(t.price)>=top&&y(t.price)<=bottom)
-        .map(t=>({t,near:levels.filter(l=>nearLevel(l,t))})).filter(p=>p.near.length)
-        .sort((a,b)=>b.t.size-a.t.size).slice(0,18);
+    if(checked("trades")){
+      const visible=visiblePrints(bubbles,start,end,y,top,bottom,printLevelEnabled,span);
       for(const {t,near} of visible){
         const bx=x(Math.floor(t.stamp/span)*span+span/2),by=y(t.price),r=Math.min(16,4+4*Math.sqrt(t.size/Math.max(t.cutoff,1)));
         paintPrint(ctx,bx,by,r,t); hits.push({x:bx,y:by,r,t,near});
@@ -3085,10 +3118,8 @@ setInterval(refreshPriceConditioned,15000);
     ctx.setLineDash([]);ctx.globalAlpha=1;
     labels.sort((a,b)=>Number(b.focused)-Number(a.focused)||Number(b.prominent)-Number(a.prominent)||Math.abs(a.py-y(latest.mid))-Math.abs(b.py-y(latest.mid)));
     hits=[];
-    if(checked("trades")&&connectedSince&&levels.length){
-      const visible=bubbles.filter(t=>t.stamp>=start&&t.stamp<=end&&y(t.price)>=top&&y(t.price)<=bottom)
-        .map(t=>({t,near:levels.filter(l=>nearLevel(l,t))})).filter(p=>p.near.length)
-        .sort((a,b)=>b.t.size-a.t.size||b.t.stamp-a.t.stamp).slice(0,32);
+    if(checked("trades")){
+      const visible=visiblePrints(bubbles,start,end+1,y,top,bottom,printLevelEnabled,null,32);
       for(const {t,near} of visible){
         const bx=x(t.stamp),by=y(t.price),r=Math.min(22,4+5*Math.sqrt(t.size/Math.max(t.cutoff,1)));
         paintPrint(ctx,bx,by,r,t);
@@ -3193,7 +3224,7 @@ setInterval(refreshPriceConditioned,15000);
   $("liq-select-gold").addEventListener("click",()=>{asset.value="XAUTUSD";asset.dispatchEvent(new Event("change",{bubbles:true}));});
   for(const name of [...priorNames.map(n=>"key-"+n.toLowerCase()),"vwap","nodes","sigma1","sigma2","sigma3","fit"])
     $("liq-"+name).addEventListener("change",()=>{if(enabled())refreshGuides(Date.now());renderGuide();});
-  $("liq-trades").addEventListener("change",()=>{bubbles=[];gate=null;gateUntil=0;renderGuide();});
+  $("liq-trades").addEventListener("change",()=>renderGuide());
   pocDays.addEventListener("change",()=>renderPocScenarios(Date.now()));
   function switchLiquidityChart(){
     candleRequest?.controller.abort();candleRequest=null;candleRetry=0;
