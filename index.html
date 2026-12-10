@@ -1227,19 +1227,20 @@ function render(){
 function playbookWatch(state,close,previous,levels){
   if(state==="below"){
     const level=close<levels.PDL?"PDL":"VAL";
-    return ["Trend Continuation · Short watch","Watch a failed "+level+" retest or a direct 2m micro-range breakdown. Confirm with bearish footprint delta."];
+    return ["Trend Continuation · Short watch",level+" failed retest or direct 2m micro-range breakdown; require bearish footprint delta.",level];
   }
   if(state==="above"){
     const level=close>levels.PDH?"PDH":"VAH";
-    return ["Trend Continuation · Long watch","Watch a "+level+" retest that holds or a direct 2m micro-range breakout. Confirm with bullish footprint delta."];
+    return ["Trend Continuation · Long watch",level+" retest that holds or direct 2m micro-range breakout; require bullish footprint delta.",level];
   }
   if(state==="inside"&&(previous<levels.VAL||previous>levels.VAH)){
     const fromBelow=previous<levels.VAL;
-    return ["Failed Auction · "+(fromBelow?"Long":"Short")+" watch","The 1H candle returned inside value. Wait for "+(fromBelow?"bullish":"bearish")+" 2m CHoCH/BOS. Skip if POC was already hit or there is too little room to it."];
+    return ["Failed Auction · "+(fromBelow?"Long":"Short")+" watch","1H back inside value. Require "+(fromBelow?"bullish":"bearish")+" 2m CHoCH/BOS and supportive footprint delta. Skip if POC already traded or room is too small.",fromBelow?"VAL":"VAH"];
   }
   return ["Wait",state?"Watch for a confirmed break outside value or a return after an excursion.":"Awaiting a verified 1H close and prior-day levels."];
 }
-let seq=0,done="",pending="";
+let seq=0,done="",pending="",auctionRead=null;
+window.miscMonkAuctionRead=()=>auctionRead;
 function show(label,state,detail,stamp="",watch=playbookWatch("")){
   av.textContent=label;av.dataset.state=state;an.textContent=detail;ac.textContent=stamp;
   [playbookName.textContent,playbookNote.textContent]=watch;
@@ -1250,6 +1251,7 @@ const intrabarExcursion=st==="inside"&&Number(rows[0].low)<v.VAL&&Number(rows[0]
 const priorExcursion=previous<v.VAL||previous>v.VAH?previous:intrabarExcursion;
 const watch=playbookWatch(st,c,priorExcursion,v);
 show(label,st,narrative,stamp,watch);
+auctionRead={symbol:s,cut,watch};
 document.dispatchEvent(new CustomEvent("miscmonk:auction",{detail:{symbol:s,cut,close:c,state:st,levels:v,previous:priorExcursion,previousHourly:previous}}));done=key}catch(e){if(n===seq)show("Unavailable","",e.message||"Candle feed unavailable.")}finally{if(n===seq)pending=""}}asset.addEventListener("change",()=>{render();auction(true)});render();auction();setInterval(auction,60000);const pn=document.getElementById("price-now"),pl=document.getElementById("price-location"),pt=document.getElementById("price-time");let priceSeq=0,pricePending=false;
 function setLiveQuote(symbol,value,time){
   pn.dataset.symbol=symbol;
@@ -2468,6 +2470,14 @@ setInterval(refreshPriceConditioned,15000);
       wrap.append(input,textEl("span",l.name));return wrap;
     }));
   }
+  function playbookLine(now){
+    const auction=window.miscMonkAuctionRead?.();
+    if(auction?.symbol!=="XAUTUSD"||auction.cut!==Math.floor(now/3600000)*3600)
+      return "Playbook: Wait for a verified 1H close.";
+    const [name,rule]=auction.watch;
+    if(name==="Wait")return "Playbook: Wait for a 1H break outside value or a reclaim after an excursion.";
+    return name+" · "+rule;
+  }
   function narrative(levels,last,trade,stale,now){
     const chosen=chosenLevels(levels), l=selectedLevel(levels,last), vwap=levels.find(x=>x.name==="VWAP");
     const location=(t,level)=>Math.abs(t.price-level.price)<.005?"at "+level.name:
@@ -2476,10 +2486,10 @@ setInterval(refreshPriceConditioned,15000);
     const refs=[vwap,l].filter((x,i,a)=>x&&a.indexOf(x)===i);
     if(trade&&refs.length)price+=" · "+refs.map(x=>location(trade,x)).join(" · ");
     price+=".";
-    if(!l)return {price,depth:"Waiting for a trading level.",watch:""};
-    if(stale||!last)return {price,depth:"Order-book depth is not current.",watch:"Wait for a fresh snapshot before judging liquidity."};
+    if(!l)return {price,depth:"Waiting for a visible trading level.",watch:playbookLine(now)};
+    if(stale||!last)return {price,depth:"Order-book depth is not current.",watch:playbookLine(now)};
     if(!trade||!connectedSince||now-trade.stamp>30000)
-      return {price,depth:"The order book is live, but there’s no recent confirmed trade in the feed.",watch:"Wait for a fresh print before reading the reaction."};
+      return {price,depth:"The order book is live, but there’s no recent confirmed trade in the feed.",watch:playbookLine(now)};
     const b=depthAt(last.bids,last.ask,true,l.price),a=depthAt(last.asks,last.bid,false,l.price);
     const missing=d=>["Outside depth","Other side","Not covered"].includes(d.state);
     let depth;
@@ -2507,11 +2517,7 @@ setInterval(refreshPriceConditioned,15000);
       else depth+=" "+corridor.name+" shows "+num.format(d.bid)+" bid / "+num.format(d.ask)+" ask contracts.";
     }
     const flow=flowRead(l,now);
-    let watch;
-    if(unseen&&!flow)watch="Wait until price gets closer. Unseen depth isn’t thin liquidity.";
-    else if(trade.price>=l.price)watch="Watch whether "+l.name+" holds a retest or price closes back below. Use 2m structure and footprint, not the resting bids alone.";
-    else watch="Watch for a reclaim and held retest of "+l.name+" versus rejection. Use 2m structure and footprint, not the resting asks alone.";
-    return {price,depth,watch:(flow?flow+" ":"")+watch};
+    return {price,depth:depth+(flow?" "+flow:""),watch:playbookLine(now)};
   }
   function renderGuide(){
     const levels=guides();
@@ -2751,6 +2757,7 @@ setInterval(refreshPriceConditioned,15000);
     if(input.checked)picked.add(input.value);else picked.delete(input.value);
     renderGuide();
   });
+  document.addEventListener("miscmonk:auction",()=>{if(enabled())renderGuide();});
   asset.addEventListener("change",sync);
   new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:["hidden"]});
   document.addEventListener("visibilitychange",sync);
