@@ -486,7 +486,7 @@
       byId("playbook-note").textContent=name==="Trend Continuation"?
         "Watch "+level+" retest or direct 2m micro-range "+(direction===1?"breakout.":"breakdown."):
         name==="Order Flow Reversal"?evidence+" near "+level+" · Await 2m structure and delta.":"1H back inside value · First rotation reference POC.";
-    }else if(context){
+    }else{
       byId("playbook-name").textContent="Wait";
       byId("playbook-note").textContent=plan.next;
     }
@@ -617,6 +617,129 @@
   const showBubbles=byId("footprint-big-trades"), bubbleStatus=byId("footprint-bubble-status");
   const countdown=byId("footprint-candle-countdown");
   let bubbleHits=[];
+  const chartPanel=byId("candlestick-panel"),chartContent=byId("chart-panel-content");
+  const annotations=byId("chart-annotations"),chartHint=byId("chart-tool-hint");
+  const maximizeChart=byId("chart-maximize"),minimizeChart=byId("chart-minimize"),undoDrawing=byId("chart-undo");
+  const toolButtons=[...document.querySelectorAll("[data-chart-tool]")];
+  const drawingsByChart=new Map();
+  const drawingKey=()=>asset.value+":"+chartFrame.value;
+  const chartDrawings=()=>drawingsByChart.get(drawingKey())||[];
+  const chartPrice=new Intl.NumberFormat("en-US",{maximumFractionDigits:4});
+  let plot=null,chartTool="",pendingPoint=null,chartCursor=null;
+
+  function chartToolHint(){
+    if(!chartHint)return;
+    const hints={
+      crosshair:"Move over the chart or use the arrow keys to inspect price and time.",
+      horizontal:"Select a price level.",
+      ray:pendingPoint?"Select the second point to set the ray’s direction.":"Select the ray’s starting point.",
+      trend:pendingPoint?"Select the end of the trend line.":"Select the start of the trend line."
+    };
+    chartHint.hidden=!chartTool;
+    const text=hints[chartTool]||"";
+    if(chartHint.textContent!==text)chartHint.textContent=text;
+  }
+
+  function selectChartTool(tool){
+    chartTool=tool;
+    pendingPoint=null;
+    chartCursor=null;
+    chart.toggleAttribute("data-tool",Boolean(tool));
+    if(tool)chart.title="";
+    for(const button of toolButtons)button.setAttribute("aria-pressed",String(button.dataset.chartTool===tool));
+    chartToolHint();
+    drawChartAnnotations();
+  }
+
+  function chartPoint(x,y){
+    if(!plot||x<plot.left||x>plot.right||y<plot.top||y>plot.bottom)return null;
+    const position=(x-plot.left)/plot.slot;
+    const index=Math.min(plot.rows.length-1,Math.floor(position));
+    const start=plot.rows[index].start;
+    const end=candleEnd(plot.selection,plot.span,start);
+    const price=plot.high-(y-plot.top)/(plot.bottom-plot.top)*(plot.high-plot.low);
+    return {x,y,price,time:start+(position-index)*(end-start)};
+  }
+
+  function chartX(time){
+    const {rows,selection,span,left,slot}=plot;
+    const index=rows.findIndex(row=>row.start>time);
+    const i=index===-1?rows.length-1:Math.max(0,index-1);
+    const start=rows[i].start;
+    const end=candleEnd(selection,span,start);
+    return left+slot*(i+(time-start)/(end-start));
+  }
+
+  function drawChartAnnotations(){
+    if(!annotations)return;
+    const ctx=annotations.getContext("2d");
+    if(!ctx)return;
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0,0,annotations.width,annotations.height);
+    if(!plot||chartContent.hidden)return;
+    const {left,right,top,bottom,scale,y}=plot;
+    ctx.setTransform(scale,0,0,scale,0,0);
+    ctx.font="11px system-ui";
+    ctx.lineWidth=1;
+    const line=(x1,y1,x2,y2)=>{
+      ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+    };
+    const draw=({tool,first,second})=>{
+      const py=y(first.price);
+      if(tool==="horizontal"){line(left,py,right,py);return;}
+      const x1=chartX(first.time),x2=chartX(second.time),y2=y(second.price);
+      if(tool==="trend"){line(x1,py,x2,y2);return;}
+      if(Math.abs(x2-x1)<.001){
+        if(y2!==py)line(x1,py,x1,y2>py?bottom:top);
+        return;
+      }
+      const edge=x2>x1?right:left;
+      if((edge-x1)*(x2-x1)>=0)line(x1,py,edge,py+(edge-x1)*(y2-py)/(x2-x1));
+    };
+    const cursor=chartCursor&&chartPoint(chartCursor.x,chartCursor.y);
+    ctx.save();
+    ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
+    ctx.strokeStyle="#d8baff";
+    for(const drawing of chartDrawings())draw(drawing);
+    if(pendingPoint&&cursor){
+      ctx.setLineDash([3,3]);
+      draw({tool:chartTool,first:pendingPoint,second:cursor});
+    }
+    if(cursor){
+      ctx.strokeStyle="#9bb2ca";
+      ctx.setLineDash([3,4]);
+      line(left,cursor.y,right,cursor.y);
+      line(cursor.x,top,cursor.x,bottom);
+    }
+    ctx.restore();
+    if(!cursor)return;
+    const price=chartPrice.format(cursor.price);
+    const stamp=boardStamp.format(cursor.time)+" IST";
+    const stampWidth=ctx.measureText(stamp).width+8;
+    const stampX=Math.max(left,Math.min(right-stampWidth,cursor.x-stampWidth/2));
+    ctx.fillStyle="#304865";
+    ctx.fillRect(right+2,cursor.y-8,ctx.measureText(price).width+8,16);
+    ctx.fillRect(stampX,bottom+3,stampWidth,16);
+    ctx.fillStyle="#edf4ff";
+    ctx.fillText(price,right+6,cursor.y+4);
+    ctx.fillText(stamp,stampX+4,bottom+15);
+  }
+
+  function placeDrawing(point){
+    if(!point||!chartTool||chartTool==="crosshair")return;
+    if(chartTool!=="horizontal"&&!pendingPoint){
+      pendingPoint=point;
+    }else{
+      const drawings=chartDrawings();
+      drawings.push({tool:chartTool,first:pendingPoint||point,second:point});
+      drawingsByChart.set(drawingKey(),drawings);
+      undoDrawing.disabled=false;
+      pendingPoint=null;
+    }
+    chartToolHint();
+    drawChartAnnotations();
+  }
+
   function updateCountdown([label,span],start,now){
     const end=candleEnd(label,span,start);
     const seconds=Math.max(0,Math.ceil((end-now)/1000));
@@ -693,20 +816,26 @@
   function drawCandles(rows,levels,frame,bubbles){
     const [selection,span]=frame;
     bubbleHits=[];
+    plot=null;
+    if(chartContent?.hidden)return;
     const width=chart.clientWidth||350,height=chart.clientHeight||240;
     const scale=window.devicePixelRatio||1;
     chart.width=width*scale;
     chart.height=height*scale;
+    if(annotations){
+      if(annotations.width!==chart.width)annotations.width=chart.width;
+      if(annotations.height!==chart.height)annotations.height=chart.height;
+    }
     const ctx=chart.getContext("2d");
     const guideList=Object.entries(levelColors).filter(([name])=>Number.isFinite(levels?.[name]));
     byId("footprint-candle-levels").textContent=guideList.length?guideList.map(([name])=>name+" "+decimal.format(levels[name])).join(" · "):
       "Key levels appear after the 1H auction context loads.";
     chart.setAttribute("aria-label",selection+" candlestick chart"+(rows.length?" showing "+rows.length+" candles":" awaiting data"));
-    if(!ctx||!rows.length)return;
+    if(!ctx||!rows.length){drawChartAnnotations();return;}
     ctx.scale(scale,scale);
     ctx.font="11px system-ui";
     const left=12,right=width-91,top=13,bottom=height-27;
-    if(right<=left)return;
+    if(right<=left){drawChartAnnotations();return;}
     let high=Math.max(...rows.map(row=>row.high)),low=Math.min(...rows.map(row=>row.low));
     if(fitLevels.checked&&guideList.length){
       high=Math.max(high,...guideList.map(([name])=>levels[name]));
@@ -772,6 +901,10 @@
     ctx.fillText(at(rows[0].start),left,height-8);
     ctx.textAlign="right";
     ctx.fillText(at(rows.at(-1).start)+" IST",right,height-8);
+    if(annotations){
+      plot={selection,span,left,right,top,bottom,scale,y,rows,slot,high,low};
+      drawChartAnnotations();
+    }
   }
 
   function footprintPatterns(sample,step){
@@ -830,7 +963,7 @@
     const window=state?.windows?.get(footprint[0]), liveCandle=state?.windows?.get(candle[0]);
     const sample=window?.start===start?window.sample:null;
     const levels=auction?.symbol===symbol&&auction.cut*1000===Math.floor(now/3600000)*3600000?auction.levels:null;
-    const key=[symbol,candle[0],footprint[0],chartVersion,fitLevels.checked,showBubbles.checked,chart.clientWidth,streamStart,start,
+    const key=[symbol,candle[0],footprint[0],chartVersion,fitLevels.checked,showBubbles.checked,chart.clientWidth,chart.clientHeight,streamStart,start,
       showBubbles.checked?Math.floor(now/minute):0,state?.fillSequence,
       sample?.count,candleStart,liveCandle?.sample.count,...Object.keys(levelColors).map(name=>levels?.[name])].join("|");
     if(key===boardKey)return;
@@ -849,7 +982,7 @@
     const rows=displayedCandles(data,liveCandle,candleStart);
     const big=showBubbles.checked?largeTrades(state?.tradeTape,now):null;
     drawCandles(rows,levels,candle,big?.fills||[]);
-    bubbleStatus.textContent=!big?"":big.waiting?"Large-trade overlay is sampling live executions.":
+    bubbleStatus.textContent=!big||chartContent?.hidden?"":big.waiting?"Large-trade overlay is sampling live executions.":
       bubbleHits.length+" large executions shown · Green buy · Red sell · Size by contracts. Top 5% of up to 1,024 captured trades in the last hour.";
     const latest=rows.at(-1);
     status.textContent=data?.error?"Exchange candles could not refresh. "+(rows.length?"Showing available data.":""):
@@ -1003,13 +1136,84 @@
     render();
   });
   for(const control of [chartFrame,orderFrame,fitLevels,showBubbles])control.addEventListener("change",()=>render());
+  const resetChartTools=()=>{
+    selectChartTool(chartTool);
+    if(undoDrawing)undoDrawing.disabled=!chartDrawings().length;
+  };
+  chartFrame.addEventListener("change",resetChartTools);
+  asset.addEventListener("change",resetChartTools);
+  for(const button of toolButtons)button.addEventListener("click",()=>{
+    const tool=button.dataset.chartTool;
+    selectChartTool(chartTool===tool?"":tool);
+  });
+  undoDrawing?.addEventListener("click",()=>{
+    const drawings=chartDrawings();
+    drawings.pop();
+    undoDrawing.disabled=!drawings.length;
+    drawChartAnnotations();
+  });
+  function setChartSize(maximized,minimized){
+    chartPanel.toggleAttribute("data-maximized",maximized);
+    chartPanel.toggleAttribute("data-minimized",minimized);
+    chartContent.hidden=minimized;
+    maximizeChart.setAttribute("aria-pressed",String(maximized));
+    maximizeChart.textContent=maximized?"Restore size":"Maximize";
+    minimizeChart.setAttribute("aria-expanded",String(!minimized));
+    minimizeChart.textContent=minimized?"Show chart":"Minimize";
+    chartCursor=null;
+    pendingPoint=null;
+    chartToolHint();
+    boardKey="";
+    render();
+  }
+  maximizeChart?.addEventListener("click",()=>setChartSize(!chartPanel.hasAttribute("data-maximized"),false));
+  minimizeChart?.addEventListener("click",()=>setChartSize(false,!chartContent.hidden));
   chart.addEventListener("pointermove",event=>{
     const rect=chart.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
+    if(chartTool){
+      chartCursor={x,y};
+      drawChartAnnotations();
+      return;
+    }
     const hit=bubbleHits.findLast(point=>Math.hypot(x-point.x,y-point.y)<=point.radius);
     chart.title=hit?(hit.fill.buy?"Buyer":"Seller")+"-initiated · "+decimal.format(hit.fill.size)+
       " contracts at "+decimal.format(hit.fill.price)+" · "+clock(hit.fill.time):"";
   });
-  chart.addEventListener("pointerleave",()=>{chart.title="";});
+  chart.addEventListener("click",event=>{
+    if(!chartTool)return;
+    const rect=chart.getBoundingClientRect();
+    chartCursor={x:event.clientX-rect.left,y:event.clientY-rect.top};
+    placeDrawing(chartPoint(chartCursor.x,chartCursor.y));
+    drawChartAnnotations();
+  });
+  const hideChartCursor=()=>{
+    chart.title="";
+    chartCursor=null;
+    if(chartTool)drawChartAnnotations();
+  };
+  chart.addEventListener("pointerleave",hideChartCursor);
+  chart.addEventListener("blur",hideChartCursor);
+  chart.addEventListener("keydown",event=>{
+    if(event.key==="Escape"){
+      if(pendingPoint){pendingPoint=null;chartToolHint();drawChartAnnotations();}
+      else if(chartTool)selectChartTool("");
+      else if(chartPanel?.hasAttribute("data-maximized"))setChartSize(false,false);
+      return;
+    }
+    if(!chartTool||!plot)return;
+    const steps={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1],Enter:[0,0]};
+    if(!Object.hasOwn(steps,event.key))return;
+    event.preventDefault();
+    const [dx,dy]=steps[event.key];
+    const {left,right,top,bottom,slot}=plot;
+    const current=chartCursor||{x:(left+right)/2,y:(top+bottom)/2};
+    chartCursor={
+      x:Math.min(right,Math.max(left,current.x+dx*slot)),
+      y:Math.min(bottom,Math.max(top,current.y+dy*5))
+    };
+    if(event.key==="Enter")placeDrawing(chartPoint(chartCursor.x,chartCursor.y));
+    drawChartAnnotations();
+  });
   window.addEventListener("resize",()=>{boardKey="";render();});
   window.addEventListener("pagehide",()=>{
     chartRequest?.controller.abort();
