@@ -657,7 +657,15 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 @media(max-width:420px){#panel-footprint .live-strip-metrics{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#panel-footprint .live-strip-metrics>div:last-child{grid-column:1/-1}}
 
 
-#panel-footprint .event-strip{grid-template-columns:minmax(95px,.55fr) minmax(0,1.3fr) minmax(0,1.15fr)}
+#panel-footprint .event-strip{grid-template-columns:minmax(95px,.55fr) minmax(0,1.45fr) minmax(0,.9fr) minmax(0,1fr)}
+#panel-footprint .event-lookback{display:flex;align-items:center;gap:6px}
+#panel-footprint #live-event-lookback{width:auto;min-height:0;padding:1px 4px;font-size:10px;border-color:#546384;border-radius:4px}
+#panel-footprint .event-lookback-rates{display:flex;flex-wrap:wrap;gap:3px 8px;margin:3px 0 0;padding:0;list-style:none;color:#c3cce2;font-size:10px;font-weight:500}
+#panel-footprint .event-lookback-rates:empty{display:none}
+#panel-footprint .session-clock-title{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 8px}
+#panel-footprint .session-clock-title time{color:#d8e4ff;white-space:nowrap}
+#panel-footprint .session-clock-sessions{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
+#panel-footprint .session-clock-sessions span{white-space:nowrap}
 #panel-footprint #live-direction{font-size:14px;color:#f5cc84}
 #panel-footprint #live-direction[data-side="buy"]{color:#91e6b7}
 #panel-footprint #live-direction[data-side="sell"]{color:#ff9da8}
@@ -667,6 +675,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #footprint-statistics .history-rate-table tr[data-event-mark="observed"]{background:#1d3935;box-shadow:inset 2px 0 #87eac1}
 #footprint-statistics .event-mark{display:block;color:#c8c3f2;font-size:9px;font-weight:500}
 #footprint-statistics tr[data-event-mark="observed"] .event-mark{color:#9ee4c5}
+@media(max-width:850px){#panel-footprint .event-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:540px){#panel-footprint .event-strip{grid-template-columns:minmax(0,1fr)}}
 
 #panel-footprint .live-trading-header{display:block;margin-bottom:7px;padding:0 0 6px}
@@ -713,8 +722,21 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
           <p id="live-trade-condition"></p>
           <dl class="live-strip-metrics event-strip">
             <div><dt>Decision</dt><dd id="live-direction">Wait</dd><small>2m structure and footprint</small></div>
-            <div><dt id="live-next-label">Most likely event</dt><dd id="live-next-event">—</dd><small id="live-next-detail"></small></div>
+            <div>
+              <dt><label class="event-lookback">Lookback
+                <select id="live-event-lookback" aria-label="Most likely event lookback">
+                  <option value="5">5D</option><option value="11">11D</option><option value="22" selected>22D</option>
+                  <option value="55">55D</option><option value="100">100D</option><option value="200">200D</option>
+                </select>
+              </label></dt>
+              <dd><span id="live-next-event">—</span><small id="live-next-detail"></small><ul id="live-next-lookback-rates" class="event-lookback-rates" aria-label="Other selected lookbacks"></ul></dd>
+            </div>
             <div><dt>What happened</dt><dd id="live-observed-event">—</dd><small id="live-observed-detail"></small></div>
+            <div>
+              <dt class="session-clock-title">Research sessions <time id="session-clock-actual"></time></dt>
+              <dd class="session-clock-sessions"><span id="session-clock-current"></span><span id="session-clock-next"></span></dd>
+              <dd><small id="session-clock-remaining" role="timer"></small></dd>
+            </div>
           </dl>
         </section>
     <section id="today-events" class="today-events outlook-observed" aria-labelledby="today-events-heading" hidden>
@@ -1123,8 +1145,8 @@ function renderProbabilityCell(cell,hits,total,add){
 }
 function renderKeyLevelPaths(target,m,windowDays,time,add){
   const counts=keyLevelResearch.windows[windowDays]?.[m.hour]||[];
-  const sessions=["Asia","London","New York"];
-  const session=m.hour<6.5?0:m.hour<13?1:2;
+  const sessions=comparisonSessions;
+  const session=researchSessionAt(m.hour);
   const next=sessions[(session+1)%sessions.length];
   const section=add(target,"div","");
   section.className="overview-guide";
@@ -1370,6 +1392,7 @@ function renderDecisionPlan(m,time,add,windowDays){
 const statsLookback=document.getElementById("overview-stats-lookback");
 let overviewHistoryDays=22;
 const selectedHistoryWindows=()=>Array.from(statsLookback.querySelectorAll("input:checked"),input=>Number(input.value));
+const eventLookback=document.getElementById("live-event-lookback");
 
 function historyRateTable(root,scenarios,cohorts){
   const add=(parent,tag,copy)=>{
@@ -1545,9 +1568,28 @@ document.addEventListener("miscmonk:playbook",event=>{
   renderActivePlaybook();
 });
 const comparisonSessions=["Asia","London","New York"];
+const sessionBoundaryHours=[6.5,13,24];
+const researchSessionAt=utcHour=>utcHour<sessionBoundaryHours[0]?0:utcHour<sessionBoundaryHours[1]?1:2;
+function renderSessionClock(){
+  const now=new Date();
+  const dayStart=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
+  const session=researchSessionAt((now.getTime()-dayStart)/3600000);
+  const next=(session+1)%comparisonSessions.length;
+  const end=new Date(dayStart+sessionBoundaryHours[session]*3600000);
+  const seconds=Math.ceil((end.getTime()-now.getTime())/1000);
+  const remaining=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60]
+    .map(part=>String(part).padStart(2,"0")).join(":");
+  const clock=document.getElementById("session-clock-actual");
+  clock.dateTime=now.toISOString();
+  clock.textContent=sessionClockTime.format(now)+" IST";
+  document.getElementById("session-clock-current").textContent="Now · "+comparisonSessions[session];
+  document.getElementById("session-clock-next").textContent="Next · "+comparisonSessions[next];
+  document.getElementById("session-clock-remaining").textContent="Next starts at "+sessionClockTime.format(end)+" IST · "+remaining+" left";
+}
+const sessionClockTime=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"});
 let comparisonKey="",comparisonMetric="";
 function historyComparisonRows(m,state,bands,sessionBands){
-  const session=m.hour<6.5?0:m.hour<13?1:2;
+  const session=researchSessionAt(m.hour);
   const next=comparisonSessions[(session+1)%comparisonSessions.length];
   const anchored=session===2?[
     ["Rest of New York / day end",2],["Next session · "+next,1]
@@ -1790,8 +1832,8 @@ function renderNextStepEvidence(m,windowDays,branch){
     branch==="retest"?["Eligible retest reactions",fresh+" after retest confirmation"]:
     ["1H close above VAH","1H close below VAL"];
   for(const text of ["Window",...headers])add(head,"th",text).scope="col";
-  const sessions=["Asia","London","New York"];
-  const session=m.hour<6.5?0:m.hour<13?1:2,next=sessions[(session+1)%sessions.length];
+  const sessions=comparisonSessions;
+  const session=researchSessionAt(m.hour),next=sessions[(session+1)%sessions.length];
   const ranges=session===2?[[2,"Rest of New York / by day end"],[1,"Next session · "+next]]:
     [[0,"Rest of "+sessions[session]],[1,"Next session · "+next],[2,"By day end"]];
   const body=table.createTBody();
@@ -1982,9 +2024,10 @@ function renderEventWatch(force=false){
   const symbol=asset.value, m=overviewMatch, now=Date.now();
   const current=m&&Math.floor(now/3600000)*3600===m.cut?m:null;
   const selected=selectedHistoryWindows();
+  const primaryDays=Number(eventLookback.value);
   const feed=latestMinuteFeed?.symbol===symbol?latestMinuteFeed:null;
   const forming=formingMinute?.symbol===symbol&&Math.floor(now/60000)*60000===formingMinute.start?formingMinute:null;
-  const key=[symbol,current?.cut,feed?.cut,forming?.start,forming?.low,forming?.high,activeChanceMatch?.checkpoint,selected.join(",")].join("|");
+  const key=[symbol,current?.cut,feed?.cut,forming?.start,forming?.low,forming?.high,activeChanceMatch?.checkpoint,primaryDays,selected.join(",")].join("|");
   if(!force&&eventModelKey===key)return;
   eventModelKey=key;
   const hour=[symbol,current?.cut].join("|");
@@ -2007,11 +2050,12 @@ function renderEventWatch(force=false){
     lastEventSnapshot=null;
   }
   const root=document.getElementById("live-event-rates"), scope=document.getElementById("live-event-scope");
-  const upcoming=document.getElementById("live-next-event"), nextLabel=document.getElementById("live-next-label"), nextDetail=document.getElementById("live-next-detail");
+  const upcoming=document.getElementById("live-next-event"),nextDetail=document.getElementById("live-next-detail");
+  const otherRates=document.getElementById("live-next-lookback-rates");
   const actual=document.getElementById("live-observed-event"), actualDetail=document.getElementById("live-observed-detail");
   root.replaceChildren();
   upcoming.textContent="—";nextDetail.textContent="";
-  nextLabel.textContent="Most likely event";
+  otherRates.replaceChildren();
   actual.textContent="—";actualDetail.textContent="";
   const at=time=>new Date(time).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})+" IST";
   if(!current){scope.textContent="Awaiting a verified 1H state.";highlightLiveEvents(null,new Set());return;}
@@ -2047,49 +2091,57 @@ function renderEventWatch(force=false){
     observed.textContent="Observed · "+latest.levels.join(" / ")+" touched at "+at(latest.end)+".";
     root.append(observed);
   }
-  let rows=follow?.rows||[],cohorts=follow?.cohorts.filter(item=>selected.includes(item.days))||[];
-  let primaryDays=cohorts.find(item=>item.days===22&&item.total)?.days||cohorts.find(item=>item.total)?.days;
-  let timing=follow?"By UTC day close":snapshot?"By "+snapshot.horizon:"";
-  if(!follow&&snapshot&&!latest){
-    cohorts=snapshot.cohorts.filter(item=>selected.includes(item.days)&&item.total);
-    rows=checkpointEventRows(snapshot).filter(row=>!observedKeys.has(row[3]));
-    primaryDays=cohorts.find(item=>item.days===22)?.days||cohorts.at(-1)?.days;
-  }
-  let hourlyFallback=false;
-  if(!latest&&!cohorts.some(item=>item.total)&&selected.length){
+  const checkpoint=!latest&&snapshot?.cohorts.some(item=>item.days===primaryDays&&item.total)?snapshot:null;
+  const hourlyFallback=!latest&&!checkpoint;
+  let rows=[],cohorts=[],timing="";
+  if(follow){
+    ({rows,cohorts}=follow);
+    timing="By UTC day close";
+  }else if(checkpoint){
+    cohorts=checkpoint.cohorts;
+    rows=checkpointEventRows(checkpoint);
+    timing="By "+checkpoint.horizon;
+  }else if(hourlyFallback){
     const bands=decisionResearch.symbols[symbol]?.[m.hour+"|"+m.state+"|*"]||[];
-    cohorts=selected.map(days=>{
-      const counts=Array(5).fill(0);
-      bands.slice(0,comparisonWindows.indexOf(days)+1).forEach(band=>band?.forEach((n,i)=>counts[i]+=n));
+    const counts=Array(5).fill(0);
+    cohorts=comparisonWindows.map((days,index)=>{
+      bands[index]?.forEach((n,i)=>counts[i]+=n);
       return {days,total:counts[0],hits:counts.slice(1)};
     });
     rows=hourCloseEvents;
-    primaryDays=cohorts.find(item=>item.days===22&&item.total)?.days||cohorts.find(item=>item.total)?.days;
     timing="By "+at((m.cut+3600)*1000);
-    hourlyFallback=true;
   }
   const primary=cohorts.find(item=>item.days===primaryDays);
   const ranked=primary?rows.filter(([,i])=>primary.hits[i]>0).sort((a,b)=>primary.hits[b[1]]-primary.hits[a[1]]||
     Number(b[3].startsWith("touch:"))-Number(a[3].startsWith("touch:"))):[];
   const leader=ranked[0];
   if(!leader){
-    scope.textContent=!selected.length?"Choose a lookback to rank events.":latest?
-      "No matched follow-through in the selected windows.":snapshot?"No matched checkpoint outcomes in the selected windows.":"Awaiting a verified checkpoint for event odds.";
+    nextDetail.textContent="No matched outcomes · "+primaryDays+"D";
+    scope.textContent=nextDetail.textContent;
     highlightLiveEvents(null,observedKeys);
     return;
   }
   const [label,i,,eventKey]=leader;
-  const rate=(100*primary.hits[i]/primary.total).toFixed(1)+"%";
-  const after=latest?.end??(hourlyFallback?m.cut*1000:snapshot?.checkpoint*1000);
+  const rateFor=({hits,total})=>(100*hits[i]/total).toFixed(1)+"%";
+  const rate=rateFor(primary);
+  const after=latest?.end??(hourlyFallback?m.cut*1000:checkpoint?.checkpoint*1000);
   if(Number.isFinite(after)&&!observedKeys.has(eventKey)&&!eventForecasts.has(eventKey)){
     eventForecasts.set(eventKey,{rate,after});
   }
-  nextLabel.textContent=follow?"Most likely next event":"Most likely event";
   upcoming.textContent=label;
-  nextDetail.textContent=rate+" ("+primary.hits[i]+"/"+primary.total+") · "+primaryDays+"D · "+timing;
+  nextDetail.textContent=rate+" ("+primary.hits[i]+"/"+primary.total+") · "+primaryDays+"D · "+timing+
+    (hourlyFallback?" · Start-of-hour odds":"");
+  for(const days of selected.filter(days=>days!==primaryDays)){
+    const cohort=cohorts.find(item=>item.days===days);
+    const item=document.createElement("li");
+    item.textContent=days+"D "+(cohort?.total?rateFor(cohort)+" ("+cohort.hits[i]+"/"+cohort.total+")":"—");
+    if(!cohort?.total)item.title=cohort?"No eligible cases":"This lookback is unavailable for this study";
+    otherRates.append(item);
+  }
   scope.textContent=follow?"After "+latest.levels.join(" / ")+" touch · "+timing+". Same 1H state, then this touch. Next new level touch or hourly close. Same-minute events may tie.":
     (hourlyFallback?"Start-of-hour close odds":"At the last verified 5m checkpoint")+" · "+timing+". Ranked on "+primaryDays+"D.";
-  historyRateTable(root,ranked.slice(0,3),cohorts);
+  const tableCohorts=selected.map(days=>cohorts.find(item=>item.days===days)||{days,total:null,hits:[]});
+  if(tableCohorts.length)historyRateTable(root,ranked.slice(0,3),tableCohorts);
   highlightLiveEvents(eventKey,observedKeys);
 }
 
@@ -2236,6 +2288,9 @@ statsLookback.addEventListener("change",()=>{
   renderOverview();
 });
 asset.addEventListener("change",()=>{renderActivePlaybook();refreshOverview(true);});
+eventLookback.addEventListener("change",()=>renderEventWatch());
+renderSessionClock();
+setInterval(renderSessionClock,1000);
 refreshOverview();
 setInterval(refreshOverview,60000);
 setInterval(refreshPriceConditioned,15000);
