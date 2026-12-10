@@ -1243,7 +1243,8 @@ async function getReferenceProfile(symbol, day) {
   }
   return pendingProfiles.get(key);
 }
-window.miscMonkDeltaGoldPriorLevels=()=>getReferenceProfile("XAUTUSD",utcDay());
+window.miscMonkDeltaPriorLevels=symbol=>getReferenceProfile(symbol,utcDay());
+window.miscMonkDeltaGoldPriorLevels=()=>window.miscMonkDeltaPriorLevels("XAUTUSD");
 
 const av=document.getElementById("auction-value"),ac=document.getElementById("auction-close"),an=document.getElementById("auction-note");const playbookName=document.getElementById("playbook-name"),playbookNote=document.getElementById("playbook-note");
 function playbookWatch(state,close,previous,levels){
@@ -2240,28 +2241,35 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=chart-decision-3"></script><script defer src="failed-auction-replay.js?v=playbook-cards"></script><script>(()=>{
+})();</script><script src="footprint.js?v=delta-overlays-4"></script><script defer src="failed-auction-replay.js?v=playbook-cards"></script><script>(()=>{
   "use strict";
   const $=id=>document.getElementById(id);
   const panel=$("panel-overview"), asset=$("asset"), gold=$("liq-gold");
   const status=$("liq-status");
-  const depth=50, every=5000, bandCents=10;
+  const depth=50, every=5000;
+  const priceBands={XAUTUSD:.1,BTCUSD:5,ETHUSD:.25,SOLUSD:.01};
+  let activeSymbol=asset.value;
+  const supportedDepth=symbol=>Object.hasOwn(priceBands,symbol);
+  const bandSize=()=>priceBands[activeSymbol];
+  const radius=()=>bandSize()*2.5;
   const num=new Intl.NumberFormat("en-US");
   const usd=new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const solPrice=new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:4});
+  const formatPrice=value=>(activeSymbol==="SOLUSD"?solPrice:usd).format(value);
   const time=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hourCycle:"h23",hour:"2-digit",minute:"2-digit",second:"2-digit"});
   let timer, activeRequest;
   const heat=$("liq-heat"), canvas=$("liq-heat-canvas");
   const chartMode=$("liq-chart-mode"), chartFrame=$("liq-chart-frame");
   const standardChart=$("candlestick-panel"), depthSettings=$("liq-chart-settings");
   const depthModes=new Set(["heat","depth","candles"]);
-  const goldOptions=[...chartMode.options].filter(option=>depthModes.has(option.value));
-  let preferredView=chartMode.value;
-  const depthView=()=>asset.value==="XAUTUSD"&&depthModes.has(chartMode.value);
+  const depthOptions=[...chartMode.options].filter(option=>depthModes.has(option.value));
+  let preferredView=chartMode.value, preferredStandardView="footprint";
+  const depthView=()=>activeSymbol===asset.value&&supportedDepth(activeSymbol)&&depthModes.has(chartMode.value);
   const enabled=()=>!panel.hidden&&depthView()&&!document.hidden;
   function syncChartView(){
-    const isGold=asset.value==="XAUTUSD";
-    chartMode.value=!isGold&&depthModes.has(preferredView)?"footprint":preferredView;
-    for(const option of goldOptions)option.disabled=!isGold;
+    const supported=supportedDepth(asset.value);
+    chartMode.value=supported?preferredView:preferredStandardView;
+    for(const option of depthOptions)option.disabled=!supported;
     const showDepth=depthView();
     const showFootprint=["footprint","candles"].includes(chartMode.value);
     $("workspace-footprint").hidden=!showFootprint;
@@ -2287,7 +2295,7 @@ setInterval(refreshPriceConditioned,15000);
   const heatTime=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hourCycle:"h23",hour:"2-digit",minute:"2-digit",second:"2-digit"});
   const bidRamp=[[9,28,31],[14,75,58],[28,153,92],[125,247,149]],
     askRamp=[[25,16,44],[66,34,108],[133,71,202],[213,164,255]];
-  const minute=60000, day=86400000, radius=.25;
+  const minute=60000, day=86400000;
   const overlayNote=$("liq-overlay-note");
   const priorNames=["PDH","VAH","POC","VAL","PDL"];
   const keyChecked=name=>checked("key-"+name.toLowerCase());
@@ -2296,7 +2304,7 @@ setInterval(refreshPriceConditioned,15000);
     VWAP:"#ffffff",HVN:"#82dacb",LVN:"#e8b783",1:"#8edbf9",2:"#b5b8ff",3:"#e0a8e9"};
   const checked=id=>$("liq-"+id).checked;
   let guide, lastBook=null, bubbles=[], hits=[], tape=[], connection=null, reconnect=0, connectedSince=0, lastMessage=0;
-  const tapeMax=3000, bubbleMax=4000, printHistoryMs=day, printStoreKey="miscmonk-xaut-captured-prints-v1";
+  const tapeMax=3000, bubbleMax=4000, printHistoryMs=day, printStoreKey=()=>activeSymbol==="XAUTUSD"?"miscmonk-xaut-captured-prints-v1":"miscmonk-"+activeSymbol.toLowerCase()+"-captured-prints-v1";
   let printsDirty=false;
   function prunePrints(rows,now){
     return rows.filter(t=>Number.isFinite(t?.stamp)&&t.stamp>=now-printHistoryMs&&t.stamp<=now+2000&&
@@ -2304,10 +2312,14 @@ setInterval(refreshPriceConditioned,15000);
       Array.isArray(t.refs)&&t.refs.every(r=>typeof r?.name==="string"&&Number.isFinite(r.price)))
       .sort((a,b)=>a.stamp-b.stamp).slice(-bubbleMax);
   }
-  try{bubbles=prunePrints(JSON.parse(sessionStorage.getItem(printStoreKey)||"[]"),Date.now());}catch{}
+  function loadPrints(){
+    try{return prunePrints(JSON.parse(sessionStorage.getItem(printStoreKey())||"[]"),Date.now());}
+    catch{return [];}
+  }
+  bubbles=loadPrints();
   function savePrints(){
     if(!printsDirty)return;
-    try{sessionStorage.setItem(printStoreKey,JSON.stringify(bubbles));printsDirty=false;}catch{}
+    try{sessionStorage.setItem(printStoreKey(),JSON.stringify(bubbles));printsDirty=false;}catch{}
   }
   window.addEventListener("pagehide",savePrints);
   setInterval(savePrints,10000);
@@ -2320,7 +2332,7 @@ setInterval(refreshPriceConditioned,15000);
     if(lastTrade||seedRequest||now<seedAfter)return;
     seedAfter=now+15000;
     const c=seedRequest=new AbortController();
-    fetch("https://api.india.delta.exchange/v2/trades/XAUTUSD",
+    fetch("https://api.india.delta.exchange/v2/trades/"+encodeURIComponent(activeSymbol),
       {cache:"no-store",signal:AbortSignal.any([c.signal,AbortSignal.timeout(8000)])})
       .then(r=>{if(!r.ok)throw Error("Trades unavailable");return r.json();})
       .then(j=>{
@@ -2334,7 +2346,7 @@ setInterval(refreshPriceConditioned,15000);
   }
   function classifyPrint(d,now,since){
     const price=Number(d.p),size=Number(d.s),stamp=Number(d.t)/1000;
-    if(d.type!=="trades"||d.sy!=="XAUTUSD"||!["m","t"].includes(d.r)||
+    if(d.type!=="trades"||d.sy!==activeSymbol||!["m","t"].includes(d.r)||
       ![price,size,stamp].every(Number.isFinite)||price<=0||size<=0||stamp<since||stamp>now+2000)return null;
     return {price,size,stamp,buy:d.r==="t"};
   }
@@ -2343,7 +2355,7 @@ setInterval(refreshPriceConditioned,15000);
     if(bubbles[0]?.stamp<now-printHistoryMs||bubbles.length>bubbleMax){bubbles=prunePrints(bubbles,now);printsDirty=true;}
   }
   function importSharedPrints(now){
-    const shared=window.miscMonkLargeTrades?.("XAUTUSD",now);
+    const shared=window.miscMonkLargeTrades?.(activeSymbol,now);
     sharedPrintWaiting=shared?.waiting!==false;
     if(!shared?.fills?.length)return;
     const key=t=>[t.stamp,t.price,t.size,t.buy].join("|");
@@ -2384,13 +2396,13 @@ setInterval(refreshPriceConditioned,15000);
     c.addEventListener("open",()=>{
       if(c!==connection)return;
       c.send(JSON.stringify({type:"enable_heartbeat"}));
-      c.send(JSON.stringify({type:"subscribe",payload:{channels:[{name:"trades",symbols:["XAUTUSD"]}]}}));
+      c.send(JSON.stringify({type:"subscribe",payload:{channels:[{name:"trades",symbols:[activeSymbol]}]}}));
     });
     c.addEventListener("message",evt=>{
       if(c!==connection)return;
       const now=lastMessage=Date.now();
       let d;try{d=JSON.parse(evt.data);}catch{return;}
-      if(d.type==="subscriptions"&&d.channels?.some(ch=>ch.name==="trades"&&ch.symbols?.includes("XAUTUSD"))){
+      if(d.type==="subscriptions"&&d.channels?.some(ch=>ch.name==="trades"&&ch.symbols?.includes(activeSymbol))){
         if(!connectedSince)connectedSince=now;
         return;
       }
@@ -2417,7 +2429,7 @@ setInterval(refreshPriceConditioned,15000);
   }
   function capturePrintRefs(trade){
     return guides().map(level=>({name:level.name,price:priceAt(level,trade.stamp)}))
-      .filter(l=>Number.isFinite(l.price)&&Math.abs(l.price-trade.price)<=radius+1e-8);
+      .filter(l=>Number.isFinite(l.price)&&Math.abs(l.price-trade.price)<=radius()+1e-8);
   }
   function printLevelEnabled(name){
     if(priorNames.includes(name))return keyChecked(name);
@@ -2464,7 +2476,8 @@ setInterval(refreshPriceConditioned,15000);
     const anchor=Math.floor(now/day)*day, cut=Math.max(anchor,Math.floor((now-3000)/minute)*minute);
     if(guide?.anchor!==anchor)guide={anchor,prior:null,series:{weight:0,mean:0,m2:0,points:new Map(),cut:anchor}};
     const state=guide;
-    if(checked("nodes"))state.nodesState=window.miscMonkPriorGoldNodes?.(now);
+    const symbol=activeSymbol;
+    if(checked("nodes"))state.nodesState=window.miscMonkPriorNodes?.(symbol,now)??(symbol==="XAUTUSD"?window.miscMonkPriorGoldNodes?.(now):null);
     function run(key,load,apply){
       if(state[key+"Busy"]||now<(state[key+"Retry"]??0))return;
       state[key+"Busy"]=true;
@@ -2473,11 +2486,11 @@ setInterval(refreshPriceConditioned,15000);
         .finally(()=>{state[key+"Busy"]=false;if(state===guide&&enabled())renderGuide();});
     }
     if(shownKeys()&&!state.prior)
-      run("prior",()=>window.miscMonkDeltaGoldPriorLevels(),v=>{state.prior=v;});
+      run("prior",()=>window.miscMonkDeltaPriorLevels(symbol),v=>{state.prior=v;});
     if((checked("vwap")||[1,2,3].some(n=>checked("sigma"+n)))&&cut>state.series.cut){
       const from=state.series.cut;
       run("vwap",async()=>{
-        const query=new URLSearchParams({symbol:"XAUTUSD",resolution:"1m",start:String(from/1000),end:String((cut-minute)/1000)});
+        const query=new URLSearchParams({symbol,resolution:"1m",start:String(from/1000),end:String((cut-minute)/1000)});
         const response=await fetch("https://api.india.delta.exchange/v2/history/candles?"+query,
           {cache:"no-store",signal:AbortSignal.timeout(15000)});
         if(!response.ok)throw Error("Candle feed unavailable");
@@ -2517,7 +2530,8 @@ setInterval(refreshPriceConditioned,15000);
   function depthAt(rows, oppositeBest, isBid, price){
     if(!rows.length)return {state:"Not covered"};
     const prices=rows.map(r=>r.price), edge=isBid?Math.min(...prices):Math.max(...prices);
-    const lo=price-radius,hi=price+radius;
+    const radiusSize=radius(),width=2*radiusSize;
+    const lo=price-radiusSize,hi=price+radiusSize;
     const start=isBid?lo:Math.max(lo,oppositeBest), end=isBid?Math.min(hi,oppositeBest):hi;
     if(end<=start)return {state:"Other side"};
     const partial=isBid?start<edge:end>edge;
@@ -2526,12 +2540,12 @@ setInterval(refreshPriceConditioned,15000);
     if(partial)return {state:"Partial",size};
     if(size===0)return {state:"No displayed size",size};
     for(const i of [-3,-2,-1,1,2,3]){
-      const a=lo+i*.5,b=hi+i*.5;
+      const a=lo+i*width,b=hi+i*width;
       if(isBid?a>=edge&&b<=oppositeBest:a>oppositeBest&&b<=edge)reference.push(sumNear(rows,a,b));
     }
     reference.sort((a,b)=>a-b);
     const j=Math.floor(reference.length/2), med=reference.length%2?reference[j]:(reference[j-1]+reference[j])/2;
-    if(reference.length<2||!(med>0)||end-start<.499999)return {state:"Unrated",size};
+    if(reference.length<2||!(med>0)||end-start<width-1e-6)return {state:"Unrated",size};
     const ratio=size/med;
     return {state:ratio>=1.5?"Strong":ratio<.67?"Thin":"Typical",size,ratio};
   }
@@ -2580,7 +2594,7 @@ setInterval(refreshPriceConditioned,15000);
     return results;
   }
   const historyIndex=window.miscMonkDailyResearch?.index;
-  const pocRoutes=studyPocRoutes(historyIndex,"XAUTUSD");
+  const pocRoutes=new Map();
   const pocPanel=$("liq-poc"), pocDays=$("liq-poc-days");
   let priorPocNear=false, lastPocDisplay="";
   function renderPocScenarios(now){
@@ -2588,16 +2602,17 @@ setInterval(refreshPriceConditioned,15000);
     const current=guide?.anchor===Math.floor(now/day)*day;
     const poc=current?guide.prior?.POC:null;
     const recent=connectedSince&&lastTrade&&now-lastTrade.stamp<30000;
-    const near=!!recent&&Number.isFinite(poc)&&Math.abs(lastTrade.price-poc)<=radius+1e-8;
+    const near=!!recent&&Number.isFinite(poc)&&Math.abs(lastTrade.price-poc)<=radius()+1e-8;
     if(near&&!priorPocNear)pocPanel.open=true;
     priorPocNear=near;
     const sig=[near,poc,pocDays.value,!!recent].join("|");
     if(sig===lastPocDisplay)return;
     lastPocDisplay=sig;
-    $("liq-poc-location").textContent=near?"Near POC "+usd.format(poc)+" · first touch unverified":
+    $("liq-poc-location").textContent=near?"Near POC "+formatPrice(poc)+" · first touch unverified":
       !recent||!Number.isFinite(poc)?"Historical only · proximity unverified":
       "Away from POC · historical only";
-    const r=pocRoutes[pocDays.value];
+    if(!pocRoutes.has(activeSymbol))pocRoutes.set(activeSymbol,studyPocRoutes(historyIndex,activeSymbol));
+    const r=pocRoutes.get(activeSymbol)[pocDays.value];
     if(!r?.eligible){$("liq-poc-odds").textContent="No eligible POC history.";return;}
     const labels=["VAH first","VAL first","Neither by cutoff","Order unclear"];
     $("liq-poc-odds").textContent=labels.map((label,i)=>label+" "+(100*r.counts[i]/r.eligible).toFixed(1)+"%").join(" · ")+" · "+r.eligible+" matches";
@@ -2626,7 +2641,7 @@ setInterval(refreshPriceConditioned,15000);
   function makeBands(rows){
     const map=new Map();
     for(const r of rows){
-      const band=Math.floor(Math.round(r.price*100)/bandCents);
+      const band=Math.floor(Math.round(r.price/bandSize()*1e8)/1e8);
       map.set(band,(map.get(band)||0)+r.size);
     }
     return map;
@@ -2659,7 +2674,7 @@ setInterval(refreshPriceConditioned,15000);
     if(!span)return;
     const controller=new AbortController(),req=candleRequest={controller,frame};
     candleRetry=now+15000;
-    const query=new URLSearchParams({symbol:"XAUTUSD",resolution:frame==="2m"?"1m":frame,
+    const query=new URLSearchParams({symbol:activeSymbol,resolution:frame==="2m"?"1m":frame,
       start:String((current-24*span)/1000),end:String(Math.floor(now/1000))});
     fetch("https://api.india.delta.exchange/v2/history/candles?"+query,
       {cache:"no-store",signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10000)])})
@@ -2715,7 +2730,7 @@ setInterval(refreshPriceConditioned,15000);
   function drawDepthSideTags(ctx,tags,plotEdge,depthEdge){
     ctx.font="bold 11px system-ui";ctx.textAlign="left";
     for(const {l,py,at} of tags){
-      const x=plotEdge+10, maxWidth=depthEdge-x-3, full=l.name+" "+usd.format(l.price);
+      const x=plotEdge+10, maxWidth=depthEdge-x-3, full=l.name+" "+formatPrice(l.price);
       if(maxWidth<25)continue;
       const label=ctx.measureText(full).width+8<=maxWidth?full:l.name, w=Math.min(maxWidth,ctx.measureText(label).width+8);
       ctx.strokeStyle=l.color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(plotEdge,py);ctx.lineTo(x,at);ctx.stroke();
@@ -2724,7 +2739,7 @@ setInterval(refreshPriceConditioned,15000);
     }
   }
   function drawFootprintMarkers(ctx,start,end,span,x,y,left,right,top,bottom){
-    const markers=(window.miscMonkFootprintMarkers?.("XAUTUSD")||[]).filter(event=>event.time>=start&&event.time<end);
+    const markers=(window.miscMonkFootprintMarkers?.(activeSymbol)||[]).filter(event=>event.time>=start&&event.time<end);
     const shown=new Set();
     ctx.save();
     ctx.font="bold 11px system-ui";
@@ -2773,7 +2788,7 @@ setInterval(refreshPriceConditioned,15000);
     if(lastTrade&&now-lastTrade.stamp<60000)fit.push(lastTrade.price);
     const lows=bars.map(b=>b.low), highs=bars.map(b=>b.high);
     if(liveBook){lows.push(Math.min(...liveBook.bids.map(r=>r.price)));highs.push(Math.max(...liveBook.asks.map(r=>r.price)));}
-    const upper=Math.max(...highs,...fit),lower=Math.min(...lows,...fit),pad=Math.max(.25,(upper-lower)*.07),
+    const upper=Math.max(...highs,...fit),lower=Math.min(...lows,...fit),pad=Math.max(radius(),(upper-lower)*.07),
       hi=upper+pad,lo=lower-pad,y=p=>top+(hi-p)/(hi-lo)*(bottom-top);
     const latestPrice=checked("show-last")&&lastTrade&&now-lastTrade.stamp<60000?lastTrade.price:null;
     const priceY=latestPrice===null?null:y(latestPrice);
@@ -2791,7 +2806,7 @@ setInterval(refreshPriceConditioned,15000);
       if(!checked("show-ladder")||!checked(i===0?"show-bids":"show-asks"))continue;
       ctx.fillStyle=i?"#c094ff":"#76dcb0";
       for(const [k,size] of bands){
-        const px=(k+.5)*.1,py=y(px),length=(ladder-8)*Math.sqrt(size/peak),barH=Math.max(1,Math.min(8,(bottom-top)*.1/(hi-lo)));
+        const px=(k+.5)*bandSize(),py=y(px),length=(ladder-8)*Math.sqrt(size/peak),barH=Math.max(1,Math.min(8,(bottom-top)*bandSize()/(hi-lo)));
         if(py<top||py>bottom)continue;
         ctx.fillRect(axisLeft-length,py-barH/2,length,barH);
         ladderFor.push({py,px,size,bid:i===0});
@@ -2807,7 +2822,7 @@ setInterval(refreshPriceConditioned,15000);
     for(let i=0;i<=5;i++){
       const level=lo+(hi-lo)*i/5,py=y(level);
       ctx.strokeStyle="#24364c";ctx.beginPath();ctx.moveTo(left,py);ctx.lineTo(right,py);ctx.stroke();
-      if(priceY===null||(Math.abs(py-priceY)>=15&&Math.abs(py-timerY)>=13)){ctx.fillStyle="#b2c6dc";ctx.fillText(usd.format(level),axisLeft+6,py+4);}
+      if(priceY===null||(Math.abs(py-priceY)>=15&&Math.abs(py-timerY)>=13)){ctx.fillStyle="#b2c6dc";ctx.fillText(formatPrice(level),axisLeft+6,py+4);}
     }
     ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
     for(const b of bars){
@@ -2848,14 +2863,14 @@ setInterval(refreshPriceConditioned,15000);
     const written=[];ctx.font="bold 11px system-ui";
     for(const {l,py} of labels){
       if(depthSideLabel(l)||py<top+8||py>bottom-5||written.some(v=>Math.abs(v-py)<14))continue;
-      written.push(py);const label=l.name+" "+usd.format(l.price);
+      written.push(py);const label=l.name+" "+formatPrice(l.price);
       ctx.fillStyle="#101829";ctx.fillRect(left+3,py-8,ctx.measureText(label).width+9,15);
       ctx.fillStyle=l.color;ctx.fillText(label,left+7,py+4);
     }
     ctx.restore();
     drawFootprintMarkers(ctx,start,end,span,x,y,left,right,top,bottom);
     if(latestPrice!==null){
-      const py=y(latestPrice),tag=usd.format(latestPrice);
+      const py=y(latestPrice),tag=formatPrice(latestPrice);
       ctx.strokeStyle=priceColor;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(left,py);ctx.lineTo(axisLeft,py);ctx.stroke();ctx.setLineDash([]);
       ctx.fillStyle=priceColor;ctx.fillRect(axisLeft+2,py-8,Math.min(axis-3,ctx.measureText(tag).width+9),16);
       ctx.fillStyle="#1a2030";ctx.fillText(tag,axisLeft+6,py+4);
@@ -2897,14 +2912,15 @@ setInterval(refreshPriceConditioned,15000);
     const plotLeft=13, axis=Math.min(72,Math.max(60,width*.17)), ladder=Math.min(width>600&&(checked("nodes")||[1,2,3].some(n=>checked("sigma"+n)))?105:76,Math.max(37,width*.16));
     const plotRight=width-axis-ladder, top=16, bottom=height-28, axisRight=width-axis;
     const x=t=>plotLeft+(t-start)/shown*(plotRight-plotLeft);
-    const near=rows.flatMap(p=>[...p.bids.keys(),...p.asks.keys()].map(k=>Math.abs((k+.5)*.1-p.mid))).sort((a,b)=>a-b);
-    const pad=Math.max(.6,near[Math.floor(.94*(near.length-1))]||0);
+    const near=rows.flatMap(p=>[...p.bids.keys(),...p.asks.keys()].map(k=>Math.abs((k+.5)*bandSize()-p.mid))).sort((a,b)=>a-b);
+    const pad=Math.max(6*bandSize(),near[Math.floor(.94*(near.length-1))]||0);
     const levels=guides(), selected=selectedLevel(levels,lastBook), chosen=chosenLevels(levels);
     const fit=checked("fit")?levels.map(l=>l.price):[];
     if(lastTrade)fit.push(lastTrade.price);
     const lo=Math.min(...rows.map(p=>p.mid),...fit),hi=Math.max(...rows.map(p=>p.mid),...fit);
     const margin=Math.max(pad,(hi-lo)*.055);
-    const low=Math.floor((lo-margin)*10)/10,high=Math.ceil((hi+margin)*10)/10;
+    const step=bandSize();
+    const low=Math.floor((lo-margin)/step)*step,high=Math.ceil((hi+margin)/step)*step;
     const y=price=>top+(high-price)/(high-low)*(bottom-top);
     const observed=rows.flatMap(p=>[...p.bids.values(),...p.asks.values()]).sort((a,b)=>a-b);
     const typical=Math.max(1,observed[Math.floor(.98*(observed.length-1))]||1);
@@ -2919,7 +2935,7 @@ setInterval(refreshPriceConditioned,15000);
       const lx=x(p.stamp),w=Math.max(1,x(right)-lx);
       for(const [bands,ramp,option] of [[p.bids,bidRamp,"show-bids"],[p.asks,askRamp,"show-asks"]])if(checked(option))for(const [k,size] of bands){
         ctx.fillStyle=heatColor(intensity(size),ramp);
-        const a=y((k+1)*.1),b=y(k*.1);
+        const a=y((k+1)*step),b=y(k*step);
         ctx.fillRect(lx,a,w,Math.max(1,b-a+.15));
       }
     }
@@ -2992,7 +3008,7 @@ setInterval(refreshPriceConditioned,15000);
     for(const {l,py} of labels){
       if(depthSideLabel(l)||written.some(p=>Math.abs(p-py)<15))continue;
       written.push(py);
-      const text=l.name+" "+usd.format(l.price);
+      const text=l.name+" "+formatPrice(l.price);
       ctx.fillStyle="#101829";ctx.fillRect(plotLeft+3,py-8,ctx.measureText(text).width+8,15);
       ctx.fillStyle=l.color;ctx.fillText(text,plotLeft+7,py+4);
     }
@@ -3003,9 +3019,9 @@ setInterval(refreshPriceConditioned,15000);
       if(!checked("show-ladder")||!checked(option))continue;
       ctx.fillStyle=color;
       for(const [k,size] of bands){
-        const py=y((k+.5)*.1);if(py<top||py>bottom)continue;
+        const py=y((k+.5)*bandSize());if(py<top||py>bottom)continue;
         const bw=(ladder-7)*intensity(size);
-        ctx.fillRect(axisRight-bw,py-1,bw,Math.max(2,Math.min(7,(bottom-top)*.09/(high-low))));
+        ctx.fillRect(axisRight-bw,py-1,bw,Math.max(2,Math.min(7,(bottom-top)*step*.9/(high-low))));
       }
     }
     ctx.fillStyle="#bad0e7";
@@ -3014,11 +3030,11 @@ setInterval(refreshPriceConditioned,15000);
     for(let j=0;j<=ticks;j++){
       const price=low+(high-low)*j/ticks,at=y(price);
       if((midpointShown&&Math.abs(at-y(latest.mid))<10)||(shownTrade&&Math.abs(at-y(shownTrade.price))<14))continue;
-      ctx.fillText(usd.format(price),axisRight+5,at+4);
+      ctx.fillText(formatPrice(price),axisRight+5,at+4);
     }
-    if(midpointShown&&(!shownTrade||Math.abs(y(latest.mid)-y(shownTrade.price))>=14)){ctx.fillStyle="#a7c3dd";ctx.fillText(usd.format(latest.mid),axisRight+5,y(latest.mid)+4);}
+    if(midpointShown&&(!shownTrade||Math.abs(y(latest.mid)-y(shownTrade.price))>=14)){ctx.fillStyle="#a7c3dd";ctx.fillText(formatPrice(latest.mid),axisRight+5,y(latest.mid)+4);}
     if(shownTrade){
-      const py=y(lastTrade.price), tag=usd.format(lastTrade.price);
+      const py=y(lastTrade.price), tag=formatPrice(lastTrade.price);
       ctx.fillStyle=priceColor;ctx.fillRect(axisRight+2,py-8,Math.min(axis-3,ctx.measureText(tag).width+9),16);
       ctx.fillStyle="#1a2030";ctx.fillText(tag,axisRight+6,py+4);
     }
@@ -3042,13 +3058,14 @@ setInterval(refreshPriceConditioned,15000);
     if(activeRequest)return;
     const request=activeRequest=new AbortController();
     try {
-      const response=await fetch("https://api.india.delta.exchange/v2/l2orderbook/XAUTUSD?depth="+depth,
+      const symbol=activeSymbol;
+      const response=await fetch("https://api.india.delta.exchange/v2/l2orderbook/"+encodeURIComponent(symbol)+"?depth="+depth,
         {cache:"no-store",signal:AbortSignal.any([request.signal,AbortSignal.timeout(9000)])});
       if(!response.ok)throw Error("Book unavailable");
       const payload=await response.json();
       if(activeRequest!==request||!enabled())return;
       const r=payload.result, now=Date.now();
-      if(!payload.success||r?.symbol!=="XAUTUSD")throw Error("Unexpected book");
+      if(!payload.success||r?.symbol!==symbol)throw Error("Unexpected book");
       const bids=side(r.buy),asks=side(r.sell);
       const bid=Math.max(...bids.map(x=>x.price)),ask=Math.min(...asks.map(x=>x.price));
       const stamp=Number(r.last_updated_at)/1000;
@@ -3056,7 +3073,7 @@ setInterval(refreshPriceConditioned,15000);
       const mid=(bid+ask)/2;
       status.textContent="Book "+time.format(stamp)+" IST";
       status.dataset.live="true";
-      $("liq-method").textContent=bids.length+" bid / "+asks.length+" ask price levels sampled · groups of $0.10 · refreshes about every 5 seconds";
+      $("liq-method").textContent=bids.length+" bid / "+asks.length+" ask price levels sampled · groups of $"+formatPrice(bandSize())+" · refreshes about every 5 seconds";
       gold.dataset.stale="false";heat.hidden=false;
       lastBook={bids,asks,bid,ask,mid,stamp};
       samples.push({stamp:now,mid,bids:makeBands(bids),asks:makeBands(asks)});
@@ -3072,15 +3089,28 @@ setInterval(refreshPriceConditioned,15000);
       renderGuide();
     }finally{if(activeRequest===request)activeRequest=null;}
   }
+  function stopDepth(){
+    clearInterval(timer);timer=null;activeRequest?.abort();activeRequest=null;
+    candleRequest?.controller.abort();candleRequest=null;candleRetry=0;
+    syncTape();lastBook=null;heat.hidden=true;status.dataset.live="false";status.textContent="Loading order book…";$("liq-method").textContent="";
+  }
   function sync(){
+    if(activeSymbol!==asset.value){
+      stopDepth();
+      activeSymbol=asset.value;
+      bubbles=loadPrints();
+      printsDirty=false;sharedPrintWaiting=true;
+      guide=null;candleState=null;candleHover=null;patternHits=[];samples.length=0;
+      overlayNote.textContent="";canvas.title="";
+      $("liq-heat-count").textContent="";
+      $("liq-print-status").textContent="";
+      priorPocNear=false;lastPocDisplay="";
+      gold.dataset.stale="false";
+    }
     syncChartView();
     if(enabled()){
       if(!timer){updateChartMode();sample();timer=setInterval(sample,every);}
-    }else{
-      clearInterval(timer);timer=null;activeRequest?.abort();activeRequest=null;
-      candleRequest?.controller.abort();candleRequest=null;candleRetry=0;
-      syncTape();lastBook=null;heat.hidden=true;status.dataset.live="false";status.textContent="Loading order book…";$("liq-method").textContent="";
-    }
+    }else stopDepth();
   }
   for(const name of [...priorNames.map(n=>"key-"+n.toLowerCase()),"vwap","nodes","sigma1","sigma2","sigma3","fit"])
     $("liq-"+name).addEventListener("change",()=>{if(enabled())refreshGuides(Date.now());renderGuide();});
@@ -3099,7 +3129,8 @@ setInterval(refreshPriceConditioned,15000);
   setInterval(()=>{if(enabled()){const now=Date.now();importSharedPrints(now);updateCandleTimer();drawHeat();}},1000);
   for(const key of ["bids","asks","last","mid","ladder"])$("liq-show-"+key).addEventListener("change",drawHeat);
   chartMode.addEventListener("change",()=>{
-    preferredView=chartMode.value;
+    if(supportedDepth(asset.value))preferredView=chartMode.value;
+    else preferredStandardView=chartMode.value;
     switchLiquidityChart();
   });
   chartFrame.addEventListener("change",switchLiquidityChart);
@@ -3109,7 +3140,7 @@ setInterval(refreshPriceConditioned,15000);
     if(marker){const {event}=marker;canvas.title=event.frame+" footprint · Possible "+event.type+" · "+time.format(event.time)+" IST · "+event.text;return;}
     const hit=hits.findLast(p=>Math.hypot(p.x-x,p.y-y)<=p.r);
     if(hit){canvas.title=(hit.t.buy?"Buyer":"Seller")+"-initiated · "+num.format(hit.t.size)+" contracts at "+
-      usd.format(hit.t.price)+" · "+time.format(hit.t.stamp)+" IST"+(hit.near.length?" · "+hit.near.map(l=>l.name).join("/"):"");return;}
+      formatPrice(hit.t.price)+" · "+time.format(hit.t.stamp)+" IST"+(hit.near.length?" · "+hit.near.map(l=>l.name).join("/"):"");return;}
     const c=candleHover;
     if(!c||y<c.top||y>c.bottom){canvas.title="";return;}
     if(x>=c.right&&x<=c.axisLeft){
@@ -3120,15 +3151,15 @@ setInterval(refreshPriceConditioned,15000);
         const b=depthAt(cBook.bids,cBook.ask,true,l.price),a=depthAt(cBook.asks,cBook.bid,false,l.price);
         const describe=(d,label)=>d.size===undefined?label+": "+d.state:
           label+": "+num.format(d.size)+" contracts"+(d.state==="Partial"?" (partial)":"");
-        canvas.title=l.name+" "+usd.format(l.price)+" · within ±$0.25 · "+describe(b,"Bids")+" | "+describe(a,"Asks");return;
+        canvas.title=l.name+" "+formatPrice(l.price)+" · within ±$"+solPrice.format(radius())+" · "+describe(b,"Bids")+" | "+describe(a,"Asks");return;
       }
       const row=c.ladderFor.reduce((r,level)=>!r||Math.abs(level.py-y)<Math.abs(r.py-y)?level:r,null);
-      canvas.title=row&&Math.abs(row.py-y)<8?(row.bid?"Resting bids":"Resting asks")+" · "+num.format(row.size)+" contracts in "+usd.format(row.px-.05)+"–"+usd.format(row.px+.05):"";
+      canvas.title=row&&Math.abs(row.py-y)<8?(row.bid?"Resting bids":"Resting asks")+" · "+num.format(row.size)+" contracts in "+formatPrice(row.px-bandSize()/2)+"–"+formatPrice(row.px+bandSize()/2):"";
       return;
     }
     const bar=c.bars.find(b=>b.t===c.start+Math.floor((x-c.left)/c.slot)*c.span);
-    canvas.title=bar?candleTime.format(bar.t)+" IST · O "+usd.format(bar.open)+" H "+usd.format(bar.high)+
-      " L "+usd.format(bar.low)+" C "+usd.format(bar.close):"";
+    canvas.title=bar?candleTime.format(bar.t)+" IST · O "+formatPrice(bar.open)+" H "+formatPrice(bar.high)+
+      " L "+formatPrice(bar.low)+" C "+formatPrice(bar.close):"";
   });
   canvas.addEventListener("pointerleave",()=>{canvas.title="";});
   document.addEventListener("miscmonk:auction",()=>{if(enabled())renderGuide();});
