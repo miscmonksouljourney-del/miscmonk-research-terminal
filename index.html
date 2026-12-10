@@ -731,7 +731,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #panel-footprint #candlestick-panel[data-minimized]{align-self:start}
 #panel-footprint #chart-panel-content[hidden],#panel-footprint #chart-tool-hint[hidden]{display:none}
 </style><style>
-#panel-liquidity{min-width:0;margin:0 0 12px;
+#panel-liquidity{min-width:0;margin:0;
   --liq-border:#38445e;--liq-muted:#b4c4d9;--liq-ink:#edf4ff;--liq-gold:#ffe19a}
 #panel-liquidity[hidden],#panel-liquidity [hidden]{display:none!important}
 
@@ -740,7 +740,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
 #panel-liquidity .liq-toolbar{margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid var(--liq-border)}
 #panel-liquidity .liq-masthead{flex:1 0 auto;min-width:0;max-width:100%;justify-content:space-between}
-#panel-liquidity h2{margin:0;color:var(--liq-ink);font-size:clamp(21px,2vw,30px);line-height:1.12;letter-spacing:-.035em}
 #panel-liquidity #liq-status{display:inline-flex;align-items:baseline;gap:7px;color:var(--liq-muted);font-size:12px;font-variant-numeric:tabular-nums}
 #panel-liquidity #liq-status::before{content:"";width:6px;height:6px;flex:none;border-radius:50%;background:#8799b4}
 #panel-liquidity #liq-status[data-live="true"]::before{background:#8eecd0;box-shadow:0 0 8px #8eecd070}
@@ -762,30 +761,8 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #panel-liquidity .liq-poc p{margin:4px 0}
 #panel-liquidity .liq-poc-method{color:var(--liq-muted)}
 #panel-liquidity #liq-poc-odds{font-variant-numeric:tabular-nums}
-#panel-liquidity .liq-read-card{display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.05fr) minmax(0,1.25fr);
-  overflow:hidden;margin:0 0 8px;border:1px solid var(--liq-border);border-radius:11px;
-  background:linear-gradient(112deg,#20243a,#171f31 55%,#171d2e);box-shadow:0 6px 18px #080b172b}
-#panel-liquidity .liq-read-item{min-width:0;padding:8px 11px}
-#panel-liquidity .liq-read-item+.liq-read-item{border-left:1px solid var(--liq-border)}
-#panel-liquidity .liq-read-item h3,#panel-liquidity .liq-history h3{margin:0 0 3px;color:#c8d5eb;font-size:12px;font-weight:650;line-height:1.3}
-#panel-liquidity .liq-read-card p{margin:0;color:var(--liq-ink);font-size:13px;line-height:1.38;overflow-wrap:anywhere}
-#panel-liquidity .liq-read-card p:empty{display:none}
-#panel-liquidity #liq-read-price{font-size:clamp(17px,1.5vw,23px);font-weight:720;line-height:1.18;color:var(--liq-gold);font-variant-numeric:tabular-nums}
-#panel-liquidity #liq-read-location{margin-top:3px;color:var(--liq-muted);font-size:12px}
-#panel-liquidity .liq-history{grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px;padding:6px 11px;border-top:1px solid var(--liq-border);background:#151b2c}
-#panel-liquidity .liq-history h3{margin:0;color:#d9cbff}
-#panel-liquidity .liq-history p{color:var(--liq-muted);font-size:12px;font-variant-numeric:tabular-nums}
 #panel-liquidity .liq-chart-panel{min-width:0}
-#panel-liquidity .liq-chart-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,clamp(270px,25%,330px));gap:8px;align-items:start}
-#panel-liquidity .liq-chart-grid>*{min-width:0}
-#panel-liquidity .liq-chart-grid .liq-read-card{grid-template-columns:minmax(0,1fr);margin:0}
-#panel-liquidity .liq-chart-grid .liq-read-item+.liq-read-item{border-left:0;border-top:1px solid var(--liq-border)}
-#panel-liquidity .liq-chart-grid .liq-history{display:block}
-#panel-liquidity #liq-read-decision{display:block;margin:0 0 4px;font-size:15px;color:#ffe18a}
-#panel-liquidity #liq-read-decision[data-tone="watch"]{color:#b1e7ff}
-#panel-liquidity #liq-read-next{margin-top:5px;font-weight:600}
 #panel-liquidity #liq-candle-close{position:absolute;width:1px;height:1px;padding:0;border:0;clip-path:inset(50%);overflow:hidden}
-@media(max-width:980px){#panel-liquidity .liq-chart-grid{grid-template-columns:minmax(0,1fr)}}
 #panel-liquidity .liq-heat{margin:0;padding:0;border:1px solid #465572;border-radius:11px;background:#0b1425;overflow:hidden}
 #panel-liquidity .liq-heat header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;
   padding:5px 9px;background:linear-gradient(105deg,#222940,#171e31);border-bottom:1px solid var(--liq-border)}
@@ -793,7 +770,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #panel-liquidity .liq-chart-meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;color:var(--liq-muted)}
 #panel-liquidity .liq-chart-meta small{font-size:12px}
 #panel-liquidity #liq-candle-close{padding:2px 6px;border:1px solid #685a42;border-radius:5px;color:var(--liq-gold);font-variant-numeric:tabular-nums;white-space:nowrap}
-#panel-liquidity .liq-heat canvas{display:block;width:100%;height:clamp(330px,61vh,800px)}
+#panel-liquidity .liq-heat canvas{display:block;width:100%;height:clamp(315px,44vh,570px)}
 #panel-liquidity .liq-legend{display:flex;align-items:center;flex-wrap:wrap;gap:3px 11px;padding:4px 9px;
   border-bottom:1px solid #26344b;color:#d3e1f4;font-size:12px}
 #panel-liquidity .liq-key{display:inline-block;vertical-align:middle;width:20px;height:6px;border-radius:3px;margin-right:5px;background:linear-gradient(90deg,#0e4b3a,#7df795)}
@@ -805,13 +782,10 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #panel-liquidity #liq-chart-legend{color:var(--liq-muted)}
 #panel-liquidity .liq-note{color:var(--liq-muted);font-size:12px;margin:5px 0 0;overflow-wrap:anywhere}
 #panel-liquidity .liq-note:empty{display:none}
-#panel-footprint .workspace-charts{grid-template-columns:minmax(0,1fr)}
-#panel-liquidity #footprint-candle-chart{height:clamp(290px,55vh,650px)}
+#panel-liquidity #footprint-candle-chart{height:clamp(290px,44vh,570px)}
 #panel-liquidity #candlestick-panel[data-maximized] #footprint-candle-chart{height:clamp(320px,69vh,820px)}
 #panel-liquidity #candlestick-panel[hidden]{display:none}
 @media(max-width:760px){
-  #panel-liquidity .liq-read-card{grid-template-columns:minmax(0,1fr)}
-  #panel-liquidity .liq-read-item+.liq-read-item{border-left:0;border-top:1px solid var(--liq-border)}
   #panel-liquidity .liq-heat canvas{height:clamp(300px,50vh,550px)}
 }
 </style><main><header class="masthead terminal-header">
@@ -823,6 +797,48 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
 
 <section id="panel-footprint" class="market-panel" aria-labelledby="live-trading-panel-title">
+  <header class="footprint-header live-trading-header">
+    <div class="live-trading-name">
+      <h2 id="live-trading-panel-title">Live charts <span>&amp;</span> trade conditions</h2>
+      <div class="session-clock" aria-label="Research session timing">
+        <span>Research sessions</span><time id="session-clock-actual"></time>
+        <span id="session-clock-current"></span><span id="session-clock-next"></span>
+        <span id="session-clock-remaining" role="timer"></span>
+      </div>
+      <p id="footprint-status" class="comparison-note" role="status"></p>
+    </div>
+        <section id="footprint-combined-read" class="footprint-time-read footprint-live-strip" aria-label="Live trade decision">
+          <p id="live-trade-status" class="live-trade-status" role="status">Waiting for the 1H auction context</p>
+          <p id="live-trade-condition"></p>
+          <div class="live-strip-metrics event-strip">
+            <dl class="decision-summary">
+              <div><dt>Decision</dt><dd id="live-direction">Wait</dd><dd><small>2m structure and footprint</small></dd></div>
+              <div><dt>Recommended playbook</dt><dd id="playbook-name" aria-live="polite">Wait</dd><dd><small id="playbook-note">Awaiting the latest completed 1H candle.</small></dd></div>
+            </dl>
+            <dl>
+              <dt>Most likely to happen</dt>
+              <dd><span id="live-next-event">Awaiting a verified 1H close</span><small id="live-next-detail"></small><ul id="live-next-lookback-rates" class="event-lookback-rates" aria-label="Other selected lookbacks"></ul></dd>
+            </dl>
+            <dl><dt>What happened</dt><dd id="live-observed-event">—</dd><dd><small id="live-observed-detail"></small></dd></dl>
+          </div>
+        </section>
+    <section id="today-events" class="today-events outlook-observed" aria-labelledby="today-events-heading" hidden>
+      <h3 id="today-events-heading">Today’s events</h3>
+      <dl>
+        <div><dt>PDL broken</dt><dd id="today-pdl-break"></dd></div>
+        <div><dt>Day low at the confirmed close</dt><dd id="today-day-low"></dd></div>
+      </dl>
+    </section>
+  </header>
+  <section class="footprint-comparison" aria-labelledby="footprint-comparison-title">
+    <h3 id="footprint-comparison-title">Candlestick and footprint comparison</h3>
+    <div class="footprint-compare market-workspace">
+      <section class="market-chart-panel" aria-labelledby="footprint-comparison-title">
+        <div class="workspace-context state-panel">
+          <section id="auction-visible" aria-label="Current auction state"><div class="auction-line"><h2>Current auction state</h2><strong id="auction-value" aria-live="polite">Checking…</strong><span id="auction-close"></span></div><p id="auction-note" class="key-level-note" role="status"></p></section>
+          <section id="price-visible" aria-label="Current price state"><div class="price-line"><h2>Current price state</h2><strong id="price-now" aria-live="polite">—</strong><span id="price-location">Checking…</span><small id="price-time"></small></div></section>
+        </div>
+        <div class="workspace-charts">
 <section id="panel-liquidity" aria-label="Live market chart">
   <div class="liq-wrap">
       <div class="liq-toolbar">
@@ -869,7 +885,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
       </div>
     <div id="liq-gold" data-stale="false">
       <div class="liq-chart-panel">
-        <div class="liq-chart-grid">
         <section class="liq-heat" id="liq-heat" aria-labelledby="liq-heat-title" hidden>
           <header>
             <h3 id="liq-heat-title">Order-book heatmap</h3>
@@ -889,28 +904,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
           <p id="liq-print-status" class="liq-note" style="margin:3px 11px"></p>
           <canvas id="liq-heat-canvas" role="img" aria-label="Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth"></canvas>
         </section>
-        <aside class="liq-read-card" aria-label="Playbook read">
-        <div class="liq-read-item">
-          <h3>Playbook watch</h3>
-          <strong id="liq-read-decision" data-tone="wait">Wait</strong>
-          <p id="liq-read-watch"></p>
-          <p id="liq-read-next"></p>
-        </div>
-        <div class="liq-history">
-          <h3>Historical scenarios</h3>
-          <p id="liq-read-history"></p>
-        </div>
-        <div class="liq-read-item">
-          <h3>Last trade</h3>
-          <p id="liq-read-price">—</p>
-          <p id="liq-read-location">Waiting for the latest trade.</p>
-        </div>
-        <div class="liq-read-item">
-          <h3>Resting depth</h3>
-          <p id="liq-read-depth"></p>
-        </div>
-        </aside>
-        </div>
         <p id="liq-overlay-note" class="liq-note"></p>
         <p id="liq-method" class="liq-note"></p>
       </div>
@@ -944,50 +937,9 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
         <p id="footprint-candle-levels" hidden></p>
         </div>
       </section>
+        <section id="key-levels-visible" aria-label="Previous day key levels"><h2>Key Levels</h2><div class="key-level-grid" id="key-level-grid"></div><p class="key-level-note" id="key-level-note" role="status"></p></section>
   </div>
 </section>
-  <header class="footprint-header live-trading-header">
-    <div class="live-trading-name">
-      <h2 id="live-trading-panel-title">Trade conditions</h2>
-      <div class="session-clock" aria-label="Research session timing">
-        <span>Research sessions</span><time id="session-clock-actual"></time>
-        <span id="session-clock-current"></span><span id="session-clock-next"></span>
-        <span id="session-clock-remaining" role="timer"></span>
-      </div>
-      <p id="footprint-status" class="comparison-note" role="status"></p>
-    </div>
-        <section id="footprint-combined-read" class="footprint-time-read footprint-live-strip" aria-label="Live trade decision">
-          <p id="live-trade-status" class="live-trade-status" role="status">Waiting for the 1H auction context</p>
-          <p id="live-trade-condition"></p>
-          <div class="live-strip-metrics event-strip">
-            <dl class="decision-summary">
-              <div><dt>Decision</dt><dd id="live-direction">Wait</dd><dd><small>2m structure and footprint</small></dd></div>
-              <div><dt>Recommended playbook</dt><dd id="playbook-name" aria-live="polite">Wait</dd><dd><small id="playbook-note">Awaiting the latest completed 1H candle.</small></dd></div>
-            </dl>
-            <dl>
-              <dt>Most likely to happen</dt>
-              <dd><span id="live-next-event">Awaiting a verified 1H close</span><small id="live-next-detail"></small><ul id="live-next-lookback-rates" class="event-lookback-rates" aria-label="Other selected lookbacks"></ul></dd>
-            </dl>
-            <dl><dt>What happened</dt><dd id="live-observed-event">—</dd><dd><small id="live-observed-detail"></small></dd></dl>
-          </div>
-        </section>
-    <section id="today-events" class="today-events outlook-observed" aria-labelledby="today-events-heading" hidden>
-      <h3 id="today-events-heading">Today’s events</h3>
-      <dl>
-        <div><dt>PDL broken</dt><dd id="today-pdl-break"></dd></div>
-        <div><dt>Day low at the confirmed close</dt><dd id="today-day-low"></dd></div>
-      </dl>
-    </section>
-  </header>
-  <section class="footprint-comparison" aria-labelledby="footprint-comparison-title">
-    <h3 id="footprint-comparison-title">Footprint and market statistics</h3>
-    <div class="footprint-compare market-workspace">
-      <section class="market-chart-panel" aria-labelledby="footprint-comparison-title">
-        <div class="workspace-context state-panel">
-          <section id="auction-visible" aria-label="Current auction state"><div class="auction-line"><h2>Current auction state</h2><strong id="auction-value" aria-live="polite">Checking…</strong><span id="auction-close"></span></div><p id="auction-note" class="key-level-note" role="status"></p></section>
-          <section id="price-visible" aria-label="Current price state"><div class="price-line"><h2>Current price state</h2><strong id="price-now" aria-live="polite">—</strong><span id="price-location">Checking…</span><small id="price-time"></small></div></section>
-        </div>
-        <div class="workspace-charts">
       <section class="footprint-chart-card" aria-labelledby="footprint-selected-title">
         <div class="seq-head"><h4 id="footprint-selected-title">Live footprint</h4><label>Timeframe<select id="footprint-order-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option selected>30m</option><option>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label></div>
         <div id="footprint-board"></div>
@@ -995,7 +947,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
         <p class="footprint-pattern-legend"><span class="footprint-pattern" data-pattern="absorption">A</span> Possible absorption <span class="footprint-pattern" data-pattern="exhaustion">E</span> Possible exhaustion</p>
       </section>
         </div>
-        <section id="key-levels-visible" aria-label="Previous day key levels"><h2>Key Levels</h2><div class="key-level-grid" id="key-level-grid"></div><p class="key-level-note" id="key-level-note" role="status"></p></section>
       </section>
       <section id="footprint-statistics" class="footprint-chart-card" aria-labelledby="footprint-statistics-title">
         <div class="seq-head statistics-heading">
@@ -1804,21 +1755,6 @@ function checkpointEventRows({level,state}){
 }
 
 let latestMinuteFeed=null,formingMinute=null,watchedHour="",eventForecasts=new Map(),eventModelKey="",lastEventSnapshot=null,lastClosedEvent=null;
-let liquidityHistory=null;
-window.miscMonkLiquidityHistory=()=>liquidityHistory;
-window.miscMonkGoldHourRange=cut=>{
-  if(asset.value!=="XAUTUSD")return null;
-  const range={low:Infinity,high:-Infinity}, from=cut*1000,to=from+3600000,now=Date.now();
-  const add=(bar,stamp)=>{if(bar&&stamp>=from&&stamp<to&&stamp<=now&&Number.isFinite(bar.low)&&Number.isFinite(bar.high)){
-    range.low=Math.min(range.low,bar.low);range.high=Math.max(range.high,bar.high);
-  }};
-  if(latestMinuteFeed?.symbol==="XAUTUSD"){
-    const end=Math.min(to,latestMinuteFeed.cut,now);
-    for(let stamp=from;stamp<end;stamp+=60000)add(latestMinuteFeed.rows.get(stamp),stamp);
-  }
-  if(formingMinute?.symbol==="XAUTUSD"&&Math.floor(now/60000)*60000===formingMinute.start)add(formingMinute,formingMinute.start);
-  return Number.isFinite(range.low)?range:null;
-};
 function touchesInHour(m,feed){
   if(!feed)return [];
   const beginning=m.cut*1000, end=Math.min(feed.cut,beginning+3600000);
@@ -1895,7 +1831,6 @@ function renderEventWatch(force=false){
   const key=[symbol,current?.cut,feed?.cut,forming?.start,forming?.low,forming?.high,activeChanceMatch?.checkpoint,primaryDays,selected.join(",")].join("|");
   if(!force&&eventModelKey===key)return;
   eventModelKey=key;
-  liquidityHistory=null;
   const hour=[symbol,current?.cut].join("|");
   if(current&&hour!==watchedHour){
     const previous=watchedHour===symbol+"|"+(current.cut-3600);
@@ -1932,7 +1867,6 @@ function renderEventWatch(force=false){
     const value=m.keyLevelEvents[level].level;
     return !observedKeys.has("touch:"+level)&&forming.low<=value&&forming.high>=value;
   }):[];
-  liquidityHistory={symbol,cut:current.cut,state:current.state,pending:provisional,anchor:latest?.levels??[],ranked:[]};
   const observedDetail=latest?at(latest.end)+" · 1m candle verified":"Confirmed at "+at(m.cut*1000);
   const prior=latest&&latest.levels.map(level=>eventForecasts.get("touch:"+level))
     .find(forecast=>forecast&&forecast.after<=latest.start);
@@ -1991,9 +1925,6 @@ function renderEventWatch(force=false){
     highlightLiveEvents(null,observedKeys);
     return;
   }
-  liquidityHistory={...liquidityHistory,kind:follow?"touch":hourlyFallback?"hour":"checkpoint",timing,
-    days:primary.days,total:primary.total,ranked:ranked.slice(0,2).map(([label,index])=>({label,hits:primary.hits[index]})),
-    outcomes:rows.map(([label,index,,key])=>({label,key,hits:primary.hits[index]}))};
   const [label,i,,eventKey]=leader;
   const rateFor=({hits,total})=>(100*hits[i]/total).toFixed(1)+"%";
   const rate=rateFor(primary);
@@ -2493,19 +2424,6 @@ setInterval(refreshPriceConditioned,15000);
     ctx.fillStyle=trade.buy?"rgba(90,236,134,.52)":"rgba(173,107,255,.54)";ctx.fill();
     ctx.strokeStyle=trade.buy?"#b2ffca":"#e1bdff";ctx.lineWidth=1.2;ctx.stroke();
   }
-  function flowRead(level,now){
-    if(!checked("trades")||!connectedSince||tape.length<30)return null;
-    const matches=bubbles.filter(t=>t.stamp>=Math.max(connectedSince,now-historyMs)&&t.refs.some(r=>r.name===level.name));
-    if(!matches.length)return null;
-    const buy=matches.reduce((a,t)=>a+(t.buy?t.size:0),0),sell=matches.reduce((a,t)=>a+(t.buy?0:t.size),0);
-    if(buy===sell)return "Large buy and sell trades are evenly matched near "+level.name+".";
-    const buyLed=buy>sell, latest=matches.reduce((a,t)=>a.stamp>t.stamp?a:t);
-    const at=latest.refs.find(r=>r.name===level.name).price;
-    const lead="Large "+(buyLed?"buys":"sells")+" lead at "+level.name;
-    if(!lastTrade||lastTrade.stamp-latest.stamp<15000||now-lastTrade.stamp>=30000)return lead+"; too early to judge the reaction.";
-    const moved=buyLed?lastTrade.price>at+radius:lastTrade.price<at-radius;
-    return lead+(moved?"; price moved beyond the zone in that direction.":" but price hasn’t cleared the zone in that direction.");
-  }
   function buildVwap(map,from,cut,series){
     let {weight,mean,m2}=series;
     const points=new Map(series.points);
@@ -2621,13 +2539,6 @@ setInterval(refreshPriceConditioned,15000);
     zones.push({lo:edges.at(-1)[0],hi:Infinity,name:"At or above "+edges.at(-1)[1]});
     return zones;
   }
-  function summarizeZone(zone,book){
-    if(!book)return {state:"Awaiting fresh depth"};
-    const {bids,asks}=book, floor=Math.min(...bids.map(r=>r.price)), ceil=Math.max(...asks.map(r=>r.price));
-    if(zone.hi<=floor||zone.lo>ceil)return {state:"Outside sampled book"};
-    const sum=rows=>rows.reduce((n,r)=>r.price>=zone.lo&&r.price<zone.hi?n+r.size:n,0);
-    return {state:zone.lo<floor||zone.hi>ceil?"Partial coverage":"Fully in sampled book",bid:sum(bids),ask:sum(asks)};
-  }
   function studyPocRoutes(index,symbol){
     const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     const codes=["POC touched","VAH touched","VAL touched"].map(k=>index?.events?.indexOf(k)??-1);
@@ -2677,131 +2588,10 @@ setInterval(refreshPriceConditioned,15000);
       "All approaches and hours pooled. Touches in the same recorded moment are unresolved. Through "+historyIndex.end+" UTC. Counts in displayed order: "+r.counts.join(", ")+" of "+r.eligible+"."+
       (r.eligible<20?" Small sample.":"");
   }
-  function liquidityDecision(auction,trade,forming,now){
-    const cut=Math.floor(now/3600000)*3600;
-    const wait=(title,because,next)=>({title,tone:"wait",because,next});
-    if(auction?.symbol!=="XAUTUSD"||auction.cut!==cut)
-      return wait("Wait · confirming the hourly close","The last completed hour is not verified yet.","Don't read the new candle as confirmation.");
-    const {VAL,VAH,POC}=auction.levels||{};
-    if(![VAL,VAH,POC].every(Number.isFinite))
-      return wait("Wait · value levels unavailable","I can't place price against verified prior value.","");
-    if(!trade||!Number.isFinite(trade.price)||now-trade.stamp>30000)
-      return wait("Wait · latest trade is stale","The hourly close is known, but live price is not current.","");
-    const price=trade.price, below=forming?.low<VAL||price<VAL, above=forming?.high>VAH||price>VAH;
-    const inside=price>VAL&&price<VAH;
-    const [name,rule,edge]=auction.watch;
-    const level=n=>usd.format(n);
-    if(auction.state==="inside"&&below&&above)
-      return wait("Wait · both value edges swept","This hour traded beyond both VAL and VAH. That's not a clean Failed Auction.","Let the 1H close establish which side held.");
-    if(auction.state==="inside"&&(below||above)){
-      const e=below?"VAL":"VAH", boundary=below?VAL:VAH, side=below?"long":"short", lean=below?"bullish":"bearish";
-      return {...wait("Wait · Failed Auction "+side+" candidate",
-        inside?"Price swept "+e+" ("+level(boundary)+") and is back inside value, but the 1H candle is still open.":
-          "Price tested outside "+e+" ("+level(boundary)+"). This hour has not closed back inside value.",
-        "First, a 1H close back inside. Then look for "+lean+" 2m structure and footprint delta. A close outside "+e+" cancels this candidate."),edge:e};
-    }
-    if(name.startsWith("Failed Auction")){
-      const long=edge==="VAL", beyond=long?price<=VAL:price>=VAH;
-      if(beyond)return wait("Wait · reclaim under pressure","The last 1H closed back inside, but price is back at or through "+edge+".","Don't count the earlier reclaim as confirmation that this retest held.");
-      const reached=long?forming?.high>=POC||price>=POC:forming?.low<=POC||price<=POC;
-      if(reached)return wait("Skip · first target already traded","Price has reached POC ("+level(POC)+") since the reclaim close.","A move beyond POC is a different setup.");
-      return {title:name,tone:"watch",because:"The 1H reclaim is confirmed. POC ("+level(POC)+") is the first target if still untouched.",
-        next:"Wait for "+(long?"bullish":"bearish")+" 2m CHoCH/BOS and supportive footprint delta. Check room to POC against the structural stop."};
-    }
-    if((auction.state==="below"&&price>=VAL)||(auction.state==="above"&&price<=VAH)){
-      const e=auction.state==="below"?"VAL":"VAH";
-      return {...wait("Wait · reclaim attempt", "The last 1H closed outside value. Live price is now at or through "+e+".",
-        "If the 1H closes back inside, reassess as Failed Auction. Don't treat the intrabar move as a confirmed reversal."),edge:e};
-    }
-    if(name.startsWith("Trend Continuation"))
-      return {title:name,tone:"watch",because:"The last 1H closed outside prior value. That sets the bias, not an entry.",next:rule};
-    return wait("Wait · no confirmed setup","No clean reclaim or acceptance outside value is confirmed.",
-      "Watch the next 1H close at VAL or VAH.");
-  }
-  function renderLiquidityDecision(now){
-    const cut=Math.floor(now/3600000)*3600, from=cut*1000;
-    const native=candleState?.frame==="1h"&&!candleState.error&&now-candleState.fetched<=45000?candleState.bars.at(-1):null;
-    const minutes=window.miscMonkGoldHourRange?.(cut);
-    const range=native?.t===from?{low:Math.min(native.low,minutes?.low??Infinity),high:Math.max(native.high,minutes?.high??-Infinity)}:minutes;
-    const d=liquidityDecision(window.miscMonkAuctionRead?.(),lastTrade,range,now);
-    const title=$("liq-read-decision");
-    if(title.textContent!==d.title)title.textContent=d.title;
-    title.dataset.tone=d.tone;
-    for(const [id,value] of [["liq-read-watch",d.because],["liq-read-next",d.next]]){
-      const el=$(id);if(el.textContent!==value)el.textContent=value;
-    }
-    return d;
-  }
-  function narrative(levels,last,trade,stale,now){
-    const chosen=chosenLevels(levels), l=selectedLevel(levels,last), vwap=levels.find(x=>x.name==="VWAP");
-    const location=(t,level)=>Math.abs(t.price-level.price)<.005?"at "+level.name:
-      "$"+usd.format(Math.abs(t.price-level.price))+(t.price>level.price?" above ":" below ")+level.name;
-    const refs=[...new Set([vwap,l].filter(Boolean))];
-    const price=trade?usd.format(trade.price):"—";
-    const locationText=trade?[time.format(trade.stamp)+" IST",...refs.map(level=>location(trade,level))].join(" · "):
-      "Waiting for the latest trade.";
-    if(!l)return {price,location:locationText,depth:"Waiting for a visible trading level."};
-    if(stale||!last)return {price,location:locationText,depth:"Order-book depth is not current."};
-    if(!trade||!connectedSince||now-trade.stamp>30000)
-      return {price,location:locationText,depth:"The order book is live, but there’s no recent confirmed trade in the feed."};
-    const b=depthAt(last.bids,last.ask,true,l.price),a=depthAt(last.asks,last.bid,false,l.price);
-    const missing=d=>["Outside depth","Other side","Not covered"].includes(d.state);
-    let depth;
-    const unseen=missing(b)&&missing(a);
-    if(unseen)depth="The book doesn’t reach "+l.name+"; depth there is unknown.";
-    else{
-      const relevant=(l.price>=last.mid?[[a,"asks"],[b,"bids"]]:[[b,"bids"],[a,"asks"]]).find(([d])=>!missing(d));
-      const [d,label]=relevant;
-      if(d.state==="Partial")depth="Only part of the book near "+l.name+" is visible.";
-      else if(d.state==="No displayed size")depth="No resting "+label+" are displayed in the sampled band at "+l.name+".";
-      else if(d.state==="Unrated")depth="Resting "+label+" are visible at "+l.name+", but there isn’t enough comparable depth to rate them.";
-      else depth=d.state+" resting "+label+" at "+l.name+" versus nearby prices.";
-    }
-    const interior=makeZones(chosen).slice(1,-1);
-    const corridor=interior.find(z=>trade.price>=z.lo&&trade.price<z.hi)
-      ??interior.reduce((best,z)=>!best||Math.min(Math.abs(z.lo-trade.price),Math.abs(z.hi-trade.price))<
-        Math.min(Math.abs(best.lo-trade.price),Math.abs(best.hi-trade.price))?z:best,null);
-    if(corridor){
-      const d=summarizeZone(corridor,last);
-      if(d.state==="Outside sampled book"){
-        if(unseen)depth=corridor.name+" is outside the sampled book.";
-        else depth+=" "+corridor.name+" is outside the sample.";
-      }
-      else if(d.state==="Partial coverage")depth+=" Only part of "+corridor.name+" is in view.";
-      else depth+=" "+corridor.name+" shows "+num.format(d.bid)+" bid / "+num.format(d.ask)+" ask contracts.";
-    }
-    const flow=flowRead(l,now);
-    return {price,location:locationText,depth:depth+(flow?" "+flow:"")};
-  }
-  function renderLiquidityHistory(now,decision){
-    const el=$("liq-read-history"), h=window.miscMonkLiquidityHistory?.();
-    const current=h?.symbol==="XAUTUSD"&&h.cut===Math.floor(now/3600000)*3600;
-    let copy;
-    if(!current)copy="Waiting for a verified 1H context.";
-    else if(h.pending.length)copy=h.pending.join(" / ")+" in the live range. Waiting for the 1m close before updating the stats.";
-    else if(!h.ranked.length)copy=h.anchor.length?"No matched historical outcomes after "+h.anchor.join(" / ")+".":"No matched historical outcomes for this state.";
-    else{
-      const prior={inside:"inside value",below:"below value",above:"above value",boundary:"at a value edge"}[h.state];
-      const context=h.kind==="touch"?"After "+h.anchor.join(" / ")+" touch · preceding 1H close "+prior:
-        h.kind==="checkpoint"?"Last verified 5m checkpoint":"Start of hour (not live-price odds)";
-      const compare=decision?.edge&&h.kind==="touch"&&h.anchor.includes(decision.edge)?
-        ["close:inside",decision.edge==="VAL"?"close:below":"close:above"].map(key=>h.outcomes?.find(o=>o.key===key)).filter(Boolean):[];
-      const lines=(compare.length===2?compare:h.ranked).map(({label,hits})=>label+" "+(100*hits/h.total).toFixed(1)+"% ("+hits+"/"+h.total+")");
-      copy=context+" · "+h.days+"D · "+h.timing+". "+lines.join(" · ")+
-        (h.total<20?" · Small sample.":".")+" Event frequencies, not trade win rates.";
-    }
-    if(el.textContent!==copy)el.textContent=copy;
-  }
   function renderGuide(){
     const levels=guides();
     const now=Date.now();
     renderPocScenarios(now);
-    renderLiquidityHistory(now,renderLiquidityDecision(now));
-    const n=narrative(levels,lastBook,lastTrade,gold.dataset.stale==="true",now);
-    for(const k of ["price","location","depth"]){
-      const el=$("liq-read-"+k);
-      if(el.textContent!==n[k])el.textContent=n[k];
-    }
     const context=[];
       if(shownKeys())context.push(guide?.prior?"Prior UTC day · estimated value area":"Awaiting prior-day levels");
       if(checked("nodes"))context.push(guide?.nodesState?.anchor===guide?.anchor&&Array.isArray(guide?.nodesState?.nodes)?
@@ -3262,7 +3052,7 @@ setInterval(refreshPriceConditioned,15000);
     refreshCandleChart(Date.now());
     drawHeat();
   }
-  setInterval(()=>{if(enabled()){const now=Date.now();importSharedPrints(now);updateCandleTimer();renderLiquidityHistory(now,renderLiquidityDecision(now));drawHeat();}},1000);
+  setInterval(()=>{if(enabled()){const now=Date.now();importSharedPrints(now);updateCandleTimer();drawHeat();}},1000);
   for(const key of ["bids","asks","last","mid","ladder"])$("liq-show-"+key).addEventListener("change",drawHeat);
   chartMode.addEventListener("change",()=>{
     if(asset.value==="XAUTUSD")goldView=chartMode.value;
