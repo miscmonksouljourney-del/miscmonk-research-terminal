@@ -744,6 +744,14 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
 #panel-liquidity .liq-legend{display:flex;flex-wrap:wrap;gap:6px 15px;padding:8px 12px;color:#bdcee0;font-size:11px}
 #panel-liquidity .liq-key{display:inline-block;vertical-align:middle;width:30px;height:7px;border-radius:4px;margin-right:5px;background:linear-gradient(90deg,#152942,#176581,#d77d37,#ffe274)}
 #panel-liquidity .liq-mid-key{display:inline-block;vertical-align:middle;width:16px;border-top:2px solid #b7f4ff;margin-right:5px}
+#panel-liquidity .liq-tools{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 0;color:#dbe9fa}
+#panel-liquidity .liq-tools label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+#panel-liquidity .liq-tools input{width:auto;margin:0;accent-color:#8cdcf5}
+#panel-liquidity .liq-focus{padding:12px;margin-bottom:10px;background:#151f31;border:1px solid #415576;border-radius:10px}
+#panel-liquidity .liq-focus label{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+#panel-liquidity .liq-focus select{width:auto;max-width:100%;color:inherit;background:#19283e}
+#panel-liquidity .liq-focus p{margin:7px 0}
+#panel-liquidity #liq-focus-price{font-weight:650;color:#c6eeff}
 #panel-liquidity #liq-levels{margin:8px 0}
 #panel-liquidity #liq-levels>summary{cursor:pointer;margin-bottom:9px}
 #panel-liquidity .liq-side{padding:12px;border:1px solid #354258;border-radius:10px;background:#141b2a}
@@ -1039,21 +1047,40 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
 </section><script src="daily-research.js?v=target-study-20261209"></script><div id="dashboard-content" hidden aria-hidden="true" style="display:none!important"><p id="status" role="status">Loading research data…</p><section class="filters" hidden aria-hidden="true" style="display:none!important"><label>Research<select><option>MM-R001 · Previous Day Range Behaviour</option></select></label><label>Playbook<select id="play"><option value="all">All playbooks</option><option value="fa">Failed Auction</option><option value="tc">Trend Continuation</option><option value="or">Order Flow Reversal</option></select></label><label>Summary period<select id="period"><option>5</option><option>11</option><option>22</option><option>55</option><option>100</option><option selected>200</option></select></label><label>Data<button id="refresh">Refresh results</button></label></section><section class="newlive" id="event-live" hidden aria-hidden="true" style="display:none!important"><h2>Live Intelligence · Registered market events</h2><p id="evstatus" role="status">Loading published watcher snapshot…</p><div class="cards"><article>Last completed close<strong id="evclose">—</strong></article><article>Opening regime<strong id="evopen">—</strong></article><article>Current value location<strong id="evstate">—</strong></article></div><h3>Previous day key levels · experimental profile</h3><div class="five" id="evlevels"></div><div class="split"><div><h3>Observed event log · IST</h3><ol id="evlog" class="eventlist"></ol><small>First occurrence only; early families have hourly observation timestamps. Exact order within an hour may be unknown.</small></div><div><h3>Historical possibilities · same-hour matching</h3><p id="evsample"></p><div id="evoutcomes"></div><small>Matching event set and current value location, not exact ordered sequence. Outcomes may overlap.</small></div></div><div class="narrative-block"><div><h3>Narrative</h3><p id="evnarrative">Await data.</p></div><div><h3>Execution</h3><strong class="warn">WAIT</strong><p>Profile validation and execution confirmation pending.</p></div></div></section><section class="newlive" id="event-research"><h2>Event Navigator · 23 event families</h2><p>Explore registered parent-to-child statistics. This is not an arbitrary sequence backtest.</p><div class="controls"><label>Session<select id="evsession"><option>Asia</option><option>London</option><option>New York</option></select></label><label>Assessment<select id="evmode"><option value="cumulative">Cumulative through session close</option><option value="inherited">Inherited from previous session</option></select></label><label>Parent event<select id="evparent"></select></label><button id="evundo">Undo</button><button id="evreset">Reset</button></div><p id="evpath"></p><p id="evresearchstatus"></p><div class="scroll"><table><thead><tr><th>Next registered event</th><th>Hits / sample</th><th>Frequency</th><th>Explore</th></tr></thead><tbody id="evrows"></tbody></table></div><details><summary>Full event registry</summary><ol id="evregistry"></ol></details></section><section id="assessment"><h2>Legacy PDH/PDL monitor · 1H</h2><p id="live" role="status">Checking latest completed hourly candle…</p><div class="cards"><article>Last confirmed close<strong id="liveprice">—</strong><small id="livetime">Awaiting verification</small></article><article>Auction state<strong id="state" style="font-size:19px">Unverified</strong><small id="momentum">—</small></article><article>Execution<strong id="execution" style="color:#92651e">WAIT</strong><small id="playbook">No confirmed setup</small></article></div><h3>Key levels</h3><div class="cards"><article>PDH<strong id="pdh">—</strong></article><article>PDL<strong id="pdl">—</strong></article><article>VAH / POC / VAL<strong style="font-size:17px">Unavailable</strong><small>Validated volume profile pending</small></article></div><div class="split"><div><h3>Market event sequence · IST</h3><p id="timeline">Await verified market data.</p><p class="source-note">Current feed: confirmed PDH/PDL events. Full event navigator pending integration.</p></div><div><h3>Historical possibilities</h3><p id="evidence">Await confirmed market event.</p><h3>Scenario assessment</h3><div class="scroll"><table><thead><tr><th>Scenario</th><th>Confirmation to monitor</th><th>Objective</th></tr></thead><tbody><tr><td>Bullish</td><td id="bull">—</td><td id="bulltarget">—</td></tr><tr><td>Bearish</td><td id="bear">—</td><td id="beartarget">—</td></tr><tr><td>Consolidation</td><td>Inside prior range without fresh confirmation</td><td>Wait</td></tr></tbody></table></div></div></div><div class="narrative-block"><div><h3>Narrative</h3><p id="concierge">Await verified market data.</p></div><div><h3>Execution</h3><p id="trigger">Wait for verified setup.</p></div><small>2m structure, footprint and delta are not connected. Public Delta Exchange India candles; completed UTC hours only.</small></div></section><section id="historical"><h2>Historical intelligence · Breakout outcomes</h2><div id="cards" class="cards"></div><p id="sample"></p></section><section><details open><summary>Historical statistical matrix · all windows</summary><div class="scroll"><table id="matrix"></table></div></details></section><section id="methodology"><details><summary>Historical interpretation and methodology</summary><p id="narrative"></p><p>PDH/PDL breaches are intraday excursions. Re-entry means a subsequent hourly close inside the previous day's range after a confirmed hourly breakout. No re-entry does not establish continuation or profitability; late-day events have shorter observation periods and may cross the opposite boundary. Session and playbook profitability tests are pending. Research uses completed UTC days and excludes incomplete current or prior days.</p><p><a href="latest.json">Aggregate source JSON</a> · Delta Exchange India · Preliminary research</p></details></section></div><section id="panel-liquidity" class="market-panel" role="tabpanel" aria-labelledby="tab-liquidity" hidden>
   <div class="liq-wrap">
     <h2>Liquidity</h2>
-    <p class="liq-note">XAUTUSD.P · Visible resting orders on Delta Exchange India</p>
+    <p class="liq-note">XAUTUSD.P · Trading levels and visible resting orders on Delta Exchange India</p>
     <div id="liq-unavailable" hidden>
       <p>This view is available for Delta gold only. It does not show CME liquidity.</p>
       <button type="button" class="liq-off" id="liq-select-gold">View XAUTUSD.P</button>
     </div>
     <div id="liq-gold" data-stale="false">
       <p id="liq-status" class="liq-note" role="status">Loading Delta order book…</p>
+      <div class="liq-tools" aria-label="Chart overlays">
+        <label><input id="liq-prior" type="checkbox" checked> Prior levels</label>
+        <label><input id="liq-vwap" type="checkbox" checked> VWAP</label>
+        <label><input id="liq-sigma1" type="checkbox"> ±1σ</label>
+        <label><input id="liq-sigma2" type="checkbox"> ±2σ</label>
+        <label><input id="liq-sigma3" type="checkbox"> ±3σ</label>
+        <label><input id="liq-fit" type="checkbox"> Fit overlays</label>
+      </div>
+      <p id="liq-overlay-note" class="liq-note"></p>
       <section class="liq-heat" id="liq-heat" aria-labelledby="liq-heat-title" hidden>
         <header><h3 id="liq-heat-title">Order-book heatmap</h3><small id="liq-heat-count"></small></header>
-        <canvas id="liq-heat-canvas" role="img" aria-label="Resting order size by price and time, with midpoint trace and latest visible depth at right"></canvas>
+        <canvas id="liq-heat-canvas" role="img" aria-label="Resting order size by price and time, with midpoint, selected trading levels and latest sampled depth at right"></canvas>
         <div class="liq-legend">
           <span><i class="liq-key"></i>Less → more visible size</span>
           <span><i class="liq-mid-key"></i>Midpoint, not last trade</span>
           <span>Right bars: latest depth · Green bid / pink ask</span>
         </div>
+      </section>
+      <section class="liq-focus" aria-labelledby="liq-focus-title">
+        <h3 id="liq-focus-title">Depth at a trading level</h3>
+        <label>Focus <select id="liq-focus"><option value="auto">Nearest enabled overlay</option></select></label>
+        <p id="liq-focus-price"></p>
+        <p id="liq-focus-depth"></p>
+        <p id="liq-focus-read" class="liq-note"></p>
+        <details><summary>How strength is measured</summary>
+          <p>Count resting contracts within ±$0.25 of the level. Each side is compared with the median of nearby, non-overlapping $0.50 windows on that side of the same snapshot. Strong is at least 1.5× the baseline; thin is below 0.67×. Incomplete coverage or fewer than two comparison windows means no strength rating. These thresholds are descriptive, not backtested signals.</p>
+        </details>
       </section>
       <details id="liq-levels"><summary>Largest resting levels</summary>
       <div class="liq-board" id="liq-board" hidden>
@@ -1165,6 +1192,7 @@ async function getReferenceProfile(symbol, day) {
   }
   return pendingProfiles.get(key);
 }
+window.miscMonkDeltaGoldPriorLevels=()=>getReferenceProfile("XAUTUSD",utcDay());
 
 function render(){
   const day=utcDay(), current=currentProfile(asset.value,day);
@@ -2185,6 +2213,140 @@ setInterval(refreshPriceConditioned,15000);
   const samples=[],historyMs=180000;
   const heatTime=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hourCycle:"h23",hour:"2-digit",minute:"2-digit",second:"2-digit"});
   const ramp=[[20,42,69],[19,107,139],[242,132,67],[255,228,107]];
+  const minute=60000, day=86400000, radius=.25;
+  const focus=$("liq-focus"), overlayNote=$("liq-overlay-note");
+  const priorNames=["PDH","VAH","POC","VAL","PDL"];
+  const colors={PDH:"#f3a8be",VAH:"#e9aafc",POC:"#efc487",VAL:"#a9c0ff",PDL:"#97dfb4",
+    VWAP:"#ffffff",1:"#8edbf9",2:"#b5b8ff",3:"#e0a8e9"};
+  const checked=id=>$("liq-"+id).checked;
+  let guide, lastBook=null;
+  function buildVwap(map,from,cut,series){
+    let {weight,mean,m2}=series;
+    const points=new Map(series.points);
+    for(let t=from;t<cut;t+=minute){
+      const bar=map.get(t);
+      if(!bar)throw Error("Incomplete session");
+      const {low,high,close,volume}=bar;
+      if([low,high,close,volume].some(v=>v==null||v==="")||
+        ![low,high,close,volume].map(Number).every(Number.isFinite)||
+        +low<=0||+close<+low||+close>+high||+volume<0)throw Error("Invalid minute candle");
+      const price=(+high+ +low+ +close)/3, v=+volume;
+      if(v>0){
+        const next=weight+v, diff=price-mean;
+        mean+=v/next*diff;m2+=v*diff*(price-mean);weight=next;
+      }
+      if(weight>0)points.set(t+minute,{mean,sd:Math.sqrt(Math.max(0,m2/weight))});
+    }
+    return {weight,mean,m2,points,cut};
+  }
+  function refreshGuides(now){
+    const anchor=Math.floor(now/day)*day, cut=Math.max(anchor,Math.floor((now-3000)/minute)*minute);
+    if(guide?.anchor!==anchor)guide={anchor,prior:null,series:{weight:0,mean:0,m2:0,points:new Map(),cut:anchor}};
+    const state=guide;
+    function run(key,load,apply){
+      if(state[key+"Busy"]||now<(state[key+"Retry"]??0))return;
+      state[key+"Busy"]=true;
+      Promise.resolve().then(load).then(value=>{apply(value);state[key+"Error"]=false;})
+        .catch(()=>{state[key+"Error"]=true;state[key+"Retry"]=Date.now()+20000;})
+        .finally(()=>{state[key+"Busy"]=false;if(state===guide&&enabled())renderGuide();});
+    }
+    if(checked("prior")&&!state.prior)
+      run("prior",()=>window.miscMonkDeltaGoldPriorLevels(),v=>{state.prior=v;});
+    if((checked("vwap")||[1,2,3].some(n=>checked("sigma"+n)))&&cut>state.series.cut){
+      const from=state.series.cut;
+      run("vwap",async()=>{
+        const query=new URLSearchParams({symbol:"XAUTUSD",resolution:"1m",start:String(from/1000),end:String((cut-minute)/1000)});
+        const response=await fetch("https://api.india.delta.exchange/v2/history/candles?"+query,
+          {cache:"no-store",signal:AbortSignal.timeout(15000)});
+        if(!response.ok)throw Error("Candle feed unavailable");
+        const j=await response.json();
+        if(!j.success||!Array.isArray(j.result))throw Error("Invalid price feed");
+        return buildVwap(new Map(j.result.map(r=>[Number(r.time)*1000,r])),from,cut,state.series);
+      },v=>{state.series=v;});
+    }
+  }
+  function guides(){
+    if(!guide||guide.anchor!==Math.floor(Date.now()/day)*day)return [];
+    const result=[];
+    if(checked("prior"))for(const name of priorNames){
+      const price=guide.prior?.[name];
+      if(Number.isFinite(price))result.push({name,price,color:colors[name]});
+    }
+    const series=guide.series, point=series.points.get(series.cut);
+    if(point&&Date.now()-series.cut<=125000&&!guide.vwapError){
+      if(checked("vwap"))result.push({name:"VWAP",price:point.mean,color:colors.VWAP,multiple:0});
+      for(const n of [1,2,3])if(checked("sigma"+n))for(const sign of [1,-1]){
+        const multiple=n*sign;
+        result.push({name:(sign>0?"+":"−")+n+"σ",price:point.mean+multiple*point.sd,color:colors[n],multiple});
+      }
+    }
+    return result;
+  }
+  function sumNear(rows,lo,hi){
+    return rows.reduce((total,r)=>r.price>=lo&&r.price<hi?total+r.size:total,0);
+  }
+  function depthAt(rows, oppositeBest, isBid, price){
+    if(!rows.length)return {state:"Not covered"};
+    const prices=rows.map(r=>r.price), edge=isBid?Math.min(...prices):Math.max(...prices);
+    const lo=price-radius,hi=price+radius;
+    const start=isBid?lo:Math.max(lo,oppositeBest), end=isBid?Math.min(hi,oppositeBest):hi;
+    if(end<=start)return {state:"Other side"};
+    const partial=isBid?start<edge:end>edge;
+    if(isBid?end<=edge:start>edge)return {state:"Outside depth"};
+    const size=sumNear(rows,start,end), reference=[];
+    if(partial)return {state:"Partial",size};
+    if(size===0)return {state:"No displayed size",size};
+    for(const i of [-3,-2,-1,1,2,3]){
+      const a=lo+i*.5,b=hi+i*.5;
+      if(isBid?a>=edge&&b<=oppositeBest:a>oppositeBest&&b<=edge)reference.push(sumNear(rows,a,b));
+    }
+    reference.sort((a,b)=>a-b);
+    const j=Math.floor(reference.length/2), med=reference.length%2?reference[j]:(reference[j-1]+reference[j])/2;
+    if(reference.length<2||!(med>0)||end-start<.499999)return {state:"Unrated",size};
+    const ratio=size/med;
+    return {state:ratio>=1.5?"Strong":ratio<.67?"Thin":"Typical",size,ratio};
+  }
+  function selectedLevel(levels,last){
+    return focus.value==="auto"?(last?[...levels].sort((a,b)=>Math.abs(a.price-last.mid)-Math.abs(b.price-last.mid))[0]:null)
+      :levels.find(l=>l.name===focus.value);
+  }
+  function renderGuide(){
+    const levels=guides(), selected=focus.value||"auto";
+    const signature=levels.map(l=>l.name).join("|");
+    if(focus.dataset.signature!==signature){
+      focus.dataset.signature=signature;
+      focus.replaceChildren(new Option("Nearest enabled overlay","auto"),...levels.map(l=>new Option(l.name,l.name)));
+      focus.value=levels.some(l=>l.name===selected)?selected:"auto";
+    }
+    const parts=[];
+    if(checked("prior"))parts.push(guide?.prior?"Prior UTC day · VAH/POC/VAL estimated":
+      guide?.priorError?"Prior levels unavailable":"Loading prior levels…");
+    if(checked("vwap")||[1,2,3].some(n=>checked("sigma"+n))){
+      const cut=guide?.series.cut;
+      parts.push(levels.some(l=>l.multiple!==undefined)?"VWAP/bands through "+time.format(cut)+" IST · 1m candle estimates · reset 05:30 IST":
+        guide?.vwapError?"VWAP/bands unavailable: incomplete session":"Awaiting completed VWAP candles…");
+    }
+    overlayNote.textContent=parts.join(" | ");
+    const l=selectedLevel(levels,lastBook), label=$("liq-focus-price"), detail=$("liq-focus-depth"), read=$("liq-focus-read");
+    label.textContent=l?l.name+" "+usd.format(l.price):"No overlay selected or ready";
+    if(!l||!lastBook||gold.dataset.stale==="true"){
+      detail.textContent="";read.textContent=l?"Wait for a fresh order-book snapshot.":"Turn on a chart overlay to inspect its depth.";
+    }else{
+      const {bids,asks,bid,ask,mid}=lastBook;
+      const b=depthAt(bids,ask,true,l.price),a=depthAt(asks,bid,false,l.price);
+      const describe=(side,d)=>side+": "+d.state+(d.size===undefined?"":" · "+num.format(d.size)+" contracts")+
+        (d.ratio===undefined?"":" ("+d.ratio.toFixed(1)+"× nearby)");
+      label.textContent+=" · $"+usd.format(Math.abs(l.price-mid))+(l.price>=mid?" above":" below")+" midpoint";
+      detail.textContent=describe("Bids",b)+" | "+describe("Asks",a);
+      const key=l.name+" "+usd.format(l.price);
+      read.textContent=[b,a].every(d=>["Outside depth","Other side","Not covered"].includes(d.state))?
+        "Wait: this level is outside the sampled book. That does not mean liquidity is thin.":
+        l.price<=mid?
+          "Watch "+key+": a sweep and reclaim with a fresh 2m bullish structure break and footprint support is a reversal candidate. Acceptance below on a failed retest favors continuation. Resting bids alone confirm neither.":
+          "Watch "+key+": a sweep and rejection with a fresh 2m bearish structure break and footprint support is a reversal candidate. Acceptance above on a held retest favors continuation. Resting asks alone confirm neither.";
+    }
+    drawHeat();
+  }
   function heatColor(ratio){
     const j=Math.max(0,Math.min(1,ratio))*3,i=Math.min(2,Math.floor(j)),f=j-i;
     return "rgb("+ramp[i].map((v,k)=>Math.round(v+(ramp[i+1][k]-v)*f)).join(",")+")";
@@ -2215,7 +2377,10 @@ setInterval(refreshPriceConditioned,15000);
     const x=t=>plotLeft+(t-start)/shown*(plotRight-plotLeft);
     const near=rows.flatMap(p=>[...p.bids.keys(),...p.asks.keys()].map(k=>Math.abs((k+.5)*.1-p.mid))).sort((a,b)=>a-b);
     const pad=Math.max(.6,near[Math.floor(.94*(near.length-1))]||0);
-    const low=Math.floor((Math.min(...rows.map(p=>p.mid))-pad)*10)/10,high=Math.ceil((Math.max(...rows.map(p=>p.mid))+pad)*10)/10;
+    const levels=guides(), selected=selectedLevel(levels,lastBook);
+    const fit=checked("fit")?levels.map(l=>l.price):[];
+    const low=Math.floor((Math.min(...rows.map(p=>p.mid),...fit)-pad)*10)/10,
+      high=Math.ceil((Math.max(...rows.map(p=>p.mid),...fit)+pad)*10)/10;
     const y=price=>top+(high-price)/(high-low)*(bottom-top);
     const observed=rows.flatMap(p=>[...p.bids.values(),...p.asks.values()]).sort((a,b)=>a-b);
     const typical=Math.max(1,observed[Math.floor(.98*(observed.length-1))]||1);
@@ -2239,7 +2404,40 @@ setInterval(refreshPriceConditioned,15000);
       if(!prev||p.stamp-prev.stamp>every*1.7)ctx.moveTo(x(p.stamp),y(p.mid));else ctx.lineTo(x(p.stamp),y(p.mid));
       prev=p;
     }
-    ctx.lineTo(x(end),y(latest.mid));ctx.stroke();ctx.restore();
+    ctx.lineTo(x(end),y(latest.mid));ctx.stroke();
+    const labels=[];
+    for(const l of levels){
+      const py=y(l.price), focused=l.name===selected?.name;
+      ctx.strokeStyle=l.color;ctx.globalAlpha=focused ? .95 : .65;ctx.lineWidth=focused?2:1;
+      ctx.setLineDash(l.name==="VWAP"?[]:l.multiple!==undefined?[3,4]:[6,4]);ctx.beginPath();
+      if(l.multiple===undefined){ctx.moveTo(plotLeft,py);ctx.lineTo(plotRight,py);}
+      else{
+        const series=guide.series.points;
+        const first=Math.floor(start/minute)*minute;
+        let connected=false;
+        for(let t=first;t<=end;t+=minute){
+          const p=series.get(t);
+          if(!p){connected=false;continue;}
+          const py=y(p.mean+l.multiple*p.sd);
+          if(connected)ctx.lineTo(x(t),py);else ctx.moveTo(x(t),py);
+          ctx.lineTo(x(Math.min(t+minute,end)),py);connected=true;
+        }
+      }
+      ctx.stroke();
+      if(py>=top+9&&py<=bottom-5)labels.push({l,py,focused});
+    }
+    ctx.setLineDash([]);ctx.globalAlpha=1;
+    labels.sort((a,b)=>Number(b.focused)-Number(a.focused)||Math.abs(a.py-y(latest.mid))-Math.abs(b.py-y(latest.mid)));
+    const written=[];
+    ctx.textAlign="left";ctx.font="bold 11px system-ui";
+    for(const {l,py} of labels){
+      if(written.some(p=>Math.abs(p-py)<15))continue;
+      written.push(py);
+      const text=l.name+" "+usd.format(l.price);
+      ctx.fillStyle="#101829";ctx.fillRect(plotLeft+3,py-8,ctx.measureText(text).width+8,15);
+      ctx.fillStyle=l.color;ctx.fillText(text,plotLeft+7,py+4);
+    }
+    ctx.restore();
     ctx.font="11px system-ui";ctx.fillStyle="#b5c9df";ctx.strokeStyle="#3a5066";ctx.lineWidth=1;
     ctx.beginPath();ctx.moveTo(plotRight,top);ctx.lineTo(plotRight,bottom);ctx.stroke();
     for(const [bands,color] of [[latest.bids,"#76dcb0"],[latest.asks,"#f694ab"]]){
@@ -2297,7 +2495,9 @@ setInterval(refreshPriceConditioned,15000);
     }));
   }
   async function sample(){
-    if(!enabled()||activeRequest)return;
+    if(!enabled())return;
+    refreshGuides(Date.now());
+    if(activeRequest)return;
     const request=activeRequest=new AbortController();
     try {
       const response=await fetch("https://api.india.delta.exchange/v2/l2orderbook/XAUTUSD?depth="+depth,
@@ -2322,15 +2522,17 @@ setInterval(refreshPriceConditioned,15000);
       status.textContent="Live snapshot · "+time.format(stamp)+" IST";
       $("liq-method").textContent=bids.length+" bid / "+asks.length+" ask price levels sampled · groups of $0.10 · refreshes about every 5 seconds";
       gold.dataset.stale="false";book.hidden=false;heat.hidden=false;
+      lastBook={bids,asks,bid,ask,mid};
       samples.push({stamp:now,mid,bids:makeBands(bids),asks:makeBands(asks)});
       while(samples.length>1&&samples[0].stamp<now-historyMs-every)samples.shift();
       $("liq-heat-count").textContent=samples.length===1?"First snapshot · history builds here":
         samples.length+" snapshots · up to 3 min since opening";
-      drawHeat();
+      renderGuide();
     }catch{
       if(activeRequest!==request)return;
       continuity.clear();gold.dataset.stale="true";
       status.textContent=book.hidden?"Delta order book unavailable. Retrying…":"Snapshot stale · showing the last available book. Retrying…";
+      renderGuide();
     }finally{if(activeRequest===request)activeRequest=null;}
   }
   function sync(){
@@ -2340,10 +2542,13 @@ setInterval(refreshPriceConditioned,15000);
       if(!timer){sample();timer=setInterval(sample,every);}
     }else{
       clearInterval(timer);timer=null;activeRequest?.abort();activeRequest=null;
-      continuity.clear();book.hidden=true;heat.hidden=true;status.textContent="Loading Delta order book…";$("liq-method").textContent="";
+      continuity.clear();lastBook=null;book.hidden=true;heat.hidden=true;status.textContent="Loading Delta order book…";$("liq-method").textContent="";
     }
   }
   $("liq-select-gold").addEventListener("click",()=>{asset.value="XAUTUSD";asset.dispatchEvent(new Event("change",{bubbles:true}));});
+  for(const name of ["prior","vwap","sigma1","sigma2","sigma3","fit"])
+    $("liq-"+name).addEventListener("change",()=>{if(enabled())refreshGuides(Date.now());renderGuide();});
+  focus.addEventListener("change",renderGuide);
   asset.addEventListener("change",sync);
   new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:["hidden"]});
   document.addEventListener("visibilitychange",sync);
