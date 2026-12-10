@@ -736,6 +736,16 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
 #panel-liquidity h3{font-size:14px;margin:0 0 7px}
 #panel-liquidity .liq-note{color:#a8bdd1;margin:4px 0 11px}
 #panel-liquidity .liq-board{display:grid;gap:10px}
+#panel-liquidity .liq-wrap:has(.liq-heat){max-width:1100px}
+#panel-liquidity .liq-heat{margin:0 0 12px;border:1px solid #415576;background:#0b1220;border-radius:12px;overflow:hidden}
+#panel-liquidity .liq-heat header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;padding:10px 12px;background:#151f31}
+#panel-liquidity .liq-heat h3{margin:0;color:#e4edf9}
+#panel-liquidity .liq-heat canvas{display:block;width:100%;height:clamp(270px,42vh,440px)}
+#panel-liquidity .liq-legend{display:flex;flex-wrap:wrap;gap:6px 15px;padding:8px 12px;color:#bdcee0;font-size:11px}
+#panel-liquidity .liq-key{display:inline-block;vertical-align:middle;width:30px;height:7px;border-radius:4px;margin-right:5px;background:linear-gradient(90deg,#152942,#176581,#d77d37,#ffe274)}
+#panel-liquidity .liq-mid-key{display:inline-block;vertical-align:middle;width:16px;border-top:2px solid #b7f4ff;margin-right:5px}
+#panel-liquidity #liq-levels{margin:8px 0}
+#panel-liquidity #liq-levels>summary{cursor:pointer;margin-bottom:9px}
 #panel-liquidity .liq-side{padding:12px;border:1px solid #354258;border-radius:10px;background:#141b2a}
 #panel-liquidity .liq-side[data-side="ask"]{--liq-color:#ffadb8;--liq-bar:#703f59}
 #panel-liquidity .liq-side[data-side="bid"]{--liq-color:#8ce1b8;--liq-bar:#2f665d}
@@ -1036,6 +1046,16 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
     </div>
     <div id="liq-gold" data-stale="false">
       <p id="liq-status" class="liq-note" role="status">Loading Delta order book…</p>
+      <section class="liq-heat" id="liq-heat" aria-labelledby="liq-heat-title" hidden>
+        <header><h3 id="liq-heat-title">Order-book heatmap</h3><small id="liq-heat-count"></small></header>
+        <canvas id="liq-heat-canvas" role="img" aria-label="Resting order size by price and time, with midpoint trace and latest visible depth at right"></canvas>
+        <div class="liq-legend">
+          <span><i class="liq-key"></i>Less → more visible size</span>
+          <span><i class="liq-mid-key"></i>Midpoint, not last trade</span>
+          <span>Right bars: latest depth · Green bid / pink ask</span>
+        </div>
+      </section>
+      <details id="liq-levels"><summary>Largest resting levels</summary>
       <div class="liq-board" id="liq-board" hidden>
         <section class="liq-side" data-side="ask" aria-labelledby="liq-ask-title">
           <h3 id="liq-ask-title">Largest asks · resting sell orders</h3>
@@ -1050,6 +1070,7 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
           <ol id="liq-bids"></ol>
         </section>
       </div>
+      </details>
       <p class="liq-note" id="liq-method"></p>
       <details><summary>How to read this</summary><p>Longer bars mean more visible contracts. Duration means we kept seeing a cluster at that price range in our snapshots; it does not track individual orders. Size can change or vanish without telling us whether orders filled or were canceled. Hidden orders, stops, options and other venues are not included.</p></details>
     </div>
@@ -2160,6 +2181,89 @@ setInterval(refreshPriceConditioned,15000);
   const time=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hourCycle:"h23",hour:"2-digit",minute:"2-digit",second:"2-digit"});
   const enabled=()=>!panel.hidden&&asset.value==="XAUTUSD"&&!document.hidden;
   let timer, activeRequest, continuity=new Map();
+  const heat=$("liq-heat"), canvas=$("liq-heat-canvas");
+  const samples=[],historyMs=180000;
+  const heatTime=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hourCycle:"h23",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  const ramp=[[20,42,69],[19,107,139],[242,132,67],[255,228,107]];
+  function heatColor(ratio){
+    const j=Math.max(0,Math.min(1,ratio))*3,i=Math.min(2,Math.floor(j)),f=j-i;
+    return "rgb("+ramp[i].map((v,k)=>Math.round(v+(ramp[i+1][k]-v)*f)).join(",")+")";
+  }
+  function makeBands(rows){
+    const map=new Map();
+    for(const r of rows){
+      const band=Math.floor(Math.round(r.price*100)/bandCents);
+      map.set(band,(map.get(band)||0)+r.size);
+    }
+    return map;
+  }
+  function drawHeat(){
+    if(heat.hidden||!samples.length||!enabled())return;
+    const width=canvas.clientWidth,height=canvas.clientHeight;
+    if(width<120||height<120)return;
+    const scale=Math.min(window.devicePixelRatio||1,2);
+    canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale);
+    const ctx=canvas.getContext("2d");
+    if(!ctx)return;
+    ctx.scale(scale,scale);
+    const latest=samples.at(-1), captured=latest.stamp-samples[0].stamp;
+    const shown=Math.max(45000,Math.min(historyMs,captured+every));
+    const end=latest.stamp+every/2,start=end-shown;
+    const rows=samples.filter(p=>p.stamp>=start-every);
+    const plotLeft=13, axis=Math.min(72,Math.max(60,width*.17)), ladder=Math.min(76,Math.max(37,width*.16));
+    const plotRight=width-axis-ladder, top=16, bottom=height-28, axisRight=width-axis;
+    const x=t=>plotLeft+(t-start)/shown*(plotRight-plotLeft);
+    const near=rows.flatMap(p=>[...p.bids.keys(),...p.asks.keys()].map(k=>Math.abs((k+.5)*.1-p.mid))).sort((a,b)=>a-b);
+    const pad=Math.max(.6,near[Math.floor(.94*(near.length-1))]||0);
+    const low=Math.floor((Math.min(...rows.map(p=>p.mid))-pad)*10)/10,high=Math.ceil((Math.max(...rows.map(p=>p.mid))+pad)*10)/10;
+    const y=price=>top+(high-price)/(high-low)*(bottom-top);
+    const observed=rows.flatMap(p=>[...p.bids.values(),...p.asks.values()]).sort((a,b)=>a-b);
+    const typical=Math.max(1,observed[Math.floor(.98*(observed.length-1))]||1);
+    const intensity=v=>Math.min(1,Math.sqrt(v/typical));
+    ctx.fillStyle="#0b1425";ctx.fillRect(0,0,width,height);
+    ctx.fillStyle="#0e1d32";ctx.fillRect(plotLeft,top,plotRight-plotLeft,bottom-top);
+    ctx.save();ctx.beginPath();ctx.rect(plotLeft,top,plotRight-plotLeft,bottom-top);ctx.clip();
+    for(let i=0;i<rows.length;i++){
+      const p=rows[i],next=rows[i+1];
+      // Each frame is a sampled interval. Do not stretch over missing snapshots.
+      const right=Math.min(next?.stamp??end,p.stamp+every*1.15);
+      const lx=x(p.stamp),w=Math.max(1,x(right)-lx);
+      for(const bands of [p.bids,p.asks])for(const [k,size] of bands){
+        ctx.fillStyle=heatColor(intensity(size));
+        const a=y((k+1)*.1),b=y(k*.1);
+        ctx.fillRect(lx,a,w,Math.max(1,b-a+.15));
+      }
+    }
+    ctx.strokeStyle="#bcf4ff";ctx.lineWidth=1.6;ctx.beginPath();
+    let prev;for(const p of rows){
+      if(!prev||p.stamp-prev.stamp>every*1.7)ctx.moveTo(x(p.stamp),y(p.mid));else ctx.lineTo(x(p.stamp),y(p.mid));
+      prev=p;
+    }
+    ctx.lineTo(x(end),y(latest.mid));ctx.stroke();ctx.restore();
+    ctx.font="11px system-ui";ctx.fillStyle="#b5c9df";ctx.strokeStyle="#3a5066";ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(plotRight,top);ctx.lineTo(plotRight,bottom);ctx.stroke();
+    for(const [bands,color] of [[latest.bids,"#76dcb0"],[latest.asks,"#f694ab"]]){
+      ctx.fillStyle=color;
+      for(const [k,size] of bands){
+        const py=y((k+.5)*.1);if(py<top||py>bottom)continue;
+        const bw=(ladder-7)*intensity(size);
+        ctx.fillRect(axisRight-bw,py-1,bw,Math.max(2,Math.min(7,(bottom-top)*.09/(high-low))));
+      }
+    }
+    ctx.fillStyle="#bad0e7";
+    const ticks=5;ctx.textAlign="left";
+    for(let j=0;j<=ticks;j++){
+      const price=low+(high-low)*j/ticks,at=y(price);
+      if(Math.abs(at-y(latest.mid))<10)continue;
+      ctx.fillText(usd.format(price),axisRight+5,at+4);
+    }
+    ctx.fillStyle="#b7f4ff";ctx.fillText(usd.format(latest.mid),axisRight+5,y(latest.mid)+4);
+    ctx.fillStyle="#a6bdd6";
+    ctx.fillText(heatTime.format(start),plotLeft,height-8);
+    ctx.textAlign="right";ctx.fillText(heatTime.format(latest.stamp)+" IST",plotRight,height-8);
+    if(width>480){ctx.textAlign="center";ctx.fillText(heatTime.format((start+end)/2),x((start+end)/2),height-8);}
+  }
+  new ResizeObserver(drawHeat).observe(canvas);
   function side(raw){
     if(!Array.isArray(raw))return [];
     return raw.map(r=>({price:Number(r.price),size:Number(r.size)})).filter(r=>r.price>0&&r.size>0&&Number.isFinite(r.price)&&Number.isFinite(r.size));
@@ -2217,7 +2321,12 @@ setInterval(refreshPriceConditioned,15000);
       $("liq-spread").textContent="Best bid "+usd.format(bid)+" · Best ask "+usd.format(ask)+" · Spread $"+usd.format(ask-bid);
       status.textContent="Live snapshot · "+time.format(stamp)+" IST";
       $("liq-method").textContent=bids.length+" bid / "+asks.length+" ask price levels sampled · groups of $0.10 · refreshes about every 5 seconds";
-      gold.dataset.stale="false";book.hidden=false;
+      gold.dataset.stale="false";book.hidden=false;heat.hidden=false;
+      samples.push({stamp:now,mid,bids:makeBands(bids),asks:makeBands(asks)});
+      while(samples.length>1&&samples[0].stamp<now-historyMs-every)samples.shift();
+      $("liq-heat-count").textContent=samples.length===1?"First snapshot · history builds here":
+        samples.length+" snapshots · up to 3 min since opening";
+      drawHeat();
     }catch{
       if(activeRequest!==request)return;
       continuity.clear();gold.dataset.stale="true";
@@ -2231,7 +2340,7 @@ setInterval(refreshPriceConditioned,15000);
       if(!timer){sample();timer=setInterval(sample,every);}
     }else{
       clearInterval(timer);timer=null;activeRequest?.abort();activeRequest=null;
-      continuity.clear();book.hidden=true;status.textContent="Loading Delta order book…";$("liq-method").textContent="";
+      continuity.clear();book.hidden=true;heat.hidden=true;status.textContent="Loading Delta order book…";$("liq-method").textContent="";
     }
   }
   $("liq-select-gold").addEventListener("click",()=>{asset.value="XAUTUSD";asset.dispatchEvent(new Event("change",{bubbles:true}));});
