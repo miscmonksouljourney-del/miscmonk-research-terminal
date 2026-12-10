@@ -568,7 +568,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 /* Shared candle and footprint workspace. */
 #panel-footprint .market-workspace{grid-template-columns:minmax(0,2.95fr) minmax(0,1.05fr);align-items:stretch}
 #panel-footprint .market-chart-panel{min-width:0;margin:0;padding:10px 12px;border:1px solid #42506c;border-top-color:#9b84c8;border-radius:11px;background:linear-gradient(148deg,#201e34,#151c2a 62%);box-shadow:0 8px 19px #080d1a36}
-#panel-footprint .workspace-context{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.78fr) minmax(0,1fr);gap:0;margin:0 0 11px}
+#panel-footprint .workspace-context{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:0;margin:0 0 11px}
 #panel-footprint .workspace-context>section{min-width:0;margin:0;padding:5px 10px;background:transparent;border:0;border-radius:0}
 #panel-footprint .workspace-context>section+section{border-left:1px solid #42506c}
 #panel-footprint .workspace-context h2{font-size:10px;letter-spacing:.035em}
@@ -647,25 +647,25 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #panel-footprint .footprint-live-strip #live-trade-status{margin:0 0 3px;font-size:13px}
 #panel-footprint .footprint-live-strip #live-trade-condition{font-size:11px;line-height:1.35;margin:0 0 6px}
 #panel-footprint .live-strip-metrics{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1fr) minmax(0,1.45fr);gap:5px;margin:0 0 4px;font-variant-numeric:tabular-nums}
-#panel-footprint .live-strip-metrics>div{min-width:0;padding:4px 6px;border:1px solid #445570;border-radius:5px;background:#131e2bc7}
+#panel-footprint .live-strip-metrics>dl{margin:0;min-width:0;padding:4px 6px;border:1px solid #445570;border-radius:5px;background:#131e2bc7}
 #panel-footprint .live-strip-metrics dt{font-size:9px;color:#a6bada}
 #panel-footprint .live-strip-metrics dd{margin:1px 0;font-size:12px;font-weight:680;overflow-wrap:anywhere}
 #panel-footprint .live-strip-metrics small{display:block;font-size:9px;color:var(--terminal-muted)}
 #panel-footprint .footprint-live-strip summary{font-size:10px}
 #panel-footprint #footprint-comparison-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:840px){#panel-footprint .live-trading-header{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:420px){#panel-footprint .live-strip-metrics{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#panel-footprint .live-strip-metrics>div:last-child{grid-column:1/-1}}
+@media(max-width:420px){#panel-footprint .live-strip-metrics{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#panel-footprint .live-strip-metrics>dl:last-child{grid-column:1/-1}}
 
 
-#panel-footprint .event-strip{grid-template-columns:minmax(95px,.55fr) minmax(0,1.45fr) minmax(0,.9fr) minmax(0,1fr)}
-#panel-footprint .event-lookback{display:flex;align-items:center;gap:6px}
-#panel-footprint #live-event-lookback{width:auto;min-height:0;padding:1px 4px;font-size:10px;border-color:#546384;border-radius:4px}
+#panel-footprint .event-strip{grid-template-columns:minmax(0,1.05fr) minmax(0,1.45fr) minmax(0,.85fr)}
+#panel-footprint .decision-summary{display:grid;grid-template-columns:minmax(0,.65fr) minmax(0,1.3fr);gap:5px 10px}
+#panel-footprint .decision-summary #playbook-name{color:#d8c3ff}
+#panel-footprint .decision-summary #playbook-note{margin:1px 0 0;overflow-wrap:anywhere}
 #panel-footprint .event-lookback-rates{display:flex;flex-wrap:wrap;gap:3px 8px;margin:3px 0 0;padding:0;list-style:none;color:#c3cce2;font-size:10px;font-weight:500}
 #panel-footprint .event-lookback-rates:empty{display:none}
-#panel-footprint .session-clock-title{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 8px}
-#panel-footprint .session-clock-title time{color:#d8e4ff;white-space:nowrap}
-#panel-footprint .session-clock-sessions{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
-#panel-footprint .session-clock-sessions span{white-space:nowrap}
+#panel-footprint .session-clock{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 9px;flex:1 1 auto;padding:3px 8px;border:1px solid #445570;border-radius:5px;background:#131e2b;color:#bdcde5;font-size:10px;font-variant-numeric:tabular-nums}
+#panel-footprint .session-clock :is(time,#session-clock-current,#session-clock-next){color:#e2eaff;white-space:nowrap}
+#panel-footprint .session-clock #session-clock-remaining{color:#a8d1f0;white-space:nowrap}
 #panel-footprint #live-direction{font-size:14px;color:#f5cc84}
 #panel-footprint #live-direction[data-side="buy"]{color:#91e6b7}
 #panel-footprint #live-direction[data-side="sell"]{color:#ff9da8}
@@ -685,13 +685,13 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #panel-footprint .today-events dl{gap:3px 16px;margin:0}
 #panel-footprint .today-events dl>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px}
 #panel-footprint .today-events dd{margin:0;font-size:12px}
-#panel-footprint .live-trading-name{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 14px;margin:0 0 6px}
+#panel-footprint .live-trading-name{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;margin:0 0 6px}
 #panel-footprint #live-trading-panel-title{font-size:clamp(18px,1.7vw,28px);line-height:1.1}
 #panel-footprint #footprint-status{margin:0}
 #panel-footprint #footprint-combined-read.footprint-live-strip{display:grid;grid-template-columns:minmax(190px,1fr) minmax(0,2.2fr);align-items:baseline;gap:3px 8px;padding:4px 7px}
 #panel-footprint .footprint-live-strip #live-trade-status,#panel-footprint .footprint-live-strip #live-trade-condition{margin:0}
 #panel-footprint .event-strip{grid-column:1/-1;margin:0}
-#panel-footprint .event-strip>div{padding:3px 6px}
+#panel-footprint .event-strip>dl{padding:3px 6px}
 #panel-footprint .event-strip dd{margin:0}
 #panel-footprint #footprint-pattern-details{margin:6px 0 0}
 #panel-footprint #footprint-pattern-details p{margin:3px 0;font-size:10px;line-height:1.35}
@@ -703,6 +703,21 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   #panel-footprint #footprint-candle-chart{height:clamp(220px,36vh,410px)}
 }
 @media(max-width:720px){#panel-footprint #footprint-combined-read.footprint-live-strip{grid-template-columns:minmax(0,1fr)}}
+#panel-footprint :is(.chart-panel-controls,.chart-toolbar){display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+#panel-footprint .chart-toolbar{margin:5px 0 6px}
+#panel-footprint .chart-toolbar label{display:flex;align-items:center;gap:4px;margin-left:auto;color:var(--terminal-muted);font-size:10px}
+#panel-footprint .chart-toolbar select{width:auto;min-width:68px;font-size:11px}
+#panel-footprint :is(.chart-panel-controls,.chart-toolbar) button{width:auto;min-height:24px;padding:3px 6px;border:1px solid #475776;background:#19273a;font-size:10px}
+#panel-footprint .chart-toolbar button[aria-pressed="true"]{border-color:#ab94df;background:#35294e;color:#f3eaff}
+#panel-footprint :is(.chart-panel-controls,.chart-toolbar) button:disabled{opacity:.5;cursor:default}
+#panel-footprint .chart-canvas-wrap{position:relative}
+#panel-footprint #chart-annotations{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#panel-footprint #footprint-candle-chart[data-tool]{cursor:crosshair;touch-action:none}
+#panel-footprint #chart-tool-hint{margin:0 0 4px;font-size:10px}
+#panel-footprint :is(.market-workspace,.workspace-charts):has(#candlestick-panel[data-maximized]){grid-template-columns:minmax(0,1fr)}
+#panel-footprint #candlestick-panel[data-maximized] #footprint-candle-chart{height:clamp(280px,60vh,740px)}
+#panel-footprint #candlestick-panel[data-minimized]{align-self:start}
+#panel-footprint #chart-panel-content[hidden],#panel-footprint #chart-tool-hint[hidden]{display:none}
 </style><main><header class="masthead terminal-header">
   <div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div>
   <nav class="header-controls" aria-label="Research controls">
@@ -715,29 +730,27 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <header class="footprint-header live-trading-header">
     <div class="live-trading-name">
       <h2 id="live-trading-panel-title">Live charts <span>&amp;</span> trade conditions</h2>
+      <div class="session-clock" aria-label="Research session timing">
+        <span>Research sessions</span><time id="session-clock-actual"></time>
+        <span id="session-clock-current"></span><span id="session-clock-next"></span>
+        <span id="session-clock-remaining" role="timer"></span>
+      </div>
       <p id="footprint-status" class="comparison-note" role="status"></p>
     </div>
         <section id="footprint-combined-read" class="footprint-time-read footprint-live-strip" aria-label="Live trade decision">
           <p id="live-trade-status" class="live-trade-status" role="status">Waiting for the 1H auction context</p>
           <p id="live-trade-condition"></p>
-          <dl class="live-strip-metrics event-strip">
-            <div><dt>Decision</dt><dd id="live-direction">Wait</dd><small>2m structure and footprint</small></div>
-            <div>
-              <dt><label class="event-lookback">Lookback
-                <select id="live-event-lookback" aria-label="Most likely event lookback">
-                  <option value="5">5D</option><option value="11">11D</option><option value="22" selected>22D</option>
-                  <option value="55">55D</option><option value="100">100D</option><option value="200">200D</option>
-                </select>
-              </label></dt>
-              <dd><span id="live-next-event">—</span><small id="live-next-detail"></small><ul id="live-next-lookback-rates" class="event-lookback-rates" aria-label="Other selected lookbacks"></ul></dd>
-            </div>
-            <div><dt>What happened</dt><dd id="live-observed-event">—</dd><small id="live-observed-detail"></small></div>
-            <div>
-              <dt class="session-clock-title">Research sessions <time id="session-clock-actual"></time></dt>
-              <dd class="session-clock-sessions"><span id="session-clock-current"></span><span id="session-clock-next"></span></dd>
-              <dd><small id="session-clock-remaining" role="timer"></small></dd>
-            </div>
-          </dl>
+          <div class="live-strip-metrics event-strip">
+            <dl class="decision-summary">
+              <div><dt>Decision</dt><dd id="live-direction">Wait</dd><dd><small>2m structure and footprint</small></dd></div>
+              <div><dt>Recommended playbook</dt><dd id="playbook-name" aria-live="polite">Wait</dd><dd><small id="playbook-note">Awaiting the latest completed 1H candle.</small></dd></div>
+            </dl>
+            <dl>
+              <dt>Most likely to happen</dt>
+              <dd><span id="live-next-event">Awaiting a verified 1H close</span><small id="live-next-detail"></small><ul id="live-next-lookback-rates" class="event-lookback-rates" aria-label="Other selected lookbacks"></ul></dd>
+            </dl>
+            <dl><dt>What happened</dt><dd id="live-observed-event">—</dd><dd><small id="live-observed-detail"></small></dd></dl>
+          </div>
         </section>
     <section id="today-events" class="today-events outlook-observed" aria-labelledby="today-events-heading" hidden>
       <h3 id="today-events-heading">Today’s events</h3>
@@ -754,12 +767,27 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
         <div class="workspace-context state-panel">
           <section id="auction-visible" aria-label="Current auction state"><div class="auction-line"><h2>Current auction state</h2><strong id="auction-value" aria-live="polite">Checking…</strong><span id="auction-close"></span></div><p id="auction-note" class="key-level-note" role="status"></p></section>
           <section id="price-visible" aria-label="Current price state"><div class="price-line"><h2>Current price state</h2><strong id="price-now" aria-live="polite">—</strong><span id="price-location">Checking…</span><small id="price-time"></small></div></section>
-          <section id="playbook-visible" aria-labelledby="playbook-heading"><div class="playbook-line"><h2 id="playbook-heading">Recommended playbook</h2><strong id="playbook-name" aria-live="polite">Wait</strong></div><p id="playbook-note">Awaiting the latest completed 1H candle.</p></section>
         </div>
         <div class="workspace-charts">
-      <section class="footprint-chart-card" aria-labelledby="footprint-candle-title">
-        <div class="seq-head"><h4 id="footprint-candle-title">Candlesticks</h4><label>Timeframe<select id="footprint-candle-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label></div>
-        <canvas id="footprint-candle-chart" role="img" aria-label="Candlestick chart"></canvas>
+      <section id="candlestick-panel" class="footprint-chart-card" aria-labelledby="footprint-candle-title">
+        <div class="seq-head"><h4 id="footprint-candle-title">Candlesticks</h4><div class="chart-panel-controls">
+          <button type="button" id="chart-maximize" aria-controls="chart-panel-content" aria-pressed="false">Maximize</button>
+          <button type="button" id="chart-minimize" aria-controls="chart-panel-content" aria-expanded="true">Minimize</button>
+        </div></div>
+        <div id="chart-panel-content">
+        <div class="chart-toolbar" role="group" aria-label="Candlestick chart tools">
+          <button type="button" data-chart-tool="crosshair" aria-pressed="false">Crosshair</button>
+          <button type="button" data-chart-tool="horizontal" aria-pressed="false">Horizontal line</button>
+          <button type="button" data-chart-tool="ray" aria-pressed="false">Ray</button>
+          <button type="button" data-chart-tool="trend" aria-pressed="false">Trend line</button>
+          <button type="button" id="chart-undo" disabled>Undo drawing</button>
+          <label>Timeframe<select id="footprint-candle-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
+        </div>
+        <p id="chart-tool-hint" class="comparison-note" role="status" hidden></p>
+        <div class="chart-canvas-wrap">
+          <canvas id="footprint-candle-chart" tabindex="0" role="img" aria-label="Candlestick chart" aria-describedby="chart-tool-hint"></canvas>
+          <canvas id="chart-annotations" aria-hidden="true"></canvas>
+        </div>
         <div class="footprint-chart-meta">
           <p id="footprint-candle-status" class="comparison-note"></p>
           <span><span class="comparison-note">Next candle close </span><span id="footprint-candle-countdown" role="timer">—</span></span>
@@ -769,6 +797,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
         <label class="footprint-fit-levels"><input id="footprint-fit-levels" type="checkbox" checked> Fit all key levels</label>
         <p id="footprint-candle-levels" hidden></p>
         <section id="key-levels-visible" aria-label="Previous day key levels"><h2>Key Levels</h2><div class="key-level-grid" id="key-level-grid"></div><p class="key-level-note" id="key-level-note" role="status"></p></section>
+        </div>
       </section>
       <section class="footprint-chart-card" aria-labelledby="footprint-selected-title">
         <div class="seq-head"><h4 id="footprint-selected-title">Live footprint</h4><label>Timeframe<select id="footprint-order-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option selected>30m</option><option>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label></div>
@@ -1392,7 +1421,6 @@ function renderDecisionPlan(m,time,add,windowDays){
 const statsLookback=document.getElementById("overview-stats-lookback");
 let overviewHistoryDays=22;
 const selectedHistoryWindows=()=>Array.from(statsLookback.querySelectorAll("input:checked"),input=>Number(input.value));
-const eventLookback=document.getElementById("live-event-lookback");
 
 function historyRateTable(root,scenarios,cohorts){
   const add=(parent,tag,copy)=>{
@@ -1570,21 +1598,29 @@ document.addEventListener("miscmonk:playbook",event=>{
 const comparisonSessions=["Asia","London","New York"];
 const sessionBoundaryHours=[6.5,13,24];
 const researchSessionAt=utcHour=>utcHour<sessionBoundaryHours[0]?0:utcHour<sessionBoundaryHours[1]?1:2;
+const newYorkHour=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",hourCycle:"h23"});
+let sessionClockDay=-1,liveSessionStarts=[];
 function renderSessionClock(){
   const now=new Date();
   const dayStart=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
-  const session=researchSessionAt((now.getTime()-dayStart)/3600000);
+  if(sessionClockDay!==dayStart){
+    const reference=dayStart+13*3600000;
+    const newYorkStart=13+8-Number(newYorkHour.format(reference));
+    liveSessionStarts=[dayStart,dayStart+sessionBoundaryHours[0]*3600000,dayStart+newYorkStart*3600000,dayStart+86400000];
+    sessionClockDay=dayStart;
+  }
+  const session=liveSessionStarts.findIndex(start=>start>now)-1;
   const next=(session+1)%comparisonSessions.length;
-  const end=new Date(dayStart+sessionBoundaryHours[session]*3600000);
+  const end=new Date(liveSessionStarts[session+1]);
   const seconds=Math.ceil((end.getTime()-now.getTime())/1000);
   const remaining=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60]
     .map(part=>String(part).padStart(2,"0")).join(":");
   const clock=document.getElementById("session-clock-actual");
   clock.dateTime=now.toISOString();
   clock.textContent=sessionClockTime.format(now)+" IST";
-  document.getElementById("session-clock-current").textContent="Now · "+comparisonSessions[session];
-  document.getElementById("session-clock-next").textContent="Next · "+comparisonSessions[next];
-  document.getElementById("session-clock-remaining").textContent="Next starts at "+sessionClockTime.format(end)+" IST · "+remaining+" left";
+  document.getElementById("session-clock-current").textContent="Now · "+comparisonSessions[session]+" since "+sessionClockTime.format(liveSessionStarts[session])+" IST";
+  document.getElementById("session-clock-next").textContent="Next · "+comparisonSessions[next]+" at "+sessionClockTime.format(end)+" IST";
+  document.getElementById("session-clock-remaining").textContent=remaining+" left";
 }
 const sessionClockTime=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"});
 let comparisonKey="",comparisonMetric="";
@@ -2024,7 +2060,7 @@ function renderEventWatch(force=false){
   const symbol=asset.value, m=overviewMatch, now=Date.now();
   const current=m&&Math.floor(now/3600000)*3600===m.cut?m:null;
   const selected=selectedHistoryWindows();
-  const primaryDays=Number(eventLookback.value);
+  let primaryDays=overviewHistoryDays;
   const feed=latestMinuteFeed?.symbol===symbol?latestMinuteFeed:null;
   const forming=formingMinute?.symbol===symbol&&Math.floor(now/60000)*60000===formingMinute.start?formingMinute:null;
   const key=[symbol,current?.cut,feed?.cut,forming?.start,forming?.low,forming?.high,activeChanceMatch?.checkpoint,primaryDays,selected.join(",")].join("|");
@@ -2054,7 +2090,7 @@ function renderEventWatch(force=false){
   const otherRates=document.getElementById("live-next-lookback-rates");
   const actual=document.getElementById("live-observed-event"), actualDetail=document.getElementById("live-observed-detail");
   root.replaceChildren();
-  upcoming.textContent="—";nextDetail.textContent="";
+  upcoming.textContent="Awaiting a verified 1H close";nextDetail.textContent="";
   otherRates.replaceChildren();
   actual.textContent="—";actualDetail.textContent="";
   const at=time=>new Date(time).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})+" IST";
@@ -2111,13 +2147,16 @@ function renderEventWatch(force=false){
     rows=hourCloseEvents;
     timing="By "+at((m.cut+3600)*1000);
   }
-  const primary=cohorts.find(item=>item.days===primaryDays);
+  const primary=cohorts.find(item=>item.days===primaryDays&&item.total)||
+    cohorts.find(item=>selected.includes(item.days)&&item.total);
+  if(primary)primaryDays=primary.days;
   const ranked=primary?rows.filter(([,i])=>primary.hits[i]>0).sort((a,b)=>primary.hits[b[1]]-primary.hits[a[1]]||
     Number(b[3].startsWith("touch:"))-Number(a[3].startsWith("touch:"))):[];
   const leader=ranked[0];
   if(!leader){
-    nextDetail.textContent="No matched outcomes · "+primaryDays+"D";
-    scope.textContent=nextDetail.textContent;
+    upcoming.textContent="No matched outcomes";
+    nextDetail.textContent=primaryDays+"D lookback";
+    scope.textContent=upcoming.textContent+" · "+nextDetail.textContent;
     highlightLiveEvents(null,observedKeys);
     return;
   }
@@ -2288,7 +2327,6 @@ statsLookback.addEventListener("change",()=>{
   renderOverview();
 });
 asset.addEventListener("change",()=>{renderActivePlaybook();refreshOverview(true);});
-eventLookback.addEventListener("change",()=>renderEventWatch());
 renderSessionClock();
 setInterval(renderSessionClock,1000);
 refreshOverview();
@@ -2436,4 +2474,4 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=compact-footprint"></script></html>
+})();</script><script src="footprint.js?v=chart-tools-1"></script></html>
