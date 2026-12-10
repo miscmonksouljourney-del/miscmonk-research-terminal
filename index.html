@@ -608,6 +608,8 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #footprint-statistics .history-rate-table tbody th{text-align:left;font-weight:550}
 #footprint-statistics .history-rate-table td{text-align:right;white-space:nowrap;color:#e2caff}
 #footprint-statistics .history-rate-table td small{display:block;color:var(--terminal-muted);font-size:9px}
+#footprint-statistics .history-rate-table .cumulative-rate{border-inline-start:1px solid #504460;font-weight:650;color:#e9d8ff}
+#footprint-statistics .history-rate-table .cumulative-rate small{display:block;color:var(--terminal-muted);font-weight:400;white-space:nowrap}
 #footprint-statistics .history-rate-table tr[hidden]{display:none}
 @media(max-width:1230px){
   #panel-footprint .market-workspace{grid-template-columns:minmax(0,1fr)}
@@ -825,6 +827,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
           <h4 id="footprint-statistics-title">Statistical performance</h4>
           <fieldset id="overview-stats-lookback" class="lookback-options"><legend>Lookback</legend><label><input type="checkbox" value="5" checked> <span>5D</span></label><label><input type="checkbox" value="11" checked> <span>11D</span></label><label><input type="checkbox" value="22" checked> <span>22D</span></label><label><input type="checkbox" value="55"> <span>55D</span></label><label><input type="checkbox" value="100"> <span>100D</span></label><label><input type="checkbox" value="200"> <span>200D</span></label></fieldset>
         </div>
+        <p class="comparison-note">Cumulative odds count each eligible day once across overlapping lookbacks.</p>
         <section id="live-event-statistics" aria-labelledby="live-event-heading">
           <h5 id="live-event-heading">Live event odds</h5>
           <p id="live-event-scope" class="comparison-note">Awaiting matched historical events.</p>
@@ -1499,9 +1502,10 @@ function historyRateTable(root,scenarios,cohorts){
   };
   const scroll=add(root,"div","");
   scroll.className="history-rates-scroll";
-  if(cohorts.length>3){scroll.tabIndex=0;scroll.setAttribute("aria-label","Scroll to compare lookbacks");}
+  scroll.tabIndex=0;
+  scroll.setAttribute("aria-label","Compare lookbacks and cumulative odds");
   const table=add(scroll,"table","");
-  if(cohorts.length>3)table.style.minWidth=(114+58*cohorts.length)+"px";
+  if(cohorts.length>3)table.style.minWidth=(114+54*cohorts.length+72)+"px";
   table.className="history-rate-table";
   const head=add(add(table,"thead",""),"tr","");
   add(head,"th","Event").scope="col";
@@ -1510,18 +1514,29 @@ function historyRateTable(root,scenarios,cohorts){
     name.scope="col";
     add(name,"small",total==null?"N/A":"n="+total);
   }
+  // Lookbacks are nested, so the widest available cohort is the union of selected days.
+  const cumulative=cohorts.reduce((widest,cohort)=>
+    cohort.total!=null&&(!widest||cohort.days>widest.days)?cohort:widest,null);
+  const cumulativeHeader=add(head,"th","Cumulative");
+  cumulativeHeader.scope="col";
+  cumulativeHeader.className="cumulative-rate";
+  if(cumulative)add(cumulativeHeader,"small","Through "+cumulative.days+"D");
+  const addRate=(row,cohort,index)=>{
+    const n=cohort?.eligible?.[index]??cohort?.total;
+    const hits=cohort?.hits?.[index];
+    const rate=add(row,"td",n?(100*hits/n).toFixed(1)+"%":"—");
+    if(n)add(rate,"small",hits+"/"+n);
+    else rate.title=n==null?"This lookback is unavailable for this study":"No eligible events";
+    return rate;
+  };
   const body=add(table,"tbody","");
   for(const [label,index,key,eventKey] of scenarios){
     const row=add(body,"tr","");
     if(eventKey)row.dataset.eventKey=eventKey;
     if(key)row.id="stat-live-hour-"+key;
     add(row,"th",label).scope="row";
-    for(const {total,hits,eligible} of cohorts){
-      const n=eligible?.[index]??total;
-      const rate=add(row,"td",n?(100*hits[index]/n).toFixed(1)+"%":"—");
-      if(n)add(rate,"small",hits[index]+"/"+n);
-      else rate.title=n==null?"This lookback is unavailable for this study":"No eligible events";
-    }
+    for(const cohort of cohorts)addRate(row,cohort,index);
+    addRate(row,cumulative,index).className="cumulative-rate";
   }
 }
 
@@ -2245,7 +2260,7 @@ function renderEventWatch(force=false){
     if(!cohort?.total)item.title=cohort?"No eligible cases":"This lookback is unavailable for this study";
     otherRates.append(item);
   }
-  scope.textContent=follow?"After "+latest.levels.join(" / ")+" touch · "+timing+". Same 1H state, then this touch. Next new level touch or hourly close. Same-minute events may tie.":
+  scope.textContent=follow?"After "+latest.levels.join(" / ")+" touch · "+timing+". Same 1H state, then this touch. Next new level touch or hourly close. Same-minute events may tie. Ranked on "+primaryDays+"D.":
     (hourlyFallback?"Start-of-hour close odds":"At the last verified 5m checkpoint")+" · "+timing+". Ranked on "+primaryDays+"D.";
   const tableCohorts=selected.map(days=>cohorts.find(item=>item.days===days)||{days,total:null,hits:[]});
   if(tableCohorts.length)historyRateTable(root,ranked.slice(0,3),tableCohorts);
