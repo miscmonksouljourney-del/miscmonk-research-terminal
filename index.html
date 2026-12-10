@@ -1092,6 +1092,7 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
             <label><input id="liq-key-val" type="checkbox" checked> VAL</label>
             <label><input id="liq-key-pdl" type="checkbox" checked> PDL</label>
             <label><input id="liq-vwap" type="checkbox" checked> VWAP</label>
+            <label><input id="liq-nodes" type="checkbox" checked> HVN / LVN</label>
           </div>
           <div class="liq-tools liq-extras" role="group" aria-label="Other chart overlays">
             <label><input id="liq-sigma1" type="checkbox"> ±1σ</label>
@@ -2237,7 +2238,7 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=chart-tools-2"></script><script defer src="failed-auction-replay.js?v=playbook-cards"></script><script>(()=>{
+})();</script><script src="footprint.js?v=shared-profile-nodes-1"></script><script defer src="failed-auction-replay.js?v=playbook-cards"></script><script>(()=>{
   "use strict";
   const $=id=>document.getElementById(id);
   const panel=$("panel-liquidity"), asset=$("asset"), gold=$("liq-gold");
@@ -2264,7 +2265,7 @@ setInterval(refreshPriceConditioned,15000);
   const keyChecked=name=>checked("key-"+name.toLowerCase());
   const shownKeys=()=>priorNames.some(keyChecked);
   const colors={PDH:"#f3a8be",VAH:"#e9aafc",POC:"#efc487",VAL:"#a9c0ff",PDL:"#97dfb4",
-    VWAP:"#ffffff",1:"#8edbf9",2:"#b5b8ff",3:"#e0a8e9"};
+    VWAP:"#ffffff",HVN:"#82dacb",LVN:"#e8b783",1:"#8edbf9",2:"#b5b8ff",3:"#e0a8e9"};
   const checked=id=>$("liq-"+id).checked;
   let guide, lastBook=null, bubbles=[], hits=[], tape=[], connection=null, reconnect=0, connectedSince=0, lastMessage=0;
   const tapeMax=3000, bubbleMax=160;
@@ -2402,6 +2403,7 @@ setInterval(refreshPriceConditioned,15000);
     const anchor=Math.floor(now/day)*day, cut=Math.max(anchor,Math.floor((now-3000)/minute)*minute);
     if(guide?.anchor!==anchor)guide={anchor,prior:null,series:{weight:0,mean:0,m2:0,points:new Map(),cut:anchor}};
     const state=guide;
+    if(checked("nodes"))state.nodesState=window.miscMonkPriorGoldNodes?.(now);
     function run(key,load,apply){
       if(state[key+"Busy"]||now<(state[key+"Retry"]??0))return;
       state[key+"Busy"]=true;
@@ -2430,6 +2432,13 @@ setInterval(refreshPriceConditioned,15000);
     for(const name of priorNames.filter(keyChecked)){
       const price=guide.prior?.[name];
       if(Number.isFinite(price))result.push({name,price,color:colors[name]});
+    }
+    if(checked("nodes")&&guide.nodesState?.anchor===guide.anchor){
+      const nodes=guide.nodesState.nodes||[];
+      for(const kind of ["HVN","LVN"]){
+        const matches=nodes.filter(n=>n.kind===kind&&Number.isFinite(n.price));
+        matches.forEach((n,i)=>result.push({name:matches.length>1?kind+" "+(i+1):kind,price:n.price,color:colors[kind],kind}));
+      }
     }
     const series=guide.series, point=series.points.get(series.cut);
     if(point&&Date.now()-series.cut<=125000&&!guide.vwapError){
@@ -2601,6 +2610,9 @@ setInterval(refreshPriceConditioned,15000);
     }
     const context=[];
       if(shownKeys())context.push(guide?.prior?"Prior UTC day · estimated value area":"Awaiting prior-day levels");
+      if(checked("nodes"))context.push(guide?.nodesState?.anchor===guide?.anchor&&Array.isArray(guide?.nodesState?.nodes)?
+        (guide.nodesState.nodes.length?"HVN/LVN · prior-day volume estimates":"No distinct prior-day volume nodes"):
+        guide?.nodesState?.error?"HVN/LVN unavailable":"Loading prior-day HVN/LVN");
       if(checked("vwap")||[1,2,3].some(n=>checked("sigma"+n)))context.push(levels.some(l=>l.multiple!==undefined)?
         "VWAP/bands through "+time.format(guide.series.cut)+" IST · 1m estimates · 05:30 IST reset":"Awaiting session VWAP");
     overlayNote.textContent=context.join(" | ");
@@ -2735,7 +2747,7 @@ setInterval(refreshPriceConditioned,15000);
       const py=y(l.price);
       if(py<top||py>bottom)continue;
       ctx.strokeStyle=l.color;ctx.lineWidth=l.name===selected?.name?1.6:1;
-      ctx.setLineDash(l.multiple===0?[]:[5,4]);ctx.beginPath();
+      ctx.setLineDash(l.kind?[2,4]:l.multiple===0?[]:[5,4]);ctx.beginPath();
       if(l.multiple===undefined){ctx.moveTo(left,py);ctx.lineTo(right,py);}
       else{
         const pts=[...guide.series.points].filter(([t])=>t>=start&&t<=end);
@@ -2859,7 +2871,7 @@ setInterval(refreshPriceConditioned,15000);
       const py=y(l.price), focused=l.name===selected?.name;
       const prominent=focused||chosen.includes(l);
       ctx.strokeStyle=l.color;ctx.globalAlpha=prominent ? .95 : chosen.length ? .35 : .65;ctx.lineWidth=prominent?2:1;
-      ctx.setLineDash(l.name==="VWAP"?[]:l.multiple!==undefined?[3,4]:[6,4]);ctx.beginPath();
+      ctx.setLineDash(l.kind?[2,4]:l.name==="VWAP"?[]:l.multiple!==undefined?[3,4]:[6,4]);ctx.beginPath();
       if(l.multiple===undefined){ctx.moveTo(plotLeft,py);ctx.lineTo(plotRight,py);}
       else{
         const series=guide.series.points;
@@ -2979,7 +2991,7 @@ setInterval(refreshPriceConditioned,15000);
     }
   }
   $("liq-select-gold").addEventListener("click",()=>{asset.value="XAUTUSD";asset.dispatchEvent(new Event("change",{bubbles:true}));});
-  for(const name of [...priorNames.map(n=>"key-"+n.toLowerCase()),"vwap","sigma1","sigma2","sigma3","fit"])
+  for(const name of [...priorNames.map(n=>"key-"+n.toLowerCase()),"vwap","nodes","sigma1","sigma2","sigma3","fit"])
     $("liq-"+name).addEventListener("change",()=>{if(enabled())refreshGuides(Date.now());renderGuide();});
   $("liq-trades").addEventListener("change",()=>{bubbles=[];gate=null;gateUntil=0;renderGuide();});
   pocDays.addEventListener("change",()=>renderPocScenarios(Date.now()));
