@@ -670,7 +670,8 @@
   overlayTools.append(overlayNote);
   fitLevels.closest("label").after(overlayTools);
 
-  let overlayState=null, overlayVersion=0;
+  const overlaysBySymbol=new Map();
+  let overlayVersion=0;
   const utcDate=stamp=>new Date(stamp).toISOString().slice(0,10);
   const overlayPrice=new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
   function contiguous(rows,start,end){
@@ -723,25 +724,26 @@
     }return chosen;}
     return [...pick(candidates.HVN),...pick(candidates.LVN)];
   }
-  function refreshOverlays(now,needVwap,needNodes){
+  function refreshOverlays(symbol,now,needVwap,needNodes){
     const anchor=Math.floor(now/day)*day,cut=Math.floor((now-3000)/minute)*minute;
-    if(overlayState?.anchor!==anchor)overlayState={anchor,cut:anchor,nodes:null,vwap:null,retry:{}};
-    const state=overlayState;
+    if(overlaysBySymbol.get(symbol)?.anchor!==anchor)overlaysBySymbol.set(symbol,{anchor,cut:anchor,nodes:null,vwap:null,retry:{}});
+    const state=overlaysBySymbol.get(symbol);
+    const current=()=>overlaysBySymbol.get(symbol)===state;
     function load(key,start,end,apply){
       if(state[key+"Busy"]||now<(state.retry[key]??0)||end<=start)return;
       state[key+"Busy"]=true;state.retry[key]=now+20000;
-      candles("XAUTUSD","1m",start,end-minute,AbortSignal.timeout(15000)).then(feed=>{
+      candles(symbol,"1m",start,end-minute,AbortSignal.timeout(15000)).then(feed=>{
         const rows=contiguous(feed,start,end);
         if(!rows)throw Error("Missing candles");
-        if(overlayState===state){apply(rows);state[key+"Error"]=false;}
-      }).catch(()=>{if(overlayState===state)state[key+"Error"]=true;}).finally(()=>{
+        if(current()){apply(rows);state[key+"Error"]=false;}
+      }).catch(()=>{if(current())state[key+"Error"]=true;}).finally(()=>{
         state[key+"Busy"]=false;
-        if(overlayState===state){overlayVersion++;render();}
+        if(current()){overlayVersion++;render();}
       });
     }
     if(needNodes&&state.nodes===null)load("nodes",anchor-day,anchor,rows=>{state.nodes=estimateNodes(rows);});
     if(needVwap&&cut>state.cut){
-      const recent=prices?.symbol==="XAUTUSD"?contiguous(prices.rows,state.cut,cut):null;
+      const recent=prices?.symbol===symbol?contiguous(prices.rows,state.cut,cut):null;
       const apply=rows=>{const vwap=state.vwap;
         state.vwap=addVwap(rows,vwap?.weighted,vwap?.volume,vwap?.points);state.cut=cut;};
       if(recent&&!state.vwapBusy){apply(recent);state.vwapError=false;overlayVersion++;}
@@ -749,10 +751,12 @@
     }
     return state;
   }
-  window.miscMonkPriorGoldNodes=now=>{
-    const state=refreshOverlays(now,false,true);
+  window.miscMonkPriorNodes=(symbol,now)=>{
+    if(!symbols.includes(symbol))return null;
+    const state=refreshOverlays(symbol,now,false,true);
     return {anchor:state.anchor,nodes:state.nodes,error:!!state.nodesError};
   };
+  window.miscMonkPriorGoldNodes=now=>window.miscMonkPriorNodes("XAUTUSD",now);
   let bubbleHits=[];
   const chartPanel=byId("candlestick-panel"),chartContent=byId("chart-panel-content");
   const annotations=byId("chart-annotations"),chartHint=byId("chart-tool-hint");
@@ -1144,11 +1148,11 @@
     const footprint=boardFrames.find(frame=>frame[0]===orderFrame.value);
     const supported=symbols.includes(symbol);
     if(supported)refreshComparison(symbol,candle,now);
-    const gold=symbol==="XAUTUSD", intraday=candle[1]>0&&candle[1]<day;
-    overlayTools.hidden=!gold;
+    const intraday=candle[1]>0&&candle[1]<day;
+    overlayTools.hidden=!supported;
     showVwap.disabled=!intraday;
-    const overlay=gold&&(showNodes.checked||showVwap.checked&&intraday)?
-      refreshOverlays(now,showVwap.checked&&intraday,showNodes.checked):null;
+    const overlay=supported&&!chartPanel.hidden&&(showNodes.checked||showVwap.checked&&intraday)?
+      refreshOverlays(symbol,now,showVwap.checked&&intraday,showNodes.checked):null;
     const candleStart=boardStart(candle[0],candle[1],now), start=boardStart(footprint[0],footprint[1],now);
     updateCountdown(candle,candleStart,now);
     const window=state?.windows?.get(footprint[0]), liveCandle=state?.windows?.get(candle[0]);
@@ -1178,14 +1182,15 @@
       nodes:showNodes.checked?overlay.nodes:null
     }:null;
     drawCandles(rows,levels,candle,big?.fills||[],displayed);
-    if(gold){
+    if(supported){
+      const levelPrice=symbol==="SOLUSD"?decimal:overlayPrice;
       const vwap=displayed?.vwap?.points.get(displayed.cut), parts=[];
       if(showVwap.checked)parts.push(!intraday?"VWAP is shown on intraday frames.":Number.isFinite(vwap)?
-        "VWAP "+overlayPrice.format(vwap)+" · 5:30 a.m. IST reset · through "+clock(displayed.cut)+(overlay.vwapError?" (refresh incomplete)":""):
+        "VWAP "+levelPrice.format(vwap)+" · 5:30 a.m. IST reset · through "+clock(displayed.cut)+(overlay.vwapError?" (refresh incomplete)":""):
         overlay?.vwapError?"VWAP unavailable: session candles incomplete.":"Loading session VWAP…");
       if(showNodes.checked)parts.push(displayed?.nodes?
         "Estimated "+utcDate(displayed.anchor-day)+" UTC nodes (1m candles): "+(displayed.nodes.length?
-        displayed.nodes.map(n=>n.kind+" "+overlayPrice.format(n.price)).join(" · "):"no distinct nodes"):
+        displayed.nodes.map(n=>n.kind+" "+levelPrice.format(n.price)).join(" · "):"no distinct nodes"):
         overlay?.nodesError?"Prior-day LVN / HVN unavailable: candles incomplete.":"Loading prior-day LVN / HVN…");
       overlayNote.textContent=parts.join(" | ");
     }
