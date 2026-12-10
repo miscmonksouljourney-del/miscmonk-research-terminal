@@ -55,7 +55,7 @@
   function captureBubble(state,fill){
     state.tradeTape[state.fillSequence%bubbleCapacity]=fill;
     state.fillSequence++;
-
+    if(!state.latestFill||fill.time>=state.latestFill.time)state.latestFill=fill;
   }
 
   function largeTrades(tape,now){
@@ -417,6 +417,82 @@
       history:{name,direction,level:key,evidence,wickOnly:name==="Failed Auction"&&!(context.previousHourly<VAL||context.previousHourly>VAH)}};
   }
 
+  function liveGoldWatch(auction,trade,forming,now,plan){
+    const cut=Math.floor(now/3600000)*3600;
+    const wait=(title,because,next)=>({title,tone:"wait",because,next});
+    if(auction?.symbol!=="XAUTUSD"||auction.cut!==cut)
+      return wait("Wait · confirming the hourly close","The last completed hour is not verified yet.","Don't read the new candle as confirmation.");
+    const {VAL,VAH,POC}=auction.levels||{};
+    if(![VAL,VAH,POC].every(Number.isFinite))
+      return wait("Wait · value levels unavailable","I can't place price against verified prior value.","");
+    if(!trade||!Number.isFinite(trade.price)||now-trade.time>30000)
+      return wait("Wait · latest trade is stale","The hourly close is known, but live price is not current.","");
+    const price=trade.price, below=forming?.low<VAL||price<VAL, above=forming?.high>VAH||price>VAH;
+    const inside=price>VAL&&price<VAH;
+    const [name,rule,edge]=auction.watch;
+    const level=n=>overlayPrice.format(n);
+    if(auction.state==="inside"&&below&&above)
+      return wait("Wait · both value edges swept","This hour traded beyond both VAL and VAH. That's not a clean Failed Auction.","Let the 1H close establish which side held.");
+    if(auction.state==="inside"&&(below||above)){
+      const e=below?"VAL":"VAH", boundary=below?VAL:VAH, side=below?"long":"short", lean=below?"bullish":"bearish";
+      return {...wait("Wait · Failed Auction "+side+" candidate",
+        inside?"Price swept "+e+" ("+level(boundary)+") and is back inside value, but the 1H candle is still open.":
+          "Price tested outside "+e+" ("+level(boundary)+"). This hour has not closed back inside value.",
+        "First, a 1H close back inside. Then look for "+lean+" 2m structure and footprint delta. A close outside "+e+" cancels this candidate."),edge:e};
+    }
+    if(name.startsWith("Failed Auction")){
+      const long=edge==="VAL", beyond=long?price<=VAL:price>=VAH;
+      if(beyond)return wait("Wait · reclaim under pressure","The last 1H closed back inside, but price is back at or through "+edge+".","Don't count the earlier reclaim as confirmation that this retest held.");
+      const reached=long?forming?.high>=POC||price>=POC:forming?.low<=POC||price<=POC;
+      if(reached)return wait("Skip · first target already traded","Price has reached POC ("+level(POC)+") since the reclaim close.","A move beyond POC is a different setup.");
+      return {title:name,tone:"watch",because:"The 1H reclaim is confirmed. POC ("+level(POC)+") is the first target if still untouched.",
+        next:"Wait for "+(long?"bullish":"bearish")+" 2m CHoCH/BOS and supportive footprint delta. Check room to POC against the structural stop."};
+    }
+    if((auction.state==="below"&&price>=VAL)||(auction.state==="above"&&price<=VAH)){
+      const e=auction.state==="below"?"VAL":"VAH";
+      return {...wait("Wait · reclaim attempt", "The last 1H closed outside value. Live price is now at or through "+e+".",
+        "If the 1H closes back inside, reassess as Failed Auction. Don't treat the intrabar move as a confirmed reversal."),edge:e};
+    }
+    if(name.startsWith("Trend Continuation"))
+      return {title:name,tone:"watch",because:"The last 1H closed outside prior value. That sets the bias, not an entry.",next:plan.history?.name==="Trend Continuation"?plan.next:rule};
+    return wait("Wait · no confirmed setup","No clean reclaim or acceptance outside value is confirmed.",
+      "Watch the next 1H close at VAL or VAH.");
+  }
+
+  function renderPlaybookNarrative(symbol,context,state,now,plan){
+    const status=byId("live-trade-status"), condition=byId("live-trade-condition");
+    const triggered=plan.side||plan.status==="Setup invalidated"||plan.status?.includes("price trigger");
+    const auctionRead=window.miscMonkAuctionRead?.();
+    let watch=null;
+    if(symbol==="XAUTUSD"&&!triggered){
+      const start=Math.floor(now/3600000)*3600000;
+      const hour=state?.windows.get("1H");
+      const sample=hour?.start===start?hour.sample:null;
+      const cut=prices?.symbol===symbol?Math.min(now,prices.cut):start;
+      const verified=cut>start?aggregate(prices.rows,start,cut):null;
+      const range={low:Math.min(verified?.low??Infinity,sample?.low??Infinity),
+        high:Math.max(verified?.high??-Infinity,sample?.high??-Infinity)};
+      watch=liveGoldWatch(auctionRead,state?.latestFill,range,now,plan);
+    }
+    const title=watch?.title||(plan.status?plan.name.split(" · ")[0]+" · "+plan.status:
+      context?"Wait for a buy or sell setup":"Waiting for the 1H auction context");
+    const explanation=watch?.because||"";
+    const next=watch?.next??plan.next;
+    if(status.textContent!==title)status.textContent=title;
+    status.dataset.side=plan.side||(watch?.tone==="wait"?"wait":"");
+    const copy=explanation&&next?explanation+" "+next:explanation||next;
+    if(condition.textContent!==copy){
+      condition.textContent=explanation;
+      if(next){
+        if(explanation)condition.append(" ");
+        const instruction=document.createElement(explanation?"strong":"span");
+        instruction.textContent=next;
+        condition.append(instruction);
+      }
+    }
+  }
+
+  let activePlan;
   function updateAnalysis(now){
     const symbol=asset.value;
     const state=states.get(symbol);
@@ -424,7 +500,7 @@
     const cut=Math.floor((now-3000)/minute)*minute;
     const context=auction?.symbol===symbol&&auction.cut*1000===Math.floor(now/3600000)*3600000?auction:null;
     const key=[symbol,closedCut,cut,firstBar,prices?.cut,context?.cut,state?.revision].join(":");
-    if(key===lastAnalysisKey)return;
+    if(key===lastAnalysisKey){renderPlaybookNarrative(symbol,context,state,now,activePlan);return;}
     lastAnalysisKey=key;
     const start=closedCut-halfHour;
     const candle=aggregate(prices?.rows,start,closedCut);
@@ -434,15 +510,11 @@
     const read=sample&&candle&&volume(sample)>0?footprintRead(sample,candle,previous,priorCandle,context?.levels):null;
     const latest=prices?.cut===cut?prices.rows:null;
     const byTime=Object.fromEntries([[2,36],[5,2]].map(([size,count])=>[size,timeframe(latest,cut,size*minute,count)]));
-    const plan=decide(context,read,byTime,cut,state);
-    const status=byId("live-trade-status");
-    status.textContent=plan.status?plan.name.split(" · ")[0]+" · "+plan.status:
-      context?"Wait for a buy or sell setup":"Waiting for the 1H auction context";
-    status.dataset.side=plan.side||"";
+    const plan=activePlan=decide(context,read,byTime,cut,state);
+    renderPlaybookNarrative(symbol,context,state,now,plan);
     const direction=byId("live-direction");
     direction.textContent=plan.side==="buy"?"Buy":plan.side==="sell"?"Sell":"Wait";
     direction.dataset.side=plan.side||"wait";
-    byId("live-trade-condition").textContent=plan.next;
     if(plan.history){
       const {name,direction,level,evidence}=plan.history;
       byId("playbook-name").textContent=plan.name;
