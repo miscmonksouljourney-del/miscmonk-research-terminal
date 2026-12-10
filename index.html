@@ -747,6 +747,12 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
 #panel-liquidity .liq-mid-key{display:inline-block;vertical-align:middle;width:16px;border-top:2px solid #b7f4ff;margin-right:5px}
 #panel-liquidity .liq-last{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 13px;padding:8px 10px;border:1px solid #415576;background:#19263a;border-radius:8px;color:#c5d9ed}
 #panel-liquidity .liq-last strong{color:#ffe18a;font-variant-numeric:tabular-nums}
+#panel-liquidity .liq-compare{margin:0 0 10px;padding:8px 10px;border:1px solid #415576;border-radius:8px;background:#151f31}
+#panel-liquidity .liq-compare summary{cursor:pointer;color:#dbe9fa;font-weight:650}
+#panel-liquidity .liq-zone-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:7px}
+#panel-liquidity .liq-zone{border:1px solid #415576;border-radius:7px;padding:7px 8px;display:grid;gap:3px;font-size:12px}
+#panel-liquidity .liq-zone[data-current="true"]{border-color:#ffe18a}
+#panel-liquidity .liq-zone small{color:#bcd1e7}
 #panel-liquidity .liq-tools{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 0;color:#dbe9fa}
 #panel-liquidity .liq-tools label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 #panel-liquidity .liq-tools input{width:auto;margin:0;accent-color:#8cdcf5}
@@ -1068,6 +1074,11 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
         <label><input id="liq-trades" type="checkbox" checked> Big trades</label>
       </div>
       <p id="liq-overlay-note" class="liq-note"></p>
+      <details class="liq-compare">
+        <summary id="liq-compare-title">Compare levels</summary>
+        <div id="liq-compare-picks" class="liq-tools" role="group" aria-label="Levels to compare"></div>
+        <p class="liq-note">Select two or more levels to compare visible bids and asks below, between, and above them.</p>
+      </details>
       <section class="liq-heat" id="liq-heat" aria-labelledby="liq-heat-title" hidden>
         <header><h3 id="liq-heat-title">Order-book heatmap</h3><small id="liq-heat-count"></small></header>
         <canvas id="liq-heat-canvas" role="img" aria-label="Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth"></canvas>
@@ -1080,10 +1091,16 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
           <span>Right bars: latest depth</span>
         </div>
       </section>
+      <section class="liq-focus" id="liq-zones" aria-labelledby="liq-zones-title" hidden>
+        <h3 id="liq-zones-title">Liquidity by zone</h3>
+        <p id="liq-zones-position"></p>
+        <div id="liq-zones-list" class="liq-zone-grid"></div>
+        <p id="liq-zones-note" class="liq-note"></p>
+      </section>
       <p id="liq-trade-note" class="liq-note"></p>
       <section class="liq-focus" aria-labelledby="liq-focus-title">
         <h3 id="liq-focus-title">Depth at a trading level</h3>
-        <label>Focus <select id="liq-focus"><option value="auto">Nearest enabled overlay</option></select></label>
+        <label>Narrative focus <select id="liq-focus"><option value="auto">Nearest focus level</option></select></label>
         <p id="liq-focus-price"></p>
         <p id="liq-focus-depth"></p>
         <p id="liq-flow"></p>
@@ -2230,6 +2247,7 @@ setInterval(refreshPriceConditioned,15000);
   const colors={PDH:"#f3a8be",VAH:"#e9aafc",POC:"#efc487",VAL:"#a9c0ff",PDL:"#97dfb4",
     VWAP:"#ffffff",1:"#8edbf9",2:"#b5b8ff",3:"#e0a8e9"};
   const checked=id=>$("liq-"+id).checked;
+  const picked=new Set(), picks=$("liq-compare-picks");
   let guide, lastBook=null, bubbles=[], hits=[], tape=[], connection=null, reconnect=0, connectedSince=0, lastMessage=0;
   const tapeMax=3000, bubbleMax=160;
   let gate=null, gateUntil=0, lastTrade=null, priceTimer=0, seedRequest=null, seedAfter=0;
@@ -2457,17 +2475,72 @@ setInterval(refreshPriceConditioned,15000);
     const ratio=size/med;
     return {state:ratio>=1.5?"Strong":ratio<.67?"Thin":"Typical",size,ratio};
   }
+  function chosenLevels(levels){return levels.filter(l=>picked.has(l.name));}
+  function focusPool(levels){
+    const chosen=chosenLevels(levels);
+    return chosen.length?chosen:levels;
+  }
   function selectedLevel(levels,last){
-    return focus.value==="auto"?(last?[...levels].sort((a,b)=>Math.abs(a.price-last.mid)-Math.abs(b.price-last.mid))[0]:null)
-      :levels.find(l=>l.name===focus.value);
+    const pool=focusPool(levels), reference=lastTrade?.price??last?.mid;
+    return focus.value==="auto"?(Number.isFinite(reference)?[...pool].sort((a,b)=>Math.abs(a.price-reference)-Math.abs(b.price-reference))[0]:null)
+      :pool.find(l=>l.name===focus.value);
+  }
+  function makeZones(levels){
+    const combined=new Map();
+    for(const l of levels){
+      const px=Math.round(l.price*100)/100;
+      combined.set(px,combined.has(px)?combined.get(px)+"/"+l.name:l.name);
+    }
+    const edges=[...combined].sort((a,b)=>a[0]-b[0]);
+    if(edges.length<2)return [];
+    const zones=[{lo:-Infinity,hi:edges[0][0],name:"Below "+edges[0][1]}];
+    for(let i=1;i<edges.length;i++)zones.push({lo:edges[i-1][0],hi:edges[i][0],name:edges[i-1][1]+" to "+edges[i][1]});
+    zones.push({lo:edges.at(-1)[0],hi:Infinity,name:"At or above "+edges.at(-1)[1]});
+    return zones;
+  }
+  function summarizeZone(zone,book){
+    if(!book)return {state:"Awaiting fresh depth"};
+    const {bids,asks}=book, floor=Math.min(...bids.map(r=>r.price)), ceil=Math.max(...asks.map(r=>r.price));
+    if(zone.hi<=floor||zone.lo>ceil)return {state:"Outside sampled book"};
+    const sum=rows=>rows.reduce((n,r)=>r.price>=zone.lo&&r.price<zone.hi?n+r.size:n,0);
+    return {state:zone.lo<floor||zone.hi>ceil?"Partial coverage":"Fully in sampled book",bid:sum(bids),ask:sum(asks)};
+  }
+  function renderZones(levels){
+    const sig=levels.map(l=>l.name).join("|");
+    if(picks.dataset.signature!==sig){
+      picks.dataset.signature=sig;
+      picks.replaceChildren(...levels.map(l=>{
+        const wrap=document.createElement("label"), input=document.createElement("input");
+        input.type="checkbox";input.value=l.name;input.checked=picked.has(l.name);
+        wrap.append(input,textEl("span",l.name));return wrap;
+      }));
+    }
+    const chosen=chosenLevels(levels), zones=makeZones(chosen), root=$("liq-zones-list");
+    const title=$("liq-compare-title"), key=chosen.map(l=>l.name).join(" · ");
+    title.textContent=key?"Compare levels · "+key:"Compare levels";
+    $("liq-zones").hidden=!zones.length;
+    if(!zones.length){root.replaceChildren();return;}
+    const price=lastTrade?.price, current=zones.find(z=>price>=z.lo&&price<z.hi);
+    $("liq-zones-position").textContent=current?"Last trade "+usd.format(price)+" · "+current.name:"Awaiting last traded price.";
+    const live=gold.dataset.stale==="true"?null:lastBook;
+    const edgeLabel=z=>!Number.isFinite(z.lo)?"< "+usd.format(z.hi):!Number.isFinite(z.hi)?"≥ "+usd.format(z.lo):usd.format(z.lo)+" to < "+usd.format(z.hi);
+    root.replaceChildren(...zones.map(z=>{
+      const box=textEl("div","");box.className="liq-zone";box.dataset.current=String(z===current);
+      const depth=summarizeZone(z,live);
+      box.append(textEl("strong",z.name),textEl("small",edgeLabel(z)));
+      if(depth.bid!==undefined)box.append(textEl("span",num.format(depth.bid)+" bid / "+num.format(depth.ask)+" ask contracts"));
+      box.append(textEl("small",depth.state));return box;
+    }));
+    $("liq-zones-note").textContent=live?"Visible resting size only. The book can change, and depth outside the sample is unknown.": "Waiting for a fresh order-book snapshot.";
   }
   function renderGuide(){
-    const levels=guides(), selected=focus.value||"auto";
-    const signature=levels.map(l=>l.name).join("|");
+    const levels=guides(), selected=focus.value||"auto", choices=focusPool(levels);
+    renderZones(levels);
+    const signature=choices.map(l=>l.name).join("|");
     if(focus.dataset.signature!==signature){
       focus.dataset.signature=signature;
-      focus.replaceChildren(new Option("Nearest enabled overlay","auto"),...levels.map(l=>new Option(l.name,l.name)));
-      focus.value=levels.some(l=>l.name===selected)?selected:"auto";
+      focus.replaceChildren(new Option("Nearest focus level","auto"),...choices.map(l=>new Option(l.name,l.name)));
+      focus.value=choices.some(l=>l.name===selected)?selected:"auto";
     }
     const parts=[];
     if(checked("prior"))parts.push(guide?.prior?"Prior UTC day · VAH/POC/VAL estimated":
@@ -2531,11 +2604,12 @@ setInterval(refreshPriceConditioned,15000);
     const x=t=>plotLeft+(t-start)/shown*(plotRight-plotLeft);
     const near=rows.flatMap(p=>[...p.bids.keys(),...p.asks.keys()].map(k=>Math.abs((k+.5)*.1-p.mid))).sort((a,b)=>a-b);
     const pad=Math.max(.6,near[Math.floor(.94*(near.length-1))]||0);
-    const levels=guides(), selected=selectedLevel(levels,lastBook);
-    const fit=checked("fit")?levels.map(l=>l.price):[];
+    const levels=guides(), selected=selectedLevel(levels,lastBook), chosen=chosenLevels(levels);
+    const fit=checked("fit")?levels.map(l=>l.price):chosen.map(l=>l.price);
     if(lastTrade)fit.push(lastTrade.price);
-    const low=Math.floor((Math.min(...rows.map(p=>p.mid),...fit)-pad)*10)/10,
-      high=Math.ceil((Math.max(...rows.map(p=>p.mid),...fit)+pad)*10)/10;
+    const lo=Math.min(...rows.map(p=>p.mid),...fit),hi=Math.max(...rows.map(p=>p.mid),...fit);
+    const margin=Math.max(pad,(hi-lo)*.055);
+    const low=Math.floor((lo-margin)*10)/10,high=Math.ceil((hi+margin)*10)/10;
     const y=price=>top+(high-price)/(high-low)*(bottom-top);
     const observed=rows.flatMap(p=>[...p.bids.values(),...p.asks.values()]).sort((a,b)=>a-b);
     const typical=Math.max(1,observed[Math.floor(.98*(observed.length-1))]||1);
@@ -2553,6 +2627,10 @@ setInterval(refreshPriceConditioned,15000);
         const a=y((k+1)*.1),b=y(k*.1);
         ctx.fillRect(lx,a,w,Math.max(1,b-a+.15));
       }
+    }
+    const zoneEdges=makeZones(chosen).slice(1,-1);
+    for(const z of zoneEdges){
+      ctx.fillStyle="rgba(160,201,252,.075)";ctx.fillRect(plotLeft,y(z.hi),plotRight-plotLeft,Math.max(1,y(z.lo)-y(z.hi)));
     }
     ctx.strokeStyle="#93adca";ctx.lineWidth=1;ctx.setLineDash([2,4]);ctx.beginPath();
     let prev;for(const p of rows){
@@ -2581,7 +2659,8 @@ setInterval(refreshPriceConditioned,15000);
     const labels=[];
     for(const l of levels){
       const py=y(l.price), focused=l.name===selected?.name;
-      ctx.strokeStyle=l.color;ctx.globalAlpha=focused ? .95 : .65;ctx.lineWidth=focused?2:1;
+      const compare=picked.has(l.name), prominent=focused||compare;
+      ctx.strokeStyle=l.color;ctx.globalAlpha=prominent ? .95 : chosen.length ? .35 : .65;ctx.lineWidth=prominent?2:1;
       ctx.setLineDash(l.name==="VWAP"?[]:l.multiple!==undefined?[3,4]:[6,4]);ctx.beginPath();
       if(l.multiple===undefined){ctx.moveTo(plotLeft,py);ctx.lineTo(plotRight,py);}
       else{
@@ -2597,14 +2676,14 @@ setInterval(refreshPriceConditioned,15000);
         }
       }
       ctx.stroke();
-      if(py>=top+9&&py<=bottom-5)labels.push({l,py,focused});
+      if(py>=top+8&&py<=bottom-5)labels.push({l,py,focused,prominent});
     }
     ctx.setLineDash([]);ctx.globalAlpha=1;
-    labels.sort((a,b)=>Number(b.focused)-Number(a.focused)||Math.abs(a.py-y(latest.mid))-Math.abs(b.py-y(latest.mid)));
+    labels.sort((a,b)=>Number(b.focused)-Number(a.focused)||Number(b.prominent)-Number(a.prominent)||Math.abs(a.py-y(latest.mid))-Math.abs(b.py-y(latest.mid)));
     hits=[];
     if(checked("trades")&&connectedSince&&levels.length){
       const visible=bubbles.filter(t=>t.stamp>=start&&t.stamp<=end&&y(t.price)>=top&&y(t.price)<=bottom)
-        .map(t=>({t,near:levels.filter(l=>nearLevel(l,t))})).filter(p=>p.near.length)
+        .map(t=>({t,near:focusPool(levels).filter(l=>nearLevel(l,t))})).filter(p=>p.near.length)
         .sort((a,b)=>b.t.size-a.t.size||b.t.stamp-a.t.stamp).slice(0,32);
       for(const {t,near} of visible){
         const bx=x(t.stamp),by=y(t.price),r=Math.min(22,4+5*Math.sqrt(t.size/Math.max(t.cutoff,1)));
@@ -2746,6 +2825,12 @@ setInterval(refreshPriceConditioned,15000);
       usd.format(hit.t.price)+" · "+time.format(hit.t.stamp)+" IST · "+hit.near.map(l=>l.name).join("/"):"";
   });
   canvas.addEventListener("pointerleave",()=>{canvas.title="";});
+  picks.addEventListener("change",e=>{
+    const input=e.target;
+    if(input.type!=="checkbox")return;
+    if(input.checked)picked.add(input.value);else picked.delete(input.value);
+    renderGuide();
+  });
   focus.addEventListener("change",renderGuide);
   asset.addEventListener("change",sync);
   new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:["hidden"]});
