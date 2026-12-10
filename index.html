@@ -738,8 +738,6 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
 #panel-liquidity .liq-toolbar .liq-note{font-size:12px;margin:3px 0 5px}
 #panel-liquidity .liq-toolbar .liq-tools{padding:4px 0;gap:6px 11px}
 #panel-liquidity .liq-toolbar .liq-extras{font-size:12px}
-#panel-liquidity .liq-toolbar .liq-compare{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 11px;border:0;background:transparent;padding:0;margin:0}
-#panel-liquidity .liq-toolbar .liq-compare h3{margin:0;white-space:nowrap}
 #panel-liquidity .liq-toolbar .liq-read-card{margin:0}
 @media(max-width:760px){
   #panel-liquidity .liq-toolbar{grid-template-columns:minmax(0,1fr)}
@@ -762,8 +760,6 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
 #panel-liquidity .liq-read-card p{margin:6px 0;color:#dde9f8}
 #panel-liquidity .liq-read-card p:empty{display:none}
 #panel-liquidity #liq-read-price{color:#ffe18a;font-weight:600}
-#panel-liquidity .liq-compare{margin:0 0 12px;padding:10px 13px;border:1px solid #415576;border-radius:8px;background:#151f31}
-#panel-liquidity .liq-compare .liq-tools{padding:0;gap:7px 14px}
 #panel-liquidity .liq-chart-panel{margin-bottom:12px}
 #panel-liquidity .liq-tools{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 0;color:#dbe9fa}
 #panel-liquidity .liq-tools label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
@@ -1071,10 +1067,6 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
             <label><input id="liq-key-pdl" type="checkbox" checked> PDL</label>
             <label><input id="liq-vwap" type="checkbox" checked> VWAP</label>
           </div>
-      <section class="liq-compare" aria-labelledby="liq-compare-title">
-        <h3 id="liq-compare-title">Focus levels</h3>
-        <div id="liq-compare-picks" class="liq-tools" role="group" aria-label="Levels to compare"></div>
-      </section>
           <div class="liq-tools liq-extras" role="group" aria-label="Other chart overlays">
             <label><input id="liq-sigma1" type="checkbox"> ±1σ</label>
             <label><input id="liq-sigma2" type="checkbox"> ±2σ</label>
@@ -2230,7 +2222,6 @@ setInterval(refreshPriceConditioned,15000);
   const colors={PDH:"#f3a8be",VAH:"#e9aafc",POC:"#efc487",VAL:"#a9c0ff",PDL:"#97dfb4",
     VWAP:"#ffffff",1:"#8edbf9",2:"#b5b8ff",3:"#e0a8e9"};
   const checked=id=>$("liq-"+id).checked;
-  const picked=new Set(), picks=$("liq-compare-picks");
   let guide, lastBook=null, bubbles=[], hits=[], tape=[], connection=null, reconnect=0, connectedSince=0, lastMessage=0;
   const tapeMax=3000, bubbleMax=160;
   let gate=null, gateUntil=0, lastTrade=null, priceTimer=0, seedRequest=null, seedAfter=0;
@@ -2430,14 +2421,13 @@ setInterval(refreshPriceConditioned,15000);
     const ratio=size/med;
     return {state:ratio>=1.5?"Strong":ratio<.67?"Thin":"Typical",size,ratio};
   }
-  function chosenLevels(levels){return levels.filter(l=>picked.has(l.name));}
-  function focusPool(levels){
-    const chosen=chosenLevels(levels);
-    return chosen.length?chosen:levels;
+  function chosenLevels(levels){
+    return priorNames.every(keyChecked)&&checked("vwap")?[]:
+      levels.filter(l=>priorNames.includes(l.name)||l.name==="VWAP");
   }
   function selectedLevel(levels,last){
-    const pool=focusPool(levels), reference=lastTrade?.price??last?.mid;
-    return Number.isFinite(reference)?[...pool].sort((a,b)=>Math.abs(a.price-reference)-Math.abs(b.price-reference))[0]:null;
+    const reference=lastTrade?.price??last?.mid;
+    return Number.isFinite(reference)?[...levels].sort((a,b)=>Math.abs(a.price-reference)-Math.abs(b.price-reference))[0]:null;
   }
   function makeZones(levels){
     const combined=new Map();
@@ -2458,17 +2448,6 @@ setInterval(refreshPriceConditioned,15000);
     if(zone.hi<=floor||zone.lo>ceil)return {state:"Outside sampled book"};
     const sum=rows=>rows.reduce((n,r)=>r.price>=zone.lo&&r.price<zone.hi?n+r.size:n,0);
     return {state:zone.lo<floor||zone.hi>ceil?"Partial coverage":"Fully in sampled book",bid:sum(bids),ask:sum(asks)};
-  }
-  function renderPicks(levels){
-    const sig=levels.map(l=>l.name).join("|");
-    if(picks.dataset.signature===sig)return;
-    picks.dataset.signature=sig;
-    if(!levels.length){picks.textContent="Waiting for levels…";return;}
-    picks.replaceChildren(...levels.map(l=>{
-      const wrap=document.createElement("label"), input=document.createElement("input");
-      input.type="checkbox";input.value=l.name;input.checked=picked.has(l.name);
-      wrap.append(input,textEl("span",l.name));return wrap;
-    }));
   }
   function playbookLine(now){
     const auction=window.miscMonkAuctionRead?.();
@@ -2521,7 +2500,6 @@ setInterval(refreshPriceConditioned,15000);
   }
   function renderGuide(){
     const levels=guides();
-    renderPicks(levels);
     const n=narrative(levels,lastBook,lastTrade,gold.dataset.stale==="true",Date.now());
     for(const k of ["price","depth","watch"]){
       const el=$("liq-read-"+k);
@@ -2565,7 +2543,7 @@ setInterval(refreshPriceConditioned,15000);
     const near=rows.flatMap(p=>[...p.bids.keys(),...p.asks.keys()].map(k=>Math.abs((k+.5)*.1-p.mid))).sort((a,b)=>a-b);
     const pad=Math.max(.6,near[Math.floor(.94*(near.length-1))]||0);
     const levels=guides(), selected=selectedLevel(levels,lastBook), chosen=chosenLevels(levels);
-    const fit=checked("fit")?levels.map(l=>l.price):chosen.map(l=>l.price);
+    const fit=checked("fit")?levels.map(l=>l.price):[];
     if(lastTrade)fit.push(lastTrade.price);
     const lo=Math.min(...rows.map(p=>p.mid),...fit),hi=Math.max(...rows.map(p=>p.mid),...fit);
     const margin=Math.max(pad,(hi-lo)*.055);
@@ -2619,7 +2597,7 @@ setInterval(refreshPriceConditioned,15000);
     const labels=[];
     for(const l of levels){
       const py=y(l.price), focused=l.name===selected?.name;
-      const compare=picked.has(l.name), prominent=focused||compare;
+      const prominent=focused||chosen.includes(l);
       ctx.strokeStyle=l.color;ctx.globalAlpha=prominent ? .95 : chosen.length ? .35 : .65;ctx.lineWidth=prominent?2:1;
       ctx.setLineDash(l.name==="VWAP"?[]:l.multiple!==undefined?[3,4]:[6,4]);ctx.beginPath();
       if(l.multiple===undefined){ctx.moveTo(plotLeft,py);ctx.lineTo(plotRight,py);}
@@ -2643,7 +2621,7 @@ setInterval(refreshPriceConditioned,15000);
     hits=[];
     if(checked("trades")&&connectedSince&&levels.length){
       const visible=bubbles.filter(t=>t.stamp>=start&&t.stamp<=end&&y(t.price)>=top&&y(t.price)<=bottom)
-        .map(t=>({t,near:focusPool(levels).filter(l=>nearLevel(l,t))})).filter(p=>p.near.length)
+        .map(t=>({t,near:levels.filter(l=>nearLevel(l,t))})).filter(p=>p.near.length)
         .sort((a,b)=>b.t.size-a.t.size||b.t.stamp-a.t.stamp).slice(0,32);
       for(const {t,near} of visible){
         const bx=x(t.stamp),by=y(t.price),r=Math.min(22,4+5*Math.sqrt(t.size/Math.max(t.cutoff,1)));
@@ -2694,7 +2672,6 @@ setInterval(refreshPriceConditioned,15000);
     if(!Array.isArray(raw))return [];
     return raw.map(r=>({price:Number(r.price),size:Number(r.size)})).filter(r=>r.price>0&&r.size>0&&Number.isFinite(r.price)&&Number.isFinite(r.size));
   }
-  function textEl(tag,text){const el=document.createElement(tag);el.textContent=text;return el;}
   async function sample(){
     if(!enabled())return;
     refreshGuides(Date.now());
@@ -2751,12 +2728,6 @@ setInterval(refreshPriceConditioned,15000);
       usd.format(hit.t.price)+" · "+time.format(hit.t.stamp)+" IST · "+hit.near.map(l=>l.name).join("/"):"";
   });
   canvas.addEventListener("pointerleave",()=>{canvas.title="";});
-  picks.addEventListener("change",e=>{
-    const input=e.target;
-    if(input.type!=="checkbox")return;
-    if(input.checked)picked.add(input.value);else picked.delete(input.value);
-    renderGuide();
-  });
   document.addEventListener("miscmonk:auction",()=>{if(enabled())renderGuide();});
   asset.addEventListener("change",sync);
   new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:["hidden"]});
