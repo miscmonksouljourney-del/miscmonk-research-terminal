@@ -1509,15 +1509,14 @@ function historyRateTable(root,scenarios,cohorts){
   table.className="history-rate-table";
   const head=add(add(table,"thead",""),"tr","");
   add(head,"th","Event").scope="col";
+  const cumulativeHeader=add(head,"th","Cumulative");
+  cumulativeHeader.scope="col";
+  cumulativeHeader.className="cumulative-rate";
   for(const {days,total} of cohorts){
     const name=add(head,"th",days+"D");
     name.scope="col";
     add(name,"small",total==null?"N/A":"n="+total);
   }
-  const cumulativeHeader=add(head,"th","Cumulative");
-  cumulativeHeader.scope="col";
-  cumulativeHeader.className="cumulative-rate";
-  add(cumulativeHeader,"small","Selected");
   const addRate=(row,hits,n)=>{
     const hasSample=n>0&&Number.isFinite(hits);
     const rate=add(row,"td",hasSample?(100*hits/n).toFixed(1)+"%":"—");
@@ -1543,7 +1542,9 @@ function historyRateTable(root,scenarios,cohorts){
         hasCoverage=true;
       }
     }
-    addRate(row,combinedHits,hasCoverage?combinedEligible:null).className="cumulative-rate";
+    const cumulativeCell=addRate(row,combinedHits,hasCoverage?combinedEligible:null);
+    cumulativeCell.className="cumulative-rate";
+    row.insertBefore(cumulativeCell,row.cells[1]);
   }
 }
 
