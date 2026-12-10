@@ -733,12 +733,20 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
 #panel-liquidity[hidden],#panel-liquidity [hidden]{display:none!important}
 main:has(>#panel-liquidity:not([hidden])){width:100%}
 #panel-liquidity .liq-wrap{width:100%;max-width:none;margin:0}
-#panel-liquidity .liq-toolbar{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr);gap:10px clamp(12px,2vw,28px);align-items:start;margin-bottom:10px}
+#panel-liquidity .liq-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,1.15fr);gap:6px clamp(12px,2vw,22px);align-items:start;margin-bottom:7px}
+#panel-liquidity .liq-toolbar-title{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px}
+#panel-liquidity .liq-toolbar-title h2{font-size:17px;line-height:1.2;margin:0 0 2px}
+#panel-liquidity .liq-toolbar-title small,#panel-liquidity #liq-status{color:#a8bdd1;font-size:11px;font-weight:400}
+#panel-liquidity .liq-toolbar .liq-tools strong{font-size:inherit;line-height:inherit;margin:0}
 #panel-liquidity .liq-toolbar-controls,#panel-liquidity .liq-toolbar>.liq-read-card{min-width:0}
-#panel-liquidity .liq-toolbar .liq-note{font-size:12px;margin:3px 0 5px}
-#panel-liquidity .liq-toolbar .liq-tools{padding:4px 0;gap:6px 11px}
+#panel-liquidity .liq-toolbar .liq-note{font-size:11px;margin:2px 0 0}
+#panel-liquidity .liq-toolbar .liq-tools{padding:3px 0;gap:4px 9px;font-size:12px}
 #panel-liquidity .liq-toolbar .liq-extras{font-size:12px}
-#panel-liquidity .liq-toolbar .liq-read-card{margin:0}
+#panel-liquidity .liq-toolbar .liq-read-card{margin:0;padding:7px 10px;font-size:12px;line-height:1.35}
+#panel-liquidity .liq-toolbar .liq-read-card h3{font-size:12px;margin:0 0 2px}
+#panel-liquidity .liq-toolbar .liq-read-card p{margin:3px 0}
+#panel-liquidity .liq-toolbar .liq-read-card p:empty{display:none}
+#panel-liquidity .liq-toolbar .liq-poc{padding-top:3px;margin-top:4px}
 @media(max-width:760px){
   #panel-liquidity .liq-toolbar{grid-template-columns:minmax(0,1fr)}
   #panel-liquidity .liq-toolbar>.liq-read-card{padding:9px 10px}
@@ -750,8 +758,8 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
 #panel-liquidity .liq-heat{margin:0 0 8px;padding:0;border:1px solid #415576;background:#0b1220;border-radius:12px;overflow:hidden}
 #panel-liquidity .liq-heat header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;padding:10px 12px;background:#151f31}
 #panel-liquidity .liq-heat h3{margin:0;color:#e4edf9}
-#panel-liquidity .liq-heat canvas{display:block;width:100%;height:clamp(380px,65vh,1000px)}
-@media(max-width:760px){#panel-liquidity .liq-heat canvas{height:clamp(285px,55vh,630px)}}
+#panel-liquidity .liq-heat canvas{display:block;width:100%;height:clamp(400px,74vh,1050px)}
+@media(max-width:760px){#panel-liquidity .liq-heat canvas{height:clamp(315px,60vh,680px)}}
 #panel-liquidity .liq-legend{display:flex;flex-wrap:wrap;gap:6px 15px;padding:8px 12px;color:#bdcee0;font-size:11px}
 #panel-liquidity .liq-key{display:inline-block;vertical-align:middle;width:30px;height:7px;border-radius:4px;margin-right:5px;background:linear-gradient(90deg,#0e4b3a,#7df795)}
 #panel-liquidity .liq-key.liq-ask-key{background:linear-gradient(90deg,#42226c,#d5a4ff)}
@@ -760,6 +768,11 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
 #panel-liquidity .liq-read-card p{margin:6px 0;color:#dde9f8}
 #panel-liquidity .liq-read-card p:empty{display:none}
 #panel-liquidity #liq-read-price{color:#ffe18a;font-weight:600}
+#panel-liquidity .liq-poc{margin:8px 0 0;padding:8px 0 0;border-top:1px solid #415576;font-size:12px}
+#panel-liquidity .liq-poc summary{cursor:pointer;color:#dbe9fa;font-weight:650}
+#panel-liquidity .liq-poc label{display:inline-flex;gap:5px;align-items:center}
+#panel-liquidity .liq-poc select{width:auto;margin:0;background:#162337;color:#dde9f8;padding:3px 5px}
+#panel-liquidity #liq-poc-odds{font-variant-numeric:tabular-nums}
 #panel-liquidity .liq-chart-panel{margin-bottom:12px}
 #panel-liquidity .liq-tools{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 0;color:#dbe9fa}
 #panel-liquidity .liq-tools label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
@@ -1048,16 +1061,15 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
   <dl id="performance-cards" class="performance-metrics"></dl>
 </section><script src="daily-research.js?v=target-study-20261209"></script><div id="dashboard-content" hidden aria-hidden="true" style="display:none!important"><p id="status" role="status">Loading research data…</p><section class="filters" hidden aria-hidden="true" style="display:none!important"><label>Research<select><option>MM-R001 · Previous Day Range Behaviour</option></select></label><label>Playbook<select id="play"><option value="all">All playbooks</option><option value="fa">Failed Auction</option><option value="tc">Trend Continuation</option><option value="or">Order Flow Reversal</option></select></label><label>Summary period<select id="period"><option>5</option><option>11</option><option>22</option><option>55</option><option>100</option><option selected>200</option></select></label><label>Data<button id="refresh">Refresh results</button></label></section><section class="newlive" id="event-live" hidden aria-hidden="true" style="display:none!important"><h2>Live Intelligence · Registered market events</h2><p id="evstatus" role="status">Loading published watcher snapshot…</p><div class="cards"><article>Last completed close<strong id="evclose">—</strong></article><article>Opening regime<strong id="evopen">—</strong></article><article>Current value location<strong id="evstate">—</strong></article></div><h3>Previous day key levels · experimental profile</h3><div class="five" id="evlevels"></div><div class="split"><div><h3>Observed event log · IST</h3><ol id="evlog" class="eventlist"></ol><small>First occurrence only; early families have hourly observation timestamps. Exact order within an hour may be unknown.</small></div><div><h3>Historical possibilities · same-hour matching</h3><p id="evsample"></p><div id="evoutcomes"></div><small>Matching event set and current value location, not exact ordered sequence. Outcomes may overlap.</small></div></div><div class="narrative-block"><div><h3>Narrative</h3><p id="evnarrative">Await data.</p></div><div><h3>Execution</h3><strong class="warn">WAIT</strong><p>Profile validation and execution confirmation pending.</p></div></div></section><section class="newlive" id="event-research"><h2>Event Navigator · 23 event families</h2><p>Explore registered parent-to-child statistics. This is not an arbitrary sequence backtest.</p><div class="controls"><label>Session<select id="evsession"><option>Asia</option><option>London</option><option>New York</option></select></label><label>Assessment<select id="evmode"><option value="cumulative">Cumulative through session close</option><option value="inherited">Inherited from previous session</option></select></label><label>Parent event<select id="evparent"></select></label><button id="evundo">Undo</button><button id="evreset">Reset</button></div><p id="evpath"></p><p id="evresearchstatus"></p><div class="scroll"><table><thead><tr><th>Next registered event</th><th>Hits / sample</th><th>Frequency</th><th>Explore</th></tr></thead><tbody id="evrows"></tbody></table></div><details><summary>Full event registry</summary><ol id="evregistry"></ol></details></section><section id="assessment"><h2>Legacy PDH/PDL monitor · 1H</h2><p id="live" role="status">Checking latest completed hourly candle…</p><div class="cards"><article>Last confirmed close<strong id="liveprice">—</strong><small id="livetime">Awaiting verification</small></article><article>Auction state<strong id="state" style="font-size:19px">Unverified</strong><small id="momentum">—</small></article><article>Execution<strong id="execution" style="color:#92651e">WAIT</strong><small id="playbook">No confirmed setup</small></article></div><h3>Key levels</h3><div class="cards"><article>PDH<strong id="pdh">—</strong></article><article>PDL<strong id="pdl">—</strong></article><article>VAH / POC / VAL<strong style="font-size:17px">Unavailable</strong><small>Validated volume profile pending</small></article></div><div class="split"><div><h3>Market event sequence · IST</h3><p id="timeline">Await verified market data.</p><p class="source-note">Current feed: confirmed PDH/PDL events. Full event navigator pending integration.</p></div><div><h3>Historical possibilities</h3><p id="evidence">Await confirmed market event.</p><h3>Scenario assessment</h3><div class="scroll"><table><thead><tr><th>Scenario</th><th>Confirmation to monitor</th><th>Objective</th></tr></thead><tbody><tr><td>Bullish</td><td id="bull">—</td><td id="bulltarget">—</td></tr><tr><td>Bearish</td><td id="bear">—</td><td id="beartarget">—</td></tr><tr><td>Consolidation</td><td>Inside prior range without fresh confirmation</td><td>Wait</td></tr></tbody></table></div></div></div><div class="narrative-block"><div><h3>Narrative</h3><p id="concierge">Await verified market data.</p></div><div><h3>Execution</h3><p id="trigger">Wait for verified setup.</p></div><small>2m structure, footprint and delta are not connected. Public Delta Exchange India candles; completed UTC hours only.</small></div></section><section id="historical"><h2>Historical intelligence · Breakout outcomes</h2><div id="cards" class="cards"></div><p id="sample"></p></section><section><details open><summary>Historical statistical matrix · all windows</summary><div class="scroll"><table id="matrix"></table></div></details></section><section id="methodology"><details><summary>Historical interpretation and methodology</summary><p id="narrative"></p><p>PDH/PDL breaches are intraday excursions. Re-entry means a subsequent hourly close inside the previous day's range after a confirmed hourly breakout. No re-entry does not establish continuation or profitability; late-day events have shorter observation periods and may cross the opposite boundary. Session and playbook profitability tests are pending. Research uses completed UTC days and excludes incomplete current or prior days.</p><p><a href="latest.json">Aggregate source JSON</a> · Delta Exchange India · Preliminary research</p></details></section></div><section id="panel-liquidity" class="market-panel" role="tabpanel" aria-labelledby="tab-liquidity" hidden>
   <div class="liq-wrap">
-    <h2>Liquidity</h2>
-    <p class="liq-note">XAUTUSD.P · Trading levels and visible resting orders on Delta Exchange India</p>
     <div id="liq-unavailable" hidden>
+      <h2>Liquidity</h2>
       <p>This view is available for Delta gold only. It does not show CME liquidity.</p>
       <button type="button" class="liq-off" id="liq-select-gold">View XAUTUSD.P</button>
     </div>
     <div id="liq-gold" data-stale="false">
       <div class="liq-toolbar">
         <div class="liq-toolbar-controls">
-          <p id="liq-status" class="liq-note">Loading Delta order book…</p>
+          <div class="liq-toolbar-title"><h2>Liquidity <small>· Delta gold</small></h2><span id="liq-status">Loading order book…</span></div>
           <div class="liq-tools" role="group" aria-label="Key levels on chart">
             <strong>Key levels</strong>
             <label><input id="liq-key-pdh" type="checkbox" checked> PDH</label>
@@ -1081,6 +1093,14 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
         <p id="liq-read-price">Waiting for the latest trade.</p>
         <p id="liq-read-depth"></p>
         <p id="liq-read-watch"></p>
+        <details class="liq-poc" id="liq-poc">
+          <summary>POC scenarios</summary>
+          <p id="liq-poc-location"></p>
+          <label>Lookback <select id="liq-poc-days"><option value="22">22 days</option><option value="55">55 days</option><option value="100" selected>100 days</option><option value="200">200 days</option></select></label>
+          <p id="liq-poc-odds"></p>
+          <p id="liq-poc-method"></p>
+          <p><strong>Trade win/loss: not measured.</strong> These are level touches, not entries or stop-outs.</p>
+        </details>
       </section>
       </div>
       <div class="liq-chart-panel">
@@ -2449,6 +2469,54 @@ setInterval(refreshPriceConditioned,15000);
     const sum=rows=>rows.reduce((n,r)=>r.price>=zone.lo&&r.price<zone.hi?n+r.size:n,0);
     return {state:zone.lo<floor||zone.hi>ceil?"Partial coverage":"Fully in sampled book",bid:sum(bids),ask:sum(asks)};
   }
+  function studyPocRoutes(index,symbol){
+    const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    const codes=["POC touched","VAH touched","VAL touched"].map(k=>index?.events?.indexOf(k)??-1);
+    const bands=index?.symbols?.[symbol];
+    if(!bands||codes.some(i=>i<0||i>=alphabet.length))return {};
+    const [poc,vah,val]=codes.map(i=>alphabet[i]);
+    const results={};let eligible=0;
+    const counts=[0,0,0,0];
+    for(const [i,days] of index.windows.entries()){
+      for(const [trace,n] of bands[i]||[]){
+        const groups=trace.split("|").flatMap((part,j)=>part.split(".").slice(j?1:0));
+        const first=groups.findIndex(g=>g.includes(poc));
+        if(first<0)continue;
+        eligible+=n;
+        if(groups[first].includes(vah)||groups[first].includes(val)){counts[3]+=n;continue;}
+        const edge=groups.slice(first+1).find(g=>g.includes(vah)||g.includes(val));
+        const outcome=!edge?2:edge.includes(vah)&&edge.includes(val)?3:edge.includes(vah)?0:1;
+        counts[outcome]+=n;
+      }
+      results[days]={counts:[...counts],eligible};
+    }
+    return results;
+  }
+  const historyIndex=window.miscMonkDailyResearch?.index;
+  const pocRoutes=studyPocRoutes(historyIndex,"XAUTUSD");
+  const pocPanel=$("liq-poc"), pocDays=$("liq-poc-days");
+  let priorPocNear=false, lastPocDisplay="";
+  function renderPocScenarios(now){
+    const current=guide?.anchor===Math.floor(now/day)*day;
+    const poc=current?guide.prior?.POC:null;
+    const recent=connectedSince&&lastTrade&&now-lastTrade.stamp<30000;
+    const near=!!recent&&Number.isFinite(poc)&&Math.abs(lastTrade.price-poc)<=radius+1e-8;
+    if(near&&!priorPocNear)pocPanel.open=true;
+    priorPocNear=near;
+    const sig=[near,poc,pocDays.value,!!recent].join("|");
+    if(sig===lastPocDisplay)return;
+    lastPocDisplay=sig;
+    $("liq-poc-location").textContent=near?"Price is near prior-day POC "+usd.format(poc)+". Today’s first touch is not verified.":
+      !recent||!Number.isFinite(poc)?"Historical reference only · current POC proximity unverified.":
+      "Historical reference only · price is not near prior-day POC.";
+    const r=pocRoutes[pocDays.value];
+    if(!r?.eligible){$("liq-poc-odds").textContent="No eligible POC history.";return;}
+    const labels=["VAH first","VAL first","Neither by cutoff","Order unclear"];
+    $("liq-poc-odds").textContent=labels.map((label,i)=>label+" "+(100*r.counts[i]/r.eligible).toFixed(1)+"% ("+r.counts[i]+"/"+r.eligible+")").join(" · ");
+    $("liq-poc-method").textContent="After the first recorded prior-day POC touch, through UTC day-end. "+
+      "All approaches and hours pooled. Touches in the same recorded moment are unresolved. Through "+historyIndex.end+" UTC."+
+      (r.eligible<20?" Small sample.":"");
+  }
   function playbookLine(now){
     const auction=window.miscMonkAuctionRead?.();
     if(auction?.symbol!=="XAUTUSD"||auction.cut!==Math.floor(now/3600000)*3600)
@@ -2500,7 +2568,9 @@ setInterval(refreshPriceConditioned,15000);
   }
   function renderGuide(){
     const levels=guides();
-    const n=narrative(levels,lastBook,lastTrade,gold.dataset.stale==="true",Date.now());
+    const now=Date.now();
+    renderPocScenarios(now);
+    const n=narrative(levels,lastBook,lastTrade,gold.dataset.stale==="true",now);
     for(const k of ["price","depth","watch"]){
       const el=$("liq-read-"+k);
       if(el.textContent!==n[k])el.textContent=n[k];
@@ -2691,7 +2761,7 @@ setInterval(refreshPriceConditioned,15000);
       const stamp=Number(r.last_updated_at)/1000;
       if(!bids.length||!asks.length||bid>ask||!Number.isFinite(stamp)||Math.abs(now-stamp)>30000)throw Error("Stale or incomplete book");
       const mid=(bid+ask)/2;
-      status.textContent="Live snapshot · "+time.format(stamp)+" IST";
+      status.textContent="Book "+time.format(stamp)+" IST";
       $("liq-method").textContent=bids.length+" bid / "+asks.length+" ask price levels sampled · groups of $0.10 · refreshes about every 5 seconds";
       gold.dataset.stale="false";heat.hidden=false;
       lastBook={bids,asks,bid,ask,mid};
@@ -2714,13 +2784,14 @@ setInterval(refreshPriceConditioned,15000);
       if(!timer){sample();timer=setInterval(sample,every);}
     }else{
       clearInterval(timer);timer=null;activeRequest?.abort();activeRequest=null;
-      syncTape();lastBook=null;heat.hidden=true;status.textContent="Loading Delta order book…";$("liq-method").textContent="";
+      syncTape();lastBook=null;heat.hidden=true;status.textContent="Loading order book…";$("liq-method").textContent="";
     }
   }
   $("liq-select-gold").addEventListener("click",()=>{asset.value="XAUTUSD";asset.dispatchEvent(new Event("change",{bubbles:true}));});
   for(const name of [...priorNames.map(n=>"key-"+n.toLowerCase()),"vwap","sigma1","sigma2","sigma3","fit"])
     $("liq-"+name).addEventListener("change",()=>{if(enabled())refreshGuides(Date.now());renderGuide();});
   $("liq-trades").addEventListener("change",()=>{bubbles=[];gate=null;gateUntil=0;renderGuide();});
+  pocDays.addEventListener("change",()=>renderPocScenarios(Date.now()));
   canvas.addEventListener("pointermove",e=>{
     const box=canvas.getBoundingClientRect(), x=e.clientX-box.left, y=e.clientY-box.top;
     const hit=hits.findLast(p=>Math.hypot(p.x-x,p.y-y)<=p.r);
