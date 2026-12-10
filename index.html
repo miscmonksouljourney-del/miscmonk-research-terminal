@@ -729,74 +729,76 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #panel-footprint #candlestick-panel[data-minimized]{align-self:start}
 #panel-footprint #chart-panel-content[hidden],#panel-footprint #chart-tool-hint[hidden]{display:none}
 </style><style>
-main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clamp(12px,2vw,22px)}
+main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clamp(10px,1.6vw,20px);
+  --liq-border:#38445e;--liq-muted:#b4c4d9;--liq-ink:#edf4ff;--liq-gold:#ffe19a}
 #panel-liquidity[hidden],#panel-liquidity [hidden]{display:none!important}
 main:has(>#panel-liquidity:not([hidden])){width:100%}
-#panel-liquidity .liq-wrap{width:100%;max-width:none;margin:0}
-#panel-liquidity .liq-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,1.15fr);gap:6px clamp(12px,2vw,22px);align-items:start;margin-bottom:7px}
-#panel-liquidity .liq-toolbar-title{display:flex;align-items:center;flex-wrap:wrap;gap:3px 9px}
-#panel-liquidity .liq-toolbar-title h2{font-size:17px;line-height:1.2;margin:0 0 2px}
-#panel-liquidity .liq-toolbar-title small,#panel-liquidity #liq-status{color:#a8bdd1;font-size:11px;font-weight:400}
-#panel-liquidity .liq-toolbar .liq-tools strong{font-size:inherit;line-height:inherit;margin:0}
-#panel-liquidity .liq-toolbar-controls,#panel-liquidity .liq-toolbar>.liq-read-card{min-width:0}
-#panel-liquidity .liq-toolbar .liq-note{font-size:11px;margin:2px 0 0}
-#panel-liquidity .liq-toolbar .liq-tools{padding:3px 0;gap:4px 9px;font-size:12px}
-#panel-liquidity .liq-toolbar .liq-extras{font-size:12px}
-#panel-liquidity .liq-toolbar .liq-read-card{margin:0;padding:7px 10px;font-size:12px;line-height:1.35}
-#panel-liquidity .liq-toolbar .liq-read-card h3{font-size:12px;margin:0 0 2px}
-#panel-liquidity .liq-toolbar .liq-read-card p{margin:3px 0}
-#panel-liquidity .liq-toolbar .liq-read-card p:empty{display:none}
-#panel-liquidity .liq-history{border-top:1px solid #344a65;padding-top:4px}
-#panel-liquidity .liq-history strong{color:#b9ddff}
-#panel-liquidity .liq-chart-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
-#panel-liquidity #liq-candle-close{font-variant-numeric:tabular-nums;color:#ffe18a;white-space:nowrap}
-#panel-liquidity .liq-toolbar .liq-poc{padding:4px 0 0;margin:4px 0 0}
-#panel-liquidity .liq-poc-row{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px}
-#panel-liquidity .liq-poc p{margin:3px 0}
-#panel-liquidity .liq-poc-method{margin-top:2px;color:#b7cadd}
-#panel-liquidity .liq-poc .liq-poc-method summary{font-weight:400;color:#b7cadd}
-#panel-liquidity .liq-toolbar .liq-modebar{margin:0;gap:4px 7px}
-@media(max-width:760px){
-  #panel-liquidity .liq-toolbar{grid-template-columns:minmax(0,1fr)}
-  #panel-liquidity .liq-toolbar>.liq-read-card{padding:9px 10px}
-}
-#panel-liquidity h2{font-size:clamp(20px,2vw,26px);margin:0 0 3px}
-#panel-liquidity h3{font-size:14px;margin:0 0 7px}
-#panel-liquidity .liq-note{color:#a8bdd1;margin:4px 0 11px}
-#panel-liquidity .liq-board{display:grid;gap:10px}
-#panel-liquidity .liq-heat{margin:0 0 8px;padding:0;border:1px solid #415576;background:#0b1220;border-radius:12px;overflow:hidden}
-#panel-liquidity .liq-heat header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;padding:10px 12px;background:#151f31}
-#panel-liquidity .liq-heat h3{margin:0;color:#e4edf9}
-#panel-liquidity .liq-heat canvas{display:block;width:100%;height:clamp(400px,74vh,1050px)}
-@media(max-width:760px){#panel-liquidity .liq-heat canvas{height:clamp(315px,60vh,680px)}}
-#panel-liquidity .liq-legend{display:flex;flex-wrap:wrap;gap:6px 15px;padding:8px 12px;color:#bdcee0;font-size:11px}
-#panel-liquidity .liq-key{display:inline-block;vertical-align:middle;width:30px;height:7px;border-radius:4px;margin-right:5px;background:linear-gradient(90deg,#0e4b3a,#7df795)}
-#panel-liquidity .liq-key.liq-ask-key{background:linear-gradient(90deg,#42226c,#d5a4ff)}
-#panel-liquidity .liq-mid-key{display:inline-block;vertical-align:middle;width:16px;border-top:2px solid #b7f4ff;margin-right:5px}
-#panel-liquidity .liq-read-card{margin-bottom:12px;padding:13px 15px;border:1px solid #415576;border-radius:10px;background:#162337}
-#panel-liquidity .liq-read-card p{margin:6px 0;color:#dde9f8}
-#panel-liquidity .liq-read-card p:empty{display:none}
-#panel-liquidity #liq-read-price{color:#ffe18a;font-weight:600}
-#panel-liquidity .liq-poc{margin:8px 0 0;padding:8px 0 0;border-top:1px solid #415576;font-size:12px}
-#panel-liquidity .liq-poc summary{cursor:pointer;color:#dbe9fa;font-weight:650}
-#panel-liquidity .liq-poc label{display:inline-flex;gap:5px;align-items:center}
-#panel-liquidity .liq-poc select{width:auto;margin:0;background:#162337;color:#dde9f8;padding:3px 5px}
+#panel-liquidity .liq-wrap{min-width:0}
+#panel-liquidity .liq-toolbar{margin-bottom:8px}
+#panel-liquidity .liq-masthead,#panel-liquidity .liq-toolbar-title,#panel-liquidity .liq-modebar{
+  display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+#panel-liquidity .liq-masthead{justify-content:space-between;padding:0 0 8px}
+#panel-liquidity h2{margin:0;color:var(--liq-ink);font-size:clamp(21px,2vw,30px);line-height:1.12;letter-spacing:-.035em}
+#panel-liquidity .liq-instrument{font-size:12px;font-weight:650;color:var(--liq-gold)}
+#panel-liquidity #liq-status{display:inline-flex;align-items:baseline;gap:7px;color:var(--liq-muted);font-size:12px;font-variant-numeric:tabular-nums}
+#panel-liquidity #liq-status::before{content:"";width:6px;height:6px;flex:none;border-radius:50%;background:#8799b4}
+#panel-liquidity #liq-status[data-live="true"]::before{background:#8eecd0;box-shadow:0 0 8px #8eecd070}
+#panel-liquidity [data-stale="true"] #liq-status::before{background:#ffd395;box-shadow:none}
+#panel-liquidity .liq-modebar label,#panel-liquidity .liq-poc label{display:inline-flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:12px;color:var(--liq-muted)}
+#panel-liquidity select{width:auto;max-width:100%;margin:0;padding:4px 8px;min-height:32px;color:var(--liq-ink);background:#202a42;border:1px solid #485775;border-radius:6px;font:inherit}
+#panel-liquidity .liq-controls{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;padding:6px 8px;border-block:1px solid var(--liq-border)}
+#panel-liquidity .liq-tools{display:flex;align-items:center;flex-wrap:wrap;gap:4px;font-size:12px;color:var(--liq-muted)}
+#panel-liquidity .liq-tools-label{margin-right:3px;color:#d6e5f9;font-weight:650}
+#panel-liquidity .liq-tools label{display:inline-flex;align-items:center;gap:4px;min-height:27px;padding:1px 6px;
+  border:1px solid #333e57;border-radius:5px;cursor:pointer;white-space:nowrap}
+#panel-liquidity .liq-tools label:has(:checked){border-color:#4b5678;background:#29324b;color:var(--liq-ink)}
+#panel-liquidity .liq-tools input{width:auto;margin:0;accent-color:#a4dfff}
+#panel-liquidity :is(select,summary,input,button):focus-visible{outline:2px solid #a9dfff;outline-offset:2px}
+#panel-liquidity .liq-poc{margin:0 0 0 auto;font-size:12px;color:#dce9f9}
+#panel-liquidity .liq-poc[open]{flex:1 0 100%}
+#panel-liquidity .liq-poc summary{cursor:pointer;font-weight:650;color:#dbccff;padding:4px 0}
+#panel-liquidity .liq-poc-row{display:flex;align-items:center;flex-wrap:wrap;gap:3px 12px}
+#panel-liquidity .liq-poc p{margin:4px 0}
+#panel-liquidity .liq-poc-method{color:var(--liq-muted)}
 #panel-liquidity #liq-poc-odds{font-variant-numeric:tabular-nums}
-#panel-liquidity .liq-chart-panel{margin-bottom:12px}
-#panel-liquidity .liq-modebar{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0 0 5px;color:#c7d8ec;font-size:12px}
-#panel-liquidity .liq-modebar label{display:inline-flex;align-items:center;gap:5px}
-#panel-liquidity .liq-modebar select{width:auto;margin:0;padding:3px 6px;background:#19283b;color:#e6eefb}
-#panel-liquidity .liq-tools{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 0;color:#dbe9fa}
-#panel-liquidity .liq-tools label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
-#panel-liquidity .liq-tools input{width:auto;margin:0;accent-color:#8cdcf5}
-#panel-liquidity .liq-focus{padding:12px;margin-bottom:10px;background:#151f31;border:1px solid #415576;border-radius:10px}
-#panel-liquidity .liq-focus label{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
-#panel-liquidity .liq-focus select{width:auto;max-width:100%;color:inherit;background:#19283e}
-#panel-liquidity .liq-focus p{margin:7px 0}
-#panel-liquidity #liq-focus-price{font-weight:650;color:#c6eeff}
+#panel-liquidity .liq-read-card{display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.05fr) minmax(0,1.25fr);
+  overflow:hidden;margin:0 0 8px;border:1px solid var(--liq-border);border-radius:11px;
+  background:linear-gradient(112deg,#20243a,#171f31 55%,#171d2e);box-shadow:0 6px 18px #080b172b}
+#panel-liquidity .liq-read-item{min-width:0;padding:8px 11px}
+#panel-liquidity .liq-read-item+.liq-read-item{border-left:1px solid var(--liq-border)}
+#panel-liquidity .liq-read-item h3,#panel-liquidity .liq-history h3{margin:0 0 3px;color:#c8d5eb;font-size:12px;font-weight:650;line-height:1.3}
+#panel-liquidity .liq-read-card p{margin:0;color:var(--liq-ink);font-size:13px;line-height:1.38;overflow-wrap:anywhere}
+#panel-liquidity .liq-read-card p:empty{display:none}
+#panel-liquidity #liq-read-price{font-size:clamp(17px,1.5vw,23px);font-weight:720;line-height:1.18;color:var(--liq-gold);font-variant-numeric:tabular-nums}
+#panel-liquidity #liq-read-location{margin-top:3px;color:var(--liq-muted);font-size:12px}
+#panel-liquidity .liq-history{grid-column:1/-1;display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px;padding:6px 11px;border-top:1px solid var(--liq-border);background:#151b2c}
+#panel-liquidity .liq-history h3{margin:0;color:#d9cbff}
+#panel-liquidity .liq-history p{color:var(--liq-muted);font-size:12px;font-variant-numeric:tabular-nums}
+#panel-liquidity .liq-chart-panel{min-width:0}
+#panel-liquidity .liq-heat{margin:0;padding:0;border:1px solid #465572;border-radius:11px;background:#0b1425;overflow:hidden}
+#panel-liquidity .liq-heat header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;
+  padding:7px 11px;background:linear-gradient(105deg,#222940,#171e31);border-bottom:1px solid var(--liq-border)}
+#panel-liquidity .liq-heat h3{margin:0;color:var(--liq-ink);font-size:14px}
+#panel-liquidity .liq-chart-meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;color:var(--liq-muted)}
+#panel-liquidity .liq-chart-meta small{font-size:12px}
+#panel-liquidity #liq-candle-close{padding:2px 6px;border:1px solid #685a42;border-radius:5px;color:var(--liq-gold);font-variant-numeric:tabular-nums;white-space:nowrap}
+#panel-liquidity .liq-heat canvas{display:block;width:100%;height:clamp(330px,57vh,740px)}
+#panel-liquidity .liq-legend{display:flex;align-items:center;flex-wrap:wrap;gap:4px 13px;padding:6px 11px;
+  border-bottom:1px solid #26344b;color:#d3e1f4;font-size:12px}
+#panel-liquidity .liq-key{display:inline-block;vertical-align:middle;width:20px;height:6px;border-radius:3px;margin-right:5px;background:linear-gradient(90deg,#0e4b3a,#7df795)}
+#panel-liquidity .liq-key.liq-ask-key{background:linear-gradient(90deg,#42226c,#d5a4ff)}
+#panel-liquidity .liq-line-key{display:inline-block;vertical-align:middle;width:15px;border-top:2px solid #b7f4ff;margin-right:5px}
+#panel-liquidity .liq-line-key.liq-price-key{border-color:var(--liq-gold)}
+#panel-liquidity #liq-chart-legend{color:var(--liq-muted)}
+#panel-liquidity .liq-note{color:var(--liq-muted);font-size:12px;margin:5px 0 0;overflow-wrap:anywhere}
+#panel-liquidity .liq-note:empty{display:none}
 #panel-liquidity .liq-off{width:auto;margin-top:5px}
-#panel-liquidity [data-stale="true"] .liq-heat{opacity:.62}
-@media(max-width:760px){main>#panel-liquidity{grid-column:1;grid-row:auto}}
+@media(max-width:760px){
+  main>#panel-liquidity{grid-column:1;grid-row:auto}
+  #panel-liquidity .liq-read-card{grid-template-columns:minmax(0,1fr)}
+  #panel-liquidity .liq-read-item+.liq-read-item{border-left:0;border-top:1px solid var(--liq-border)}
+  #panel-liquidity .liq-heat canvas{height:clamp(300px,50vh,550px)}
+}
 </style><main><header class="masthead terminal-header">
   <div><h1>MiscMonk</h1><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div>
   <nav class="header-controls" aria-label="Research controls">
@@ -1075,21 +1077,25 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
   <div class="liq-wrap">
     <div id="liq-unavailable" hidden>
       <h2>Liquidity</h2>
-      <p>This view is available for Delta gold only. It does not show CME liquidity.</p>
+      <p>Order-book coverage is available for XAUTUSD.P on Delta Exchange.</p>
       <button type="button" class="liq-off" id="liq-select-gold">View XAUTUSD.P</button>
     </div>
     <div id="liq-gold" data-stale="false">
       <div class="liq-toolbar">
-        <div class="liq-toolbar-controls">
+        <div class="liq-masthead">
           <div class="liq-toolbar-title">
-            <h2>Liquidity <small>· Delta gold</small></h2><span id="liq-status">Loading order book…</span>
-            <div class="liq-modebar">
-        <label>View <select id="liq-chart-mode"><option value="heat">Heatmap</option><option value="candles" selected>Candles + live depth</option></select></label>
-        <label id="liq-frame-wrap" hidden>Timeframe <select id="liq-chart-frame"><option value="1m">1m</option><option value="2m">2m</option><option value="5m">5m</option><option value="15m">15m</option><option value="30m">30m</option><option value="1h" selected>1H</option><option value="4h">4H</option></select></label>
-            </div>
+            <h2>Liquidity</h2>
+            <span class="liq-instrument">XAUTUSD.P · Delta</span>
+            <span id="liq-status">Loading order book…</span>
           </div>
+          <div class="liq-modebar">
+          <label>View <select id="liq-chart-mode"><option value="heat">Heatmap</option><option value="candles" selected>Candles + live depth</option></select></label>
+          <label id="liq-frame-wrap" hidden>Timeframe <select id="liq-chart-frame"><option value="1m">1m</option><option value="2m">2m</option><option value="5m">5m</option><option value="15m">15m</option><option value="30m">30m</option><option value="1h" selected>1H</option><option value="4h">4H</option></select></label>
+          </div>
+        </div>
+        <div class="liq-controls">
           <div class="liq-tools" role="group" aria-label="Key levels on chart">
-            <strong>Key levels</strong>
+            <span class="liq-tools-label">Levels</span>
             <label><input id="liq-key-pdh" type="checkbox" checked> PDH</label>
             <label><input id="liq-key-vah" type="checkbox" checked> VAH</label>
             <label><input id="liq-key-poc" type="checkbox" checked> POC</label>
@@ -1105,7 +1111,6 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
             <label><input id="liq-fit" type="checkbox"> Fit visible levels</label>
             <label><input id="liq-trades" type="checkbox" checked> Big trades</label>
           </div>
-          <p id="liq-overlay-note" class="liq-note"></p>
           <details class="liq-poc" id="liq-poc">
             <summary>POC scenarios</summary>
             <div class="liq-poc-row">
@@ -1120,27 +1125,45 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
             </details>
           </details>
         </div>
-      <section class="liq-read-card" aria-labelledby="liq-read-title">
-        <h3 id="liq-read-title">Liquidity read</h3>
-        <p id="liq-read-price">Waiting for the latest trade.</p>
-        <p id="liq-read-depth"></p>
-        <p id="liq-read-watch"></p>
-        <p id="liq-read-history" class="liq-history"></p>
-      </section>
       </div>
-      <div class="liq-chart-panel">
-      <section class="liq-heat" id="liq-heat" aria-labelledby="liq-heat-title" hidden>
-        <header><h3 id="liq-heat-title">Order-book heatmap</h3><div class="liq-chart-meta"><small id="liq-candle-close" role="timer" aria-live="off" hidden></small><small id="liq-heat-count"></small></div></header>
-        <canvas id="liq-heat-canvas" role="img" aria-label="Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth"></canvas>
-        <div class="liq-legend">
-          <span><i class="liq-key"></i>Resting bids</span>
-          <span><i class="liq-key liq-ask-key"></i>Resting asks</span>
-          <span id="liq-chart-legend">Brighter = more visible size</span>
-          <span style="color:#ffe18a">━ Last traded price</span>
-          <span><i class="liq-mid-key"></i>Book midpoint</span>
-          <span>Right bars: latest depth</span>
+      <section class="liq-read-card" aria-label="Liquidity read">
+        <div class="liq-read-item">
+          <h3>Last trade</h3>
+          <p id="liq-read-price">—</p>
+          <p id="liq-read-location">Waiting for the latest trade.</p>
+        </div>
+        <div class="liq-read-item">
+          <h3>Resting depth</h3>
+          <p id="liq-read-depth"></p>
+        </div>
+        <div class="liq-read-item">
+          <h3>Playbook watch</h3>
+          <p id="liq-read-watch"></p>
+        </div>
+        <div class="liq-history">
+          <h3>Historical scenarios</h3>
+          <p id="liq-read-history"></p>
         </div>
       </section>
+      <div class="liq-chart-panel">
+        <section class="liq-heat" id="liq-heat" aria-labelledby="liq-heat-title" hidden>
+          <header>
+            <h3 id="liq-heat-title">Order-book heatmap</h3>
+            <div class="liq-chart-meta">
+              <small id="liq-candle-close" role="timer" aria-live="off" hidden></small>
+              <small id="liq-heat-count"></small>
+            </div>
+          </header>
+          <div class="liq-legend">
+            <span><i class="liq-key" aria-hidden="true"></i>Resting bids</span>
+            <span><i class="liq-key liq-ask-key" aria-hidden="true"></i>Resting asks</span>
+            <span><i class="liq-line-key liq-price-key" aria-hidden="true"></i>Last trade</span>
+            <span><i class="liq-line-key" aria-hidden="true"></i>Book midpoint</span>
+            <span id="liq-chart-legend">Brighter = more visible size</span>
+          </div>
+          <canvas id="liq-heat-canvas" role="img" aria-label="Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth"></canvas>
+        </section>
+        <p id="liq-overlay-note" class="liq-note"></p>
         <p id="liq-method" class="liq-note"></p>
       </div>
     </div>
@@ -2564,23 +2587,23 @@ setInterval(refreshPriceConditioned,15000);
   function playbookLine(now){
     const auction=window.miscMonkAuctionRead?.();
     if(auction?.symbol!=="XAUTUSD"||auction.cut!==Math.floor(now/3600000)*3600)
-      return "Playbook: Wait for a verified 1H close.";
+      return "Wait for a verified 1H close.";
     const [name,rule]=auction.watch;
-    if(name==="Wait")return "Playbook: Wait for a 1H break outside value or a reclaim after an excursion.";
+    if(name==="Wait")return "Wait for a 1H break outside value or a reclaim after an excursion.";
     return name+" · "+rule;
   }
   function narrative(levels,last,trade,stale,now){
     const chosen=chosenLevels(levels), l=selectedLevel(levels,last), vwap=levels.find(x=>x.name==="VWAP");
     const location=(t,level)=>Math.abs(t.price-level.price)<.005?"at "+level.name:
       "$"+usd.format(Math.abs(t.price-level.price))+(t.price>level.price?" above ":" below ")+level.name;
-    let price=trade?(usd.format(trade.price)+" at "+time.format(trade.stamp)+" IST"):"Waiting for the latest trade";
-    const refs=[vwap,l].filter((x,i,a)=>x&&a.indexOf(x)===i);
-    if(trade&&refs.length)price+=" · "+refs.map(x=>location(trade,x)).join(" · ");
-    price+=".";
-    if(!l)return {price,depth:"Waiting for a visible trading level.",watch:playbookLine(now)};
-    if(stale||!last)return {price,depth:"Order-book depth is not current.",watch:playbookLine(now)};
+    const refs=[...new Set([vwap,l].filter(Boolean))];
+    const price=trade?usd.format(trade.price):"—";
+    const locationText=trade?[time.format(trade.stamp)+" IST",...refs.map(level=>location(trade,level))].join(" · "):
+      "Waiting for the latest trade.";
+    if(!l)return {price,location:locationText,depth:"Waiting for a visible trading level.",watch:playbookLine(now)};
+    if(stale||!last)return {price,location:locationText,depth:"Order-book depth is not current.",watch:playbookLine(now)};
     if(!trade||!connectedSince||now-trade.stamp>30000)
-      return {price,depth:"The order book is live, but there’s no recent confirmed trade in the feed.",watch:playbookLine(now)};
+      return {price,location:locationText,depth:"The order book is live, but there’s no recent confirmed trade in the feed.",watch:playbookLine(now)};
     const b=depthAt(last.bids,last.ask,true,l.price),a=depthAt(last.asks,last.bid,false,l.price);
     const missing=d=>["Outside depth","Other side","Not covered"].includes(d.state);
     let depth;
@@ -2608,7 +2631,7 @@ setInterval(refreshPriceConditioned,15000);
       else depth+=" "+corridor.name+" shows "+num.format(d.bid)+" bid / "+num.format(d.ask)+" ask contracts.";
     }
     const flow=flowRead(l,now);
-    return {price,depth:depth+(flow?" "+flow:""),watch:playbookLine(now)};
+    return {price,location:locationText,depth:depth+(flow?" "+flow:""),watch:playbookLine(now)};
   }
   function renderLiquidityHistory(now){
     const el=$("liq-read-history"), h=window.miscMonkLiquidityHistory?.();
@@ -2625,10 +2648,7 @@ setInterval(refreshPriceConditioned,15000);
       copy=context+" · "+h.days+"D · "+h.timing+". "+lines.join(" · ")+
         (h.total<20?" · Small sample.":".")+" Event frequencies, not trade win rates.";
     }
-    if(el.dataset.copy===copy)return;
-    el.dataset.copy=copy;
-    const title=document.createElement("strong");title.textContent="Historical scenarios: ";
-    el.replaceChildren(title,document.createTextNode(copy));
+    if(el.textContent!==copy)el.textContent=copy;
   }
   function renderGuide(){
     const levels=guides();
@@ -2636,7 +2656,7 @@ setInterval(refreshPriceConditioned,15000);
     renderPocScenarios(now);
     renderLiquidityHistory(now);
     const n=narrative(levels,lastBook,lastTrade,gold.dataset.stale==="true",now);
-    for(const k of ["price","depth","watch"]){
+    for(const k of ["price","location","depth","watch"]){
       const el=$("liq-read-"+k);
       if(el.textContent!==n[k])el.textContent=n[k];
     }
@@ -2720,7 +2740,7 @@ setInterval(refreshPriceConditioned,15000);
     updateCandleTimer();
     $("liq-frame-wrap").hidden=!candles;
     $("liq-heat-title").textContent=candles?"Candles + live depth":"Order-book heatmap";
-    $("liq-chart-legend").textContent=candles?"Depth bars are orders resting now, not historical liquidity":"Brighter = more visible size";
+    $("liq-chart-legend").textContent=candles?"Right bars · latest depth only":"Brighter = larger resting orders · Right bars show latest depth";
     canvas.setAttribute("aria-label",candles?
       "Historical candlesticks, selected trading levels and a latest-only order-book ladder on the same price axis":
       "Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth");
@@ -3041,6 +3061,7 @@ setInterval(refreshPriceConditioned,15000);
       if(!bids.length||!asks.length||bid>ask||!Number.isFinite(stamp)||Math.abs(now-stamp)>30000)throw Error("Stale or incomplete book");
       const mid=(bid+ask)/2;
       status.textContent="Book "+time.format(stamp)+" IST";
+      status.dataset.live="true";
       $("liq-method").textContent=bids.length+" bid / "+asks.length+" ask price levels sampled · groups of $0.10 · refreshes about every 5 seconds";
       gold.dataset.stale="false";heat.hidden=false;
       lastBook={bids,asks,bid,ask,mid,stamp};
@@ -3052,6 +3073,7 @@ setInterval(refreshPriceConditioned,15000);
     }catch{
       if(activeRequest!==request)return;
       gold.dataset.stale="true";
+      status.dataset.live="false";
       status.textContent=heat.hidden?"Delta order book unavailable. Retrying…":"Snapshot stale · showing the last available book. Retrying…";
       renderGuide();
     }finally{if(activeRequest===request)activeRequest=null;}
@@ -3064,7 +3086,7 @@ setInterval(refreshPriceConditioned,15000);
     }else{
       clearInterval(timer);timer=null;activeRequest?.abort();activeRequest=null;
       candleRequest?.controller.abort();candleRequest=null;candleRetry=0;
-      syncTape();lastBook=null;heat.hidden=true;status.textContent="Loading order book…";$("liq-method").textContent="";
+      syncTape();lastBook=null;heat.hidden=true;status.dataset.live="false";status.textContent="Loading order book…";$("liq-method").textContent="";
     }
   }
   $("liq-select-gold").addEventListener("click",()=>{asset.value="XAUTUSD";asset.dispatchEvent(new Event("change",{bubbles:true}));});
