@@ -752,7 +752,6 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
 #panel-liquidity .liq-compare{margin:0 0 12px;padding:10px 13px;border:1px solid #415576;border-radius:8px;background:#151f31}
 #panel-liquidity .liq-compare .liq-tools{padding:0;gap:7px 14px}
 #panel-liquidity .liq-chart-panel{margin-bottom:12px}
-#panel-liquidity .liq-chart-panel>summary{margin-bottom:8px;cursor:pointer;font-weight:650}
 #panel-liquidity .liq-tools{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 0;color:#dbe9fa}
 #panel-liquidity .liq-tools label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 #panel-liquidity .liq-tools input{width:auto;margin:0;accent-color:#8cdcf5}
@@ -1047,8 +1046,7 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
       <button type="button" class="liq-off" id="liq-select-gold">View XAUTUSD.P</button>
     </div>
     <div id="liq-gold" data-stale="false">
-      <details id="liq-chart-panel" class="liq-chart-panel">
-        <summary>Liquidity heatmap</summary>
+      <div class="liq-chart-panel">
         <p id="liq-status" class="liq-note">Loading Delta order book…</p>
       <div class="liq-tools" aria-label="Chart overlays">
         <label><input id="liq-prior" type="checkbox" checked> Prior levels</label>
@@ -1073,7 +1071,7 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
         </div>
       </section>
         <p id="liq-method" class="liq-note"></p>
-      </details>
+      </div>
       <section class="liq-read-card" aria-labelledby="liq-read-title">
         <h3 id="liq-read-title">Liquidity read</h3>
         <p id="liq-read-price">Waiting for the latest trade.</p>
@@ -2186,7 +2184,7 @@ setInterval(refreshPriceConditioned,15000);
   "use strict";
   const $=id=>document.getElementById(id);
   const panel=$("panel-liquidity"), asset=$("asset"), gold=$("liq-gold");
-  const status=$("liq-status"), chartPanel=$("liq-chart-panel");
+  const status=$("liq-status");
   const depth=50, every=5000, bandCents=10;
   const num=new Intl.NumberFormat("en-US");
   const usd=new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -2497,14 +2495,12 @@ setInterval(refreshPriceConditioned,15000);
       const el=$("liq-read-"+k);
       if(el.textContent!==n[k])el.textContent=n[k];
     }
-    if(chartPanel.open){
-      const context=[];
+    const context=[];
       if(checked("prior"))context.push(guide?.prior?"Prior UTC day · estimated value area":"Awaiting prior-day levels");
       if(checked("vwap")||[1,2,3].some(n=>checked("sigma"+n)))context.push(levels.some(l=>l.multiple!==undefined)?
         "VWAP/bands through "+time.format(guide.series.cut)+" IST · 1m estimates · 05:30 IST reset":"Awaiting session VWAP");
-      overlayNote.textContent=context.join(" | ");
-      drawHeat();
-    }
+    overlayNote.textContent=context.join(" | ");
+    drawHeat();
   }
   function heatColor(ratio,ramp){
     const j=Math.max(0,Math.min(1,ratio))*3,i=Math.min(2,Math.floor(j)),f=j-i;
@@ -2519,7 +2515,7 @@ setInterval(refreshPriceConditioned,15000);
     return map;
   }
   function drawHeat(){
-    if(!chartPanel.open||heat.hidden||!samples.length||!enabled())return;
+    if(heat.hidden||!samples.length||!enabled())return;
     const width=canvas.clientWidth,height=canvas.clientHeight;
     if(width<120||height<120)return;
     const scale=Math.min(window.devicePixelRatio||1,2);
@@ -2729,7 +2725,6 @@ setInterval(refreshPriceConditioned,15000);
     if(input.checked)picked.add(input.value);else picked.delete(input.value);
     renderGuide();
   });
-  chartPanel.addEventListener("toggle",renderGuide);
   asset.addEventListener("change",sync);
   new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:["hidden"]});
   document.addEventListener("visibilitychange",sync);
