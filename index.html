@@ -745,6 +745,8 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
 #panel-liquidity .liq-key{display:inline-block;vertical-align:middle;width:30px;height:7px;border-radius:4px;margin-right:5px;background:linear-gradient(90deg,#0e4b3a,#7df795)}
 #panel-liquidity .liq-key.liq-ask-key{background:linear-gradient(90deg,#42226c,#d5a4ff)}
 #panel-liquidity .liq-mid-key{display:inline-block;vertical-align:middle;width:16px;border-top:2px solid #b7f4ff;margin-right:5px}
+#panel-liquidity .liq-last{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 13px;padding:8px 10px;border:1px solid #415576;background:#19263a;border-radius:8px;color:#c5d9ed}
+#panel-liquidity .liq-last strong{color:#ffe18a;font-variant-numeric:tabular-nums}
 #panel-liquidity .liq-tools{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 0;color:#dbe9fa}
 #panel-liquidity .liq-tools label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 #panel-liquidity .liq-tools input{width:auto;margin:0;accent-color:#8cdcf5}
@@ -1055,6 +1057,7 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
     </div>
     <div id="liq-gold" data-stale="false">
       <p id="liq-status" class="liq-note" role="status">Loading Delta order book…</p>
+      <div class="liq-last"><strong id="liq-last-price">Last traded · Loading…</strong><small id="liq-last-context"></small></div>
       <div class="liq-tools" aria-label="Chart overlays">
         <label><input id="liq-prior" type="checkbox" checked> Prior levels</label>
         <label><input id="liq-vwap" type="checkbox" checked> VWAP</label>
@@ -1067,12 +1070,13 @@ main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clam
       <p id="liq-overlay-note" class="liq-note"></p>
       <section class="liq-heat" id="liq-heat" aria-labelledby="liq-heat-title" hidden>
         <header><h3 id="liq-heat-title">Order-book heatmap</h3><small id="liq-heat-count"></small></header>
-        <canvas id="liq-heat-canvas" role="img" aria-label="Resting order size by price and time, with midpoint, selected trading levels and latest sampled depth at right"></canvas>
+        <canvas id="liq-heat-canvas" role="img" aria-label="Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth"></canvas>
         <div class="liq-legend">
           <span><i class="liq-key"></i>Resting bids</span>
           <span><i class="liq-key liq-ask-key"></i>Resting asks</span>
           <span>Brighter = more visible size</span>
-          <span><i class="liq-mid-key"></i>Midpoint, not last trade</span>
+          <span style="color:#ffe18a">━ Last traded price</span>
+          <span><i class="liq-mid-key"></i>Book midpoint</span>
           <span>Right bars: latest depth</span>
         </div>
       </section>
@@ -2228,7 +2232,44 @@ setInterval(refreshPriceConditioned,15000);
   const checked=id=>$("liq-"+id).checked;
   let guide, lastBook=null, bubbles=[], hits=[], tape=[], connection=null, reconnect=0, connectedSince=0, lastMessage=0;
   const tapeMax=3000, bubbleMax=160;
-  let gate=null, gateUntil=0;
+  let gate=null, gateUntil=0, lastTrade=null, priceTimer=0, seedRequest=null, seedAfter=0;
+  const priceColor="#ffe18a";
+  function acceptLastTrade(t){
+    if(!lastTrade||t.stamp>=lastTrade.stamp)lastTrade=t;
+  }
+  function seedLastTrade(now){
+    if(lastTrade||seedRequest||now<seedAfter)return;
+    seedAfter=now+15000;
+    const c=seedRequest=new AbortController();
+    fetch("https://api.india.delta.exchange/v2/trades/XAUTUSD",
+      {cache:"no-store",signal:AbortSignal.any([c.signal,AbortSignal.timeout(8000)])})
+      .then(r=>{if(!r.ok)throw Error("Trades unavailable");return r.json();})
+      .then(j=>{
+        if(c!==seedRequest||!enabled()||!j.success||!Array.isArray(j.result?.trades))return;
+        const trades=j.result.trades.map(row=>({price:Number(row.price),stamp:Number(row.timestamp)/1000}))
+          .filter(t=>Number.isFinite(t.price)&&t.price>0&&Number.isFinite(t.stamp)&&t.stamp>0&&t.stamp<=Date.now()+2000
+            &&t.stamp>Date.now()-86400000);
+        for(const t of trades)acceptLastTrade(t);
+        renderGuide();
+      }).catch(()=>{}).finally(()=>{if(c===seedRequest)seedRequest=null;});
+  }
+  function renderLastTrade(levels,focused){
+    const price=$("liq-last-price"), detail=$("liq-last-context");
+    if(!lastTrade){
+      price.textContent="Last traded · Awaiting price";
+      detail.textContent="";
+      return;
+    }
+    const t=lastTrade;
+    price.textContent="Last traded · "+usd.format(t.price);
+    const refs=[levels.find(l=>l.name==="VWAP"),focused]
+      .filter((l,i,a)=>l&&a.indexOf(l)===i);
+    const context=refs.map(l=>{
+      const diff=t.price-l.price;
+      return Math.abs(diff)<.005?"At "+l.name:"$"+usd.format(Math.abs(diff))+(diff>0?" above ":" below ")+l.name;
+    });
+    detail.textContent=[time.format(t.stamp)+" IST"+(!connectedSince?" · tape reconnecting":""),...context].join(" | ");
+  }
   function classifyPrint(d,now,since){
     const price=Number(d.p),size=Number(d.s),stamp=Number(d.t)/1000;
     if(d.type!=="trades"||d.sy!=="XAUTUSD"||!["m","t"].includes(d.r)||
@@ -2247,10 +2288,12 @@ setInterval(refreshPriceConditioned,15000);
     return {q,median};
   }
   function syncTape(){
-    const active=enabled()&&checked("trades");
+    const active=enabled();
     if(!active){
       clearTimeout(reconnect);reconnect=0;connectedSince=0;
       const c=connection;connection=null;c?.close();
+      clearTimeout(priceTimer);priceTimer=0;
+      seedRequest?.abort();seedRequest=null;seedAfter=0;lastTrade=null;renderLastTrade([],null);
       tape=[];bubbles=[];hits=[];gate=null;gateUntil=0;
       return;
     }
@@ -2274,14 +2317,18 @@ setInterval(refreshPriceConditioned,15000);
       if(!connectedSince)return;
       const t=classifyPrint(d,now,connectedSince);
       if(!t)return;
-      if(now>=gateUntil||tape.length===30){trimPrints(now);gate=sizeGate(tape,t.stamp);gateUntil=now+2000;}
-      if(gate&&t.size>=gate.q&&t.size>gate.median)bubbles.push({...t,cutoff:gate.q});
+      acceptLastTrade(t);
+      if(checked("trades")){
+        if(now>=gateUntil||tape.length===30){trimPrints(now);gate=sizeGate(tape,t.stamp);gateUntil=now+2000;}
+        if(gate&&t.size>=gate.q&&t.size>gate.median)bubbles.push({...t,cutoff:gate.q});
+      }
       tape.push(t);if(tape.length>tapeMax)tape.shift();
+      if(!priceTimer)priceTimer=setTimeout(()=>{priceTimer=0;if(enabled())renderGuide();},500);
     });
     c.addEventListener("close",()=>{
       if(c!==connection)return;
       connection=null;connectedSince=0;tape=[];bubbles=[];hits=[];gate=null;gateUntil=0;
-      if(enabled()&&checked("trades")){
+      if(enabled()){
         renderGuide();reconnect=setTimeout(()=>{reconnect=0;syncTape();},3000);
       }
     });
@@ -2433,6 +2480,7 @@ setInterval(refreshPriceConditioned,15000);
     overlayNote.textContent=parts.join(" | ");
     $("liq-trade-note").textContent=checked("trades")?"Big trades · green buy / violet sell · captured live, no backfill · ≥95th percentile of preceding trades (min. 30) · within ±$0.25 of enabled levels":"";
     const l=selectedLevel(levels,lastBook), label=$("liq-focus-price"), detail=$("liq-focus-depth"), read=$("liq-focus-read");
+    renderLastTrade(levels,l);
     label.textContent=l?l.name+" "+usd.format(l.price):"No overlay selected or ready";
     $("liq-flow").textContent=flowRead(l);
     if(!l||!lastBook||gold.dataset.stale==="true"){
@@ -2476,7 +2524,7 @@ setInterval(refreshPriceConditioned,15000);
     ctx.scale(scale,scale);
     const latest=samples.at(-1), captured=latest.stamp-samples[0].stamp;
     const shown=Math.max(45000,Math.min(historyMs,captured+every));
-    const end=latest.stamp+every/2,start=end-shown;
+    const end=Math.max(latest.stamp+every/2,Math.min(Date.now(),lastTrade?.stamp??latest.stamp)),start=end-shown;
     const rows=samples.filter(p=>p.stamp>=start-every);
     const plotLeft=13, axis=Math.min(72,Math.max(60,width*.17)), ladder=Math.min(76,Math.max(37,width*.16));
     const plotRight=width-axis-ladder, top=16, bottom=height-28, axisRight=width-axis;
@@ -2485,6 +2533,7 @@ setInterval(refreshPriceConditioned,15000);
     const pad=Math.max(.6,near[Math.floor(.94*(near.length-1))]||0);
     const levels=guides(), selected=selectedLevel(levels,lastBook);
     const fit=checked("fit")?levels.map(l=>l.price):[];
+    if(lastTrade)fit.push(lastTrade.price);
     const low=Math.floor((Math.min(...rows.map(p=>p.mid),...fit)-pad)*10)/10,
       high=Math.ceil((Math.max(...rows.map(p=>p.mid),...fit)+pad)*10)/10;
     const y=price=>top+(high-price)/(high-low)*(bottom-top);
@@ -2505,12 +2554,30 @@ setInterval(refreshPriceConditioned,15000);
         ctx.fillRect(lx,a,w,Math.max(1,b-a+.15));
       }
     }
-    ctx.strokeStyle="#bcf4ff";ctx.lineWidth=1.6;ctx.beginPath();
+    ctx.strokeStyle="#93adca";ctx.lineWidth=1;ctx.setLineDash([2,4]);ctx.beginPath();
     let prev;for(const p of rows){
       if(!prev||p.stamp-prev.stamp>every*1.7)ctx.moveTo(x(p.stamp),y(p.mid));else ctx.lineTo(x(p.stamp),y(p.mid));
       prev=p;
     }
-    ctx.lineTo(x(end),y(latest.mid));ctx.stroke();
+    ctx.lineTo(x(end),y(latest.mid));ctx.stroke();ctx.setLineDash([]);
+    if(lastTrade){
+      const py=y(lastTrade.price);
+      ctx.strokeStyle=priceColor;ctx.globalAlpha=.55;ctx.lineWidth=1;ctx.setLineDash([5,4]);ctx.beginPath();
+      ctx.moveTo(plotLeft,py);ctx.lineTo(plotRight,py);ctx.stroke();
+      ctx.globalAlpha=1;ctx.setLineDash([]);
+      const path=tape.filter(t=>t.stamp>=start&&t.stamp<=end).sort((a,b)=>a.stamp-b.stamp);
+      ctx.lineWidth=1.8;ctx.beginPath();
+      let prev=null;
+      for(const t of path){
+        if(!prev||t.stamp-prev.stamp>10000)ctx.moveTo(x(t.stamp),y(t.price));
+        else{ctx.lineTo(x(t.stamp),y(prev.price));ctx.lineTo(x(t.stamp),y(t.price));}
+        prev=t;
+      }
+      ctx.stroke();
+      if(lastTrade.stamp>=start&&lastTrade.stamp<=end){
+        ctx.beginPath();ctx.arc(x(lastTrade.stamp),py,3.2,0,2*Math.PI);ctx.fillStyle=priceColor;ctx.fill();
+      }
+    }
     const labels=[];
     for(const l of levels){
       const py=y(l.price), focused=l.name===selected?.name;
@@ -2569,13 +2636,18 @@ setInterval(refreshPriceConditioned,15000);
     const ticks=5;ctx.textAlign="left";
     for(let j=0;j<=ticks;j++){
       const price=low+(high-low)*j/ticks,at=y(price);
-      if(Math.abs(at-y(latest.mid))<10)continue;
+      if(Math.abs(at-y(latest.mid))<10||(lastTrade&&Math.abs(at-y(lastTrade.price))<14))continue;
       ctx.fillText(usd.format(price),axisRight+5,at+4);
     }
-    ctx.fillStyle="#b7f4ff";ctx.fillText(usd.format(latest.mid),axisRight+5,y(latest.mid)+4);
+    if(!lastTrade||Math.abs(y(latest.mid)-y(lastTrade.price))>=14){ctx.fillStyle="#a7c3dd";ctx.fillText(usd.format(latest.mid),axisRight+5,y(latest.mid)+4);}
+    if(lastTrade){
+      const py=y(lastTrade.price), tag=usd.format(lastTrade.price);
+      ctx.fillStyle=priceColor;ctx.fillRect(axisRight+2,py-8,Math.min(axis-3,ctx.measureText(tag).width+9),16);
+      ctx.fillStyle="#1a2030";ctx.fillText(tag,axisRight+6,py+4);
+    }
     ctx.fillStyle="#a6bdd6";
     ctx.fillText(heatTime.format(start),plotLeft,height-8);
-    ctx.textAlign="right";ctx.fillText(heatTime.format(latest.stamp)+" IST",plotRight,height-8);
+    ctx.textAlign="right";ctx.fillText(heatTime.format(end)+" IST",plotRight,height-8);
     if(width>480){ctx.textAlign="center";ctx.fillText(heatTime.format((start+end)/2),x((start+end)/2),height-8);}
   }
   new ResizeObserver(drawHeat).observe(canvas);
@@ -2614,7 +2686,7 @@ setInterval(refreshPriceConditioned,15000);
   async function sample(){
     if(!enabled())return;
     refreshGuides(Date.now());
-    trimPrints(Date.now());syncTape();
+    trimPrints(Date.now());syncTape();seedLastTrade(Date.now());
     if(activeRequest)return;
     const request=activeRequest=new AbortController();
     try {
@@ -2666,7 +2738,7 @@ setInterval(refreshPriceConditioned,15000);
   $("liq-select-gold").addEventListener("click",()=>{asset.value="XAUTUSD";asset.dispatchEvent(new Event("change",{bubbles:true}));});
   for(const name of ["prior","vwap","sigma1","sigma2","sigma3","fit"])
     $("liq-"+name).addEventListener("change",()=>{if(enabled())refreshGuides(Date.now());renderGuide();});
-  $("liq-trades").addEventListener("change",()=>{syncTape();renderGuide();});
+  $("liq-trades").addEventListener("change",()=>{bubbles=[];gate=null;gateUntil=0;renderGuide();});
   canvas.addEventListener("pointermove",e=>{
     const box=canvas.getBoundingClientRect(), x=e.clientX-box.left, y=e.clientY-box.top;
     const hit=hits.findLast(p=>Math.hypot(p.x-x,p.y-y)<=p.r);
