@@ -107,7 +107,7 @@
     status.textContent = "Loading the historical replay…";
     loading = true;
     try {
-      const response = await fetch("failed-auction-replay.json?v=2026-12-08");
+      const response = await fetch("failed-auction-replay.json", {cache:"no-cache"});
       if (!response.ok) throw new Error("Replay fetch failed");
       const data = await response.json();
       if (data.symbol !== symbol || !data.windows[200] || !Array.isArray(data.records)) {
