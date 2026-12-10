@@ -505,7 +505,7 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
 #order-flow-timeframes dd{margin:0}
 
 
-/* Market Overview */
+/* Market context */
 #panel-overview{--overview-border:#35425b;--overview-surface:#141a27;--overview-sky:#91cef7}
 #panel-overview>.market-panels{margin:0 0 12px;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 #panel-overview>.market-panels>.market-panel{padding:13px 15px;border:1px solid var(--overview-border);border-radius:13px;background:linear-gradient(137deg,#1a2334,var(--overview-surface) 70%);box-shadow:0 8px 20px #06091030}
@@ -731,10 +731,10 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #panel-footprint #candlestick-panel[data-minimized]{align-self:start}
 #panel-footprint #chart-panel-content[hidden],#panel-footprint #chart-tool-hint[hidden]{display:none}
 </style><style>
-main>#panel-liquidity{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clamp(7px,1vw,14px);
+#panel-liquidity{min-width:0;margin:0 0 12px;
   --liq-border:#38445e;--liq-muted:#b4c4d9;--liq-ink:#edf4ff;--liq-gold:#ffe19a}
 #panel-liquidity[hidden],#panel-liquidity [hidden]{display:none!important}
-main:has(>#panel-liquidity:not([hidden])){width:100%}
+
 #panel-liquidity .liq-wrap{min-width:0}
 #panel-liquidity .liq-toolbar,#panel-liquidity .liq-masthead,#panel-liquidity .liq-modebar{
   display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
@@ -744,7 +744,7 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
 #panel-liquidity #liq-status{display:inline-flex;align-items:baseline;gap:7px;color:var(--liq-muted);font-size:12px;font-variant-numeric:tabular-nums}
 #panel-liquidity #liq-status::before{content:"";width:6px;height:6px;flex:none;border-radius:50%;background:#8799b4}
 #panel-liquidity #liq-status[data-live="true"]::before{background:#8eecd0;box-shadow:0 0 8px #8eecd070}
-#panel-liquidity [data-stale="true"] #liq-status::before{background:#ffd395;box-shadow:none}
+#panel-liquidity:has(#liq-gold[data-stale="true"]) #liq-status::before{background:#ffd395;box-shadow:none}
 #panel-liquidity .liq-modebar label,#panel-liquidity .liq-poc label{display:inline-flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:12px;color:var(--liq-muted)}
 #panel-liquidity select{width:auto;max-width:100%;margin:0;padding:4px 8px;min-height:32px;color:var(--liq-ink);background:#202a42;border:1px solid #485775;border-radius:6px;font:inherit}
 #panel-liquidity .liq-controls{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0}
@@ -805,9 +805,11 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
 #panel-liquidity #liq-chart-legend{color:var(--liq-muted)}
 #panel-liquidity .liq-note{color:var(--liq-muted);font-size:12px;margin:5px 0 0;overflow-wrap:anywhere}
 #panel-liquidity .liq-note:empty{display:none}
-#panel-liquidity .liq-off{width:auto;margin-top:5px}
+#panel-footprint .workspace-charts{grid-template-columns:minmax(0,1fr)}
+#panel-liquidity #footprint-candle-chart{height:clamp(290px,55vh,650px)}
+#panel-liquidity #candlestick-panel[data-maximized] #footprint-candle-chart{height:clamp(320px,69vh,820px)}
+#panel-liquidity #candlestick-panel[hidden]{display:none}
 @media(max-width:760px){
-  main>#panel-liquidity{grid-column:1;grid-row:auto}
   #panel-liquidity .liq-read-card{grid-template-columns:minmax(0,1fr)}
   #panel-liquidity .liq-read-item+.liq-read-item{border-left:0;border-top:1px solid var(--liq-border)}
   #panel-liquidity .liq-heat canvas{height:clamp(300px,50vh,550px)}
@@ -815,15 +817,138 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
 </style><main><header class="masthead terminal-header">
   <div class="terminal-brand"><h1>MiscMonk</h1><div><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div></div>
   <nav class="header-controls" aria-label="Research controls">
-    <div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-liquidity" aria-selected="true" aria-controls="panel-liquidity">Live Chart Analytics</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button><button type="button" role="tab" id="tab-overview" aria-selected="false" aria-controls="panel-overview" tabindex="-1">Market Overview</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button></div>
+    <div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Live Chart Analytics</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button></div>
   </nav>
 </header>
-<div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" hidden>
+<div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
 
 <section id="panel-footprint" class="market-panel" aria-labelledby="live-trading-panel-title">
+<section id="panel-liquidity" aria-label="Live market chart">
+  <div class="liq-wrap">
+      <div class="liq-toolbar">
+        <div class="liq-masthead">
+          <span id="liq-status">Loading order book…</span>
+          <div class="liq-modebar">
+          <label>View <select id="liq-chart-mode"><option value="candles" selected>Candles + live depth</option><option value="heat">Heatmap</option><option value="standard">Candles + drawing tools</option></select></label>
+          <label id="liq-frame-wrap" hidden>Timeframe <select id="liq-chart-frame"><option value="1m">1m</option><option value="2m">2m</option><option value="5m">5m</option><option value="15m">15m</option><option value="30m">30m</option><option value="1h" selected>1H</option><option value="4h">4H</option></select></label>
+          </div>
+        </div>
+        <div class="liq-controls">
+          <div class="liq-tools" role="group" aria-label="Key levels on chart">
+            <span class="liq-tools-label">Levels</span>
+            <label><input id="liq-key-pdh" type="checkbox" checked> PDH</label>
+            <label><input id="liq-key-vah" type="checkbox" checked> VAH</label>
+            <label><input id="liq-key-poc" type="checkbox" checked> POC</label>
+            <label><input id="liq-key-val" type="checkbox" checked> VAL</label>
+            <label><input id="liq-key-pdl" type="checkbox" checked> PDL</label>
+            <label><input id="liq-vwap" type="checkbox" checked> VWAP</label>
+            <label><input id="liq-nodes" type="checkbox" checked> HVN / LVN</label>
+          </div>
+          <div class="liq-tools liq-extras" role="group" aria-label="Other chart overlays">
+            <label><input id="liq-sigma1" type="checkbox"> ±1σ</label>
+            <label><input id="liq-sigma2" type="checkbox"> ±2σ</label>
+            <label><input id="liq-sigma3" type="checkbox"> ±3σ</label>
+            <label><input id="liq-fit" type="checkbox"> Fit visible levels</label>
+            <label title="Candles retain captured large-trade markers for up to 24 hours."><input id="liq-trades" type="checkbox" checked> Big trades</label>
+            <label><select id="liq-print-scope" aria-label="Big trade marker scope"><option value="all" selected>All big trades</option><option value="near">Near enabled levels</option></select></label>
+          </div>
+          <details class="liq-poc" id="liq-poc" hidden>
+            <summary>POC scenarios</summary>
+            <div class="liq-poc-row">
+              <p id="liq-poc-location"></p>
+              <label>Lookback <select id="liq-poc-days"><option value="22">22 days</option><option value="55">55 days</option><option value="100" selected>100 days</option><option value="200">200 days</option></select></label>
+            </div>
+            <p id="liq-poc-odds"></p>
+            <details class="liq-poc-method">
+              <summary>What this measures</summary>
+              <p id="liq-poc-method"></p>
+              <p>Trade win/loss is not measured. These are level touches, not entries or stop-outs.</p>
+            </details>
+          </details>
+        </div>
+      </div>
+    <div id="liq-gold" data-stale="false">
+      <div class="liq-chart-panel">
+        <div class="liq-chart-grid">
+        <section class="liq-heat" id="liq-heat" aria-labelledby="liq-heat-title" hidden>
+          <header>
+            <h3 id="liq-heat-title">Order-book heatmap</h3>
+            <div class="liq-chart-meta">
+              <small id="liq-candle-close" role="timer" aria-live="off" hidden></small>
+              <small id="liq-heat-count"></small>
+            </div>
+          </header>
+          <div class="liq-legend">
+            <label><input id="liq-show-bids" type="checkbox" checked><i class="liq-key" aria-hidden="true"></i>Resting bids</label>
+            <label><input id="liq-show-asks" type="checkbox" checked><i class="liq-key liq-ask-key" aria-hidden="true"></i>Resting asks</label>
+            <label><input id="liq-show-last" type="checkbox" checked><i class="liq-line-key liq-price-key" aria-hidden="true"></i>Last trade</label>
+            <label><input id="liq-show-mid" type="checkbox" checked><i class="liq-line-key" aria-hidden="true"></i>Book midpoint</label>
+            <label><input id="liq-show-ladder" type="checkbox" checked>Right depth bars</label>
+            <span id="liq-chart-legend">Brighter = more visible size</span>
+          </div>
+          <p id="liq-print-status" class="liq-note" style="margin:3px 11px"></p>
+          <canvas id="liq-heat-canvas" role="img" aria-label="Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth"></canvas>
+        </section>
+        <aside class="liq-read-card" aria-label="Playbook read">
+        <div class="liq-read-item">
+          <h3>Playbook watch</h3>
+          <strong id="liq-read-decision" data-tone="wait">Wait</strong>
+          <p id="liq-read-watch"></p>
+          <p id="liq-read-next"></p>
+        </div>
+        <div class="liq-history">
+          <h3>Historical scenarios</h3>
+          <p id="liq-read-history"></p>
+        </div>
+        <div class="liq-read-item">
+          <h3>Last trade</h3>
+          <p id="liq-read-price">—</p>
+          <p id="liq-read-location">Waiting for the latest trade.</p>
+        </div>
+        <div class="liq-read-item">
+          <h3>Resting depth</h3>
+          <p id="liq-read-depth"></p>
+        </div>
+        </aside>
+        </div>
+        <p id="liq-overlay-note" class="liq-note"></p>
+        <p id="liq-method" class="liq-note"></p>
+      </div>
+    </div>
+      <section id="candlestick-panel" class="footprint-chart-card" aria-labelledby="footprint-candle-title" hidden>
+        <div class="seq-head"><h4 id="footprint-candle-title">Candlesticks</h4><div class="chart-panel-controls">
+          <button type="button" id="chart-maximize" aria-controls="chart-panel-content" aria-pressed="false">Maximize</button>
+          <button type="button" id="chart-minimize" aria-controls="chart-panel-content" aria-expanded="true">Minimize</button>
+        </div></div>
+        <div id="chart-panel-content">
+        <div class="chart-toolbar" role="group" aria-label="Candlestick chart tools">
+          <button type="button" data-chart-tool="crosshair" aria-pressed="false">Crosshair</button>
+          <button type="button" data-chart-tool="horizontal" aria-pressed="false">Horizontal line</button>
+          <button type="button" data-chart-tool="ray" aria-pressed="false">Ray</button>
+          <button type="button" data-chart-tool="trend" aria-pressed="false">Trend line</button>
+          <button type="button" id="chart-undo" disabled>Undo drawing</button>
+          <label>Timeframe<select id="footprint-candle-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
+        </div>
+        <p id="chart-tool-hint" class="comparison-note" role="status" hidden></p>
+        <div class="chart-canvas-wrap">
+          <canvas id="footprint-candle-chart" tabindex="0" role="img" aria-label="Candlestick chart" aria-describedby="chart-tool-hint"></canvas>
+          <canvas id="chart-annotations" aria-hidden="true"></canvas>
+        </div>
+        <div class="footprint-chart-meta">
+          <p id="footprint-candle-status" class="comparison-note"></p>
+          <span><span class="comparison-note">Next candle close </span><span id="footprint-candle-countdown" role="timer">—</span></span>
+        </div>
+        <label class="footprint-bubble-toggle"><input id="footprint-big-trades" type="checkbox" checked> Large-trade bubbles</label>
+        <p id="footprint-bubble-status" class="comparison-note"></p>
+        <label class="footprint-fit-levels"><input id="footprint-fit-levels" type="checkbox" checked> Fit all key levels</label>
+        <p id="footprint-candle-levels" hidden></p>
+        </div>
+      </section>
+  </div>
+</section>
   <header class="footprint-header live-trading-header">
     <div class="live-trading-name">
-      <h2 id="live-trading-panel-title">Live charts <span>&amp;</span> trade conditions</h2>
+      <h2 id="live-trading-panel-title">Trade conditions</h2>
       <div class="session-clock" aria-label="Research session timing">
         <span>Research sessions</span><time id="session-clock-actual"></time>
         <span id="session-clock-current"></span><span id="session-clock-next"></span>
@@ -855,7 +980,7 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
     </section>
   </header>
   <section class="footprint-comparison" aria-labelledby="footprint-comparison-title">
-    <h3 id="footprint-comparison-title">Candlestick and footprint comparison</h3>
+    <h3 id="footprint-comparison-title">Footprint and market statistics</h3>
     <div class="footprint-compare market-workspace">
       <section class="market-chart-panel" aria-labelledby="footprint-comparison-title">
         <div class="workspace-context state-panel">
@@ -863,36 +988,6 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
           <section id="price-visible" aria-label="Current price state"><div class="price-line"><h2>Current price state</h2><strong id="price-now" aria-live="polite">—</strong><span id="price-location">Checking…</span><small id="price-time"></small></div></section>
         </div>
         <div class="workspace-charts">
-      <section id="candlestick-panel" class="footprint-chart-card" aria-labelledby="footprint-candle-title">
-        <div class="seq-head"><h4 id="footprint-candle-title">Candlesticks</h4><div class="chart-panel-controls">
-          <button type="button" id="chart-maximize" aria-controls="chart-panel-content" aria-pressed="false">Maximize</button>
-          <button type="button" id="chart-minimize" aria-controls="chart-panel-content" aria-expanded="true">Minimize</button>
-        </div></div>
-        <div id="chart-panel-content">
-        <div class="chart-toolbar" role="group" aria-label="Candlestick chart tools">
-          <button type="button" data-chart-tool="crosshair" aria-pressed="false">Crosshair</button>
-          <button type="button" data-chart-tool="horizontal" aria-pressed="false">Horizontal line</button>
-          <button type="button" data-chart-tool="ray" aria-pressed="false">Ray</button>
-          <button type="button" data-chart-tool="trend" aria-pressed="false">Trend line</button>
-          <button type="button" id="chart-undo" disabled>Undo drawing</button>
-          <label>Timeframe<select id="footprint-candle-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
-        </div>
-        <p id="chart-tool-hint" class="comparison-note" role="status" hidden></p>
-        <div class="chart-canvas-wrap">
-          <canvas id="footprint-candle-chart" tabindex="0" role="img" aria-label="Candlestick chart" aria-describedby="chart-tool-hint"></canvas>
-          <canvas id="chart-annotations" aria-hidden="true"></canvas>
-        </div>
-        <div class="footprint-chart-meta">
-          <p id="footprint-candle-status" class="comparison-note"></p>
-          <span><span class="comparison-note">Next candle close </span><span id="footprint-candle-countdown" role="timer">—</span></span>
-        </div>
-        <label class="footprint-bubble-toggle"><input id="footprint-big-trades" type="checkbox" checked> Large-trade bubbles</label>
-        <p id="footprint-bubble-status" class="comparison-note"></p>
-        <label class="footprint-fit-levels"><input id="footprint-fit-levels" type="checkbox" checked> Fit all key levels</label>
-        <p id="footprint-candle-levels" hidden></p>
-        <section id="key-levels-visible" aria-label="Previous day key levels"><h2>Key Levels</h2><div class="key-level-grid" id="key-level-grid"></div><p class="key-level-note" id="key-level-note" role="status"></p></section>
-        </div>
-      </section>
       <section class="footprint-chart-card" aria-labelledby="footprint-selected-title">
         <div class="seq-head"><h4 id="footprint-selected-title">Live footprint</h4><label>Timeframe<select id="footprint-order-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option selected>30m</option><option>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label></div>
         <div id="footprint-board"></div>
@@ -900,6 +995,7 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
         <p class="footprint-pattern-legend"><span class="footprint-pattern" data-pattern="absorption">A</span> Possible absorption <span class="footprint-pattern" data-pattern="exhaustion">E</span> Possible exhaustion</p>
       </section>
         </div>
+        <section id="key-levels-visible" aria-label="Previous day key levels"><h2>Key Levels</h2><div class="key-level-grid" id="key-level-grid"></div><p class="key-level-note" id="key-level-note" role="status"></p></section>
       </section>
       <section id="footprint-statistics" class="footprint-chart-card" aria-labelledby="footprint-statistics-title">
         <div class="seq-head statistics-heading">
@@ -1086,105 +1182,7 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
   <label class="performance-event-control">Event <select id="performance-event" disabled><option>Loading events…</option></select></label>
   <p id="performance-scope" class="comparison-note" role="status"></p>
   <dl id="performance-cards" class="performance-metrics"></dl>
-</section><script src="daily-research.js?v=target-study-20261209"></script><div id="dashboard-content" hidden aria-hidden="true" style="display:none!important"><p id="status" role="status">Loading research data…</p><section class="filters" hidden aria-hidden="true" style="display:none!important"><label>Research<select><option>MM-R001 · Previous Day Range Behaviour</option></select></label><label>Playbook<select id="play"><option value="all">All playbooks</option><option value="fa">Failed Auction</option><option value="tc">Trend Continuation</option><option value="or">Order Flow Reversal</option></select></label><label>Summary period<select id="period"><option>5</option><option>11</option><option>22</option><option>55</option><option>100</option><option selected>200</option></select></label><label>Data<button id="refresh">Refresh results</button></label></section><section class="newlive" id="event-live" hidden aria-hidden="true" style="display:none!important"><h2>Live Intelligence · Registered market events</h2><p id="evstatus" role="status">Loading published watcher snapshot…</p><div class="cards"><article>Last completed close<strong id="evclose">—</strong></article><article>Opening regime<strong id="evopen">—</strong></article><article>Current value location<strong id="evstate">—</strong></article></div><h3>Previous day key levels · experimental profile</h3><div class="five" id="evlevels"></div><div class="split"><div><h3>Observed event log · IST</h3><ol id="evlog" class="eventlist"></ol><small>First occurrence only; early families have hourly observation timestamps. Exact order within an hour may be unknown.</small></div><div><h3>Historical possibilities · same-hour matching</h3><p id="evsample"></p><div id="evoutcomes"></div><small>Matching event set and current value location, not exact ordered sequence. Outcomes may overlap.</small></div></div><div class="narrative-block"><div><h3>Narrative</h3><p id="evnarrative">Await data.</p></div><div><h3>Execution</h3><strong class="warn">WAIT</strong><p>Profile validation and execution confirmation pending.</p></div></div></section><section class="newlive" id="event-research"><h2>Event Navigator · 23 event families</h2><p>Explore registered parent-to-child statistics. This is not an arbitrary sequence backtest.</p><div class="controls"><label>Session<select id="evsession"><option>Asia</option><option>London</option><option>New York</option></select></label><label>Assessment<select id="evmode"><option value="cumulative">Cumulative through session close</option><option value="inherited">Inherited from previous session</option></select></label><label>Parent event<select id="evparent"></select></label><button id="evundo">Undo</button><button id="evreset">Reset</button></div><p id="evpath"></p><p id="evresearchstatus"></p><div class="scroll"><table><thead><tr><th>Next registered event</th><th>Hits / sample</th><th>Frequency</th><th>Explore</th></tr></thead><tbody id="evrows"></tbody></table></div><details><summary>Full event registry</summary><ol id="evregistry"></ol></details></section><section id="assessment"><h2>Legacy PDH/PDL monitor · 1H</h2><p id="live" role="status">Checking latest completed hourly candle…</p><div class="cards"><article>Last confirmed close<strong id="liveprice">—</strong><small id="livetime">Awaiting verification</small></article><article>Auction state<strong id="state" style="font-size:19px">Unverified</strong><small id="momentum">—</small></article><article>Execution<strong id="execution" style="color:#92651e">WAIT</strong><small id="playbook">No confirmed setup</small></article></div><h3>Key levels</h3><div class="cards"><article>PDH<strong id="pdh">—</strong></article><article>PDL<strong id="pdl">—</strong></article><article>VAH / POC / VAL<strong style="font-size:17px">Unavailable</strong><small>Validated volume profile pending</small></article></div><div class="split"><div><h3>Market event sequence · IST</h3><p id="timeline">Await verified market data.</p><p class="source-note">Current feed: confirmed PDH/PDL events. Full event navigator pending integration.</p></div><div><h3>Historical possibilities</h3><p id="evidence">Await confirmed market event.</p><h3>Scenario assessment</h3><div class="scroll"><table><thead><tr><th>Scenario</th><th>Confirmation to monitor</th><th>Objective</th></tr></thead><tbody><tr><td>Bullish</td><td id="bull">—</td><td id="bulltarget">—</td></tr><tr><td>Bearish</td><td id="bear">—</td><td id="beartarget">—</td></tr><tr><td>Consolidation</td><td>Inside prior range without fresh confirmation</td><td>Wait</td></tr></tbody></table></div></div></div><div class="narrative-block"><div><h3>Narrative</h3><p id="concierge">Await verified market data.</p></div><div><h3>Execution</h3><p id="trigger">Wait for verified setup.</p></div><small>2m structure, footprint and delta are not connected. Public Delta Exchange India candles; completed UTC hours only.</small></div></section><section id="historical"><h2>Historical intelligence · Breakout outcomes</h2><div id="cards" class="cards"></div><p id="sample"></p></section><section><details open><summary>Historical statistical matrix · all windows</summary><div class="scroll"><table id="matrix"></table></div></details></section><section id="methodology"><details><summary>Historical interpretation and methodology</summary><p id="narrative"></p><p>PDH/PDL breaches are intraday excursions. Re-entry means a subsequent hourly close inside the previous day's range after a confirmed hourly breakout. No re-entry does not establish continuation or profitability; late-day events have shorter observation periods and may cross the opposite boundary. Session and playbook profitability tests are pending. Research uses completed UTC days and excludes incomplete current or prior days.</p><p><a href="latest.json">Aggregate source JSON</a> · Delta Exchange India · Preliminary research</p></details></section></div><section id="panel-liquidity" class="market-panel" role="tabpanel" aria-labelledby="tab-liquidity">
-  <div class="liq-wrap">
-    <div id="liq-unavailable" hidden>
-      <h2>Live Chart Analytics</h2>
-      <p>Order-book coverage is available for XAUTUSD.P on Delta Exchange.</p>
-      <button type="button" class="liq-off" id="liq-select-gold">View XAUTUSD.P</button>
-    </div>
-    <div id="liq-gold" data-stale="false">
-      <div class="liq-toolbar">
-        <div class="liq-masthead">
-          <span id="liq-status">Loading order book…</span>
-          <div class="liq-modebar">
-          <label>View <select id="liq-chart-mode"><option value="heat">Heatmap</option><option value="candles" selected>Candles + live depth</option></select></label>
-          <label id="liq-frame-wrap" hidden>Timeframe <select id="liq-chart-frame"><option value="1m">1m</option><option value="2m">2m</option><option value="5m">5m</option><option value="15m">15m</option><option value="30m">30m</option><option value="1h" selected>1H</option><option value="4h">4H</option></select></label>
-          </div>
-        </div>
-        <div class="liq-controls">
-          <div class="liq-tools" role="group" aria-label="Key levels on chart">
-            <span class="liq-tools-label">Levels</span>
-            <label><input id="liq-key-pdh" type="checkbox" checked> PDH</label>
-            <label><input id="liq-key-vah" type="checkbox" checked> VAH</label>
-            <label><input id="liq-key-poc" type="checkbox" checked> POC</label>
-            <label><input id="liq-key-val" type="checkbox" checked> VAL</label>
-            <label><input id="liq-key-pdl" type="checkbox" checked> PDL</label>
-            <label><input id="liq-vwap" type="checkbox" checked> VWAP</label>
-            <label><input id="liq-nodes" type="checkbox" checked> HVN / LVN</label>
-          </div>
-          <div class="liq-tools liq-extras" role="group" aria-label="Other chart overlays">
-            <label><input id="liq-sigma1" type="checkbox"> ±1σ</label>
-            <label><input id="liq-sigma2" type="checkbox"> ±2σ</label>
-            <label><input id="liq-sigma3" type="checkbox"> ±3σ</label>
-            <label><input id="liq-fit" type="checkbox"> Fit visible levels</label>
-            <label title="Uses the same captured large executions as Market Overview. Candles retain captured marks up to 24h in this tab."><input id="liq-trades" type="checkbox" checked> Big trades</label>
-            <label><select id="liq-print-scope" aria-label="Big trade marker scope"><option value="all" selected>All big trades</option><option value="near">Near enabled levels</option></select></label>
-          </div>
-          <details class="liq-poc" id="liq-poc" hidden>
-            <summary>POC scenarios</summary>
-            <div class="liq-poc-row">
-              <p id="liq-poc-location"></p>
-              <label>Lookback <select id="liq-poc-days"><option value="22">22 days</option><option value="55">55 days</option><option value="100" selected>100 days</option><option value="200">200 days</option></select></label>
-            </div>
-            <p id="liq-poc-odds"></p>
-            <details class="liq-poc-method">
-              <summary>What this measures</summary>
-              <p id="liq-poc-method"></p>
-              <p>Trade win/loss is not measured. These are level touches, not entries or stop-outs.</p>
-            </details>
-          </details>
-        </div>
-      </div>
-      <div class="liq-chart-panel">
-        <div class="liq-chart-grid">
-        <section class="liq-heat" id="liq-heat" aria-labelledby="liq-heat-title" hidden>
-          <header>
-            <h3 id="liq-heat-title">Order-book heatmap</h3>
-            <div class="liq-chart-meta">
-              <small id="liq-candle-close" role="timer" aria-live="off" hidden></small>
-              <small id="liq-heat-count"></small>
-            </div>
-          </header>
-          <div class="liq-legend">
-            <label><input id="liq-show-bids" type="checkbox" checked><i class="liq-key" aria-hidden="true"></i>Resting bids</label>
-            <label><input id="liq-show-asks" type="checkbox" checked><i class="liq-key liq-ask-key" aria-hidden="true"></i>Resting asks</label>
-            <label><input id="liq-show-last" type="checkbox" checked><i class="liq-line-key liq-price-key" aria-hidden="true"></i>Last trade</label>
-            <label><input id="liq-show-mid" type="checkbox" checked><i class="liq-line-key" aria-hidden="true"></i>Book midpoint</label>
-            <label><input id="liq-show-ladder" type="checkbox" checked>Right depth bars</label>
-            <span id="liq-chart-legend">Brighter = more visible size</span>
-          </div>
-          <p id="liq-print-status" class="liq-note" style="margin:3px 11px"></p>
-          <canvas id="liq-heat-canvas" role="img" aria-label="Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth"></canvas>
-        </section>
-        <aside class="liq-read-card" aria-label="Playbook read">
-        <div class="liq-read-item">
-          <h3>Playbook watch</h3>
-          <strong id="liq-read-decision" data-tone="wait">Wait</strong>
-          <p id="liq-read-watch"></p>
-          <p id="liq-read-next"></p>
-        </div>
-        <div class="liq-history">
-          <h3>Historical scenarios</h3>
-          <p id="liq-read-history"></p>
-        </div>
-        <div class="liq-read-item">
-          <h3>Last trade</h3>
-          <p id="liq-read-price">—</p>
-          <p id="liq-read-location">Waiting for the latest trade.</p>
-        </div>
-        <div class="liq-read-item">
-          <h3>Resting depth</h3>
-          <p id="liq-read-depth"></p>
-        </div>
-        </aside>
-        </div>
-        <p id="liq-overlay-note" class="liq-note"></p>
-        <p id="liq-method" class="liq-note"></p>
-      </div>
-    </div>
-  </div>
-</section></main><script>const $=id=>document.getElementById(id),W=[5,11,22,55,100,200],L={pdh:'PDH breached',pdl:'PDL breached',both:'Both breached',neither:'Neither breached',up_confirm:'1H above PDH',down_confirm:'1H below PDL',up_reentry:'PDH re-entry',down_reentry:'PDL re-entry',up_hold:'PDH: no later inside close',down_hold:'PDL: no later inside close'};let D;function fmt(m){return m.pct===null?'—':m.pct.toFixed(1)+'%'}function render(){if(!D)return;let a=D[$('delta-asset').value],p=$('period').value,w=a.windows[p],play=$('play').value,keys=Object.keys(L).filter((k,i)=>i<6||play==='all'||(play==='tc'?i>=8:i<8));$('cards').innerHTML=keys.slice(6).map(k=>'<article>'+L[k]+'<strong>'+fmt(w.metrics[k])+'</strong><small>'+w.metrics[k].count+' / '+w.metrics[k].denominator+' confirmed events</small></article>').join('');$('sample').textContent=w.eligible_days+' eligible days · '+w.excluded_days+' excluded · through '+a.last_day+' UTC';$('matrix').innerHTML='<thead><tr><th>Event</th>'+W.map(n=>'<th>'+n+'D</th>').join('')+'</tr></thead><tbody>'+keys.map(k=>'<tr><td>'+L[k]+'</td>'+W.map(n=>{let m=a.windows[n].metrics[k];return '<td>'+fmt(m)+'<small>'+m.count+'/'+m.denominator+'</small></td>'}).join('')+'</tr>').join('')+'</tbody>';$('narrative').textContent=$('delta-asset').value+'.P: '+fmt(w.metrics.up_reentry)+' PDH re-entry and '+fmt(w.metrics.down_reentry)+' PDL re-entry. These are historical event probabilities, not trade win rates.'}async function load(){try{let r=await fetch('latest.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error(r.status);D=await r.json();render();$('status').textContent='Data through '+D[$('delta-asset').value].last_day+' UTC · fetched '+new Date().toLocaleString()}catch(e){$('status').textContent='Refresh failed; '+(D?'showing previously loaded data':'no data loaded')}}['delta-asset','period','play'].forEach(k=>$(k).onchange=render);$('refresh').onclick=load;load();function clearAssessment(){for(let k of ['liveprice','pdh','pdl','momentum','bull','bear','bulltarget','beartarget'])$(k).textContent='—';$('livetime').textContent='Awaiting verification';$('state').textContent='Unverified';$('playbook').textContent='No confirmed setup';$('evidence').textContent='Await confirmed market event.';$('timeline').textContent='Await verified market data.';$('concierge').textContent='Await verified market data.';$('trigger').textContent='WAIT — no verified setup.'}let liveSeq=0;async function live(){let seq=++liveSeq,a=$('delta-asset').value,p=$('period').value,el=$('live');clearAssessment();el.textContent='Checking '+a+'.P…';try{let now=Math.floor(Date.now()/1000),day=Math.floor(now/86400)*86400,cut=Math.floor(now/3600)*3600;let url='https://api.india.delta.exchange/v2/history/candles?resolution=1h&symbol='+encodeURIComponent(a)+'&start='+(day-86400)+'&end='+now;let res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);let j=await res.json();if(!j.success||!Array.isArray(j.result))throw Error('Invalid candle response');let rows=j.result.map(x=>({t:Number(x.time),h:Number(x.high),l:Number(x.low),c:Number(x.close)})).filter(x=>Object.values(x).every(Number.isFinite)).sort((x,y)=>x.t-y.t);let prev=rows.filter(x=>x.t>=day-86400&&x.t<day),cur=rows.filter(x=>x.t>=day&&x.t<cut);if(prev.length!==24||prev.some((x,i)=>x.t!==day-86400+i*3600)||!cur.length||cur.length!==(cut-day)/3600||cur.some((x,i)=>x.t!==day+i*3600))throw Error('Incomplete or stale hourly candles');let hi=Math.max(...prev.map(x=>x.h)),lo=Math.min(...prev.map(x=>x.l)),last=cur.at(-1),m=D?.[a]?.windows?.[p]?.metrics;if(!m)throw Error('Research unavailable');let up=cur.findIndex(x=>x.c>hi),dn=cur.findIndex(x=>x.c<lo),inside=x=>x.c>=lo&&x.c<=hi,ur=up>=0&&cur.slice(up+1).some(inside),dr=dn>=0&&cur.slice(dn+1).some(inside);let rate=k=>fmt(m[k])+' ('+m[k].count+'/'+m[k].denominator+')';let ist=x=>new Date((x.t+3600)*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true})+' IST';let events=[],outside=null;for(let x of cur){let side=x.c>hi?'PDH':x.c<lo?'PDL':null;if(side){if(side!==outside)events.push({type:side+' breakout',bar:x});outside=side}else if(outside){events.push({type:outside+' re-entry',bar:x});outside=null}}let timeline=events.map(e=>e.type+' at '+ist(e.bar)+' (close '+e.bar.c.toFixed(2)+')').join('\n');let firstUr=ur?cur.slice(up+1).find(inside):null,firstDr=dr?cur.slice(dn+1).find(inside):null;let msg=last.c>hi?'Latest 1H close above PDH. '+(ur?'An earlier upside re-entry occurred at '+ist(firstUr)+' (close '+firstUr.c.toFixed(2)+'); repeat breakout odds are not measured.':'Historical same-day re-entry: '+rate('up_reentry')+'. Monitor failed auction; wait for 1H re-entry.') :last.c<lo?'Latest 1H close below PDL. '+(dr?'An earlier downside re-entry occurred at '+ist(firstDr)+' (close '+firstDr.c.toFixed(2)+'); repeat breakout odds are not measured.':'Historical same-day re-entry: '+rate('down_reentry')+'. Monitor failed auction; wait for 1H re-entry.') :ur||dr?'Latest 1H close inside prior range; confirmed '+(ur&&dr?'both-side':ur?'upside':'downside')+' re-entry observed today. Monitor structural confirmation; post-re-entry target odds are not measured.':'Latest 1H close inside prior range; no confirmed re-entry event yet. Wait for a confirmed setup.';if(seq===liveSeq){let above=last.c>hi,below=last.c<lo,back=!above&&!below&&(ur||dr),prevClose=cur.length>1?cur.at(-2).c:prev.at(-1).c;let put=(k,v)=>$(k).textContent=v;put('liveprice',last.c.toFixed(2));put('livetime',new Date((last.t+3600)*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST · completed 1H');put('state',above?'Above PDH':below?'Below PDL':back?'Range re-entry observed':'Inside prior range');put('momentum',last.c>prevClose?'Latest close higher':last.c<prevClose?'Latest close lower':'Latest close unchanged');put('pdh',hi.toFixed(2));put('pdl',lo.toFixed(2));put('playbook',back?'Failed Auction candidate':above||below?'Failed Auction / Trend Continuation watch':'No confirmed setup');put('evidence',above&&!ur?'PDH re-entry: '+rate('up_reentry')+'; no later inside close: '+rate('up_hold'):below&&!dr?'PDL re-entry: '+rate('down_reentry')+'; no later inside close: '+rate('down_hold'):back?'Re-entry already observed. Post-re-entry target probability not yet researched.':'No matching fresh confirmed event. Historical matrix remains available below.');put('bull',below?'1H re-entry above PDL, then bullish structure':above?'Hold above PDH, then retest and bullish structure':'Fresh bullish structural confirmation');put('bear',above?'1H re-entry below PDH, then bearish structure':below?'Hold below PDL, then retest and bearish structure':'Fresh bearish structural confirmation');put('bulltarget','Not validated');put('beartarget','Not validated');put('timeline',timeline||'No confirmed range breakout or re-entry today.');put('concierge',msg+' '+(back?'Earlier confirmed re-entry: '+[firstUr?'PDH '+ist(firstUr):'',firstDr?'PDL '+ist(firstDr):''].filter(Boolean).join('; ')+'.':''));put('trigger','WAIT — '+(back?'verify 2m CHoCH/BOS, footprint/delta and structural risk before considering entry.':'wait for the relevant 1H event and 2m structural confirmation.'));}if(seq===liveSeq)el.textContent=ist(last)+' close: '+last.c+' | PDH '+hi+' | PDL '+lo+' | '+p+'D research. '+msg+' Historical rates are unconditional by time of day, not remaining-time forecasts.'}catch(e){if(seq===liveSeq){el.textContent='Live state unavailable: '+e.message+'. No current market interpretation issued.';clearAssessment()}}}['delta-asset','period'].forEach(k=>$(k).addEventListener('change',live));$('refresh').addEventListener('click',()=>setTimeout(live,1500));setTimeout(live,1500);setInterval(live,60000);</script><script>(()=>{const el=id=>document.getElementById(id),put=(id,v)=>el(id).textContent=v;let A,L,path=[];const fmt=n=>Number.isFinite(n)?n.toLocaleString("en-US",{maximumFractionDigits:5}):"—";const ist=t=>new Date(t).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST";const roots=["inside","above","below"];const names={inside:"Opened inside value",above:"Opened above VAH",below:"Opened below VAL"};function name(k){if(names[k])return names[k];const parts=k.split("."),id="MM-"+parts[0],r=A?.registry?.find(x=>x.id===id);return (r?r.id+" · "+r.name:k)+(parts.length>1?" ["+parts.slice(1).join(" / ")+"]":"")}function cell(tr,v){const td=document.createElement("td");td.textContent=v;tr.append(td);return td}function renderLive(){const a=L?.symbols?.[el("delta-asset").value];for(const k of ["evclose","evopen","evstate"])put(k,"—");el("evlevels").replaceChildren();el("evlog").replaceChildren();el("evoutcomes").replaceChildren();put("evsample","");if(!a||a.status!=="ok"){put("evstatus","Watcher snapshot unavailable.");put("evnarrative","No verified live observation.");return}const age=Date.now()-Date.parse(L.cutoff_utc),stale=age>75*60000||age<0;put("evstatus",(stale?"STALE · ":"Published snapshot · ")+ist(L.cutoff_utc)+" · Experimental / not automatically synchronized");put("evclose",fmt(a.close));put("evopen",a.open>a.levels.VAH?"Imbalanced above":a.open<a.levels.VAL?"Imbalanced below":a.open>a.levels.VAL&&a.open<a.levels.VAH?"Balanced":"Boundary");put("evstate",a.current_value_location);for(const k of ["PDH","VAH","POC","VAL","PDL"]){const art=document.createElement("article"),v=document.createElement("strong");art.textContent=k;v.textContent=fmt(a.levels[k]);art.append(v);el("evlevels").append(art)}for(const e of a.event_log){const li=document.createElement("li");li.textContent=name(e.event)+" · "+ist((e.event_minute_utc!=null?e.event_minute_utc+60:e.first_observed_close_utc)*1000)+(e.event_minute_utc!=null?" minute close":" observed by hour");el("evlog").append(li)}const s=a.statistics[el("period").value];put("evsample",s.matched+" matching days / "+s.eligible+" eligible · "+(s.matched<20?"Small sample; exploratory only.":"Experimental frequencies."));if(stale){put("evnarrative","Snapshot is stale. Do not use it as a current market assessment.");return}put("evnarrative","Last completed close is "+a.current_value_location+" relative to previous value. "+(s.matched?"Historical matches available; execution remains unconfirmed.":"No matching historical observations."));if(!s.outcomes.length){el("evoutcomes").textContent=s.matched?"No additional registered outcome observed in matched days by cutoff.":"No matching sample; probabilities unavailable.";return}const t=document.createElement("table");for(const o of s.outcomes){const tr=t.insertRow();cell(tr,name(o.event));cell(tr,o.count+"/"+o.denominator);cell(tr,o.pct+"%")}el("evoutcomes").append(t)}function research(reset=false){const w=A?.symbols?.[el("delta-asset").value]?.windows?.[el("period").value],ss=w?.sessions?.[el("evsession").value];if(!ss)return;const events=ss.events,select=el("evparent");if(reset||!path.length){path=["inside"];select.replaceChildren();for(const k of [...roots,...Object.keys(events)]){const o=document.createElement("option");o.value=k;o.textContent=name(k);select.append(o)}}let parent=path.at(-1);select.value=parent;put("evpath",path.map(name).join(" → "));put("evresearchstatus","Through "+A.end_utc+" UTC · "+w.excluded+" excluded days · experimental. Parent-level statistics, not conditional on arbitrary added history.");el("evrows").replaceChildren();for(const [k,v] of Object.entries(events).filter(([k,v])=>v.parent===parent)){const m=el("evmode").value==="inherited"?v.inherited:v;const tr=document.createElement("tr");cell(tr,name(k));cell(tr,m?m.count+"/"+(m.at_risk??m.parent_count):"—");cell(tr,m&&(m.pct??m.conditional_pct)!=null?(m.pct??m.conditional_pct)+"%":"Unavailable");const td=cell(tr,""),b=document.createElement("button");b.textContent="Explore";b.onclick=()=>{path.push(k);research()};td.append(b);el("evrows").append(tr)}if(!el("evrows").children.length){const tr=document.createElement("tr");const td=cell(tr,"No registered child for this event.");td.colSpan=4;el("evrows").append(tr)}}async function load(){try{const responses=await Promise.all(["event-statistics.json","live-events.json"].map(x=>fetch(x+"?t="+Date.now(),{cache:"no-store"})));if(responses.some(r=>!r.ok))throw Error("Feed unavailable");[A,L]=await Promise.all(responses.map(r=>r.json()));el("evregistry").replaceChildren();for(const e of A.registry){const li=document.createElement("li");li.textContent=e.id+" · "+e.name;el("evregistry").append(li)}renderLive();research(true)}catch(e){put("evstatus","Published event feed unavailable: "+e.message)}}for(const k of ["delta-asset","period"])el(k).addEventListener("change",()=>{renderLive();research(true)});el("evsession").onchange=()=>research(true);el("evmode").onchange=()=>research();el("evparent").onchange=()=>{path=[el("evparent").value];research()};el("evundo").onclick=()=>{if(path.length>1)path.pop();research()};el("evreset").onclick=()=>research(true);el("refresh").addEventListener("click",load);load();setInterval(()=>{if(L)renderLive()},60000)})();</script><script>(()=>{const data={"reference_day_utc":"2026-12-06","profile_status":"experimental_unvalidated","symbols":{"BTCUSD":{"PDH":47289,"VAH":47249.724,"POC":46684.586,"VAL":44574.592,"PDL":42925},"ETHUSD":{"PDH":1464,"VAH":1456.5669,"POC":1443.146025,"VAL":1398.2033,"PDL":1326.35},"SOLUSD":{"PDH":63,"VAH":61.725608,"POC":58.965509,"VAL":58.396584,"PDL":56.498},"XAUTUSD":{"PDH":3789.93,"VAH":3776.57029,"POC":3762.652425,"VAL":3759.14145,"PDL":3753.92}}};const asset=document.getElementById("delta-asset"),grid=document.getElementById("key-level-grid"),note=document.getElementById("key-level-note");
+</section><script src="daily-research.js?v=target-study-20261209"></script><div id="dashboard-content" hidden aria-hidden="true" style="display:none!important"><p id="status" role="status">Loading research data…</p><section class="filters" hidden aria-hidden="true" style="display:none!important"><label>Research<select><option>MM-R001 · Previous Day Range Behaviour</option></select></label><label>Playbook<select id="play"><option value="all">All playbooks</option><option value="fa">Failed Auction</option><option value="tc">Trend Continuation</option><option value="or">Order Flow Reversal</option></select></label><label>Summary period<select id="period"><option>5</option><option>11</option><option>22</option><option>55</option><option>100</option><option selected>200</option></select></label><label>Data<button id="refresh">Refresh results</button></label></section><section class="newlive" id="event-live" hidden aria-hidden="true" style="display:none!important"><h2>Live Intelligence · Registered market events</h2><p id="evstatus" role="status">Loading published watcher snapshot…</p><div class="cards"><article>Last completed close<strong id="evclose">—</strong></article><article>Opening regime<strong id="evopen">—</strong></article><article>Current value location<strong id="evstate">—</strong></article></div><h3>Previous day key levels · experimental profile</h3><div class="five" id="evlevels"></div><div class="split"><div><h3>Observed event log · IST</h3><ol id="evlog" class="eventlist"></ol><small>First occurrence only; early families have hourly observation timestamps. Exact order within an hour may be unknown.</small></div><div><h3>Historical possibilities · same-hour matching</h3><p id="evsample"></p><div id="evoutcomes"></div><small>Matching event set and current value location, not exact ordered sequence. Outcomes may overlap.</small></div></div><div class="narrative-block"><div><h3>Narrative</h3><p id="evnarrative">Await data.</p></div><div><h3>Execution</h3><strong class="warn">WAIT</strong><p>Profile validation and execution confirmation pending.</p></div></div></section><section class="newlive" id="event-research"><h2>Event Navigator · 23 event families</h2><p>Explore registered parent-to-child statistics. This is not an arbitrary sequence backtest.</p><div class="controls"><label>Session<select id="evsession"><option>Asia</option><option>London</option><option>New York</option></select></label><label>Assessment<select id="evmode"><option value="cumulative">Cumulative through session close</option><option value="inherited">Inherited from previous session</option></select></label><label>Parent event<select id="evparent"></select></label><button id="evundo">Undo</button><button id="evreset">Reset</button></div><p id="evpath"></p><p id="evresearchstatus"></p><div class="scroll"><table><thead><tr><th>Next registered event</th><th>Hits / sample</th><th>Frequency</th><th>Explore</th></tr></thead><tbody id="evrows"></tbody></table></div><details><summary>Full event registry</summary><ol id="evregistry"></ol></details></section><section id="assessment"><h2>Legacy PDH/PDL monitor · 1H</h2><p id="live" role="status">Checking latest completed hourly candle…</p><div class="cards"><article>Last confirmed close<strong id="liveprice">—</strong><small id="livetime">Awaiting verification</small></article><article>Auction state<strong id="state" style="font-size:19px">Unverified</strong><small id="momentum">—</small></article><article>Execution<strong id="execution" style="color:#92651e">WAIT</strong><small id="playbook">No confirmed setup</small></article></div><h3>Key levels</h3><div class="cards"><article>PDH<strong id="pdh">—</strong></article><article>PDL<strong id="pdl">—</strong></article><article>VAH / POC / VAL<strong style="font-size:17px">Unavailable</strong><small>Validated volume profile pending</small></article></div><div class="split"><div><h3>Market event sequence · IST</h3><p id="timeline">Await verified market data.</p><p class="source-note">Current feed: confirmed PDH/PDL events. Full event navigator pending integration.</p></div><div><h3>Historical possibilities</h3><p id="evidence">Await confirmed market event.</p><h3>Scenario assessment</h3><div class="scroll"><table><thead><tr><th>Scenario</th><th>Confirmation to monitor</th><th>Objective</th></tr></thead><tbody><tr><td>Bullish</td><td id="bull">—</td><td id="bulltarget">—</td></tr><tr><td>Bearish</td><td id="bear">—</td><td id="beartarget">—</td></tr><tr><td>Consolidation</td><td>Inside prior range without fresh confirmation</td><td>Wait</td></tr></tbody></table></div></div></div><div class="narrative-block"><div><h3>Narrative</h3><p id="concierge">Await verified market data.</p></div><div><h3>Execution</h3><p id="trigger">Wait for verified setup.</p></div><small>2m structure, footprint and delta are not connected. Public Delta Exchange India candles; completed UTC hours only.</small></div></section><section id="historical"><h2>Historical intelligence · Breakout outcomes</h2><div id="cards" class="cards"></div><p id="sample"></p></section><section><details open><summary>Historical statistical matrix · all windows</summary><div class="scroll"><table id="matrix"></table></div></details></section><section id="methodology"><details><summary>Historical interpretation and methodology</summary><p id="narrative"></p><p>PDH/PDL breaches are intraday excursions. Re-entry means a subsequent hourly close inside the previous day's range after a confirmed hourly breakout. No re-entry does not establish continuation or profitability; late-day events have shorter observation periods and may cross the opposite boundary. Session and playbook profitability tests are pending. Research uses completed UTC days and excludes incomplete current or prior days.</p><p><a href="latest.json">Aggregate source JSON</a> · Delta Exchange India · Preliminary research</p></details></section></div></main><script>const $=id=>document.getElementById(id),W=[5,11,22,55,100,200],L={pdh:'PDH breached',pdl:'PDL breached',both:'Both breached',neither:'Neither breached',up_confirm:'1H above PDH',down_confirm:'1H below PDL',up_reentry:'PDH re-entry',down_reentry:'PDL re-entry',up_hold:'PDH: no later inside close',down_hold:'PDL: no later inside close'};let D;function fmt(m){return m.pct===null?'—':m.pct.toFixed(1)+'%'}function render(){if(!D)return;let a=D[$('delta-asset').value],p=$('period').value,w=a.windows[p],play=$('play').value,keys=Object.keys(L).filter((k,i)=>i<6||play==='all'||(play==='tc'?i>=8:i<8));$('cards').innerHTML=keys.slice(6).map(k=>'<article>'+L[k]+'<strong>'+fmt(w.metrics[k])+'</strong><small>'+w.metrics[k].count+' / '+w.metrics[k].denominator+' confirmed events</small></article>').join('');$('sample').textContent=w.eligible_days+' eligible days · '+w.excluded_days+' excluded · through '+a.last_day+' UTC';$('matrix').innerHTML='<thead><tr><th>Event</th>'+W.map(n=>'<th>'+n+'D</th>').join('')+'</tr></thead><tbody>'+keys.map(k=>'<tr><td>'+L[k]+'</td>'+W.map(n=>{let m=a.windows[n].metrics[k];return '<td>'+fmt(m)+'<small>'+m.count+'/'+m.denominator+'</small></td>'}).join('')+'</tr>').join('')+'</tbody>';$('narrative').textContent=$('delta-asset').value+'.P: '+fmt(w.metrics.up_reentry)+' PDH re-entry and '+fmt(w.metrics.down_reentry)+' PDL re-entry. These are historical event probabilities, not trade win rates.'}async function load(){try{let r=await fetch('latest.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error(r.status);D=await r.json();render();$('status').textContent='Data through '+D[$('delta-asset').value].last_day+' UTC · fetched '+new Date().toLocaleString()}catch(e){$('status').textContent='Refresh failed; '+(D?'showing previously loaded data':'no data loaded')}}['delta-asset','period','play'].forEach(k=>$(k).onchange=render);$('refresh').onclick=load;load();function clearAssessment(){for(let k of ['liveprice','pdh','pdl','momentum','bull','bear','bulltarget','beartarget'])$(k).textContent='—';$('livetime').textContent='Awaiting verification';$('state').textContent='Unverified';$('playbook').textContent='No confirmed setup';$('evidence').textContent='Await confirmed market event.';$('timeline').textContent='Await verified market data.';$('concierge').textContent='Await verified market data.';$('trigger').textContent='WAIT — no verified setup.'}let liveSeq=0;async function live(){let seq=++liveSeq,a=$('delta-asset').value,p=$('period').value,el=$('live');clearAssessment();el.textContent='Checking '+a+'.P…';try{let now=Math.floor(Date.now()/1000),day=Math.floor(now/86400)*86400,cut=Math.floor(now/3600)*3600;let url='https://api.india.delta.exchange/v2/history/candles?resolution=1h&symbol='+encodeURIComponent(a)+'&start='+(day-86400)+'&end='+now;let res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);let j=await res.json();if(!j.success||!Array.isArray(j.result))throw Error('Invalid candle response');let rows=j.result.map(x=>({t:Number(x.time),h:Number(x.high),l:Number(x.low),c:Number(x.close)})).filter(x=>Object.values(x).every(Number.isFinite)).sort((x,y)=>x.t-y.t);let prev=rows.filter(x=>x.t>=day-86400&&x.t<day),cur=rows.filter(x=>x.t>=day&&x.t<cut);if(prev.length!==24||prev.some((x,i)=>x.t!==day-86400+i*3600)||!cur.length||cur.length!==(cut-day)/3600||cur.some((x,i)=>x.t!==day+i*3600))throw Error('Incomplete or stale hourly candles');let hi=Math.max(...prev.map(x=>x.h)),lo=Math.min(...prev.map(x=>x.l)),last=cur.at(-1),m=D?.[a]?.windows?.[p]?.metrics;if(!m)throw Error('Research unavailable');let up=cur.findIndex(x=>x.c>hi),dn=cur.findIndex(x=>x.c<lo),inside=x=>x.c>=lo&&x.c<=hi,ur=up>=0&&cur.slice(up+1).some(inside),dr=dn>=0&&cur.slice(dn+1).some(inside);let rate=k=>fmt(m[k])+' ('+m[k].count+'/'+m[k].denominator+')';let ist=x=>new Date((x.t+3600)*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true})+' IST';let events=[],outside=null;for(let x of cur){let side=x.c>hi?'PDH':x.c<lo?'PDL':null;if(side){if(side!==outside)events.push({type:side+' breakout',bar:x});outside=side}else if(outside){events.push({type:outside+' re-entry',bar:x});outside=null}}let timeline=events.map(e=>e.type+' at '+ist(e.bar)+' (close '+e.bar.c.toFixed(2)+')').join('\n');let firstUr=ur?cur.slice(up+1).find(inside):null,firstDr=dr?cur.slice(dn+1).find(inside):null;let msg=last.c>hi?'Latest 1H close above PDH. '+(ur?'An earlier upside re-entry occurred at '+ist(firstUr)+' (close '+firstUr.c.toFixed(2)+'); repeat breakout odds are not measured.':'Historical same-day re-entry: '+rate('up_reentry')+'. Monitor failed auction; wait for 1H re-entry.') :last.c<lo?'Latest 1H close below PDL. '+(dr?'An earlier downside re-entry occurred at '+ist(firstDr)+' (close '+firstDr.c.toFixed(2)+'); repeat breakout odds are not measured.':'Historical same-day re-entry: '+rate('down_reentry')+'. Monitor failed auction; wait for 1H re-entry.') :ur||dr?'Latest 1H close inside prior range; confirmed '+(ur&&dr?'both-side':ur?'upside':'downside')+' re-entry observed today. Monitor structural confirmation; post-re-entry target odds are not measured.':'Latest 1H close inside prior range; no confirmed re-entry event yet. Wait for a confirmed setup.';if(seq===liveSeq){let above=last.c>hi,below=last.c<lo,back=!above&&!below&&(ur||dr),prevClose=cur.length>1?cur.at(-2).c:prev.at(-1).c;let put=(k,v)=>$(k).textContent=v;put('liveprice',last.c.toFixed(2));put('livetime',new Date((last.t+3600)*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST · completed 1H');put('state',above?'Above PDH':below?'Below PDL':back?'Range re-entry observed':'Inside prior range');put('momentum',last.c>prevClose?'Latest close higher':last.c<prevClose?'Latest close lower':'Latest close unchanged');put('pdh',hi.toFixed(2));put('pdl',lo.toFixed(2));put('playbook',back?'Failed Auction candidate':above||below?'Failed Auction / Trend Continuation watch':'No confirmed setup');put('evidence',above&&!ur?'PDH re-entry: '+rate('up_reentry')+'; no later inside close: '+rate('up_hold'):below&&!dr?'PDL re-entry: '+rate('down_reentry')+'; no later inside close: '+rate('down_hold'):back?'Re-entry already observed. Post-re-entry target probability not yet researched.':'No matching fresh confirmed event. Historical matrix remains available below.');put('bull',below?'1H re-entry above PDL, then bullish structure':above?'Hold above PDH, then retest and bullish structure':'Fresh bullish structural confirmation');put('bear',above?'1H re-entry below PDH, then bearish structure':below?'Hold below PDL, then retest and bearish structure':'Fresh bearish structural confirmation');put('bulltarget','Not validated');put('beartarget','Not validated');put('timeline',timeline||'No confirmed range breakout or re-entry today.');put('concierge',msg+' '+(back?'Earlier confirmed re-entry: '+[firstUr?'PDH '+ist(firstUr):'',firstDr?'PDL '+ist(firstDr):''].filter(Boolean).join('; ')+'.':''));put('trigger','WAIT — '+(back?'verify 2m CHoCH/BOS, footprint/delta and structural risk before considering entry.':'wait for the relevant 1H event and 2m structural confirmation.'));}if(seq===liveSeq)el.textContent=ist(last)+' close: '+last.c+' | PDH '+hi+' | PDL '+lo+' | '+p+'D research. '+msg+' Historical rates are unconditional by time of day, not remaining-time forecasts.'}catch(e){if(seq===liveSeq){el.textContent='Live state unavailable: '+e.message+'. No current market interpretation issued.';clearAssessment()}}}['delta-asset','period'].forEach(k=>$(k).addEventListener('change',live));$('refresh').addEventListener('click',()=>setTimeout(live,1500));setTimeout(live,1500);setInterval(live,60000);</script><script>(()=>{const el=id=>document.getElementById(id),put=(id,v)=>el(id).textContent=v;let A,L,path=[];const fmt=n=>Number.isFinite(n)?n.toLocaleString("en-US",{maximumFractionDigits:5}):"—";const ist=t=>new Date(t).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST";const roots=["inside","above","below"];const names={inside:"Opened inside value",above:"Opened above VAH",below:"Opened below VAL"};function name(k){if(names[k])return names[k];const parts=k.split("."),id="MM-"+parts[0],r=A?.registry?.find(x=>x.id===id);return (r?r.id+" · "+r.name:k)+(parts.length>1?" ["+parts.slice(1).join(" / ")+"]":"")}function cell(tr,v){const td=document.createElement("td");td.textContent=v;tr.append(td);return td}function renderLive(){const a=L?.symbols?.[el("delta-asset").value];for(const k of ["evclose","evopen","evstate"])put(k,"—");el("evlevels").replaceChildren();el("evlog").replaceChildren();el("evoutcomes").replaceChildren();put("evsample","");if(!a||a.status!=="ok"){put("evstatus","Watcher snapshot unavailable.");put("evnarrative","No verified live observation.");return}const age=Date.now()-Date.parse(L.cutoff_utc),stale=age>75*60000||age<0;put("evstatus",(stale?"STALE · ":"Published snapshot · ")+ist(L.cutoff_utc)+" · Experimental / not automatically synchronized");put("evclose",fmt(a.close));put("evopen",a.open>a.levels.VAH?"Imbalanced above":a.open<a.levels.VAL?"Imbalanced below":a.open>a.levels.VAL&&a.open<a.levels.VAH?"Balanced":"Boundary");put("evstate",a.current_value_location);for(const k of ["PDH","VAH","POC","VAL","PDL"]){const art=document.createElement("article"),v=document.createElement("strong");art.textContent=k;v.textContent=fmt(a.levels[k]);art.append(v);el("evlevels").append(art)}for(const e of a.event_log){const li=document.createElement("li");li.textContent=name(e.event)+" · "+ist((e.event_minute_utc!=null?e.event_minute_utc+60:e.first_observed_close_utc)*1000)+(e.event_minute_utc!=null?" minute close":" observed by hour");el("evlog").append(li)}const s=a.statistics[el("period").value];put("evsample",s.matched+" matching days / "+s.eligible+" eligible · "+(s.matched<20?"Small sample; exploratory only.":"Experimental frequencies."));if(stale){put("evnarrative","Snapshot is stale. Do not use it as a current market assessment.");return}put("evnarrative","Last completed close is "+a.current_value_location+" relative to previous value. "+(s.matched?"Historical matches available; execution remains unconfirmed.":"No matching historical observations."));if(!s.outcomes.length){el("evoutcomes").textContent=s.matched?"No additional registered outcome observed in matched days by cutoff.":"No matching sample; probabilities unavailable.";return}const t=document.createElement("table");for(const o of s.outcomes){const tr=t.insertRow();cell(tr,name(o.event));cell(tr,o.count+"/"+o.denominator);cell(tr,o.pct+"%")}el("evoutcomes").append(t)}function research(reset=false){const w=A?.symbols?.[el("delta-asset").value]?.windows?.[el("period").value],ss=w?.sessions?.[el("evsession").value];if(!ss)return;const events=ss.events,select=el("evparent");if(reset||!path.length){path=["inside"];select.replaceChildren();for(const k of [...roots,...Object.keys(events)]){const o=document.createElement("option");o.value=k;o.textContent=name(k);select.append(o)}}let parent=path.at(-1);select.value=parent;put("evpath",path.map(name).join(" → "));put("evresearchstatus","Through "+A.end_utc+" UTC · "+w.excluded+" excluded days · experimental. Parent-level statistics, not conditional on arbitrary added history.");el("evrows").replaceChildren();for(const [k,v] of Object.entries(events).filter(([k,v])=>v.parent===parent)){const m=el("evmode").value==="inherited"?v.inherited:v;const tr=document.createElement("tr");cell(tr,name(k));cell(tr,m?m.count+"/"+(m.at_risk??m.parent_count):"—");cell(tr,m&&(m.pct??m.conditional_pct)!=null?(m.pct??m.conditional_pct)+"%":"Unavailable");const td=cell(tr,""),b=document.createElement("button");b.textContent="Explore";b.onclick=()=>{path.push(k);research()};td.append(b);el("evrows").append(tr)}if(!el("evrows").children.length){const tr=document.createElement("tr");const td=cell(tr,"No registered child for this event.");td.colSpan=4;el("evrows").append(tr)}}async function load(){try{const responses=await Promise.all(["event-statistics.json","live-events.json"].map(x=>fetch(x+"?t="+Date.now(),{cache:"no-store"})));if(responses.some(r=>!r.ok))throw Error("Feed unavailable");[A,L]=await Promise.all(responses.map(r=>r.json()));el("evregistry").replaceChildren();for(const e of A.registry){const li=document.createElement("li");li.textContent=e.id+" · "+e.name;el("evregistry").append(li)}renderLive();research(true)}catch(e){put("evstatus","Published event feed unavailable: "+e.message)}}for(const k of ["delta-asset","period"])el(k).addEventListener("change",()=>{renderLive();research(true)});el("evsession").onchange=()=>research(true);el("evmode").onchange=()=>research();el("evparent").onchange=()=>{path=[el("evparent").value];research()};el("evundo").onclick=()=>{if(path.length>1)path.pop();research()};el("evreset").onclick=()=>research(true);el("refresh").addEventListener("click",load);load();setInterval(()=>{if(L)renderLive()},60000)})();</script><script>(()=>{const data={"reference_day_utc":"2026-12-06","profile_status":"experimental_unvalidated","symbols":{"BTCUSD":{"PDH":47289,"VAH":47249.724,"POC":46684.586,"VAL":44574.592,"PDL":42925},"ETHUSD":{"PDH":1464,"VAH":1456.5669,"POC":1443.146025,"VAL":1398.2033,"PDL":1326.35},"SOLUSD":{"PDH":63,"VAH":61.725608,"POC":58.965509,"VAL":58.396584,"PDL":56.498},"XAUTUSD":{"PDH":3789.93,"VAH":3776.57029,"POC":3762.652425,"VAL":3759.14145,"PDL":3753.92}}};const asset=document.getElementById("delta-asset"),grid=document.getElementById("key-level-grid"),note=document.getElementById("key-level-note");
 const referenceProfiles = new Map();
 const pendingProfiles = new Map();
 const daySeconds = 86400;
@@ -2308,16 +2306,31 @@ setInterval(refreshPriceConditioned,15000);
 })();</script><script src="footprint.js?v=shared-large-trades-1"></script><script defer src="failed-auction-replay.js?v=playbook-cards"></script><script>(()=>{
   "use strict";
   const $=id=>document.getElementById(id);
-  const panel=$("panel-liquidity"), asset=$("asset"), gold=$("liq-gold");
+  const panel=$("panel-overview"), asset=$("asset"), gold=$("liq-gold");
   const status=$("liq-status");
   const depth=50, every=5000, bandCents=10;
   const num=new Intl.NumberFormat("en-US");
   const usd=new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
   const time=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hourCycle:"h23",hour:"2-digit",minute:"2-digit",second:"2-digit"});
-  const enabled=()=>!panel.hidden&&asset.value==="XAUTUSD"&&!document.hidden;
   let timer, activeRequest;
   const heat=$("liq-heat"), canvas=$("liq-heat-canvas");
   const chartMode=$("liq-chart-mode"), chartFrame=$("liq-chart-frame");
+  const standardChart=$("candlestick-panel"), depthControls=gold.parentElement.querySelector(".liq-controls");
+  const goldOptions=[...chartMode.options].filter(option=>option.value!=="standard");
+  let goldView=chartMode.value;
+  const depthView=()=>asset.value==="XAUTUSD"&&chartMode.value!=="standard";
+  const enabled=()=>!panel.hidden&&depthView()&&!document.hidden;
+  function syncChartView(){
+    const isGold=asset.value==="XAUTUSD";
+    chartMode.value=isGold?goldView:"standard";
+    for(const option of goldOptions)option.disabled=!isGold;
+    const showDepth=depthView();
+    gold.hidden=!showDepth;
+    standardChart.hidden=showDepth;
+    depthControls.hidden=!showDepth;
+    status.hidden=!showDepth;
+    $("liq-frame-wrap").hidden=!showDepth||chartMode.value!=="candles";
+  }
   const candleSpans={"1m":60000,"2m":120000,"5m":300000,"15m":900000,"30m":1800000,"1h":3600000,"4h":14400000};
   const candleTime=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hourCycle:"h23",hour:"2-digit",minute:"2-digit"});
   const candlesEnabled=()=>chartMode.value==="candles";
@@ -2401,7 +2414,7 @@ setInterval(refreshPriceConditioned,15000);
   }
   function printStatus(count){
     const el=$("liq-print-status"),near=$("liq-print-scope").value==="near";
-    const msg=!checked("trades")?"":count?count+" large trade"+(count===1?"":"s")+" shown"+(near?" near enabled levels":"")+" · same live feed as Market Overview":
+    const msg=!checked("trades")?"":count?count+" large trade"+(count===1?"":"s")+" shown"+(near?" near enabled levels":"")+" · Delta live trade feed":
       sharedPrintWaiting?"Collecting live trades · needs at least 30 captured executions":
       near?"No captured big trades near enabled levels in this view":"No captured big trades in this view";
     if(el.textContent!==msg)el.textContent=msg;
@@ -3226,8 +3239,7 @@ setInterval(refreshPriceConditioned,15000);
     }finally{if(activeRequest===request)activeRequest=null;}
   }
   function sync(){
-    const selected=asset.value==="XAUTUSD";
-    $("liq-unavailable").hidden=selected;gold.hidden=!selected;
+    syncChartView();
     if(enabled()){
       if(!timer){updateChartMode();sample();timer=setInterval(sample,every);}
     }else{
@@ -3236,7 +3248,6 @@ setInterval(refreshPriceConditioned,15000);
       syncTape();lastBook=null;heat.hidden=true;status.dataset.live="false";status.textContent="Loading order book…";$("liq-method").textContent="";
     }
   }
-  $("liq-select-gold").addEventListener("click",()=>{asset.value="XAUTUSD";asset.dispatchEvent(new Event("change",{bubbles:true}));});
   for(const name of [...priorNames.map(n=>"key-"+n.toLowerCase()),"vwap","nodes","sigma1","sigma2","sigma3","fit"])
     $("liq-"+name).addEventListener("change",()=>{if(enabled())refreshGuides(Date.now());renderGuide();});
   $("liq-trades").addEventListener("change",()=>renderGuide());
@@ -3244,14 +3255,19 @@ setInterval(refreshPriceConditioned,15000);
   pocDays.addEventListener("change",()=>renderPocScenarios(Date.now()));
   function switchLiquidityChart(){
     candleRequest?.controller.abort();candleRequest=null;candleRetry=0;
+    sync();
+    if(!enabled())return;
     updateChartMode();
     if(!candlesEnabled()&&samples.length)$("liq-heat-count").textContent=samples.length+" snapshots · up to 3 min since opening";
-    if(enabled())refreshCandleChart(Date.now());
+    refreshCandleChart(Date.now());
     drawHeat();
   }
   setInterval(()=>{if(enabled()){const now=Date.now();importSharedPrints(now);updateCandleTimer();renderLiquidityHistory(now,renderLiquidityDecision(now));drawHeat();}},1000);
   for(const key of ["bids","asks","last","mid","ladder"])$("liq-show-"+key).addEventListener("change",drawHeat);
-  chartMode.addEventListener("change",switchLiquidityChart);
+  chartMode.addEventListener("change",()=>{
+    if(asset.value==="XAUTUSD")goldView=chartMode.value;
+    switchLiquidityChart();
+  });
   chartFrame.addEventListener("change",switchLiquidityChart);
   canvas.addEventListener("pointermove",e=>{
     const box=canvas.getBoundingClientRect(), x=e.clientX-box.left, y=e.clientY-box.top;
