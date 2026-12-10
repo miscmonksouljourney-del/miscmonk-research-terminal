@@ -666,6 +666,10 @@
     }
     return state;
   }
+  window.miscMonkPriorGoldNodes=now=>{
+    const state=refreshOverlays(now,false,true);
+    return {anchor:state.anchor,nodes:state.nodes,error:!!state.nodesError};
+  };
   let bubbleHits=[];
   const chartPanel=byId("candlestick-panel"),chartContent=byId("chart-panel-content");
   const annotations=byId("chart-annotations"),chartHint=byId("chart-tool-hint");
