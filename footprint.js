@@ -453,8 +453,12 @@
       return {...wait("Wait · reclaim attempt", "The last 1H closed outside value. Live price is now at or through "+e+".",
         "If the 1H closes back inside, reassess as Failed Auction. Don't treat the intrabar move as a confirmed reversal."),edge:e};
     }
-    if(name.startsWith("Trend Continuation"))
-      return {title:name,tone:"watch",because:"The last 1H closed outside prior value. That sets the bias, not an entry.",next:plan.history?.name==="Trend Continuation"?plan.next:rule};
+    if(name.startsWith("Trend Continuation")){
+      const short=auction.state==="below";
+      const level=short?(price<auction.levels.PDL?"PDL":"VAL"):(price>auction.levels.PDH?"PDH":"VAH");
+      return {title:"WAIT · "+(short?"short watch below ":"long watch above ")+level,
+        because:"The last 1H closed outside prior value.",next:plan.history?.name==="Trend Continuation"?plan.next:rule};
+    }
     return wait("Wait · no confirmed setup","No clean reclaim or acceptance outside value is confirmed.",
       "Watch the next 1H close at VAL or VAH.");
   }
@@ -474,22 +478,26 @@
         high:Math.max(verified?.high??-Infinity,sample?.high??-Infinity)};
       watch=liveGoldWatch(auctionRead,state?.latestFill,range,now,plan);
     }
-    const title=watch?.title||(plan.status?plan.name.split(" · ")[0]+" · "+plan.status:
-      context?"Wait for a buy or sell setup":"Waiting for the 1H auction context");
+    let title;
+    if(plan.side)title=plan.side.toUpperCase()+" · 2m trigger confirmed";
+    else if(watch){
+      const action=watch.title.match(/^(Wait|Skip) · /i);
+      title=action?watch.title.replace(action[1],action[1].toUpperCase()):"WAIT · "+watch.title;
+    }else title="WAIT · "+(plan.status|| (context?"watching for a setup":"confirming the hourly close"));
     const explanation=watch?.because||"";
     const next=watch?.next??plan.next;
     if(status.textContent!==title)status.textContent=title;
-    const side=plan.side||(watch?.tone==="wait"?"wait":"");
+    const side=plan.side||"wait";
     if(status.dataset.side!==side)status.dataset.side=side;
-    const copy=explanation&&next?explanation+" "+next:explanation||next;
-    if(condition.textContent!==copy){
-      condition.textContent=explanation;
-      if(next){
-        if(explanation)condition.append(" ");
-        const instruction=document.createElement(explanation?"strong":"span");
-        instruction.textContent=next;
-        condition.append(instruction);
-      }
+    const reason=byId("live-trade-reason");
+    if(reason&&reason.textContent!==explanation)reason.textContent=explanation;
+    const instructions=reason?next:[explanation,next].filter(Boolean).join(" ");
+    if(condition.textContent!==instructions)condition.textContent=instructions;
+    const priceLabel=byId("live-decision-price");
+    const fill=state?.latestFill;
+    if(priceLabel){
+      const price=fill&&now-fill.time<=30000?"Last "+(symbol==="SOLUSD"?decimal:overlayPrice).format(fill.price):"";
+      if(priceLabel.textContent!==price)priceLabel.textContent=price;
     }
   }
 
