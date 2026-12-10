@@ -810,10 +810,10 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
               <span id="liq-status">Loading order book…</span>
             </div></div>
           <div class="liq-modebar">
-          <label>View <select id="liq-chart-mode"><option value="heat">Heatmap</option><option value="standard">Candlestick</option><option value="footprint">Candlestick + Footprint</option><option value="depth">Candlestick + Live Depth</option><option value="candles" selected>Candlestick + Live Depth + Footprint</option></select></label>
+          <label>View <select id="liq-chart-mode"><option value="heat">Heatmap</option><option value="standard">Candlestick</option><option value="footprint">Candlestick + Footprint</option><option value="depth" selected>Candlestick + Live Depth</option><option value="candles">Candlestick + Live Depth + Footprint</option></select></label>
           <label id="liq-frame-wrap" hidden>Chart timeframe <select id="liq-chart-frame"><option value="1m">1m</option><option value="2m">2m</option><option value="5m">5m</option><option value="15m">15m</option><option value="30m">30m</option><option value="1h" selected>1H</option><option value="4h">4H</option></select></label>
           <label id="standard-frame-wrap" hidden>Chart timeframe<select id="footprint-candle-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
-            <label id="footprint-frame-wrap">Footprint timeframe<select id="footprint-order-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option selected>30m</option><option>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
+            <label id="footprint-frame-wrap" hidden>Footprint timeframe<select id="footprint-order-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option selected>30m</option><option>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
             <details id="liq-chart-settings" class="liq-chart-settings">
               <summary>Overlays</summary>
         <div class="liq-controls">
@@ -982,7 +982,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
       </section>
   </div>
 </section>
-      <section id="workspace-footprint" class="workspace-footprint" aria-labelledby="footprint-selected-title">
+      <section id="workspace-footprint" class="workspace-footprint" aria-labelledby="footprint-selected-title" hidden>
         <div class="seq-head"><h4 id="footprint-selected-title">Live footprint</h4></div>
         <div id="footprint-board"></div>
         <p class="comparison-note footprint-confirmation-note">Entry confirmation uses closed 2m structure and verified footprint delta.</p>
