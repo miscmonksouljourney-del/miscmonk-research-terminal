@@ -799,6 +799,8 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
 #panel-liquidity .liq-key.liq-ask-key{background:linear-gradient(90deg,#42226c,#d5a4ff)}
 #panel-liquidity .liq-line-key{display:inline-block;vertical-align:middle;width:15px;border-top:2px solid #b7f4ff;margin-right:5px}
 #panel-liquidity .liq-line-key.liq-price-key{border-color:var(--liq-gold)}
+#panel-liquidity .liq-legend label{display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
+#panel-liquidity .liq-legend input{width:auto;margin:0;accent-color:#a4dfff}
 #panel-liquidity #liq-chart-legend{color:var(--liq-muted)}
 #panel-liquidity .liq-note{color:var(--liq-muted);font-size:12px;margin:5px 0 0;overflow-wrap:anywhere}
 #panel-liquidity .liq-note:empty{display:none}
@@ -1121,7 +1123,7 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
             <label><input id="liq-fit" type="checkbox"> Fit visible levels</label>
             <label><input id="liq-trades" type="checkbox" checked> Big trades</label>
           </div>
-          <details class="liq-poc" id="liq-poc">
+          <details class="liq-poc" id="liq-poc" hidden>
             <summary>POC scenarios</summary>
             <div class="liq-poc-row">
               <p id="liq-poc-location"></p>
@@ -1147,10 +1149,11 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
             </div>
           </header>
           <div class="liq-legend">
-            <span><i class="liq-key" aria-hidden="true"></i>Resting bids</span>
-            <span><i class="liq-key liq-ask-key" aria-hidden="true"></i>Resting asks</span>
-            <span><i class="liq-line-key liq-price-key" aria-hidden="true"></i>Last trade</span>
-            <span><i class="liq-line-key" aria-hidden="true"></i>Book midpoint</span>
+            <label><input id="liq-show-bids" type="checkbox" checked><i class="liq-key" aria-hidden="true"></i>Resting bids</label>
+            <label><input id="liq-show-asks" type="checkbox" checked><i class="liq-key liq-ask-key" aria-hidden="true"></i>Resting asks</label>
+            <label><input id="liq-show-last" type="checkbox" checked><i class="liq-line-key liq-price-key" aria-hidden="true"></i>Last trade</label>
+            <label><input id="liq-show-mid" type="checkbox" checked><i class="liq-line-key" aria-hidden="true"></i>Book midpoint</label>
+            <label><input id="liq-show-ladder" type="checkbox" checked>Right depth bars</label>
             <span id="liq-chart-legend">Brighter = more visible size</span>
           </div>
           <canvas id="liq-heat-canvas" role="img" aria-label="Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth"></canvas>
@@ -2592,6 +2595,7 @@ setInterval(refreshPriceConditioned,15000);
   const pocPanel=$("liq-poc"), pocDays=$("liq-poc-days");
   let priorPocNear=false, lastPocDisplay="";
   function renderPocScenarios(now){
+    if(pocPanel.hidden)return;
     const current=guide?.anchor===Math.floor(now/day)*day;
     const poc=current?guide.prior?.POC:null;
     const recent=connectedSince&&lastTrade&&now-lastTrade.stamp<30000;
@@ -2877,7 +2881,7 @@ setInterval(refreshPriceConditioned,15000);
     if(liveBook){lows.push(Math.min(...liveBook.bids.map(r=>r.price)));highs.push(Math.max(...liveBook.asks.map(r=>r.price)));}
     const upper=Math.max(...highs,...fit),lower=Math.min(...lows,...fit),pad=Math.max(.25,(upper-lower)*.07),
       hi=upper+pad,lo=lower-pad,y=p=>top+(hi-p)/(hi-lo)*(bottom-top);
-    const latestPrice=lastTrade&&now-lastTrade.stamp<60000?lastTrade.price:null;
+    const latestPrice=checked("show-last")&&lastTrade&&now-lastTrade.stamp<60000?lastTrade.price:null;
     const priceY=latestPrice===null?null:y(latestPrice);
     const timerY=priceY===null?null:priceY+(priceY+27<=bottom?17:-17);
     const tags=nodeAxisTags(levels,y,top,bottom,priceY);
@@ -2890,6 +2894,7 @@ setInterval(refreshPriceConditioned,15000);
     const peak=Math.max(1,...nearBuckets.flatMap(m=>[...m.values()]));
     const ladderFor=[];
     for(const [i,bands] of nearBuckets.entries()){
+      if(!checked("show-ladder")||!checked(i===0?"show-bids":"show-asks"))continue;
       ctx.fillStyle=i?"#c094ff":"#76dcb0";
       for(const [k,size] of bands){
         const px=(k+.5)*.1,py=y(px),length=(ladder-8)*Math.sqrt(size/peak),barH=Math.max(1,Math.min(8,(bottom-top)*.1/(hi-lo)));
@@ -2899,6 +2904,11 @@ setInterval(refreshPriceConditioned,15000);
       }
     }
     if(!liveBook){ctx.fillStyle="#a8b4c4";ctx.fillText("—",(right+axisLeft)/2,(top+bottom)/2);}
+    if(liveBook&&checked("show-mid")){
+      const midY=y(liveBook.mid);
+      ctx.strokeStyle="#b7f4ff";ctx.lineWidth=1;ctx.setLineDash([2,4]);
+      ctx.beginPath();ctx.moveTo(left,midY);ctx.lineTo(axisLeft,midY);ctx.stroke();ctx.setLineDash([]);
+    }
     ctx.textAlign="left";ctx.font="11px system-ui";
     for(let i=0;i<=5;i++){
       const level=lo+(hi-lo)*i/5,py=y(level);
@@ -3012,7 +3022,7 @@ setInterval(refreshPriceConditioned,15000);
       // Each frame is a sampled interval. Do not stretch over missing snapshots.
       const right=Math.min(next?.stamp??end,p.stamp+every*1.15);
       const lx=x(p.stamp),w=Math.max(1,x(right)-lx);
-      for(const [bands,ramp] of [[p.bids,bidRamp],[p.asks,askRamp]])for(const [k,size] of bands){
+      for(const [bands,ramp,option] of [[p.bids,bidRamp,"show-bids"],[p.asks,askRamp,"show-asks"]])if(checked(option))for(const [k,size] of bands){
         ctx.fillStyle=heatColor(intensity(size),ramp);
         const a=y((k+1)*.1),b=y(k*.1);
         ctx.fillRect(lx,a,w,Math.max(1,b-a+.15));
@@ -3022,13 +3032,16 @@ setInterval(refreshPriceConditioned,15000);
     for(const z of zoneEdges){
       ctx.fillStyle="rgba(160,201,252,.075)";ctx.fillRect(plotLeft,y(z.hi),plotRight-plotLeft,Math.max(1,y(z.lo)-y(z.hi)));
     }
+    const midpointShown=checked("show-mid"), shownTrade=checked("show-last")?lastTrade:null;
+    if(midpointShown){
     ctx.strokeStyle="#93adca";ctx.lineWidth=1;ctx.setLineDash([2,4]);ctx.beginPath();
     let prev;for(const p of rows){
       if(!prev||p.stamp-prev.stamp>every*1.7)ctx.moveTo(x(p.stamp),y(p.mid));else ctx.lineTo(x(p.stamp),y(p.mid));
       prev=p;
     }
     ctx.lineTo(x(end),y(latest.mid));ctx.stroke();ctx.setLineDash([]);
-    if(lastTrade){
+    }
+    if(shownTrade){
       const py=y(lastTrade.price);
       ctx.strokeStyle=priceColor;ctx.globalAlpha=.55;ctx.lineWidth=1;ctx.setLineDash([5,4]);ctx.beginPath();
       ctx.moveTo(plotLeft,py);ctx.lineTo(plotRight,py);ctx.stroke();
@@ -3093,7 +3106,8 @@ setInterval(refreshPriceConditioned,15000);
     ctx.restore();
     ctx.font="11px system-ui";ctx.fillStyle="#b5c9df";ctx.strokeStyle="#3a5066";ctx.lineWidth=1;
     ctx.beginPath();ctx.moveTo(plotRight,top);ctx.lineTo(plotRight,bottom);ctx.stroke();
-    for(const [bands,color] of [[latest.bids,"#76dcb0"],[latest.asks,"#c094ff"]]){
+    for(const [bands,color,option] of [[latest.bids,"#76dcb0","show-bids"],[latest.asks,"#c094ff","show-asks"]]){
+      if(!checked("show-ladder")||!checked(option))continue;
       ctx.fillStyle=color;
       for(const [k,size] of bands){
         const py=y((k+.5)*.1);if(py<top||py>bottom)continue;
@@ -3102,15 +3116,15 @@ setInterval(refreshPriceConditioned,15000);
       }
     }
     ctx.fillStyle="#bad0e7";
-    const tags=nodeAxisTags(levels,y,top,bottom,lastTrade?y(lastTrade.price):null);
+    const tags=nodeAxisTags(levels,y,top,bottom,shownTrade?y(shownTrade.price):null);
     const ticks=5;ctx.textAlign="left";
     for(let j=0;j<=ticks;j++){
       const price=low+(high-low)*j/ticks,at=y(price);
-      if(Math.abs(at-y(latest.mid))<10||(lastTrade&&Math.abs(at-y(lastTrade.price))<14))continue;
+      if((midpointShown&&Math.abs(at-y(latest.mid))<10)||(shownTrade&&Math.abs(at-y(shownTrade.price))<14))continue;
       ctx.fillText(usd.format(price),axisRight+5,at+4);
     }
-    if(!lastTrade||Math.abs(y(latest.mid)-y(lastTrade.price))>=14){ctx.fillStyle="#a7c3dd";ctx.fillText(usd.format(latest.mid),axisRight+5,y(latest.mid)+4);}
-    if(lastTrade){
+    if(midpointShown&&(!shownTrade||Math.abs(y(latest.mid)-y(shownTrade.price))>=14)){ctx.fillStyle="#a7c3dd";ctx.fillText(usd.format(latest.mid),axisRight+5,y(latest.mid)+4);}
+    if(shownTrade){
       const py=y(lastTrade.price), tag=usd.format(lastTrade.price);
       ctx.fillStyle=priceColor;ctx.fillRect(axisRight+2,py-8,Math.min(axis-3,ctx.measureText(tag).width+9),16);
       ctx.fillStyle="#1a2030";ctx.fillText(tag,axisRight+6,py+4);
@@ -3188,6 +3202,7 @@ setInterval(refreshPriceConditioned,15000);
     drawHeat();
   }
   setInterval(()=>{if(enabled()){const now=Date.now();updateCandleTimer();renderLiquidityHistory(now,renderLiquidityDecision(now));if(candlesEnabled())drawHeat();}},1000);
+  for(const key of ["bids","asks","last","mid","ladder"])$("liq-show-"+key).addEventListener("change",drawHeat);
   chartMode.addEventListener("change",switchLiquidityChart);
   chartFrame.addEventListener("change",switchLiquidityChart);
   canvas.addEventListener("pointermove",e=>{
