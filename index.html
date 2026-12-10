@@ -252,33 +252,35 @@ main>#panel-overview,main>#sequence-visible{grid-column:2;grid-row:2;min-width:0
 
 main>#panel-performance{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clamp(12px,2vw,22px)}
 #panel-performance[hidden]{display:none}
-.performance-heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px;border-bottom:1px solid var(--terminal-line);padding-bottom:12px;margin-bottom:12px}
 .performance-heading h2{color:#eee4ff;font-size:clamp(18px,2vw,24px);margin:0}
-.performance-heading p{margin:3px 0 0;color:var(--terminal-muted)}
-.replay-filters,.replay-log-filters,.replay-pagination{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
-.replay-filters label,.replay-log-filters label{display:flex;gap:5px;align-items:center;font-size:11px;color:var(--terminal-muted)}
-#panel-performance :is(select,button){width:auto;min-height:28px}
-#panel-performance button:disabled{opacity:.45;cursor:default}
-.performance-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 16px}
-.performance-metric{min-width:0;padding:9px 12px;border:1px solid var(--terminal-line);border-radius:8px;background:linear-gradient(145deg,#211e32,#161822)}
-.performance-metric dt{color:#dcd6eb;font-size:12px}
-.performance-metric dd{font-size:21px;line-height:1.25;margin:3px 0 0;color:var(--terminal-violet);font-variant-numeric:tabular-nums}
-#panel-performance h3{color:#eae4fc;font-size:15px;margin:16px 0 6px;letter-spacing:0}
-#panel-performance .replay-table-wrap{overflow:auto;border:1px solid var(--terminal-line);border-radius:7px}
-#panel-performance .replay-table{margin:0;min-width:0;font-variant-numeric:tabular-nums}
-#panel-performance .replay-table :is(td,th){padding:6px 9px;white-space:nowrap}
-#panel-performance .replay-table thead th{background:#22263a;color:#dce2f5;text-align:right}
-#panel-performance .replay-table tr>:first-child{text-align:left}
-#panel-performance .replay-table tbody th{color:#e3def0;font-weight:600}
-#panel-performance .replay-table tbody tr:nth-child(even){background:#1a1d2a}
-#panel-performance .replay-table tbody tr:last-child>*{border-bottom:0}
-.replay-log-filters{margin:6px 0}
-.replay-pagination{margin-top:8px}
-.replay-method{margin-top:15px;color:var(--terminal-muted)}
-.replay-method summary{cursor:pointer;color:#dcd1ef}
-.replay-method ul{margin:6px 0;padding-left:20px}
-#replay-asset-notice button{margin-top:6px}
-@media(max-width:550px){.performance-metric{padding:7px}.performance-metric dd{font-size:18px}}
+.performance-controls{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;margin:10px 0}
+.performance-controls label,.performance-event-control{display:grid;gap:3px;color:var(--terminal-muted);font-size:11px;min-width:0}
+#panel-performance :is(select,button){width:auto;min-height:30px}
+#panel-performance #performance-event{max-width:100%;width:max-content}
+#panel-performance #performance-chart-toggle{border-color:#605277;color:#e8dcff}
+.performance-chart{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;margin:0 0 12px;border:1px solid #423950;border-radius:9px;background:#171a27}
+.performance-chart[hidden]{display:none}
+.performance-chart canvas{width:100%;height:146px;display:block;border-radius:6px;background:#111624}
+.performance-chart ol{margin:0;padding-left:19px;color:#d8d0e5;font-size:12px}
+.performance-chart li+li{margin-top:5px}
+#performance-scope{margin:6px 0 10px}
+.performance-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:0}
+.performance-metric{min-width:0;padding:12px 14px;border:1px solid #343346;border-radius:10px;background:linear-gradient(145deg,#20212e,#171b25)}
+.performance-metric dt{color:#c9c2d7;font-size:12px;font-weight:600}
+.performance-metric dd{font-size:clamp(19px,2vw,28px);line-height:1.25;margin:5px 0 0;color:#eeeafd;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.performance-metric p{font-size:11px;color:var(--terminal-muted);margin:5px 0 0}
+.performance-gauge-card{grid-row:span 2}
+.performance-gauge-value{position:relative;display:grid;place-items:center;max-width:168px;aspect-ratio:1;margin:12px auto 7px!important;width:100%}
+.performance-gauge-value span{position:relative;font-size:clamp(20px,2.5vw,30px)}
+.performance-gauge{position:absolute;inset:0;border-radius:50%;background:conic-gradient(#66dfac 0 var(--covered),#3a4359 var(--covered) 100%);mask:radial-gradient(transparent 59%,#000 60%)}
+.performance-gauge[data-trade]{background:conic-gradient(#66dfac 0 var(--covered),#e7829f var(--covered) var(--losing),#3a4359 var(--losing) 100%)}
+.performance-counts{display:flex;justify-content:center;flex-wrap:wrap;gap:5px}
+.performance-counts span{padding:2px 6px;border-radius:99px;background:#2a2d40}
+.performance-counts .performance-positive{color:#9debc6;background:#234139}
+.performance-counts .performance-negative{color:#ffc1ce;background:#432b3a}
+@media(max-width:900px){.performance-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:620px){.performance-chart{grid-template-columns:1fr}.performance-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.performance-gauge-card{grid-row:auto}}
+@media(max-width:350px){.performance-metrics{grid-template-columns:1fr}}
 
 .live-stat-focus[hidden]{display:none}.live-stat-focus{margin:6px 0 0;padding:6px 8px;border-left:2px solid var(--terminal-green);border-radius:4px;background:#162b28;color:#cee7dd;font-size:11px}
 .live-stat-focus a{color:var(--terminal-green);font-weight:700;text-underline-offset:2px}
@@ -849,27 +851,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
           <p id="live-trade-location" class="comparison-note" hidden></p>
           <p id="live-stat-focus" class="live-stat-focus" role="status" hidden></p>
         </details>
-        <details id="next-step-panel">
-        <summary>Supporting timeframes and scenario studies</summary>
-            <section id="supporting-timeframes" class="market-panel" aria-labelledby="supporting-timeframes-heading">
-      <h2 id="supporting-timeframes-heading">Supporting timeframes</h2>
-      <dl id="order-flow-timeframes"></dl>
-      <p class="comparison-note">Awaiting a verified 1H close.</p>
-    </section>
-        <p id="order-flow-read" class="comparison-note"></p>
-        <div class="seq-controls"><button type="button" id="compare-history-button" aria-controls="history-comparison" aria-expanded="false">Compare history</button></div>
-        <div id="decision-branches" aria-label="Scenario studies"></div>
-          <section id="history-comparison" aria-labelledby="history-comparison-heading" hidden>
-  <div class="comparison-header">
-    <div><h3 id="history-comparison-heading">Compare history across days and sessions</h3><p id="history-comparison-context"></p></div>
-    <label>Event<select id="history-comparison-metric"></select></label>
-  </div>
-  <div class="level-paths-scroll"><table id="history-comparison-table"></table></div>
-  <p class="comparison-note">Each cell shows events / eligible days. * Fewer than 20 eligible days. The current-hour rows use the same closing hour as today. The session rows use the first matching confirmed state per day in each session, then measure through that session’s end.</p>
-</section>
-
-        <section id="next-step-evidence" aria-labelledby="next-step-evidence-title" hidden></section>
-      </details>
       </section>
     </div>
 
@@ -1020,63 +1001,20 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
     <button type="submit">Ask</button>
   </form>
 </section><section id="panel-performance" class="market-panel" role="tabpanel" aria-labelledby="tab-performance" hidden>
-  <div class="performance-heading">
-    <div><h2>XAUTUSD.P Failed Auction</h2><p>Historical replay · Confirmed 1H reclaim · Simulated entries and exits</p></div>
+  <div class="performance-heading"><h2>Playbook performance</h2></div>
+  <div class="performance-controls">
+    <label>Playbook <select id="performance-playbook">
+      <option>Failed Auction</option><option>Trend Continuation</option><option>Order Flow Reversal</option>
+    </select></label>
+    <button type="button" id="performance-chart-toggle" aria-controls="performance-chart" aria-expanded="false">Show event chart</button>
   </div>
-  <p id="replay-status" class="comparison-note" role="status">Loading the historical replay…</p>
-  <div id="replay-asset-notice" hidden>
-    <p>This replay covers XAUTUSD.P.</p>
-    <button type="button" id="replay-switch-asset">Switch to XAUTUSD.P</button>
+  <div id="performance-chart" class="performance-chart" hidden>
+    <canvas id="performance-chart-canvas" aria-hidden="true"></canvas>
+    <ol id="performance-chart-stages" aria-label="Illustrated playbook rules"></ol>
   </div>
-  <div id="replay-report" hidden>
-    <div class="replay-filters" role="group" aria-label="Replay study filters">
-      <label>Lookback <select id="replay-window"><option value="5">5D</option><option value="11">11D</option><option value="22">22D</option><option value="55">55D</option><option value="100">100D</option><option value="200" selected>200D</option></select></label>
-      <label>Direction <select id="replay-side"><option value="All">Both</option><option>Long</option><option>Short</option></select></label>
-      <label>Assumed round-trip cost <select id="replay-cost"><option value="0">0 bps</option><option value="5">5 bps</option><option value="10" selected>10 bps</option><option value="15">15 bps</option></select></label>
-    </div>
-    <p id="replay-dates" class="comparison-note" role="status"></p>
-    <dl class="performance-metrics">
-      <div class="performance-metric"><dt>Usable sessions</dt><dd id="replay-sessions"></dd></div>
-      <div class="performance-metric"><dt>Confirmed reclaims</dt><dd id="replay-reclaims"></dd></div>
-      <div class="performance-metric"><dt>Profitable variants</dt><dd id="replay-profitable"></dd></div>
-    </dl>
-    <h3 id="replay-trigger-heading">CHoCH and BOS results</h3>
-    <div class="replay-table-wrap" role="region" aria-labelledby="replay-trigger-heading" tabindex="0">
-      <table class="replay-table" aria-labelledby="replay-trigger-heading">
-        <thead><tr><th scope="col">Timeframe</th><th scope="col">Trigger</th><th scope="col">Trades</th><th scope="col">Win rate</th><th scope="col">Profit factor</th><th scope="col">Net R / trade</th><th scope="col">Sharpe</th><th scope="col">Max DD (R)</th><th scope="col">Total net R</th><th scope="col">Median room to POC (R)</th></tr></thead>
-        <tbody id="replay-trigger-rows"></tbody>
-      </table>
-    </div>
-    <h3 id="replay-event-heading">Failed Auction event rates</h3>
-    <p class="comparison-note">Touches and failures after the confirmed reclaim. POC-to-edge rates use setups where POC traded after confirmation.</p>
-    <div class="replay-table-wrap" role="region" aria-labelledby="replay-event-heading" tabindex="0">
-      <table class="replay-table" aria-labelledby="replay-event-heading">
-        <thead><tr><th scope="col">Event</th><th scope="col">Direction</th><th scope="col">Hits</th><th scope="col">Eligible</th><th scope="col">Rate</th></tr></thead>
-        <tbody id="replay-event-rows"></tbody>
-      </table>
-    </div>
-    <h3 id="replay-log-heading">Simulated trades and skips</h3>
-    <div class="replay-log-filters" role="group" aria-label="Replay log filters">
-      <label>Variant <select id="replay-log-variant"><option value="All">All variants</option></select></label>
-      <label>Show <select id="replay-log-status"><option value="Traded">Trades</option><option value="Skipped">Skipped setups</option><option value="All">Trades and skips</option></select></label>
-    </div>
-    <div class="replay-table-wrap" role="region" aria-labelledby="replay-log-heading" tabindex="0">
-      <table class="replay-table" aria-labelledby="replay-log-heading">
-        <thead><tr><th scope="col">Session (UTC)</th><th scope="col">Side</th><th scope="col">Variant</th><th scope="col">Reclaim (IST)</th><th scope="col">Trigger (IST)</th><th scope="col">Entry</th><th scope="col">Stop</th><th scope="col">POC</th><th scope="col">Exit minute (IST)</th><th scope="col">Exit price</th><th scope="col">Exit or skip reason</th><th scope="col">Net R</th></tr></thead>
-        <tbody id="replay-log-rows"></tbody>
-      </table>
-    </div>
-    <div class="replay-pagination"><button type="button" id="replay-previous">Previous</button><span id="replay-log-range" role="status"></span><button type="button" id="replay-next">Next</button></div>
-    <details class="replay-method">
-      <summary>Replay rules and data coverage</summary>
-      <ul>
-        <li>First 1H reclaim per direction per UTC day. Prior-day value comes from the terminal’s experimental 70% OHLCV volume profile. Missing or incomplete sessions and reference days are excluded.</li>
-        <li>CHoCH is a closed break of the directional swing after the reclaim. BOS requires the shift, a confirmed pullback, and another closed break. The replay models price structure only.</li>
-        <li>Entry uses the next 1m open. The stop is 0.01 beyond the reclaim candle extreme and the full position targets POC. Setups are skipped if POC already traded before the trigger. Open trades otherwise exit on 1H failure or UTC day end.</li>
-        <li>Costs are illustrative. Win rate and profit factor use net R. Sharpe uses daily equal-risk R with zero-trade usable days included and √365 annualization. The same setup can appear under several variants.</li>
-      </ul>
-    </details>
-  </div>
+  <label class="performance-event-control">Event <select id="performance-event" disabled><option>Loading events…</option></select></label>
+  <p id="performance-scope" class="comparison-note" role="status"></p>
+  <dl id="performance-cards" class="performance-metrics"></dl>
 </section><script src="daily-research.js?v=target-study-20261209"></script><div id="dashboard-content" hidden aria-hidden="true" style="display:none!important"><p id="status" role="status">Loading research data…</p><section class="filters" hidden aria-hidden="true" style="display:none!important"><label>Research<select><option>MM-R001 · Previous Day Range Behaviour</option></select></label><label>Playbook<select id="play"><option value="all">All playbooks</option><option value="fa">Failed Auction</option><option value="tc">Trend Continuation</option><option value="or">Order Flow Reversal</option></select></label><label>Summary period<select id="period"><option>5</option><option>11</option><option>22</option><option>55</option><option>100</option><option selected>200</option></select></label><label>Data<button id="refresh">Refresh results</button></label></section><section class="newlive" id="event-live" hidden aria-hidden="true" style="display:none!important"><h2>Live Intelligence · Registered market events</h2><p id="evstatus" role="status">Loading published watcher snapshot…</p><div class="cards"><article>Last completed close<strong id="evclose">—</strong></article><article>Opening regime<strong id="evopen">—</strong></article><article>Current value location<strong id="evstate">—</strong></article></div><h3>Previous day key levels · experimental profile</h3><div class="five" id="evlevels"></div><div class="split"><div><h3>Observed event log · IST</h3><ol id="evlog" class="eventlist"></ol><small>First occurrence only; early families have hourly observation timestamps. Exact order within an hour may be unknown.</small></div><div><h3>Historical possibilities · same-hour matching</h3><p id="evsample"></p><div id="evoutcomes"></div><small>Matching event set and current value location, not exact ordered sequence. Outcomes may overlap.</small></div></div><div class="narrative-block"><div><h3>Narrative</h3><p id="evnarrative">Await data.</p></div><div><h3>Execution</h3><strong class="warn">WAIT</strong><p>Profile validation and execution confirmation pending.</p></div></div></section><section class="newlive" id="event-research"><h2>Event Navigator · 23 event families</h2><p>Explore registered parent-to-child statistics. This is not an arbitrary sequence backtest.</p><div class="controls"><label>Session<select id="evsession"><option>Asia</option><option>London</option><option>New York</option></select></label><label>Assessment<select id="evmode"><option value="cumulative">Cumulative through session close</option><option value="inherited">Inherited from previous session</option></select></label><label>Parent event<select id="evparent"></select></label><button id="evundo">Undo</button><button id="evreset">Reset</button></div><p id="evpath"></p><p id="evresearchstatus"></p><div class="scroll"><table><thead><tr><th>Next registered event</th><th>Hits / sample</th><th>Frequency</th><th>Explore</th></tr></thead><tbody id="evrows"></tbody></table></div><details><summary>Full event registry</summary><ol id="evregistry"></ol></details></section><section id="assessment"><h2>Legacy PDH/PDL monitor · 1H</h2><p id="live" role="status">Checking latest completed hourly candle…</p><div class="cards"><article>Last confirmed close<strong id="liveprice">—</strong><small id="livetime">Awaiting verification</small></article><article>Auction state<strong id="state" style="font-size:19px">Unverified</strong><small id="momentum">—</small></article><article>Execution<strong id="execution" style="color:#92651e">WAIT</strong><small id="playbook">No confirmed setup</small></article></div><h3>Key levels</h3><div class="cards"><article>PDH<strong id="pdh">—</strong></article><article>PDL<strong id="pdl">—</strong></article><article>VAH / POC / VAL<strong style="font-size:17px">Unavailable</strong><small>Validated volume profile pending</small></article></div><div class="split"><div><h3>Market event sequence · IST</h3><p id="timeline">Await verified market data.</p><p class="source-note">Current feed: confirmed PDH/PDL events. Full event navigator pending integration.</p></div><div><h3>Historical possibilities</h3><p id="evidence">Await confirmed market event.</p><h3>Scenario assessment</h3><div class="scroll"><table><thead><tr><th>Scenario</th><th>Confirmation to monitor</th><th>Objective</th></tr></thead><tbody><tr><td>Bullish</td><td id="bull">—</td><td id="bulltarget">—</td></tr><tr><td>Bearish</td><td id="bear">—</td><td id="beartarget">—</td></tr><tr><td>Consolidation</td><td>Inside prior range without fresh confirmation</td><td>Wait</td></tr></tbody></table></div></div></div><div class="narrative-block"><div><h3>Narrative</h3><p id="concierge">Await verified market data.</p></div><div><h3>Execution</h3><p id="trigger">Wait for verified setup.</p></div><small>2m structure, footprint and delta are not connected. Public Delta Exchange India candles; completed UTC hours only.</small></div></section><section id="historical"><h2>Historical intelligence · Breakout outcomes</h2><div id="cards" class="cards"></div><p id="sample"></p></section><section><details open><summary>Historical statistical matrix · all windows</summary><div class="scroll"><table id="matrix"></table></div></details></section><section id="methodology"><details><summary>Historical interpretation and methodology</summary><p id="narrative"></p><p>PDH/PDL breaches are intraday excursions. Re-entry means a subsequent hourly close inside the previous day's range after a confirmed hourly breakout. No re-entry does not establish continuation or profitability; late-day events have shorter observation periods and may cross the opposite boundary. Session and playbook profitability tests are pending. Research uses completed UTC days and excludes incomplete current or prior days.</p><p><a href="latest.json">Aggregate source JSON</a> · Delta Exchange India · Preliminary research</p></details></section></div></main><script>const $=id=>document.getElementById(id),W=[5,11,22,55,100,200],L={pdh:'PDH breached',pdl:'PDL breached',both:'Both breached',neither:'Neither breached',up_confirm:'1H above PDH',down_confirm:'1H below PDL',up_reentry:'PDH re-entry',down_reentry:'PDL re-entry',up_hold:'PDH: no later inside close',down_hold:'PDL: no later inside close'};let D;function fmt(m){return m.pct===null?'—':m.pct.toFixed(1)+'%'}function render(){if(!D)return;let a=D[$('delta-asset').value],p=$('period').value,w=a.windows[p],play=$('play').value,keys=Object.keys(L).filter((k,i)=>i<6||play==='all'||(play==='tc'?i>=8:i<8));$('cards').innerHTML=keys.slice(6).map(k=>'<article>'+L[k]+'<strong>'+fmt(w.metrics[k])+'</strong><small>'+w.metrics[k].count+' / '+w.metrics[k].denominator+' confirmed events</small></article>').join('');$('sample').textContent=w.eligible_days+' eligible days · '+w.excluded_days+' excluded · through '+a.last_day+' UTC';$('matrix').innerHTML='<thead><tr><th>Event</th>'+W.map(n=>'<th>'+n+'D</th>').join('')+'</tr></thead><tbody>'+keys.map(k=>'<tr><td>'+L[k]+'</td>'+W.map(n=>{let m=a.windows[n].metrics[k];return '<td>'+fmt(m)+'<small>'+m.count+'/'+m.denominator+'</small></td>'}).join('')+'</tr>').join('')+'</tbody>';$('narrative').textContent=$('delta-asset').value+'.P: '+fmt(w.metrics.up_reentry)+' PDH re-entry and '+fmt(w.metrics.down_reentry)+' PDL re-entry. These are historical event probabilities, not trade win rates.'}async function load(){try{let r=await fetch('latest.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error(r.status);D=await r.json();render();$('status').textContent='Data through '+D[$('delta-asset').value].last_day+' UTC · fetched '+new Date().toLocaleString()}catch(e){$('status').textContent='Refresh failed; '+(D?'showing previously loaded data':'no data loaded')}}['delta-asset','period','play'].forEach(k=>$(k).onchange=render);$('refresh').onclick=load;load();function clearAssessment(){for(let k of ['liveprice','pdh','pdl','momentum','bull','bear','bulltarget','beartarget'])$(k).textContent='—';$('livetime').textContent='Awaiting verification';$('state').textContent='Unverified';$('playbook').textContent='No confirmed setup';$('evidence').textContent='Await confirmed market event.';$('timeline').textContent='Await verified market data.';$('concierge').textContent='Await verified market data.';$('trigger').textContent='WAIT — no verified setup.'}let liveSeq=0;async function live(){let seq=++liveSeq,a=$('delta-asset').value,p=$('period').value,el=$('live');clearAssessment();el.textContent='Checking '+a+'.P…';try{let now=Math.floor(Date.now()/1000),day=Math.floor(now/86400)*86400,cut=Math.floor(now/3600)*3600;let url='https://api.india.delta.exchange/v2/history/candles?resolution=1h&symbol='+encodeURIComponent(a)+'&start='+(day-86400)+'&end='+now;let res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);let j=await res.json();if(!j.success||!Array.isArray(j.result))throw Error('Invalid candle response');let rows=j.result.map(x=>({t:Number(x.time),h:Number(x.high),l:Number(x.low),c:Number(x.close)})).filter(x=>Object.values(x).every(Number.isFinite)).sort((x,y)=>x.t-y.t);let prev=rows.filter(x=>x.t>=day-86400&&x.t<day),cur=rows.filter(x=>x.t>=day&&x.t<cut);if(prev.length!==24||prev.some((x,i)=>x.t!==day-86400+i*3600)||!cur.length||cur.length!==(cut-day)/3600||cur.some((x,i)=>x.t!==day+i*3600))throw Error('Incomplete or stale hourly candles');let hi=Math.max(...prev.map(x=>x.h)),lo=Math.min(...prev.map(x=>x.l)),last=cur.at(-1),m=D?.[a]?.windows?.[p]?.metrics;if(!m)throw Error('Research unavailable');let up=cur.findIndex(x=>x.c>hi),dn=cur.findIndex(x=>x.c<lo),inside=x=>x.c>=lo&&x.c<=hi,ur=up>=0&&cur.slice(up+1).some(inside),dr=dn>=0&&cur.slice(dn+1).some(inside);let rate=k=>fmt(m[k])+' ('+m[k].count+'/'+m[k].denominator+')';let ist=x=>new Date((x.t+3600)*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true})+' IST';let events=[],outside=null;for(let x of cur){let side=x.c>hi?'PDH':x.c<lo?'PDL':null;if(side){if(side!==outside)events.push({type:side+' breakout',bar:x});outside=side}else if(outside){events.push({type:outside+' re-entry',bar:x});outside=null}}let timeline=events.map(e=>e.type+' at '+ist(e.bar)+' (close '+e.bar.c.toFixed(2)+')').join('\n');let firstUr=ur?cur.slice(up+1).find(inside):null,firstDr=dr?cur.slice(dn+1).find(inside):null;let msg=last.c>hi?'Latest 1H close above PDH. '+(ur?'An earlier upside re-entry occurred at '+ist(firstUr)+' (close '+firstUr.c.toFixed(2)+'); repeat breakout odds are not measured.':'Historical same-day re-entry: '+rate('up_reentry')+'. Monitor failed auction; wait for 1H re-entry.') :last.c<lo?'Latest 1H close below PDL. '+(dr?'An earlier downside re-entry occurred at '+ist(firstDr)+' (close '+firstDr.c.toFixed(2)+'); repeat breakout odds are not measured.':'Historical same-day re-entry: '+rate('down_reentry')+'. Monitor failed auction; wait for 1H re-entry.') :ur||dr?'Latest 1H close inside prior range; confirmed '+(ur&&dr?'both-side':ur?'upside':'downside')+' re-entry observed today. Monitor structural confirmation; post-re-entry target odds are not measured.':'Latest 1H close inside prior range; no confirmed re-entry event yet. Wait for a confirmed setup.';if(seq===liveSeq){let above=last.c>hi,below=last.c<lo,back=!above&&!below&&(ur||dr),prevClose=cur.length>1?cur.at(-2).c:prev.at(-1).c;let put=(k,v)=>$(k).textContent=v;put('liveprice',last.c.toFixed(2));put('livetime',new Date((last.t+3600)*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST · completed 1H');put('state',above?'Above PDH':below?'Below PDL':back?'Range re-entry observed':'Inside prior range');put('momentum',last.c>prevClose?'Latest close higher':last.c<prevClose?'Latest close lower':'Latest close unchanged');put('pdh',hi.toFixed(2));put('pdl',lo.toFixed(2));put('playbook',back?'Failed Auction candidate':above||below?'Failed Auction / Trend Continuation watch':'No confirmed setup');put('evidence',above&&!ur?'PDH re-entry: '+rate('up_reentry')+'; no later inside close: '+rate('up_hold'):below&&!dr?'PDL re-entry: '+rate('down_reentry')+'; no later inside close: '+rate('down_hold'):back?'Re-entry already observed. Post-re-entry target probability not yet researched.':'No matching fresh confirmed event. Historical matrix remains available below.');put('bull',below?'1H re-entry above PDL, then bullish structure':above?'Hold above PDH, then retest and bullish structure':'Fresh bullish structural confirmation');put('bear',above?'1H re-entry below PDH, then bearish structure':below?'Hold below PDL, then retest and bearish structure':'Fresh bearish structural confirmation');put('bulltarget','Not validated');put('beartarget','Not validated');put('timeline',timeline||'No confirmed range breakout or re-entry today.');put('concierge',msg+' '+(back?'Earlier confirmed re-entry: '+[firstUr?'PDH '+ist(firstUr):'',firstDr?'PDL '+ist(firstDr):''].filter(Boolean).join('; ')+'.':''));put('trigger','WAIT — '+(back?'verify 2m CHoCH/BOS, footprint/delta and structural risk before considering entry.':'wait for the relevant 1H event and 2m structural confirmation.'));}if(seq===liveSeq)el.textContent=ist(last)+' close: '+last.c+' | PDH '+hi+' | PDL '+lo+' | '+p+'D research. '+msg+' Historical rates are unconditional by time of day, not remaining-time forecasts.'}catch(e){if(seq===liveSeq){el.textContent='Live state unavailable: '+e.message+'. No current market interpretation issued.';clearAssessment()}}}['delta-asset','period'].forEach(k=>$(k).addEventListener('change',live));$('refresh').addEventListener('click',()=>setTimeout(live,1500));setTimeout(live,1500);setInterval(live,60000);</script><script>(()=>{const el=id=>document.getElementById(id),put=(id,v)=>el(id).textContent=v;let A,L,path=[];const fmt=n=>Number.isFinite(n)?n.toLocaleString("en-US",{maximumFractionDigits:5}):"—";const ist=t=>new Date(t).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST";const roots=["inside","above","below"];const names={inside:"Opened inside value",above:"Opened above VAH",below:"Opened below VAL"};function name(k){if(names[k])return names[k];const parts=k.split("."),id="MM-"+parts[0],r=A?.registry?.find(x=>x.id===id);return (r?r.id+" · "+r.name:k)+(parts.length>1?" ["+parts.slice(1).join(" / ")+"]":"")}function cell(tr,v){const td=document.createElement("td");td.textContent=v;tr.append(td);return td}function renderLive(){const a=L?.symbols?.[el("delta-asset").value];for(const k of ["evclose","evopen","evstate"])put(k,"—");el("evlevels").replaceChildren();el("evlog").replaceChildren();el("evoutcomes").replaceChildren();put("evsample","");if(!a||a.status!=="ok"){put("evstatus","Watcher snapshot unavailable.");put("evnarrative","No verified live observation.");return}const age=Date.now()-Date.parse(L.cutoff_utc),stale=age>75*60000||age<0;put("evstatus",(stale?"STALE · ":"Published snapshot · ")+ist(L.cutoff_utc)+" · Experimental / not automatically synchronized");put("evclose",fmt(a.close));put("evopen",a.open>a.levels.VAH?"Imbalanced above":a.open<a.levels.VAL?"Imbalanced below":a.open>a.levels.VAL&&a.open<a.levels.VAH?"Balanced":"Boundary");put("evstate",a.current_value_location);for(const k of ["PDH","VAH","POC","VAL","PDL"]){const art=document.createElement("article"),v=document.createElement("strong");art.textContent=k;v.textContent=fmt(a.levels[k]);art.append(v);el("evlevels").append(art)}for(const e of a.event_log){const li=document.createElement("li");li.textContent=name(e.event)+" · "+ist((e.event_minute_utc!=null?e.event_minute_utc+60:e.first_observed_close_utc)*1000)+(e.event_minute_utc!=null?" minute close":" observed by hour");el("evlog").append(li)}const s=a.statistics[el("period").value];put("evsample",s.matched+" matching days / "+s.eligible+" eligible · "+(s.matched<20?"Small sample; exploratory only.":"Experimental frequencies."));if(stale){put("evnarrative","Snapshot is stale. Do not use it as a current market assessment.");return}put("evnarrative","Last completed close is "+a.current_value_location+" relative to previous value. "+(s.matched?"Historical matches available; execution remains unconfirmed.":"No matching historical observations."));if(!s.outcomes.length){el("evoutcomes").textContent=s.matched?"No additional registered outcome observed in matched days by cutoff.":"No matching sample; probabilities unavailable.";return}const t=document.createElement("table");for(const o of s.outcomes){const tr=t.insertRow();cell(tr,name(o.event));cell(tr,o.count+"/"+o.denominator);cell(tr,o.pct+"%")}el("evoutcomes").append(t)}function research(reset=false){const w=A?.symbols?.[el("delta-asset").value]?.windows?.[el("period").value],ss=w?.sessions?.[el("evsession").value];if(!ss)return;const events=ss.events,select=el("evparent");if(reset||!path.length){path=["inside"];select.replaceChildren();for(const k of [...roots,...Object.keys(events)]){const o=document.createElement("option");o.value=k;o.textContent=name(k);select.append(o)}}let parent=path.at(-1);select.value=parent;put("evpath",path.map(name).join(" → "));put("evresearchstatus","Through "+A.end_utc+" UTC · "+w.excluded+" excluded days · experimental. Parent-level statistics, not conditional on arbitrary added history.");el("evrows").replaceChildren();for(const [k,v] of Object.entries(events).filter(([k,v])=>v.parent===parent)){const m=el("evmode").value==="inherited"?v.inherited:v;const tr=document.createElement("tr");cell(tr,name(k));cell(tr,m?m.count+"/"+(m.at_risk??m.parent_count):"—");cell(tr,m&&(m.pct??m.conditional_pct)!=null?(m.pct??m.conditional_pct)+"%":"Unavailable");const td=cell(tr,""),b=document.createElement("button");b.textContent="Explore";b.onclick=()=>{path.push(k);research()};td.append(b);el("evrows").append(tr)}if(!el("evrows").children.length){const tr=document.createElement("tr");const td=cell(tr,"No registered child for this event.");td.colSpan=4;el("evrows").append(tr)}}async function load(){try{const responses=await Promise.all(["event-statistics.json","live-events.json"].map(x=>fetch(x+"?t="+Date.now(),{cache:"no-store"})));if(responses.some(r=>!r.ok))throw Error("Feed unavailable");[A,L]=await Promise.all(responses.map(r=>r.json()));el("evregistry").replaceChildren();for(const e of A.registry){const li=document.createElement("li");li.textContent=e.id+" · "+e.name;el("evregistry").append(li)}renderLive();research(true)}catch(e){put("evstatus","Published event feed unavailable: "+e.message)}}for(const k of ["delta-asset","period"])el(k).addEventListener("change",()=>{renderLive();research(true)});el("evsession").onchange=()=>research(true);el("evmode").onchange=()=>research();el("evparent").onchange=()=>{path=[el("evparent").value];research()};el("evundo").onclick=()=>{if(path.length>1)path.pop();research()};el("evreset").onclick=()=>research(true);el("refresh").addEventListener("click",load);load();setInterval(()=>{if(L)renderLive()},60000)})();</script><script>(()=>{const data={"reference_day_utc":"2026-12-06","profile_status":"experimental_unvalidated","symbols":{"BTCUSD":{"PDH":47289,"VAH":47249.724,"POC":46684.586,"VAL":44574.592,"PDL":42925},"ETHUSD":{"PDH":1464,"VAH":1456.5669,"POC":1443.146025,"VAL":1398.2033,"PDL":1326.35},"SOLUSD":{"PDH":63,"VAH":61.725608,"POC":58.965509,"VAL":58.396584,"PDL":56.498},"XAUTUSD":{"PDH":3789.93,"VAH":3776.57029,"POC":3762.652425,"VAL":3759.14145,"PDL":3753.92}}};const asset=document.getElementById("delta-asset"),grid=document.getElementById("key-level-grid"),note=document.getElementById("key-level-note");
 const referenceProfiles = new Map();
 const pendingProfiles = new Map();
@@ -1430,65 +1368,6 @@ function updateLiveStatFocus(){
   status.append(link,document.createTextNode(" · "+match[2]));
 }
 document.getElementById("price-now").addEventListener("miscmonk:quote",updateLiveStatFocus);
-function nextStepPlan(m,time){
-  if(!m)return {watch:"Awaiting a verified 1H close",context:"",branches:[]};
-  const next=time(m.cut+3600);
-  const context="Last confirmed: "+time(m.cut)+" · Next 1H check: "+next;
-  if(m.state==="inside"){
-    return {watch:"Watch VAH "+overviewLevel(m.vah)+" and VAL "+overviewLevel(m.val),context,branches:[
-      ["breakout","1H closes outside value","Watch for a retest and 2m structure in the breakout direction."],
-      ["rotation","Price stays inside value","For a rotation, wait for 2m structure and check the room to the target."]
-    ]};
-  }
-  if(m.state==="boundary"){
-    const atVal=m.close===m.val,level=atVal?"VAL":"VAH";
-    return {watch:"Watch "+level+" "+overviewLevel(atVal?m.val:m.vah),context,branches:[
-      ["boundary","1H confirms away from the boundary","Reassess after the close shows acceptance outside or a return inside value."]
-    ]};
-  }
-  const below=m.state==="below",edge=below?"VAL":"VAH",edgePrice=below?m.val:m.vah;
-  const beyond=below?m.belowPdl:m.abovePdh;
-  const retest=beyond?(below?"PDL":"PDH"):edge;
-  const retestPrice=beyond?(below?m.pdl:m.keyLevelEvents.PDH.level):edgePrice;
-  const rotation=below?"bullish":"bearish",continuation=below?"bearish":"bullish";
-  return {
-    watch:"Watch "+retest+" "+overviewLevel(retestPrice)+(beyond?" and "+edge+" "+overviewLevel(edgePrice):""),
-    context,
-    branches:[
-      ["reclaim","1H closes back inside value","Failed Auction watch. Look for "+rotation+" 2m structure and room to POC."],
-      ["retest",retest+(below?" rejects the retest":" holds the retest"),"Trend Continuation watch. Wait for "+continuation+" 2m structure."]
-    ]
-  };
-}
-let selectedDecisionBranch=null,decisionContext="";
-function selectDecisionBranch(branch,m,windowDays){
-  selectedDecisionBranch=branch;
-  for(const button of document.querySelectorAll("#decision-branches button")){
-    const selected=button.dataset.branch===branch;
-    button.setAttribute("aria-expanded",String(selected));
-    button.querySelector(".decision-card-toggle").textContent=selected?"Hide stats":"View stats";
-  }
-  renderNextStepEvidence(m,windowDays,branch);
-  renderHistoryComparison(m,windowDays,branch);
-}
-function renderDecisionPlan(m,time,add,windowDays){
-  const plan=nextStepPlan(m,time);
-  const context=m?asset.value+":"+m.cut+":"+m.state:"";
-  if(context!==decisionContext){selectedDecisionBranch=null;decisionContext=context}
-  const branches=document.getElementById("decision-branches");
-  branches.replaceChildren();
-  for(const [key,condition,meaning] of plan.branches){
-    const button=add(branches,"button","");
-    button.type="button";
-    button.dataset.branch=key;
-    button.setAttribute("aria-controls","next-step-evidence");
-    add(button,"strong",condition);
-    add(button,"span",meaning).className="decision-card-description";
-    add(button,"span","View stats").className="decision-card-toggle";
-    button.onclick=()=>selectDecisionBranch(selectedDecisionBranch===key?null:key,m,windowDays);
-  }
-  selectDecisionBranch(selectedDecisionBranch,m,windowDays);
-}
 const statsLookback=document.getElementById("overview-stats-lookback");
 let overviewHistoryDays=22;
 const selectedHistoryWindows=()=>Array.from(statsLookback.querySelectorAll("input:checked"),input=>Number(input.value));
@@ -1581,7 +1460,6 @@ function renderDecisionOdds(m,nextClose){
     (cohorts.some(({total})=>total>0&&total<20)?" · Small sample":"");
   historyRateTable(root,scenarios.filter(([,index,key])=>key||cohorts.some(row=>row.hits[index])),cohorts);
 }
-const nextStepEvidence=window.miscMonkDailyResearch?.["nextStepEvidence"] ?? {symbols:{},session_symbols:{}};
 const comparisonWindows=[5,11,22,55,100,200];
 let activePlaybook=null,activePlaybookKey="";
 function playbookStudy(plan,index){
@@ -1657,6 +1535,12 @@ function playbookStudy(plan,index){
     "Price-only analogues after a held "+level+" retest. The archive has no historical absorption or exhaustion tags.";
   return {scenarios:scenarios.map((label,i)=>[label,i]),cohorts,details};
 }
+window.miscMonkPerformanceStudy=plan=>{
+  const index=window.miscMonkDailyResearch?.index;
+  if(!index?.symbols?.[plan.symbol])return null;
+  const {scenarios,cohorts,details}=playbookStudy(plan,index);
+  return {scenarios,cohort:cohorts.at(-1),details};
+};
 function renderActivePlaybook(){
   const title=document.getElementById("active-playbook-title"),root=document.getElementById("active-playbook-rates");
   const index=window.miscMonkDailyResearch?.index;
@@ -1714,279 +1598,6 @@ function renderSessionClock(){
   document.getElementById("session-clock-remaining").textContent=remaining+" left";
 }
 const sessionClockTime=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"});
-let comparisonKey="",comparisonMetric="";
-function historyComparisonRows(m,state,bands,sessionBands){
-  const session=researchSessionAt(m.hour);
-  const next=comparisonSessions[(session+1)%comparisonSessions.length];
-  const anchored=session===2?[
-    ["Rest of New York / day end",2],["Next session · "+next,1]
-  ]:[
-    ["Rest of "+comparisonSessions[session],0],["Next session · "+next,1],["By day end",2]
-  ];
-  return [
-    ["From the current closing hour",anchored.map(([title,i])=>[title,bands.map(band=>band?.[m.hour+"|"+state]?.[i])])],
-    ["From the first matching 1H close in each session",comparisonSessions.map((title,i)=>[title,sessionBands.map(band=>band?.[state]?.[i])])]
-  ];
-}
-function renderHistoryComparison(m,windowDays,branch){
-  const panel=document.getElementById("history-comparison");
-  if(panel.hidden)return;
-  const metric=document.getElementById("history-comparison-metric");
-  const table=document.getElementById("history-comparison-table");
-  const context=document.getElementById("history-comparison-context");
-  table.replaceChildren();
-  metric.disabled=!m;
-  if(!m){context.textContent="Awaiting a verified 1H market state.";return}
-  const state=m.state==="below"&&m.belowPdl?"below-pdl":m.state==="above"&&m.abovePdh?"above-pdh":m.state;
-  const below=state.startsWith("below"),outside=below||state.startsWith("above");
-  const level=({"below-pdl":"PDL","above-pdh":"PDH"})[state]||(below?"VAL":"VAH");
-  const metrics=outside?{
-    reclaim:[1,0,"1H close back inside value"],
-    poc:[3,2,"POC after eligible reclaim"],
-    continuation:[5,4,(below?"Fresh low":"Fresh high")+" after "+level+" retest"]
-  }:{
-    above:[6,0,"1H close above VAH"],
-    below:[7,0,"1H close below VAL"]
-  };
-  const key=asset.value+"|"+state+"|"+branch;
-  if(key!==comparisonKey){
-    comparisonKey=key;
-    comparisonMetric=outside?(branch==="retest"?"continuation":"reclaim"):"above";
-    metric.replaceChildren(...Object.entries(metrics).map(([id,values])=>new Option(values[2],id)));
-    metric.value=comparisonMetric;
-  }
-  metric.onchange=()=>{comparisonMetric=metric.value;renderHistoryComparison(m,windowDays,branch)};
-  const [numerator,denominator,title]=metrics[comparisonMetric];
-  const stateLabel={below:"below VAL, within the prior-day range","below-pdl":"below VAL and PDL",above:"above VAH, within the prior-day range","above-pdh":"above VAH and PDH",inside:"inside prior value",boundary:"at a value boundary"};
-  context.textContent=asset.selectedOptions[0].textContent+" · Confirmed 1H state "+stateLabel[state];
-  function add(parent,tag,text){
-    const el=document.createElement(tag);
-    el.textContent=text;
-    parent.append(el);
-    return el;
-  }
-  add(table,"caption",title).className="comparison-caption";
-  const head=table.createTHead().insertRow();
-  add(head,"th","Window").scope="col";
-  const selected=selectedHistoryWindows();
-  for(const days of selected){
-    const cell=add(head,"th",days+"D");
-    cell.scope="col";
-    if(days===windowDays)cell.classList.add("comparison-selected");
-  }
-  const groups=historyComparisonRows(m,state,nextStepEvidence.symbols[asset.value]||[],nextStepEvidence.session_symbols[asset.value]||[]);
-  for(const [label,rows] of groups){
-    const body=table.createTBody();
-    const group=add(body.insertRow(),"th",label);
-    group.scope="rowgroup";
-    group.colSpan=selected.length+1;
-    group.className="comparison-group";
-    for(const [rowLabel,bands] of rows){
-      const row=body.insertRow();
-      add(row,"th",rowLabel).scope="row";
-      let hits=0,total=0;
-      comparisonWindows.forEach((days,i)=>{
-        hits+=bands[i]?.[numerator]||0;
-        total+=bands[i]?.[denominator]||0;
-        if(!selected.includes(days))return;
-        const cell=add(row,"td","");
-        if(days===windowDays)cell.classList.add("comparison-selected");
-        if(!total){
-          const empty=add(cell,"span","—");
-          empty.setAttribute("aria-label","No eligible cases");
-          return;
-        }
-        const pct=100*hits/total;
-        add(cell,"strong",pct.toFixed(1)+"%");
-        add(cell,"small",hits+"/"+total+(total<20?" *":""));
-        if(total>=20)cell.style.setProperty("--comparison-rate",(pct*.23).toFixed(1)+"%");
-      });
-    }
-  }
-}
-const compareHistoryButton=document.getElementById("compare-history-button");
-compareHistoryButton.onclick=()=>{
-  const panel=document.getElementById("history-comparison");
-  panel.hidden=!panel.hidden;
-  compareHistoryButton.setAttribute("aria-expanded",String(!panel.hidden));
-  renderHistoryComparison(overviewMatch,overviewHistoryDays,selectedDecisionBranch);
-};
-function eventChartModel(branch,below,boundary,retest,variant){
-  if(branch==="reclaim"){
-    const hit=variant===0;
-    return {
-      options:["POC reached","Closes back outside"],
-      mirror:!below,
-      levels:[[.58,boundary],[.24,"POC"]],
-      path:[.79,.68,.61,.46,.52,hit?.36:.61,hit?.24:.76],
-      points:[0,3,6],
-      stages:["1H closes outside value","1H closes back inside "+boundary,hit?"Price touches POC":"1H closes back outside "+boundary+" before POC"]
-    };
-  }
-  if(branch==="retest"){
-    const extended=variant===0;
-    return {
-      options:[below?"Fresh low":"Fresh high","No fresh extreme"],
-      mirror:!below,
-      levels:[[.34,retest],[.76,below?"Prior low":"Prior high"]],
-      path:[.62,.48,.34,.56,.47,extended?.71:.63,extended?.89:.68],
-      points:[2,3,6],
-      stages:["Price retests "+retest,"1H closes back "+(below?"below ":"above ")+retest,extended?(below?"Price makes a fresh low":"Price makes a fresh high"):"Price stays within the prior extreme"]
-    };
-  }
-  const above=variant===0;
-  return {
-    options:["Close above VAH","Close below VAL"],
-    mirror:false,
-    levels:[[.36,"VAH"],[.64,"VAL"]],
-    path:[.52,.54,.48,above?.35:.65,above?.40:.59,above?.29:.72,above?.22:.79],
-    points:[0,3,6],
-    stages:["Price begins in or at value","Price moves beyond "+(above?"VAH":"VAL"),"1H closes "+(above?"above VAH":"below VAL")]
-  };
-}
-let disposeEventChart=()=>{};
-function addEventChart(parent,branch,below,boundary,retest,add){
-  const details=add(parent,"details","");
-  details.className="next-evidence-details event-chart";
-  add(details,"summary","Show event chart");
-  add(details,"p","Illustrated price path. The levels show relative position.");
-  const options=add(details,"div","");
-  options.className="event-chart-options";
-  options.setAttribute("role","group");
-  options.setAttribute("aria-label","Illustrated outcomes");
-  const canvas=add(details,"canvas","");
-  canvas.setAttribute("aria-hidden","true");
-  const stages=add(details,"ol","");
-  stages.className="event-chart-stages";
-  let variant=0;
-  const chart=()=>eventChartModel(branch,below,boundary,retest,variant);
-
-  function draw(){
-    if(!details.open||!canvas.clientWidth)return;
-    const model=chart(),width=canvas.clientWidth,height=canvas.clientHeight;
-    const ratio=Math.min(window.devicePixelRatio||1,2);
-    canvas.width=Math.round(width*ratio);
-    canvas.height=Math.round(height*ratio);
-    const ctx=canvas.getContext("2d");
-    if(!ctx)return;
-    ctx.setTransform(ratio,0,0,ratio,0,0);
-    const left=68,right=width-18,top=15,bottom=height-17;
-    const x=i=>left+(right-left)*i/(model.path.length-1);
-    const y=value=>top+(bottom-top)*(model.mirror?1-value:value);
-    const first=y(model.levels[0][0]),second=y(model.levels[1][0]);
-    ctx.fillStyle="#b197fc18";
-    ctx.fillRect(left,Math.min(first,second),right-left,Math.abs(second-first));
-    ctx.font="12px system-ui";
-    ctx.textBaseline="middle";
-    for(const [position,label] of model.levels){
-      const line=y(position);
-      ctx.setLineDash([5,4]);
-      ctx.strokeStyle="#5d5273";
-      ctx.beginPath();ctx.moveTo(left,line);ctx.lineTo(right,line);ctx.stroke();
-      ctx.fillStyle="#e0d8f2";ctx.fillText(label,9,line);
-    }
-    const accent=variant===0?"#9aefb4":"#eab2ff";
-    ctx.setLineDash([]);
-    ctx.strokeStyle=accent;ctx.lineWidth=2.5;ctx.lineJoin="round";
-    ctx.beginPath();
-    model.path.forEach((point,i)=>i?ctx.lineTo(x(i),y(point)):ctx.moveTo(x(i),y(point)));
-    ctx.stroke();
-    model.points.forEach((point,i)=>{
-      ctx.fillStyle=accent;ctx.beginPath();ctx.arc(x(point),y(model.path[point]),8,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle="#14131a";ctx.textAlign="center";ctx.fillText(String(i+1),x(point),y(model.path[point]));
-    });
-  }
-  const buttons=chart().options.map((label,i)=>{
-    const button=add(options,"button",label);
-    button.type="button";
-    button.onclick=()=>{variant=i;update()};
-    return button;
-  });
-  function update(){
-    buttons.forEach((button,i)=>button.setAttribute("aria-pressed",String(i===variant)));
-    stages.replaceChildren();
-    chart().stages.forEach(stage=>add(stages,"li",stage));
-    draw();
-  }
-  details.addEventListener("toggle",draw);
-  const resize=new ResizeObserver(draw);
-  resize.observe(canvas);
-  disposeEventChart=()=>resize.disconnect();
-  update();
-}
-function renderNextStepEvidence(m,windowDays,branch){
-  disposeEventChart();
-  disposeEventChart=()=>{};
-  const content=document.getElementById("next-step-evidence");
-  content.replaceChildren();
-  content.hidden=!m||!branch;
-  if(content.hidden)return;
-  const state=m.state==="below"&&m.belowPdl?"below-pdl":m.state==="above"&&m.abovePdh?"above-pdh":m.state;
-  const below=state.startsWith("below");
-  const boundary=below?"VAL":"VAH";
-  const retest=({"below-pdl":"PDL","above-pdh":"PDH"})[state]||boundary;
-  const windows=[5,11,22,55,100,200];
-  const cohort=Array.from({length:3},()=>Array(8).fill(0));
-  for(const band of (nextStepEvidence.symbols[asset.value]||[]).slice(0,windows.indexOf(windowDays)+1)){
-    band[m.hour+"|"+state]?.forEach((row,i)=>row.forEach((value,j)=>cohort[i][j]+=value));
-  }
-  const add=(parent,tag,text)=>{
-    const node=document.createElement(tag);
-    node.textContent=text;
-    parent.append(node);
-    return node;
-  };
-  const fresh=below?"Fresh low":"Fresh high";
-  const name=branch==="reclaim"?"Value reclaim":branch==="retest"?retest+" retest":branch==="rotation"?"Inside-value rotation":"Outside-value closes";
-  const title=add(content,"h3",name+" · "+windowDays+"D historical stats");
-  title.id="next-step-evidence-title";
-  title.className="next-evidence-title";
-  if(branch==="rotation"){
-    add(content,"p","No sequence-specific rotation stats are available for this setup.");
-    return;
-  }
-  if(!cohort[2][0]){
-    add(content,"p","No matching days in this lookback for the selected hour and confirmed state.");
-    return;
-  }
-  const summary=add(content,"p",cohort[2][0]+" matched days through the day-end window. Follow-through rates use the eligible subset shown in each cell.");
-  summary.className="next-evidence-summary";
-  const wrap=add(content,"div","");
-  wrap.className="level-paths-scroll next-evidence-details";
-  const table=add(wrap,"table","");
-  const head=table.createTHead().insertRow();
-  const headers=branch==="reclaim"?["1H return inside from "+(below?"below ":"above ")+boundary,"POC after eligible reclaim"]:
-    branch==="retest"?["Eligible retest reactions",fresh+" after retest confirmation"]:
-    ["1H close above VAH","1H close below VAL"];
-  for(const text of ["Window",...headers])add(head,"th",text).scope="col";
-  const sessions=comparisonSessions;
-  const session=researchSessionAt(m.hour),next=sessions[(session+1)%sessions.length];
-  const ranges=session===2?[[2,"Rest of New York / by day end"],[1,"Next session · "+next]]:
-    [[0,"Rest of "+sessions[session]],[1,"Next session · "+next],[2,"By day end"]];
-  const body=table.createTBody();
-  for(const [index,label] of ranges){
-    const [n,reclaim,pocEligible,poc,rejected,extended,up,down]=cohort[index];
-    const row=body.insertRow();
-    add(row,"th",label).scope="row";
-    if(branch==="retest")add(row,"td",n?rejected+" cases":"No eligible days");
-    const metrics=branch==="reclaim"?[[reclaim,n],[poc,pocEligible]]:branch==="retest"?[[extended,rejected]]:[[up,n],[down,n]];
-    for(const [hits,total] of metrics){
-      const cell=add(row,"td",total?(100*hits/total).toFixed(1)+"% ("+hits+"/"+total+")":"No eligible cases");
-      if(total>0&&total<20)add(cell,"small","Small sample");
-    }
-  }
-  addEventChart(content,branch,below,boundary,retest,add);
-  const details=add(content,"details","");
-  details.className="next-evidence-details";
-  add(details,"summary","How these stats were measured");
-  const method=branch==="reclaim"
-    ?"A reclaim requires a 1H close back inside after a 1H close outside. The POC sample requires POC to be unvisited during the reclaim hour and time left after confirmation. A POC hit must occur before an hourly close back outside the original boundary."
-    :branch==="retest"
-      ?"An eligible retest touches "+retest+" from outside, closes the hour on that same side, and has time left to follow through. The fresh extreme must occur after the retest hour closes."
-      :"A day can close outside on both sides during a window. These counts measure hourly closes outside value.";
-  add(details,"p",method);
-  add(details,"p","Matched days use the same asset, hour and confirmed state. Triggers and follow-through are measured within each window. The next session uses the same reference levels. Archive through "+nextStepEvidence.end+" UTC.");
-}
 const conditionedDataUrl=window.miscMonkDailyResearch?.["conditionedDataUrl"] ?? null;
 let conditionedArchive,conditionedKey="",conditionedPending=null;
 const conditionedLevels=["PDL","VAL","POC","VAH","PDH"];
@@ -2348,7 +1959,6 @@ function renderOverview(){
   target.replaceChildren();
   const add=(parent,tag,copy)=>{const element=document.createElement(tag);element.textContent=copy;parent.append(element);return element};
   const time=timestamp=>new Date(timestamp*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})+" IST";
-  renderDecisionPlan(m,time,add,windowDays);
   const state={below:"Below VAL",inside:"Inside value",above:"Above VAH",boundary:"At value boundary"};
   q("overview-path").textContent=m?"Confirmed 1H close · "+state[m.state]+" · "+time(m.cut):"Awaiting confirmed market state.";
   const events=document.getElementById("today-events");
@@ -2566,4 +2176,4 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=chart-tools-1"></script><script defer src="failed-auction-replay.js?v=2"></script></html>
+})();</script><script src="footprint.js?v=chart-tools-2"></script><script defer src="failed-auction-replay.js?v=playbook-cards"></script></html>
