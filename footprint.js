@@ -479,7 +479,8 @@
     const explanation=watch?.because||"";
     const next=watch?.next??plan.next;
     if(status.textContent!==title)status.textContent=title;
-    status.dataset.side=plan.side||(watch?.tone==="wait"?"wait":"");
+    const side=plan.side||(watch?.tone==="wait"?"wait":"");
+    if(status.dataset.side!==side)status.dataset.side=side;
     const copy=explanation&&next?explanation+" "+next:explanation||next;
     if(condition.textContent!==copy){
       condition.textContent=explanation;
@@ -1085,12 +1086,29 @@
       if(!rejection)continue;
       const edge=bins[edgeIndex][field], other=bins[edgeIndex][opposite], nearby=bins[nextIndex][field];
       const share=Math.round(100*edge/total), price=decimal.format(extreme);
-      if(edge>=total*.18&&edge>=other*1.5)absorption.push({price:extreme,text:side+" aggression near "+price+
+      if(edge>=total*.18&&edge>=other*1.5)absorption.push({price:extreme,side,text:side+" aggression near "+price+
         " made up "+share+"% of captured volume, then price moved away from that extreme"});
-      if(edge+other>0&&edge<=total*.05&&nearby>=total*.12)exhaustion.push({price:extreme,text:side+" aggression thinned near "+price+
+      if(edge+other>0&&edge<=total*.05&&nearby>=total*.12)exhaustion.push({price:extreme,side,text:side+" aggression thinned near "+price+
         " ("+share+"% of volume at the edge vs "+Math.round(100*nearby/total)+"% in the adjacent band), then price moved away"});
     }
     return {absorption,exhaustion};
+  }
+
+  const patternTypes=["absorption","exhaustion"];
+  window.miscMonkFootprintMarkers=symbol=>{
+    const slots=states.get(symbol)?.patternMarkers?.get(orderFrame.value);
+    return slots?[...slots.values()].flat():[];
+  };
+
+  function rememberFootprintMarkers(state,frame,start,sample,signal){
+    if(!state)return;
+    state.patternMarkers??=new Map();
+    if(!state.patternMarkers.has(frame))state.patternMarkers.set(frame,new Map());
+    const slots=state.patternMarkers.get(frame);
+    const marks=signal?patternTypes.flatMap(type=>signal[type].map(event=>({...event,type,time:sample.lastTime,frame}))):[];
+    if(marks.length)slots.set(start,marks);
+    else slots.delete(start);
+    if(slots.size>120)slots.delete(slots.keys().next().value);
   }
 
   function renderFootprintPatterns(root,signal){
@@ -1098,12 +1116,11 @@
       put(root,"p","Awaiting enough trades to assess absorption or exhaustion.");
       return;
     }
-    const types=["absorption","exhaustion"];
-    if(!types.some(type=>signal[type].length)){
+    if(!patternTypes.some(type=>signal[type].length)){
       put(root,"p","No clear absorption or exhaustion.");
       return;
     }
-    for(const type of types){
+    for(const type of patternTypes){
       for(const event of signal[type]){
         const line=put(root,"p","");
         const label=put(line,"strong","Possible "+type);
@@ -1172,6 +1189,7 @@
       rows.length+" candles · "+(latest.forming?"Latest bar is forming.":"Latest bar is closed.");
     const flow=boardFlow(sample);
     const signal=sample?footprintPatterns(sample,priceSteps[symbol]*footprint[2]):null;
+    rememberFootprintMarkers(state,footprint[0],start,sample,signal);
     boardCard(root,footprint,start,sample,flow,symbol,signal);
     renderFootprintPatterns(patterns,signal);
   }
