@@ -566,6 +566,106 @@
   const fitLevels=byId("footprint-fit-levels"), chart=byId("footprint-candle-chart");
   const showBubbles=byId("footprint-big-trades"), bubbleStatus=byId("footprint-bubble-status");
   const countdown=byId("footprint-candle-countdown");
+  const overlayTools=document.createElement("div");
+  overlayTools.id="xaut-auction-overlays";
+  overlayTools.hidden=true;
+  const overlayControls=document.createElement("div");
+  overlayControls.style.cssText="display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:8px";
+  overlayTools.append(overlayControls);
+  function overlayToggle(id,title){
+    const label=document.createElement("label");
+    const input=document.createElement("input");
+    input.type="checkbox";input.id=id;input.checked=true;
+    label.append(input," "+title);overlayControls.append(label);
+    input.addEventListener("change",()=>render());
+    return input;
+  }
+  const showVwap=overlayToggle("xaut-session-vwap","Session VWAP");
+  const showNodes=overlayToggle("xaut-prior-nodes","Prior-day LVN / HVN");
+  const overlayNote=document.createElement("p");
+  overlayNote.className="comparison-note";
+  overlayTools.append(overlayNote);
+  fitLevels.closest("label").after(overlayTools);
+
+  let overlayState=null, overlayVersion=0;
+  const utcDate=stamp=>new Date(stamp).toISOString().slice(0,10);
+  const overlayPrice=new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+  function contiguous(rows,start,end){
+    const ordered=[];
+    for(let t=start;t<end;t+=minute){
+      if(!rows.has(t))return null;
+      ordered.push([t,rows.get(t)]);
+    }
+    return ordered;
+  }
+  function addVwap(rows,weighted=0,volume=0,points=new Map()){
+    for(const [start,bar] of rows){
+      weighted+=(bar.high+bar.low+bar.close)/3*bar.volume;
+      volume+=bar.volume;
+      if(volume>0)points.set(start+minute,weighted/volume);
+    }
+    return {weighted,volume,points};
+  }
+  function estimateNodes(rows){
+    const floor=Math.min(...rows.map(([,r])=>r.low)),ceil=Math.max(...rows.map(([,r])=>r.high));
+    const step=(ceil-floor)/50;
+    if(!(step>0))return [];
+    const bins=new Float64Array(50);
+    const index=price=>Math.max(0,Math.min(49,Math.floor((price-floor)/step)));
+    for(const [,r] of rows){
+      if(r.high===r.low){bins[index(r.close)]+=r.volume;continue;}
+      for(let i=index(r.low);i<=index(r.high);i++){
+        const overlap=Math.max(0,Math.min(r.high,floor+(i+1)*step)-Math.max(r.low,floor+i*step));
+        bins[i]+=r.volume*overlap/(r.high-r.low);
+      }
+    }
+    const smooth=Array.from(bins,(v,i)=>((bins[i-1]??v)+2*v+(bins[i+1]??v))/4);
+    const peak=Math.max(...smooth);
+    if(!(peak>0))return [];
+    const candidates={HVN:[],LVN:[]};
+    for(let i=2;i<smooth.length-2;i++){
+      const around=smooth.slice(i-2,i+3);
+      const mid=smooth[i];
+      if(mid===Math.max(...around)&&mid>smooth[i-1]&&mid>=peak*.35)
+        candidates.HVN.push({i,score:mid,kind:"HVN",price:floor+(i+.5)*step});
+      const left=Math.max(...smooth.slice(Math.max(0,i-14),i));
+      const right=Math.max(...smooth.slice(i+1,i+15));
+      const shoulder=Math.min(left,right);
+      if(mid===Math.min(...around)&&mid<smooth[i-1]&&shoulder>=peak*.12&&mid<=shoulder*.6)
+        candidates.LVN.push({i,score:shoulder-mid,kind:"LVN",price:floor+(i+.5)*step});
+    }
+    function pick(list){const chosen=[];for(const n of list.sort((a,b)=>b.score-a.score)){
+      if(chosen.every(c=>Math.abs(c.i-n.i)>=4))chosen.push(n);
+      if(chosen.length===2)break;
+    }return chosen;}
+    return [...pick(candidates.HVN),...pick(candidates.LVN)];
+  }
+  function refreshOverlays(now,needVwap,needNodes){
+    const anchor=Math.floor(now/day)*day,cut=Math.floor((now-3000)/minute)*minute;
+    if(overlayState?.anchor!==anchor)overlayState={anchor,cut:anchor,nodes:null,vwap:null,retry:{}};
+    const state=overlayState;
+    function load(key,start,end,apply){
+      if(state[key+"Busy"]||now<(state.retry[key]??0)||end<=start)return;
+      state[key+"Busy"]=true;state.retry[key]=now+20000;
+      candles("XAUTUSD","1m",start,end-minute,AbortSignal.timeout(15000)).then(feed=>{
+        const rows=contiguous(feed,start,end);
+        if(!rows)throw Error("Missing candles");
+        if(overlayState===state){apply(rows);state[key+"Error"]=false;}
+      }).catch(()=>{if(overlayState===state)state[key+"Error"]=true;}).finally(()=>{
+        state[key+"Busy"]=false;
+        if(overlayState===state){overlayVersion++;render();}
+      });
+    }
+    if(needNodes&&state.nodes===null)load("nodes",anchor-day,anchor,rows=>{state.nodes=estimateNodes(rows);});
+    if(needVwap&&cut>state.cut){
+      const recent=prices?.symbol==="XAUTUSD"?contiguous(prices.rows,state.cut,cut):null;
+      const apply=rows=>{const vwap=state.vwap;
+        state.vwap=addVwap(rows,vwap?.weighted,vwap?.volume,vwap?.points);state.cut=cut;};
+      if(recent&&!state.vwapBusy){apply(recent);state.vwapError=false;overlayVersion++;}
+      else load("vwap",state.cut,cut,apply);
+    }
+    return state;
+  }
   let bubbleHits=[];
   const chartPanel=byId("candlestick-panel"),chartContent=byId("chart-panel-content");
   const annotations=byId("chart-annotations"),chartHint=byId("chart-tool-hint");
@@ -763,7 +863,7 @@
     return rows.slice(-24);
   }
 
-  function drawCandles(rows,levels,frame,bubbles){
+  function drawCandles(rows,levels,frame,bubbles,overlays){
     const [selection,span]=frame;
     bubbleHits=[];
     plot=null;
@@ -791,6 +891,10 @@
       high=Math.max(high,...guideList.map(([name])=>levels[name]));
       low=Math.min(low,...guideList.map(([name])=>levels[name]));
     }
+    const latestVwap=overlays?.vwap?.points.get(overlays.cut);
+    if(fitLevels.checked&&Number.isFinite(latestVwap)){
+      high=Math.max(high,latestVwap);low=Math.min(low,latestVwap);
+    }
     const space=Math.max((high-low)*.08,high*1e-6);
     high+=space;
     low-=space;
@@ -814,6 +918,35 @@
       ctx.fillRect(x-bodyWidth/2,Math.min(y(row.open),y(row.close)),bodyWidth,Math.max(1,Math.abs(y(row.open)-y(row.close))));
       ctx.globalAlpha=1;
     });
+    if(overlays){
+      ctx.save();
+      ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
+      const trace=overlays.vwap?.points;
+      if(trace){
+        ctx.strokeStyle="#7de5f5";ctx.lineWidth=1.8;ctx.beginPath();
+        let started=false;
+        rows.forEach((row,i)=>{
+          if(row.start<overlays.anchor)return;
+          const end=Math.min(candleEnd(selection,span,row.start),overlays.cut);
+          const value=trace.get(end);
+          if(end<=row.start||!Number.isFinite(value)){started=false;return;}
+          const x=left+slot*(i+.5);
+          if(started)ctx.lineTo(x,y(value));else ctx.moveTo(x,y(value));
+          if(i===rows.length-1)ctx.lineTo(Math.min(right,x+slot*.45),y(value));
+          started=true;
+        });
+        ctx.stroke();
+      }
+      for(const node of overlays.nodes??[]){
+        if(node.price<low||node.price>high)continue;
+        const at=y(node.price), color=node.kind==="LVN"?"#ffd282":"#c5a6ff";
+        ctx.lineWidth=1;ctx.setLineDash(node.kind==="LVN"?[2,4]:[7,4]);
+        line(left,at,right,at,color);ctx.setLineDash([]);
+        ctx.fillStyle="#101622";ctx.fillRect(right-32,at-12,31,11);
+        ctx.fillStyle=color;ctx.fillText(node.kind,right-30,at-3);
+      }
+      ctx.restore();
+    }
     const indexByStart=new Map(rows.map((row,index)=>[row.start,index]));
     const visibleFills=bubbles.filter(fill=>indexByStart.has(boardStart(selection,span,fill.time))&&fill.price>=low&&fill.price<=high);
     const largest=Math.max(1,...visibleFills.map(fill=>fill.size));
@@ -908,12 +1041,17 @@
     const footprint=boardFrames.find(frame=>frame[0]===orderFrame.value);
     const supported=symbols.includes(symbol);
     if(supported)refreshComparison(symbol,candle,now);
+    const gold=symbol==="XAUTUSD", intraday=candle[1]>0&&candle[1]<day;
+    overlayTools.hidden=!gold;
+    showVwap.disabled=!intraday;
+    const overlay=gold&&(showNodes.checked||showVwap.checked&&intraday)?
+      refreshOverlays(now,showVwap.checked&&intraday,showNodes.checked):null;
     const candleStart=boardStart(candle[0],candle[1],now), start=boardStart(footprint[0],footprint[1],now);
     updateCountdown(candle,candleStart,now);
     const window=state?.windows?.get(footprint[0]), liveCandle=state?.windows?.get(candle[0]);
     const sample=window?.start===start?window.sample:null;
     const levels=auction?.symbol===symbol&&auction.cut*1000===Math.floor(now/3600000)*3600000?auction.levels:null;
-    const key=[symbol,candle[0],footprint[0],chartVersion,fitLevels.checked,showBubbles.checked,chart.clientWidth,chart.clientHeight,streamStart,start,
+    const key=[symbol,candle[0],footprint[0],chartVersion,overlayVersion,overlay?.anchor,showVwap.checked,showNodes.checked,fitLevels.checked,showBubbles.checked,chart.clientWidth,chart.clientHeight,streamStart,start,
       showBubbles.checked?Math.floor(now/minute):0,state?.fillSequence,
       sample?.count,candleStart,liveCandle?.sample.count,...Object.keys(levelColors).map(name=>levels?.[name])].join("|");
     if(key===boardKey)return;
@@ -931,7 +1069,23 @@
     const data=chartData?.key===symbol+":"+candle[0]?chartData:null;
     const rows=displayedCandles(data,liveCandle,candleStart);
     const big=showBubbles.checked?largeTrades(state?.tradeTape,now):null;
-    drawCandles(rows,levels,candle,big?.fills||[]);
+    const displayed=overlay?{
+      anchor:overlay.anchor,cut:overlay.cut,
+      vwap:showVwap.checked&&intraday?overlay.vwap:null,
+      nodes:showNodes.checked?overlay.nodes:null
+    }:null;
+    drawCandles(rows,levels,candle,big?.fills||[],displayed);
+    if(gold){
+      const vwap=displayed?.vwap?.points.get(displayed.cut), parts=[];
+      if(showVwap.checked)parts.push(!intraday?"VWAP is shown on intraday frames.":Number.isFinite(vwap)?
+        "VWAP "+overlayPrice.format(vwap)+" · 5:30 a.m. IST reset · through "+clock(displayed.cut)+(overlay.vwapError?" (refresh incomplete)":""):
+        overlay?.vwapError?"VWAP unavailable: session candles incomplete.":"Loading session VWAP…");
+      if(showNodes.checked)parts.push(displayed?.nodes?
+        "Estimated "+utcDate(displayed.anchor-day)+" UTC nodes (1m candles): "+(displayed.nodes.length?
+        displayed.nodes.map(n=>n.kind+" "+overlayPrice.format(n.price)).join(" · "):"no distinct nodes"):
+        overlay?.nodesError?"Prior-day LVN / HVN unavailable: candles incomplete.":"Loading prior-day LVN / HVN…");
+      overlayNote.textContent=parts.join(" | ");
+    }
     bubbleStatus.textContent=!big||chartContent?.hidden?"":big.waiting?"Large-trade overlay is sampling live executions.":
       bubbleHits.length+" large executions shown · Green buy · Red sell · Size by contracts. Top 5% of up to 1,024 captured trades in the last hour.";
     const latest=rows.at(-1);
