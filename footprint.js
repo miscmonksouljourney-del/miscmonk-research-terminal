@@ -67,6 +67,8 @@
     return {fills:ranked.filter(fill=>fill.size>=cutoff&&fill.size>median).slice(0,48),waiting:false};
   }
 
+  window.miscMonkLargeTrades=(symbol,now=Date.now())=>largeTrades(states.get(symbol)?.tradeTape,now);
+
   function captureBoard(state,symbol,fill){
     for(const [label,span,group] of boardFrames){
       const start=boardStart(label,span,fill.time);
