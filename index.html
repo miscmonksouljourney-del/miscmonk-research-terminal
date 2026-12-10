@@ -774,6 +774,9 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
 #panel-liquidity .liq-poc select{width:auto;margin:0;background:#162337;color:#dde9f8;padding:3px 5px}
 #panel-liquidity #liq-poc-odds{font-variant-numeric:tabular-nums}
 #panel-liquidity .liq-chart-panel{margin-bottom:12px}
+#panel-liquidity .liq-modebar{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0 0 5px;color:#c7d8ec;font-size:12px}
+#panel-liquidity .liq-modebar label{display:inline-flex;align-items:center;gap:5px}
+#panel-liquidity .liq-modebar select{width:auto;margin:0;padding:3px 6px;background:#19283b;color:#e6eefb}
 #panel-liquidity .liq-tools{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 0;color:#dbe9fa}
 #panel-liquidity .liq-tools label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
 #panel-liquidity .liq-tools input{width:auto;margin:0;accent-color:#8cdcf5}
@@ -1104,13 +1107,17 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
       </section>
       </div>
       <div class="liq-chart-panel">
+      <div class="liq-modebar">
+        <label>View <select id="liq-chart-mode"><option value="heat">Heatmap</option><option value="candles">Candles + live depth</option></select></label>
+        <label id="liq-frame-wrap" hidden>Timeframe <select id="liq-chart-frame"><option value="1m">1m</option><option value="2m">2m</option><option value="5m">5m</option><option value="15m">15m</option><option value="30m">30m</option><option value="1h" selected>1H</option><option value="4h">4H</option></select></label>
+      </div>
       <section class="liq-heat" id="liq-heat" aria-labelledby="liq-heat-title" hidden>
         <header><h3 id="liq-heat-title">Order-book heatmap</h3><small id="liq-heat-count"></small></header>
         <canvas id="liq-heat-canvas" role="img" aria-label="Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth"></canvas>
         <div class="liq-legend">
           <span><i class="liq-key"></i>Resting bids</span>
           <span><i class="liq-key liq-ask-key"></i>Resting asks</span>
-          <span>Brighter = more visible size</span>
+          <span id="liq-chart-legend">Brighter = more visible size</span>
           <span style="color:#ffe18a">━ Last traded price</span>
           <span><i class="liq-mid-key"></i>Book midpoint</span>
           <span>Right bars: latest depth</span>
@@ -2230,6 +2237,11 @@ setInterval(refreshPriceConditioned,15000);
   const enabled=()=>!panel.hidden&&asset.value==="XAUTUSD"&&!document.hidden;
   let timer, activeRequest;
   const heat=$("liq-heat"), canvas=$("liq-heat-canvas");
+  const chartMode=$("liq-chart-mode"), chartFrame=$("liq-chart-frame");
+  const candleSpans={"1m":60000,"2m":120000,"5m":300000,"15m":900000,"30m":1800000,"1h":3600000,"4h":14400000};
+  const candleTime=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hourCycle:"h23",hour:"2-digit",minute:"2-digit"});
+  const candlesEnabled=()=>chartMode.value==="candles";
+  let candleRequest=null,candleState=null,candleRetry=0,candleHover=null;
   const samples=[],historyMs=180000;
   const heatTime=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hourCycle:"h23",hour:"2-digit",minute:"2-digit",second:"2-digit"});
   const bidRamp=[[9,28,31],[14,75,58],[28,153,92],[125,247,149]],
@@ -2594,8 +2606,172 @@ setInterval(refreshPriceConditioned,15000);
     }
     return map;
   }
+  function prepareCandles(raw,frame,now){
+    if(!Array.isArray(raw))throw Error("Missing candles");
+    const span=candleSpans[frame], current=Math.floor(now/span)*span, base=frame==="2m"?minute:span;
+    const clean=new Map();
+    for(const row of raw){
+      if(row==null||[row.time,row.open,row.high,row.low,row.close].some(x=>x==null||x===""))continue;
+      const t=Number(row.time)*1000, open=+row.open,high=+row.high,low=+row.low,close=+row.close;
+      if(![t,open,high,low,close].every(Number.isFinite)||t%base!==0||t>now||low<=0||
+        low>Math.min(open,close)||high<Math.max(open,close))continue;
+      clean.set(t,{open,high,low,close});
+    }
+    const count=24, start=current-(count-1)*span, bars=[];
+    for(let t=start;t<=current;t+=span){
+      const parts=[];
+      const end=t===current?Math.floor(now/base)*base+base:t+span;
+      for(let b=t;b<end;b+=base)parts.push(clean.get(b));
+      if(parts.length&&parts.every(Boolean))bars.push({t,open:parts[0].open,high:Math.max(...parts.map(b=>b.high)),
+        low:Math.min(...parts.map(b=>b.low)),close:parts.at(-1).close});
+    }
+    if(!bars.length)throw Error("No candles");
+    return {frame,bars,count};
+  }
+  function refreshCandleChart(now){
+    if(!enabled()||!candlesEnabled()||candleRequest||now<candleRetry)return;
+    const frame=chartFrame.value,span=candleSpans[frame],current=Math.floor(now/span)*span;
+    if(!span)return;
+    const controller=new AbortController(),req=candleRequest={controller,frame};
+    candleRetry=now+15000;
+    const query=new URLSearchParams({symbol:"XAUTUSD",resolution:frame==="2m"?"1m":frame,
+      start:String((current-24*span)/1000),end:String(Math.floor(now/1000))});
+    fetch("https://api.india.delta.exchange/v2/history/candles?"+query,
+      {cache:"no-store",signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10000)])})
+      .then(r=>{if(!r.ok)throw Error("Candles unavailable");return r.json();})
+      .then(j=>{
+        if(req!==candleRequest)return;
+        if(!j.success)throw Error("Invalid candle feed");
+        candleState={...prepareCandles(j.result,frame,now),fetched:Date.now(),requested:now};
+      }).catch(()=>{if(req===candleRequest)candleState={...(candleState?.frame===frame?candleState:{frame}),error:true};})
+      .finally(()=>{if(req===candleRequest){candleRequest=null;if(enabled())renderGuide();}});
+  }
+  function updateChartMode(){
+    const candles=candlesEnabled();
+    $("liq-frame-wrap").hidden=!candles;
+    $("liq-heat-title").textContent=candles?"Candles + live depth":"Order-book heatmap";
+    $("liq-chart-legend").textContent=candles?"Depth bars are orders resting now, not historical liquidity":"Brighter = more visible size";
+    canvas.setAttribute("aria-label",candles?
+      "Historical candlesticks, selected trading levels and a latest-only order-book ladder on the same price axis":
+      "Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth");
+    heat.hidden=!candles&&!samples.length;
+  }
+  function drawCandleMode(ctx,width,height){
+    const frame=chartFrame.value,span=candleSpans[frame],now=Date.now(),count=24;
+    const end=Math.floor(now/span)*span+span,start=end-count*span;
+    const state=candleState?.frame===frame?candleState:null;
+    const bars=(state?.bars||[]).filter(b=>b.t>=start&&b.t<end);
+    const info=$("liq-heat-count");
+    hits=[];candleHover=null;
+    ctx.fillStyle="#0b1425";ctx.fillRect(0,0,width,height);
+    ctx.font="12px system-ui";ctx.fillStyle="#becde1";
+    if(!bars.length){
+      info.textContent=state?.error?"Candle feed unavailable · retrying":"Loading "+frame.toUpperCase()+" candles…";
+      ctx.fillText(info.textContent,15,35);return;
+    }
+    const liveBook=lastBook&&gold.dataset.stale!=="true"&&now-lastBook.stamp<=30000?lastBook:null;
+    const forming=bars.at(-1).t===end-span;
+    info.textContent=state.error?"Last available candles · retrying":
+      bars.length+" "+frame.toUpperCase()+" candles"+(forming?" · last forming":" · completed only")+
+      (liveBook?" | Depth "+time.format(liveBook.stamp)+" IST":" | Depth unavailable");
+    const left=12, top=23,bottom=height-26, axis=width>490?75:60,
+      ladder=width>490?Math.min(138,width*.16):55,right=width-axis-ladder;
+    const axisLeft=width-axis,x=t=>left+(t-start)/(end-start)*(right-left), slot=(right-left)/count;
+    const levels=guides(), selected=selectedLevel(levels,lastBook);
+    const fit=checked("fit")?levels.map(l=>l.price):[];
+    if(lastTrade&&now-lastTrade.stamp<60000)fit.push(lastTrade.price);
+    const lows=bars.map(b=>b.low), highs=bars.map(b=>b.high);
+    if(liveBook){lows.push(Math.min(...liveBook.bids.map(r=>r.price)));highs.push(Math.max(...liveBook.asks.map(r=>r.price)));}
+    const upper=Math.max(...highs,...fit),lower=Math.min(...lows,...fit),pad=Math.max(.25,(upper-lower)*.07),
+      hi=upper+pad,lo=lower-pad,y=p=>top+(hi-p)/(hi-lo)*(bottom-top);
+    const latestPrice=lastTrade&&now-lastTrade.stamp<60000?lastTrade.price:null;
+    ctx.fillStyle="#101d30";ctx.fillRect(left,top,right-left,bottom-top);
+    ctx.fillStyle=liveBook?"#131e32":"#151a26";ctx.fillRect(right,top,axisLeft-right,bottom-top);
+    ctx.strokeStyle="#314359";ctx.beginPath();ctx.moveTo(right,top-5);ctx.lineTo(right,bottom);ctx.stroke();
+    ctx.font="10px system-ui";ctx.textAlign="center";ctx.fillStyle="#b1c6dc";
+    ctx.fillText("LIVE DEPTH",(right+axisLeft)/2,top-8);
+    const nearBuckets=liveBook?[makeBands(liveBook.bids),makeBands(liveBook.asks)]:[];
+    const peak=Math.max(1,...nearBuckets.flatMap(m=>[...m.values()]));
+    const ladderFor=[];
+    for(const [i,bands] of nearBuckets.entries()){
+      ctx.fillStyle=i?"#c094ff":"#76dcb0";
+      for(const [k,size] of bands){
+        const px=(k+.5)*.1,py=y(px),length=(ladder-8)*Math.sqrt(size/peak),barH=Math.max(1,Math.min(8,(bottom-top)*.1/(hi-lo)));
+        if(py<top||py>bottom)continue;
+        ctx.fillRect(axisLeft-length,py-barH/2,length,barH);
+        ladderFor.push({py,px,size,bid:i===0});
+      }
+    }
+    if(!liveBook){ctx.fillStyle="#a8b4c4";ctx.fillText("—",(right+axisLeft)/2,(top+bottom)/2);}
+    ctx.textAlign="left";ctx.font="11px system-ui";
+    for(let i=0;i<=5;i++){
+      const level=lo+(hi-lo)*i/5,py=y(level);
+      ctx.strokeStyle="#24364c";ctx.beginPath();ctx.moveTo(left,py);ctx.lineTo(right,py);ctx.stroke();
+      if(latestPrice===null||Math.abs(py-y(latestPrice))>=15){ctx.fillStyle="#b2c6dc";ctx.fillText(usd.format(level),axisLeft+6,py+4);}
+    }
+    ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
+    for(const b of bars){
+      const cx=x(b.t+span/2), rising=b.close>=b.open, color=rising?"#82e0b3":"#fa97ac";
+      ctx.strokeStyle=color;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(cx,y(b.high));ctx.lineTo(cx,y(b.low));ctx.stroke();
+      const by=Math.min(y(b.open),y(b.close)),bh=Math.max(1,Math.abs(y(b.open)-y(b.close))),bw=Math.max(2,slot*.58);
+      ctx.fillStyle=color;
+      if(b.t===end-span){ctx.globalAlpha=.55;ctx.fillRect(cx-bw/2,by,bw,bh);ctx.globalAlpha=1;ctx.strokeRect(cx-bw/2,by,bw,bh);}
+      else ctx.fillRect(cx-bw/2,by,bw,bh);
+    }
+    const labels=[];
+    for(const l of levels){
+      const py=y(l.price);
+      if(py<top||py>bottom)continue;
+      ctx.strokeStyle=l.color;ctx.lineWidth=l.name===selected?.name?1.6:1;
+      ctx.setLineDash(l.multiple===0?[]:[5,4]);ctx.beginPath();
+      if(l.multiple===undefined){ctx.moveTo(left,py);ctx.lineTo(right,py);}
+      else{
+        const pts=[...guide.series.points].filter(([t])=>t>=start&&t<=end);
+        let last=null;for(const [t,p] of pts){
+          const v=y(p.mean+l.multiple*p.sd);
+          if(last===null||t-last>minute*1.5)ctx.moveTo(x(t),v);else ctx.lineTo(x(t),v);
+          last=t;
+        }
+        if(last!==null&&now>=last)ctx.lineTo(x(Math.min(end,now)),py);
+      }
+      ctx.stroke();labels.push({l,py});
+    }
+    ctx.setLineDash([]);
+    if(checked("trades")&&connectedSince){
+      const visible=bubbles.filter(t=>t.stamp>=start&&t.stamp<end&&y(t.price)>=top&&y(t.price)<=bottom)
+        .map(t=>({t,near:levels.filter(l=>nearLevel(l,t))})).filter(p=>p.near.length)
+        .sort((a,b)=>b.t.size-a.t.size).slice(0,18);
+      for(const {t,near} of visible){
+        const bx=x(Math.floor(t.stamp/span)*span+span/2),by=y(t.price),r=Math.min(16,4+4*Math.sqrt(t.size/Math.max(t.cutoff,1)));
+        paintPrint(ctx,bx,by,r,t); hits.push({x:bx,y:by,r,t,near});
+      }
+    }
+    labels.sort((a,b)=>Number(b.l.name===selected?.name)-Number(a.l.name===selected?.name));
+    const written=[];ctx.font="bold 11px system-ui";
+    for(const {l,py} of labels){
+      if(py<top+8||py>bottom-5||written.some(v=>Math.abs(v-py)<14))continue;
+      written.push(py);const label=l.name+" "+usd.format(l.price);
+      ctx.fillStyle="#101829";ctx.fillRect(left+3,py-8,ctx.measureText(label).width+9,15);
+      ctx.fillStyle=l.color;ctx.fillText(label,left+7,py+4);
+    }
+    ctx.restore();
+    if(latestPrice!==null){
+      const py=y(latestPrice),tag=usd.format(latestPrice);
+      ctx.strokeStyle=priceColor;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(left,py);ctx.lineTo(axisLeft,py);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle=priceColor;ctx.fillRect(axisLeft+2,py-8,Math.min(axis-3,ctx.measureText(tag).width+9),16);
+      ctx.fillStyle="#1a2030";ctx.fillText(tag,axisLeft+6,py+4);
+    }
+    ctx.font="11px system-ui";ctx.fillStyle="#a6bdd6";
+    ctx.fillText(candleTime.format(start),left,height-8);
+    ctx.textAlign="right";ctx.fillText(candleTime.format(end-span)+" IST",right,height-8);
+    const keyRanges=labels.map(({l,py})=>({l,py}));
+    if(liveBook)for(const {l,py} of keyRanges){
+      ctx.fillStyle=l.color;ctx.fillRect(right+1,py-1,6,2);
+    }
+    candleHover={left,right,axisLeft,top,bottom,width,height,span,bars,start,slot,ladderFor,keyRanges,liveBook};
+  }
   function drawHeat(){
-    if(heat.hidden||!samples.length||!enabled())return;
+    if(heat.hidden||!enabled()||(!candlesEnabled()&&!samples.length))return;
     const width=canvas.clientWidth,height=canvas.clientHeight;
     if(width<120||height<120)return;
     const scale=Math.min(window.devicePixelRatio||1,2);
@@ -2603,6 +2779,8 @@ setInterval(refreshPriceConditioned,15000);
     const ctx=canvas.getContext("2d");
     if(!ctx)return;
     ctx.scale(scale,scale);
+    if(candlesEnabled()){drawCandleMode(ctx,width,height);return;}
+    candleHover=null;
     const latest=samples.at(-1), captured=latest.stamp-samples[0].stamp;
     const shown=Math.max(45000,Math.min(historyMs,captured+every));
     const end=Math.max(latest.stamp+every/2,Math.min(Date.now(),lastTrade?.stamp??latest.stamp)),start=end-shown;
@@ -2744,7 +2922,7 @@ setInterval(refreshPriceConditioned,15000);
   }
   async function sample(){
     if(!enabled())return;
-    refreshGuides(Date.now());
+    refreshGuides(Date.now());refreshCandleChart(Date.now());
     trimPrints(Date.now());syncTape();seedLastTrade(Date.now());
     if(activeRequest)return;
     const request=activeRequest=new AbortController();
@@ -2764,10 +2942,10 @@ setInterval(refreshPriceConditioned,15000);
       status.textContent="Book "+time.format(stamp)+" IST";
       $("liq-method").textContent=bids.length+" bid / "+asks.length+" ask price levels sampled · groups of $0.10 · refreshes about every 5 seconds";
       gold.dataset.stale="false";heat.hidden=false;
-      lastBook={bids,asks,bid,ask,mid};
+      lastBook={bids,asks,bid,ask,mid,stamp};
       samples.push({stamp:now,mid,bids:makeBands(bids),asks:makeBands(asks)});
       while(samples.length>1&&samples[0].stamp<now-historyMs-every)samples.shift();
-      $("liq-heat-count").textContent=samples.length===1?"First snapshot · history builds here":
+      if(!candlesEnabled())$("liq-heat-count").textContent=samples.length===1?"First snapshot · history builds here":
         samples.length+" snapshots · up to 3 min since opening";
       renderGuide();
     }catch{
@@ -2781,9 +2959,10 @@ setInterval(refreshPriceConditioned,15000);
     const selected=asset.value==="XAUTUSD";
     $("liq-unavailable").hidden=selected;gold.hidden=!selected;
     if(enabled()){
-      if(!timer){sample();timer=setInterval(sample,every);}
+      if(!timer){updateChartMode();sample();timer=setInterval(sample,every);}
     }else{
       clearInterval(timer);timer=null;activeRequest?.abort();activeRequest=null;
+      candleRequest?.controller.abort();candleRequest=null;candleRetry=0;
       syncTape();lastBook=null;heat.hidden=true;status.textContent="Loading order book…";$("liq-method").textContent="";
     }
   }
@@ -2792,11 +2971,39 @@ setInterval(refreshPriceConditioned,15000);
     $("liq-"+name).addEventListener("change",()=>{if(enabled())refreshGuides(Date.now());renderGuide();});
   $("liq-trades").addEventListener("change",()=>{bubbles=[];gate=null;gateUntil=0;renderGuide();});
   pocDays.addEventListener("change",()=>renderPocScenarios(Date.now()));
+  function switchLiquidityChart(){
+    candleRequest?.controller.abort();candleRequest=null;candleRetry=0;
+    updateChartMode();
+    if(!candlesEnabled()&&samples.length)$("liq-heat-count").textContent=samples.length+" snapshots · up to 3 min since opening";
+    if(enabled())refreshCandleChart(Date.now());
+    drawHeat();
+  }
+  chartMode.addEventListener("change",switchLiquidityChart);
+  chartFrame.addEventListener("change",switchLiquidityChart);
   canvas.addEventListener("pointermove",e=>{
     const box=canvas.getBoundingClientRect(), x=e.clientX-box.left, y=e.clientY-box.top;
     const hit=hits.findLast(p=>Math.hypot(p.x-x,p.y-y)<=p.r);
-    canvas.title=hit?(hit.t.buy?"Buyer":"Seller")+"-initiated · "+num.format(hit.t.size)+" contracts at "+
-      usd.format(hit.t.price)+" · "+time.format(hit.t.stamp)+" IST · "+hit.near.map(l=>l.name).join("/"):"";
+    if(hit){canvas.title=(hit.t.buy?"Buyer":"Seller")+"-initiated · "+num.format(hit.t.size)+" contracts at "+
+      usd.format(hit.t.price)+" · "+time.format(hit.t.stamp)+" IST · "+hit.near.map(l=>l.name).join("/");return;}
+    const c=candleHover;
+    if(!c||y<c.top||y>c.bottom){canvas.title="";return;}
+    if(x>=c.right&&x<=c.axisLeft){
+      const key=c.keyRanges.find(k=>Math.abs(k.py-y)<6);
+      if(key&&x<c.right+12){
+        const l=key.l, cBook=c.liveBook;
+        if(!cBook){canvas.title=l.name+" · Live depth unavailable";return;}
+        const b=depthAt(cBook.bids,cBook.ask,true,l.price),a=depthAt(cBook.asks,cBook.bid,false,l.price);
+        const describe=(d,label)=>d.size===undefined?label+": "+d.state:
+          label+": "+num.format(d.size)+" contracts"+(d.state==="Partial"?" (partial)":"");
+        canvas.title=l.name+" "+usd.format(l.price)+" · within ±$0.25 · "+describe(b,"Bids")+" | "+describe(a,"Asks");return;
+      }
+      const row=c.ladderFor.reduce((r,level)=>!r||Math.abs(level.py-y)<Math.abs(r.py-y)?level:r,null);
+      canvas.title=row&&Math.abs(row.py-y)<8?(row.bid?"Resting bids":"Resting asks")+" · "+num.format(row.size)+" contracts in "+usd.format(row.px-.05)+"–"+usd.format(row.px+.05):"";
+      return;
+    }
+    const bar=c.bars.find(b=>b.t===c.start+Math.floor((x-c.left)/c.slot)*c.span);
+    canvas.title=bar?candleTime.format(bar.t)+" IST · O "+usd.format(bar.open)+" H "+usd.format(bar.high)+
+      " L "+usd.format(bar.low)+" C "+usd.format(bar.close):"";
   });
   canvas.addEventListener("pointerleave",()=>{canvas.title="";});
   document.addEventListener("miscmonk:auction",()=>{if(enabled())renderGuide();});
