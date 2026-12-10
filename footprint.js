@@ -22,7 +22,7 @@
   let socket, running=false, retry, heartbeat, ticker, lastMessage=0;
   let subscribed=false, firstBar=0, attempts=0;
   let states=new Map();
-  let auction, prices, fourHourBars, pricesRequest, fourHourRequest;
+  let auction, prices, pricesRequest;
   let lastAnalysisKey="", streamStart=0;
   const day=1440*minute, week=7*day;
   const boardFrames=[
@@ -194,12 +194,11 @@
       Object.values(row).every(Number.isFinite)&&row.volume>=0));
   }
 
-  let pricesRetry=0, fourHourRetry=0;
+  let pricesRetry=0;
   function refreshPrices(now=Date.now()){
     const symbol=asset.value;
     if(!running||!symbols.includes(symbol))return;
     const cut=Math.floor((now-3000)/minute)*minute;
-    const fourCut=Math.floor((now-3000)/fourHours)*fourHours;
     if(!pricesRequest&&prices?.cut!==cut&&now>=pricesRetry){
       const request=pricesRequest=new AbortController();
       pricesRetry=now+15000;
@@ -210,14 +209,6 @@
             document.dispatchEvent(new CustomEvent("miscmonk:minute-feed",{detail:prices}));
           }
         }).catch(()=>{}).finally(()=>{if(pricesRequest===request)pricesRequest=null;});
-    }
-    if(!fourHourRequest&&fourHourBars?.cut!==fourCut&&now>=fourHourRetry){
-      const request=fourHourRequest=new AbortController();
-      fourHourRetry=now+60000;
-      candles(symbol,"4h",fourCut-2*fourHours,fourCut,AbortSignal.any([request.signal,AbortSignal.timeout(12000)]))
-        .then(rows=>{
-          if(fourHourRequest===request&&rows.has(fourCut-fourHours))fourHourBars={symbol,cut:fourCut,rows};
-        }).catch(()=>{}).finally(()=>{if(fourHourRequest===request)fourHourRequest=null;});
     }
   }
 
@@ -364,7 +355,7 @@
   }
 
   function decide(context,read,byTime,closedCut,state){
-    if(!context)return {name:"Awaiting a verified 1H close",next:"Wait for the 1H auction context and prior-day levels.",support:[]};
+    if(!context)return {name:"Awaiting a verified 1H close",next:"Wait for the 1H auction context and prior-day levels."};
     const {levels,cut,close,previous}=context;
     const {VAL,VAH,POC,PDL,PDH}=levels;
     let direction=0,key,name="Watch the value boundaries",trigger="Wait for a 1H close outside value or a reclaim after an excursion.";
@@ -378,12 +369,6 @@
       key=direction===1?(close>PDH?"PDH":"VAH"):(close<PDL?"PDL":"VAL");
       name="Trend Continuation";
     }
-    const higher=fourHourBars?.rows, fourCut=fourHourBars?.cut;
-    const a=higher?.get(fourCut-2*fourHours), b=higher?.get(fourCut-fourHours);
-    const bias=a&&b?(b.high>a.high&&b.low>a.low?1:b.high<a.high&&b.low<a.low?-1:0):null;
-    const support=[["4H",bias===null?"Awaiting closed bars.":bias===0?"Mixed range structure.":
-      (bias===1?"Higher high and higher low.":"Lower high and lower low.")+(direction&&bias!==direction?" Opposes the 1H playbook.":"")],
-      ["1H",clock(cut*1000)+" · "+(context.state==="inside"?"Inside prior value":context.state==="above"?"Above prior VAH":context.state==="below"?"Below prior VAL":"At a value boundary")+"."]];
     const reaction=read?.reversal;
     const outerReversal=reaction&&direction&&reaction.direction!==direction&&["PDH","PDL"].includes(reaction.level[0]);
     let evidence="";
@@ -393,28 +378,13 @@
       name="Order Flow Reversal";
       after=Math.max(after,Math.floor(closedCut/halfHour)*halfHour);
     }
-    if(!direction){
-      for(const size of [15,5,2]){
-        const bar=byTime[size].at(-1);
-        const location=bar?.close>VAH?"above VAH":bar?.close<VAL?"below VAL":"inside or at prior value";
-        support.push([size+"m",bar?clock(bar.end)+" · Closed "+location+" ("+decimal.format(bar.close)+").":"Awaiting a closed bar."]);
-      }
-      return {name,next:trigger,support};
-    }
+    if(!direction)return {name,next:trigger};
     const directionLabel=direction===1?"Long":"Short";
     const level=levels[key];
     const rangeBars=byTime[2].slice(-22,-1);
     const microHigh=rangeBars.length===21?Math.max(...rangeBars.map(bar=>bar.high)):null;
     const microLow=rangeBars.length===21?Math.min(...rangeBars.map(bar=>bar.low)):null;
     const micro=direction===1?microHigh:microLow;
-    for(const size of [15,5]){
-      const bar=byTime[size].at(-1);
-      const crossed=bar&&bar.low<=level&&bar.high>=level;
-      const held=bar&&(bar.close-level)*direction>0;
-      support.push([size+"m",!bar?"Awaiting a closed bar.":clock(bar.end)+" · "+
-        (crossed?(held?"Tested and held":"Tested and closed through")+" "+key:
-          "Closed "+(bar.close>level?"above ":bar.close<level?"below ":"at ")+key)+" ("+decimal.format(bar.close)+")."]);
-    }
     const last=byTime[2].at(-1);
     const two=structure(byTime[2],direction,after);
     const continuation=name==="Trend Continuation";
@@ -427,10 +397,6 @@
     const failed=byTime[5].length===2&&byTime[5].every(bar=>bar.start>=after&&(bar.close-level)*direction<0);
     const pocket=name==="Failed Auction"&&byTime[2].some(bar=>bar.start>=after&&
       (direction===1?bar.high>=POC:bar.low<=POC));
-    support.push(["2m",confirmed?"Trigger fired "+clock(signal.end)+" · Delta "+signed(delta(entry))+".":
-      signal?"Price trigger "+clock(signal.end)+" · "+(entry?"Delta did not confirm.":"Awaiting verified footprint."):
-        two.pullback?(direction===1?"Higher low formed":"Lower high formed")+" · Watch for BOS.":
-        two.change?"Structure shifted · Watch for a pullback.":"Awaiting a confirmed structure trigger."]);
     trigger=continuation?"Watch a "+key+" retest and 2m break, or continuation without a retest"+
       (micro===null?" on a confirmed 2m micro-range break.":" on a 2m close "+(direction===1?"above ":"below ")+decimal.format(micro)+"."):
       "Watch for 2m CHoCH → "+(direction===1?"higher low":"lower high")+" → BOS from "+key+" "+decimal.format(level)+".";
@@ -444,7 +410,7 @@
     const status=failed?"Setup invalidated":pocket?"POC already traded":confirmed?side+" trigger confirmed":
       signal?(entry?side+" price trigger · Delta did not confirm":side+" price trigger · Waiting for verified footprint"):
       side+" watch · Waiting for the 2m trigger";
-    return {name:name+" · "+directionLabel+(failed?" · invalidated":pocket?" watch":confirmed?" · 2m trigger fired":" watch"),next:trigger,support,
+    return {name:name+" · "+directionLabel+(failed?" · invalidated":pocket?" watch":confirmed?" · 2m trigger fired":" watch"),next:trigger,
       status,side:confirmed&&!failed&&!pocket?side.toLowerCase():"",
       history:{name,direction,level:key,evidence,wickOnly:name==="Failed Auction"&&!(context.previousHourly<VAL||context.previousHourly>VAH)}};
   }
@@ -455,7 +421,7 @@
     const closedCut=Math.floor((now-3000)/halfHour)*halfHour;
     const cut=Math.floor((now-3000)/minute)*minute;
     const context=auction?.symbol===symbol&&auction.cut*1000===Math.floor(now/3600000)*3600000?auction:null;
-    const key=[symbol,closedCut,cut,firstBar,prices?.cut,fourHourBars?.cut,context?.cut,state?.revision].join(":");
+    const key=[symbol,closedCut,cut,firstBar,prices?.cut,context?.cut,state?.revision].join(":");
     if(key===lastAnalysisKey)return;
     lastAnalysisKey=key;
     const start=closedCut-halfHour;
@@ -464,13 +430,8 @@
     const priorCandle=aggregate(prices?.rows,start-halfHour,start);
     const previous=verifiedFootprint(state,start-halfHour,start);
     const read=sample&&candle&&volume(sample)>0?footprintRead(sample,candle,previous,priorCandle,context?.levels):null;
-    const coverage=!symbols.includes(symbol)?"30m footprint unavailable for "+symbol+". Select a Delta instrument.":
-      !subscribed?"Waiting for the Delta trade connection.":
-      start<firstBar?"First full 30m capture closes at "+clock(Math.ceil(firstBar/halfHour)*halfHour+halfHour)+".":
-      !sample?"Waiting for the 30m capture to match the exchange’s closed candle volume.":
-      "No traded volume in the last closed 30m bar.";
     const latest=prices?.cut===cut?prices.rows:null;
-    const byTime=Object.fromEntries([[2,36],[5,2],[15,2]].map(([size,count])=>[size,timeframe(latest,cut,size*minute,count)]));
+    const byTime=Object.fromEntries([[2,36],[5,2]].map(([size,count])=>[size,timeframe(latest,cut,size*minute,count)]));
     const plan=decide(context,read,byTime,cut,state);
     const status=byId("live-trade-status");
     status.textContent=plan.status?plan.name.split(" · ")[0]+" · "+plan.status:
@@ -492,17 +453,6 @@
     }
     const playbook=plan.history?{...plan.history,symbol,cut:context.cut}:null;
     document.dispatchEvent(new CustomEvent("miscmonk:playbook",{detail:playbook}));
-    const initiative=read?.direction===1?"Buyers":read?.direction===-1?"Sellers":"Unconfirmed";
-    const flow=read?"30m closed "+clock(closedCut)+" · "+initiative+" initiative · Delta "+read.delta:"30m · "+coverage;
-    byId("order-flow-read").textContent=flow+(read?" · "+read.absorption:"");
-    const list=byId("order-flow-timeframes");
-    list.replaceChildren();
-    for(const [name,description] of plan.support){
-      const row=put(list,"div","");
-      put(row,"dt",name);
-      put(row,"dd",description);
-    }
-
   }
 
   function boardFlow(sample){
@@ -1121,13 +1071,9 @@
   asset.addEventListener("change",()=>{
     auction=null;
     prices=null;
-    fourHourBars=null;
     pricesRetry=0;
-    fourHourRetry=0;
     pricesRequest?.abort();
-    fourHourRequest?.abort();
     pricesRequest=null;
-    fourHourRequest=null;
     refreshPrices();
     render();
   });
@@ -1227,9 +1173,7 @@
     socket=null;
     connection?.close();
     pricesRequest?.abort();
-    fourHourRequest?.abort();
     pricesRequest=null;
-    fourHourRequest=null;
     invalidate();
   });
   window.addEventListener("pageshow",activate);
