@@ -1118,7 +1118,8 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
             <label><input id="liq-sigma2" type="checkbox"> ±2σ</label>
             <label><input id="liq-sigma3" type="checkbox"> ±3σ</label>
             <label><input id="liq-fit" type="checkbox"> Fit visible levels</label>
-            <label title="Candles retain captured marks up to 24h in this browser tab. Heatmap shows the recent window only. No backfill."><input id="liq-trades" type="checkbox" checked> Big trades</label>
+            <label title="Uses the same captured large executions as Market Overview. Candles retain captured marks up to 24h in this tab."><input id="liq-trades" type="checkbox" checked> Big trades</label>
+            <label><select id="liq-print-scope" aria-label="Big trade marker scope"><option value="all" selected>All big trades</option><option value="near">Near enabled levels</option></select></label>
           </div>
           <details class="liq-poc" id="liq-poc" hidden>
             <summary>POC scenarios</summary>
@@ -1153,6 +1154,7 @@ main:has(>#panel-liquidity:not([hidden])){width:100%}
             <label><input id="liq-show-ladder" type="checkbox" checked>Right depth bars</label>
             <span id="liq-chart-legend">Brighter = more visible size</span>
           </div>
+          <p id="liq-print-status" class="liq-note" style="margin:3px 11px"></p>
           <canvas id="liq-heat-canvas" role="img" aria-label="Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth"></canvas>
         </section>
         <aside class="liq-read-card" aria-label="Playbook read">
@@ -2303,7 +2305,7 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=shared-profile-nodes-1"></script><script defer src="failed-auction-replay.js?v=playbook-cards"></script><script>(()=>{
+})();</script><script src="footprint.js?v=shared-large-trades-1"></script><script defer src="failed-auction-replay.js?v=playbook-cards"></script><script>(()=>{
   "use strict";
   const $=id=>document.getElementById(id);
   const panel=$("panel-liquidity"), asset=$("asset"), gold=$("liq-gold");
@@ -2338,7 +2340,7 @@ setInterval(refreshPriceConditioned,15000);
   function prunePrints(rows,now){
     return rows.filter(t=>Number.isFinite(t?.stamp)&&t.stamp>=now-printHistoryMs&&t.stamp<=now+2000&&
       Number.isFinite(t.price)&&Number.isFinite(t.size)&&Number.isFinite(t.cutoff)&&typeof t.buy==="boolean"&&
-      Array.isArray(t.refs)&&t.refs.length&&t.refs.every(r=>typeof r?.name==="string"&&Number.isFinite(r.price)))
+      Array.isArray(t.refs)&&t.refs.every(r=>typeof r?.name==="string"&&Number.isFinite(r.price)))
       .sort((a,b)=>a.stamp-b.stamp).slice(-bubbleMax);
   }
   try{bubbles=prunePrints(JSON.parse(sessionStorage.getItem(printStoreKey)||"[]"),Date.now());}catch{}
@@ -2348,7 +2350,7 @@ setInterval(refreshPriceConditioned,15000);
   }
   window.addEventListener("pagehide",savePrints);
   setInterval(savePrints,10000);
-  let gate=null, gateUntil=0, lastTrade=null, priceTimer=0, seedRequest=null, seedAfter=0;
+  let lastTrade=null, priceTimer=0, seedRequest=null, seedAfter=0, sharedPrintWaiting=true;
   const priceColor="#ffe18a";
   function acceptLastTrade(t){
     if(!lastTrade||t.stamp>=lastTrade.stamp)lastTrade=t;
@@ -2379,12 +2381,30 @@ setInterval(refreshPriceConditioned,15000);
     tape=tape.filter(t=>t.stamp>=now-historyMs).slice(-tapeMax);
     if(bubbles[0]?.stamp<now-printHistoryMs||bubbles.length>bubbleMax){bubbles=prunePrints(bubbles,now);printsDirty=true;}
   }
-  function sizeGate(tape,stamp){
-    const prior=tape.filter(t=>t.stamp<stamp&&t.stamp>=stamp-historyMs).map(t=>t.size);
-    if(prior.length<30)return null;
-    prior.sort((a,b)=>a-b);
-    const q=prior[Math.ceil(.95*prior.length)-1],median=prior[Math.floor(prior.length/2)];
-    return {q,median};
+  function importSharedPrints(now){
+    const shared=window.miscMonkLargeTrades?.("XAUTUSD",now);
+    sharedPrintWaiting=shared?.waiting!==false;
+    if(!shared?.fills?.length)return;
+    const key=t=>[t.stamp,t.price,t.size,t.buy].join("|");
+    const indexed=new Map(bubbles.map(t=>[key(t),t]));
+    const cutoff=Math.min(...shared.fills.map(t=>t.size));
+    let edited=false;
+    for(const fill of shared.fills){
+      const print={stamp:fill.time,price:fill.price,size:fill.size,buy:fill.buy,cutoff};
+      const id=key(print), prior=indexed.get(id), refs=new Map((prior?.refs||[]).map(r=>[r.name,r]));
+      if(Math.floor(print.stamp/day)===Math.floor(now/day)){
+        for(const ref of capturePrintRefs(print))if(!refs.has(ref.name))refs.set(ref.name,ref);
+      }
+      if(!prior||refs.size!==prior.refs.length){indexed.set(id,{...(prior||print),refs:[...refs.values()]});edited=true;}
+    }
+    if(edited){bubbles=prunePrints([...indexed.values()],now);printsDirty=true;}
+  }
+  function printStatus(count){
+    const el=$("liq-print-status"),near=$("liq-print-scope").value==="near";
+    const msg=!checked("trades")?"":count?count+" large trade"+(count===1?"":"s")+" shown"+(near?" near enabled levels":"")+" · same live feed as Market Overview":
+      sharedPrintWaiting?"Collecting live trades · needs at least 30 captured executions":
+      near?"No captured big trades near enabled levels in this view":"No captured big trades in this view";
+    if(el.textContent!==msg)el.textContent=msg;
   }
   function syncTape(){
     const active=enabled();
@@ -2393,7 +2413,7 @@ setInterval(refreshPriceConditioned,15000);
       const c=connection;connection=null;c?.close();
       clearTimeout(priceTimer);priceTimer=0;
       seedRequest?.abort();seedRequest=null;seedAfter=0;lastTrade=null;
-      tape=[];hits=[];gate=null;gateUntil=0;savePrints();
+      tape=[];hits=[];savePrints();
       return;
     }
     if(connection&&Date.now()-lastMessage>35000){connection.close();return;}
@@ -2417,19 +2437,12 @@ setInterval(refreshPriceConditioned,15000);
       const t=classifyPrint(d,now,connectedSince);
       if(!t)return;
       acceptLastTrade(t);
-      if(checked("trades")){
-        if(now>=gateUntil||tape.length===30){trimPrints(now);gate=sizeGate(tape,t.stamp);gateUntil=now+2000;}
-        if(gate&&t.size>=gate.q&&t.size>gate.median){
-          const refs=capturePrintRefs(t);
-          if(refs.length){bubbles.push({...t,cutoff:gate.q,refs});printsDirty=true;}
-        }
-      }
       tape.push(t);if(tape.length>tapeMax)tape.shift();
       if(!priceTimer)priceTimer=setTimeout(()=>{priceTimer=0;if(enabled())renderGuide();},500);
     });
     c.addEventListener("close",()=>{
       if(c!==connection)return;
-      connection=null;connectedSince=0;tape=[];hits=[];gate=null;gateUntil=0;savePrints();
+      connection=null;connectedSince=0;tape=[];hits=[];savePrints();
       if(enabled()){
         renderGuide();reconnect=setTimeout(()=>{reconnect=0;syncTape();},3000);
       }
@@ -2452,10 +2465,10 @@ setInterval(refreshPriceConditioned,15000);
     if(band)return checked("sigma"+band[1]);
     return /^(HVN|LVN)( |$)/.test(name)&&checked("nodes");
   }
-  function visiblePrints(rows,start,end,y,top,bottom,enabled,span,budget=6){
+  function visiblePrints(rows,start,end,y,top,bottom,enabled,span,budget=12,nearOnly=false){
     const perBar=new Map();
     const results=rows.filter(t=>t.stamp>=start&&t.stamp<end&&y(t.price)>=top&&y(t.price)<=bottom)
-      .map(t=>({t,near:t.refs.filter(l=>enabled(l.name))})).filter(p=>p.near.length)
+      .map(t=>({t,near:t.refs.filter(l=>enabled(l.name))})).filter(p=>!nearOnly||p.near.length)
       .sort((a,b)=>b.t.size-a.t.size||b.t.stamp-a.t.stamp);
     return results.filter(({t})=>{
       const bin=span?Math.floor(t.stamp/span):0, seen=perBar.get(bin)||0;
@@ -2980,9 +2993,9 @@ setInterval(refreshPriceConditioned,15000);
     }
     ctx.setLineDash([]);
     if(checked("trades")){
-      const visible=visiblePrints(bubbles,start,end,y,top,bottom,printLevelEnabled,span);
+      const visible=visiblePrints(bubbles,start,end,y,top,bottom,printLevelEnabled,span,12,$("liq-print-scope").value==="near");
       for(const {t,near} of visible){
-        const bx=x(Math.floor(t.stamp/span)*span+span/2),by=y(t.price),r=Math.min(16,4+4*Math.sqrt(t.size/Math.max(t.cutoff,1)));
+        const bucket=Math.floor(t.stamp/span)*span, bx=x(bucket+span*.2+(t.stamp-bucket)*.6),by=y(t.price),r=Math.min(16,4+4*Math.sqrt(t.size/Math.max(t.cutoff,1)));
         paintPrint(ctx,bx,by,r,t); hits.push({x:bx,y:by,r,t,near});
       }
     }
@@ -3016,6 +3029,7 @@ setInterval(refreshPriceConditioned,15000);
       ctx.fillStyle=l.color;ctx.fillRect(right+1,py-1,6,2);
     }
     drawDepthSideTags(ctx,tags,right,axisLeft);
+    printStatus(hits.length);
     candleHover={left,right,axisLeft,top,bottom,width,height,span,bars,start,slot,ladderFor,keyRanges,liveBook};
   }
   function drawHeat(){
@@ -3119,7 +3133,7 @@ setInterval(refreshPriceConditioned,15000);
     labels.sort((a,b)=>Number(b.focused)-Number(a.focused)||Number(b.prominent)-Number(a.prominent)||Math.abs(a.py-y(latest.mid))-Math.abs(b.py-y(latest.mid)));
     hits=[];
     if(checked("trades")){
-      const visible=visiblePrints(bubbles,start,end+1,y,top,bottom,printLevelEnabled,null,32);
+      const visible=visiblePrints(bubbles,start,end+1,y,top,bottom,printLevelEnabled,null,32,$("liq-print-scope").value==="near");
       for(const {t,near} of visible){
         const bx=x(t.stamp),by=y(t.price),r=Math.min(22,4+5*Math.sqrt(t.size/Math.max(t.cutoff,1)));
         paintPrint(ctx,bx,by,r,t);
@@ -3162,6 +3176,7 @@ setInterval(refreshPriceConditioned,15000);
       ctx.fillStyle="#1a2030";ctx.fillText(tag,axisRight+6,py+4);
     }
     drawDepthSideTags(ctx,tags,plotRight,axisRight);
+    printStatus(hits.length);
     ctx.textAlign="left";
     ctx.font="11px system-ui";ctx.fillStyle="#a6bdd6";
     ctx.fillText(heatTime.format(start),plotLeft,height-8);
@@ -3225,6 +3240,7 @@ setInterval(refreshPriceConditioned,15000);
   for(const name of [...priorNames.map(n=>"key-"+n.toLowerCase()),"vwap","nodes","sigma1","sigma2","sigma3","fit"])
     $("liq-"+name).addEventListener("change",()=>{if(enabled())refreshGuides(Date.now());renderGuide();});
   $("liq-trades").addEventListener("change",()=>renderGuide());
+  $("liq-print-scope").addEventListener("change",()=>renderGuide());
   pocDays.addEventListener("change",()=>renderPocScenarios(Date.now()));
   function switchLiquidityChart(){
     candleRequest?.controller.abort();candleRequest=null;candleRetry=0;
@@ -3233,7 +3249,7 @@ setInterval(refreshPriceConditioned,15000);
     if(enabled())refreshCandleChart(Date.now());
     drawHeat();
   }
-  setInterval(()=>{if(enabled()){const now=Date.now();updateCandleTimer();renderLiquidityHistory(now,renderLiquidityDecision(now));if(candlesEnabled())drawHeat();}},1000);
+  setInterval(()=>{if(enabled()){const now=Date.now();importSharedPrints(now);updateCandleTimer();renderLiquidityHistory(now,renderLiquidityDecision(now));drawHeat();}},1000);
   for(const key of ["bids","asks","last","mid","ladder"])$("liq-show-"+key).addEventListener("change",drawHeat);
   chartMode.addEventListener("change",switchLiquidityChart);
   chartFrame.addEventListener("change",switchLiquidityChart);
@@ -3241,7 +3257,7 @@ setInterval(refreshPriceConditioned,15000);
     const box=canvas.getBoundingClientRect(), x=e.clientX-box.left, y=e.clientY-box.top;
     const hit=hits.findLast(p=>Math.hypot(p.x-x,p.y-y)<=p.r);
     if(hit){canvas.title=(hit.t.buy?"Buyer":"Seller")+"-initiated · "+num.format(hit.t.size)+" contracts at "+
-      usd.format(hit.t.price)+" · "+time.format(hit.t.stamp)+" IST · "+hit.near.map(l=>l.name).join("/");return;}
+      usd.format(hit.t.price)+" · "+time.format(hit.t.stamp)+" IST"+(hit.near.length?" · "+hit.near.map(l=>l.name).join("/"):"");return;}
     const c=candleHover;
     if(!c||y<c.top||y>c.bottom){canvas.title="";return;}
     if(x>=c.right&&x<=c.axisLeft){
