@@ -2680,21 +2680,29 @@ setInterval(refreshPriceConditioned,15000);
       "Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth");
     heat.hidden=!candles&&!samples.length;
   }
-  function drawNodeLabels(ctx,labels,right,top,bottom){
-    const nodes=labels.filter(({l,py})=>l.kind&&py>=top&&py<=bottom).sort((a,b)=>a.py-b.py);
-    if(!nodes.length)return;
-    const min=top+9, max=bottom-8, spacing=15;
-    const positions=nodes.map(({py},i)=>Math.max(min+i*spacing,Math.min(py,max-(nodes.length-1-i)*spacing)));
-    for(let i=1;i<nodes.length;i++)positions[i]=Math.max(positions[i],positions[i-1]+spacing);
-    ctx.font="bold 11px system-ui";ctx.textAlign="left";
-    nodes.forEach(({l,py},i)=>{
-      const y=positions[i], label=l.name+" "+usd.format(l.price), w=ctx.measureText(label).width+9, x=right-w-9;
-      if(Math.abs(y-py)>2){
-        ctx.strokeStyle=l.color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(right-2,py);ctx.lineTo(right-10,y);ctx.stroke();
+  function nodeAxisTags(levels,y,top,bottom,priceY){
+    const blocked=Number.isFinite(priceY)?[priceY]:[], tags=[];
+    const nodes=levels.filter(l=>l.kind).map(l=>({l,py:y(l.price)}))
+      .filter(({py})=>py>=top&&py<=bottom).sort((a,b)=>a.py-b.py);
+    for(const {l,py} of nodes){
+      const base=Math.min(bottom-8,Math.max(top+8,py));
+      let at;
+      for(let d=0;d<=Math.ceil(bottom-top)&&at===undefined;d++){
+        at=[base-d,base+d].find(v=>v>=top+8&&v<=bottom-8&&blocked.every(b=>Math.abs(v-b)>=17));
       }
-      ctx.fillStyle="#101829";ctx.fillRect(x,y-8,w,15);
-      ctx.fillStyle=l.color;ctx.fillText(label,x+4,y+4);
-    });
+      if(at===undefined)continue;
+      tags.push({l,py,at});blocked.push(at);
+    }
+    return tags;
+  }
+  function drawNodeAxisTags(ctx,tags,axisX,width){
+    ctx.font="bold 11px system-ui";ctx.textAlign="left";
+    for(const {l,py,at} of tags){
+      const label=l.name+" "+usd.format(l.price), x=axisX+6, w=Math.min(width-x-3,ctx.measureText(label).width+8);
+      ctx.strokeStyle=l.color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(axisX,py);ctx.lineTo(x,at);ctx.stroke();
+      ctx.fillStyle="#101829";ctx.fillRect(x,at-8,w,16);
+      ctx.fillStyle=l.color;ctx.fillText(label,x+4,at+4,w-8);
+    }
   }
   function drawCandleMode(ctx,width,height){
     const frame=chartFrame.value,span=candleSpans[frame],now=Date.now(),count=24;
@@ -2714,7 +2722,7 @@ setInterval(refreshPriceConditioned,15000);
     info.textContent=state.error?"Last available candles · retrying":
       bars.length+" "+frame.toUpperCase()+" candles"+(forming?" · last forming":" · completed only")+
       (liveBook?" | Depth "+time.format(liveBook.stamp)+" IST":" | Depth unavailable");
-    const left=12, top=23,bottom=height-26, axis=width>490?75:60,
+    const left=12, top=23,bottom=height-26, axis=checked("nodes")?Math.min(94,width*.35):width>490?75:60,
       ladder=width>490?Math.min(138,width*.16):55,right=width-axis-ladder;
     const axisLeft=width-axis,x=t=>left+(t-start)/(end-start)*(right-left), slot=(right-left)/count;
     const levels=guides(), selected=selectedLevel(levels,lastBook);
@@ -2725,6 +2733,7 @@ setInterval(refreshPriceConditioned,15000);
     const upper=Math.max(...highs,...fit),lower=Math.min(...lows,...fit),pad=Math.max(.25,(upper-lower)*.07),
       hi=upper+pad,lo=lower-pad,y=p=>top+(hi-p)/(hi-lo)*(bottom-top);
     const latestPrice=lastTrade&&now-lastTrade.stamp<60000?lastTrade.price:null;
+    const tags=nodeAxisTags(levels,y,top,bottom,latestPrice===null?null:y(latestPrice));
     ctx.fillStyle="#101d30";ctx.fillRect(left,top,right-left,bottom-top);
     ctx.fillStyle=liveBook?"#131e32":"#151a26";ctx.fillRect(right,top,axisLeft-right,bottom-top);
     ctx.strokeStyle="#314359";ctx.beginPath();ctx.moveTo(right,top-5);ctx.lineTo(right,bottom);ctx.stroke();
@@ -2747,7 +2756,7 @@ setInterval(refreshPriceConditioned,15000);
     for(let i=0;i<=5;i++){
       const level=lo+(hi-lo)*i/5,py=y(level);
       ctx.strokeStyle="#24364c";ctx.beginPath();ctx.moveTo(left,py);ctx.lineTo(right,py);ctx.stroke();
-      if(latestPrice===null||Math.abs(py-y(latestPrice))>=15){ctx.fillStyle="#b2c6dc";ctx.fillText(usd.format(level),axisLeft+6,py+4);}
+      if((latestPrice===null||Math.abs(py-y(latestPrice))>=15)&&!tags.some(t=>Math.abs(py-t.at)<16)){ctx.fillStyle="#b2c6dc";ctx.fillText(usd.format(level),axisLeft+6,py+4);}
     }
     ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
     for(const b of bars){
@@ -2794,7 +2803,6 @@ setInterval(refreshPriceConditioned,15000);
       ctx.fillStyle="#101829";ctx.fillRect(left+3,py-8,ctx.measureText(label).width+9,15);
       ctx.fillStyle=l.color;ctx.fillText(label,left+7,py+4);
     }
-    drawNodeLabels(ctx,labels,right,top,bottom);
     ctx.restore();
     if(latestPrice!==null){
       const py=y(latestPrice),tag=usd.format(latestPrice);
@@ -2802,6 +2810,7 @@ setInterval(refreshPriceConditioned,15000);
       ctx.fillStyle=priceColor;ctx.fillRect(axisLeft+2,py-8,Math.min(axis-3,ctx.measureText(tag).width+9),16);
       ctx.fillStyle="#1a2030";ctx.fillText(tag,axisLeft+6,py+4);
     }
+    drawNodeAxisTags(ctx,tags,axisLeft,width);
     ctx.font="11px system-ui";ctx.fillStyle="#a6bdd6";
     ctx.fillText(candleTime.format(start),left,height-8);
     ctx.textAlign="right";ctx.fillText(candleTime.format(end-span)+" IST",right,height-8);
@@ -2826,7 +2835,7 @@ setInterval(refreshPriceConditioned,15000);
     const shown=Math.max(45000,Math.min(historyMs,captured+every));
     const end=Math.max(latest.stamp+every/2,Math.min(Date.now(),lastTrade?.stamp??latest.stamp)),start=end-shown;
     const rows=samples.filter(p=>p.stamp>=start-every);
-    const plotLeft=13, axis=Math.min(72,Math.max(60,width*.17)), ladder=Math.min(76,Math.max(37,width*.16));
+    const plotLeft=13, axis=checked("nodes")?Math.min(94,width*.35):Math.min(72,Math.max(60,width*.17)), ladder=Math.min(76,Math.max(37,width*.16));
     const plotRight=width-axis-ladder, top=16, bottom=height-28, axisRight=width-axis;
     const x=t=>plotLeft+(t-start)/shown*(plotRight-plotLeft);
     const near=rows.flatMap(p=>[...p.bids.keys(),...p.asks.keys()].map(k=>Math.abs((k+.5)*.1-p.mid))).sort((a,b)=>a-b);
@@ -2927,7 +2936,6 @@ setInterval(refreshPriceConditioned,15000);
       ctx.fillStyle="#101829";ctx.fillRect(plotLeft+3,py-8,ctx.measureText(text).width+8,15);
       ctx.fillStyle=l.color;ctx.fillText(text,plotLeft+7,py+4);
     }
-    drawNodeLabels(ctx,labels,plotRight,top,bottom);
     ctx.restore();
     ctx.font="11px system-ui";ctx.fillStyle="#b5c9df";ctx.strokeStyle="#3a5066";ctx.lineWidth=1;
     ctx.beginPath();ctx.moveTo(plotRight,top);ctx.lineTo(plotRight,bottom);ctx.stroke();
@@ -2940,19 +2948,21 @@ setInterval(refreshPriceConditioned,15000);
       }
     }
     ctx.fillStyle="#bad0e7";
+    const tags=nodeAxisTags(levels,y,top,bottom,lastTrade?y(lastTrade.price):null);
     const ticks=5;ctx.textAlign="left";
     for(let j=0;j<=ticks;j++){
       const price=low+(high-low)*j/ticks,at=y(price);
-      if(Math.abs(at-y(latest.mid))<10||(lastTrade&&Math.abs(at-y(lastTrade.price))<14))continue;
+      if(Math.abs(at-y(latest.mid))<10||(lastTrade&&Math.abs(at-y(lastTrade.price))<14)||tags.some(t=>Math.abs(at-t.at)<16))continue;
       ctx.fillText(usd.format(price),axisRight+5,at+4);
     }
-    if(!lastTrade||Math.abs(y(latest.mid)-y(lastTrade.price))>=14){ctx.fillStyle="#a7c3dd";ctx.fillText(usd.format(latest.mid),axisRight+5,y(latest.mid)+4);}
+    if((!lastTrade||Math.abs(y(latest.mid)-y(lastTrade.price))>=14)&&!tags.some(t=>Math.abs(y(latest.mid)-t.at)<16)){ctx.fillStyle="#a7c3dd";ctx.fillText(usd.format(latest.mid),axisRight+5,y(latest.mid)+4);}
     if(lastTrade){
       const py=y(lastTrade.price), tag=usd.format(lastTrade.price);
       ctx.fillStyle=priceColor;ctx.fillRect(axisRight+2,py-8,Math.min(axis-3,ctx.measureText(tag).width+9),16);
       ctx.fillStyle="#1a2030";ctx.fillText(tag,axisRight+6,py+4);
     }
-    ctx.fillStyle="#a6bdd6";
+    drawNodeAxisTags(ctx,tags,axisRight,width);
+    ctx.font="11px system-ui";ctx.fillStyle="#a6bdd6";
     ctx.fillText(heatTime.format(start),plotLeft,height-8);
     ctx.textAlign="right";ctx.fillText(heatTime.format(end)+" IST",plotRight,height-8);
     if(width>480){ctx.textAlign="center";ctx.fillText(heatTime.format((start+end)/2),x((start+end)/2),height-8);}
