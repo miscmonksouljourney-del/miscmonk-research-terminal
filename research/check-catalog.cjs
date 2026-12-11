@@ -70,3 +70,28 @@ for(const [,attrs,body] of index.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>
 }
 for(const file of ["catalog-journal.js","paper-event-link.js","outlier-events.js"])new Function(fs.readFileSync(file,"utf8"));
 console.log("Catalog coverage and fill invariants verified for",ids.length,"events across",M.frames.length,"timeframes and four Delta assets.");
+
+const Gate=require("../live-paper-gate.js"), entry=1796997600;
+const candidate={symbol:"XAUTUSD",family:"failed",id:"short",frame:2,side:-1,
+ entryAt:entry,through:entry+60,entry:100,stop:110,target:80,outcome:"open"};
+const history=Array.from({length:32},(_,i)=>{
+ const entryAt=entry-(i+1)*Gate.DAY;
+ return {entryAt,exitAt:entryAt+(i<24?300:1200),outcome:i<24?"target":"stop",side:-1};
+});
+const grade=(rows,flow={directional:true},c=candidate)=>Gate.rank([c],()=>rows,entry+60,()=>flow);
+assert.equal(grade(history)[0].reason,"Not above 75%");
+const stronger=history.map((r,i)=>i===24?{...r,outcome:"target"}:r);
+assert.equal(grade(stronger)[0].reason,"Qualified");
+assert.equal(grade(stronger,null)[0].reason,"Verified 2m footprint unavailable");
+assert.deepEqual(Gate.rank([{...candidate,through:entry-1}],()=>stronger,entry+60,()=>({directional:true})),[]);
+const surviving=Array.from({length:40},(_,i)=>{
+ const entryAt=entry-(i+1)*Gate.DAY;
+ return {entryAt,exitAt:entryAt+930,outcome:i<18?"target":"stop",side:-1};
+});
+assert.equal(Gate.exitCheck(surviving,candidate,900).exit,true);
+assert.equal(Gate.exitCheck(surviving.slice(0,5),candidate,900),null);
+assert.equal(Gate.exitCheck(surviving,candidate,899),null);
+assert.equal(Gate.sample([...stronger,stronger[0],{...stronger[0],entryAt:entry+60,exitAt:entry+120}],candidate).n,32);
+assert.equal(Gate.sample([{...stronger[0],amb:true}],candidate).n,0);
+assert.equal(Gate.sample([{...stronger[0],entryAt:stronger[0].entryAt-8*3600}],candidate).n,0);
+console.log("Live paper gate: strict entry threshold, matched-session evidence, footprint and early-exit guards verified.");

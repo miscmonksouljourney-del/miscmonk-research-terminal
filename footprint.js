@@ -239,6 +239,17 @@
     return collect(state,start,end);
   }
 
+  // A read-only view of the existing verified tape. Only the last completed,
+  // fully elapsed 2m window before the simulated entry may confirm the gate.
+  window.miscMonkGateFootprint=(symbol,entryAt,side)=>{
+    if(!subscribed||prices?.symbol!==symbol||![1,-1].includes(side)||!Number.isFinite(entryAt))return null;
+    const end=Math.floor(entryAt*1000/interval)*interval, start=end-interval;
+    if(prices.cut<end)return null;
+    const sample=verifiedFootprint(states.get(symbol),start,end);
+    if(!sample||volume(sample)<=0)return null;
+    return {directional:delta(sample)*side>0};
+  };
+
   function bins(sample,candle){
     const width=(candle.high-candle.low)/24;
     if(!width)return [];

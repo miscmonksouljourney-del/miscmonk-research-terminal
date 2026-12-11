@@ -927,6 +927,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   </nav>
 </header>
 <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+<p id="live-gate-unsupported" class="comparison-note" hidden>Historical only here. No verified live decision feed for this CME asset.</p>
 
 <section id="panel-footprint" class="market-panel" aria-labelledby="live-trading-panel-title">
   <section class="footprint-comparison" aria-labelledby="footprint-comparison-title">
@@ -1005,8 +1006,20 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
               <p id="live-trade-reason"></p>
               <p id="live-trade-condition"></p>
               <p id="live-trade-outlook"></p>
-              <p id="live-paper-event-narrative" class="comparison-note" aria-live="polite"></p>
+              <details class="live-gate-details"><summary>Latest research paper activity</summary><p id="live-paper-event-narrative" class="comparison-note"></p></details>
             </div>
+<section id="live-gate" aria-label="Live decision and paper execution">
+  <div class="live-gate-head"><h3>Live decision · paper only</h3><strong id="live-gate-status" role="status">WAIT · checking live evidence</strong></div>
+  <p><b>Now</b> <span id="live-gate-now">Waiting for the verified market state.</span></p>
+  <p><b>Next</b> <span id="live-gate-next">Waiting for a comparable sequence.</span></p>
+  <p><b>Entry / exit</b> <span id="live-gate-execution">No qualified entry.</span></p>
+  <details class="live-gate-details"><summary>Compare candidates and paper exits</summary>
+    <p class="comparison-note">Target before stop, same asset, exact setup, side, timeframe and UTC session. At least 30 resolved trades over 20 distinct days; rate must exceed 75%. This is an observed hit rate, not a confidence interval. Closed 2m footprint must support the direction. No cost-based criteria. Other conditions are not pooled.</p>
+    <div class="live-gate-scroll"><table aria-label="Live paper candidates"><thead><tr><th>Setup</th><th>Frame</th><th>Matched target-first</th><th>Paper bracket</th><th>Decision</th></tr></thead><tbody id="live-gate-candidates"></tbody></table></div>
+    <p class="comparison-note">Fixed-bracket comparison vs. an early exit if the still-open historical cohort falls below 50% at a 15m elapsed checkpoint with sufficient evidence. This measures time in trade, not a fresh price-condition model. No catch-up exits. Journal stays in this browser; not a live order.</p>
+    <div class="live-gate-scroll"><table aria-label="Live decision paper comparisons"><thead><tr><th>Entry · IST</th><th>Setup</th><th>Entry evidence</th><th>Fixed bracket</th><th>Early-exit variant</th></tr></thead><tbody id="live-gate-journal"></tbody></table></div>
+  </details>
+</section>
 <aside class="fa-paper-live" id="fa-paper-live" hidden aria-label="Failed Auction one-position paper monitor">
 <p><b id="fa-paper-state" role="status">WAIT · Failed Auction (paper)</b><button id="fa-paper-link" type="button">Backtest</button></p>
 <p id="fa-paper-why">Checking completed candles.</p></aside>
@@ -2712,7 +2725,7 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=live-coach-1"></script><script>(()=>{
+})();</script><script src="footprint.js?v=gate1-live-coach-1"></script><script>(()=>{
   "use strict";
   const $=id=>document.getElementById(id);
   const panel=$("panel-overview"), asset=$("asset"), gold=$("liq-gold");
@@ -4600,6 +4613,12 @@ const FAPaper=(()=>{
     return {closed:tape.length,target:tape.filter(x=>x[2]===1).length,positive:null,
       usable:[...usable].filter(d=>d>=dateISO(start)&&d<dateISO(archiveEnd)).length,through:dateISO(archiveEnd-dayLength)};
   };
+  window.miscMonkOriginalGateHistory=(id,frame)=>{
+    if(!registry.some(x=>x[0]===id)||![0,1,2,3,5,15].includes(frame))return null;
+    const spec=selection(id,frame),side=spec.side==="long"?1:-1;
+    return spec.rows.filter(row=>row[1]===side&&[1,2].includes(row[2]))
+      .map(row=>({entryAt:row[0],exitAt:row[4],side,outcome:row[2]===1?"target":"stop"}));
+  };
   function selectDates(start,finish,days){
     from=start;to=finish;preset=days;limit=20;
     for(const b of lookbacks.querySelectorAll("button[data-days]"))b.setAttribute("aria-pressed",String(+b.dataset.days===preset));
@@ -5364,7 +5383,17 @@ const FAPaper=(()=>{
 #fa-panel-controls button[hidden]{display:none}
 </style>
 <script src="outlier-discovery.js?v=1"></script>
-<script src="outlier-events.js?v=combined-1"></script><script src="paper-event-link.js?v=journal-evidence-2"></script>
+<script src="outlier-events.js?v=combined-1"></script><style>
+#live-gate{grid-column:1/-1;margin:3px 0;padding:6px 7px;background:#19263b;border:1px solid #3b506d;border-radius:6px}
+#live-gate[hidden]{display:none}#live-gate h3{margin:0;font-size:12px}
+#live-gate .live-gate-head{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+#live-gate #live-gate-status{color:#edd18a;font-size:11px;letter-spacing:.025em}
+#live-gate p{margin:4px 0;font-size:11px}#live-gate p b{color:#c7dafa;margin-right:5px}
+.live-gate-details summary{font-size:11px;cursor:pointer;color:#c7dafa}
+#live-gate .live-gate-scroll{max-height:235px;overflow:auto}
+#live-gate table{min-width:580px}#live-gate table :is(th,td){padding:4px 6px}
+</style>
+<script src="live-paper-gate.js?v=1"></script><script src="paper-event-link.js?v=live-gate-1"></script>
 <style>#combined-paper-log .fa-structure-scroll{max-height:390px;overflow:auto}#combined-paper-log th{position:sticky;top:0;background:#201a2e;z-index:1}#combined-paper-log :is(td,th){vertical-align:top}#combined-paper-log td:is(:nth-child(1),:nth-child(4),:nth-child(5),:nth-child(8),:nth-child(9)){white-space:nowrap}</style>
 <script>
 (()=>{

@@ -116,8 +116,33 @@
       family === "reversal" ? window.miscMonkReversal?.specs : window.miscMonkTrend?.specs;
     return collection?.find(s => s.id === id)?.label;
   }
+  function gateHistory(c){
+    const {symbol,family,id,frame}=c;
+    if(family==="catalog"){
+      if(MMCatalog.specs[id]?.kind!=="trade")return null;
+      const h=window.miscMonkCatalog?.history(symbol);
+      if(!h){window.miscMonkCatalog?.ensure(symbol);return null;}
+      return window.miscMonkCatalog.archive(symbol).read(id,frame,h.start,h.end)?.rows??null;
+    }
+    if(family==="failed"&&symbol==="XAUTUSD")return window.miscMonkOriginalGateHistory?.(id,frame)??null;
+    let archive,fields;
+    if(symbol!=="XAUTUSD"){
+      const history=window.miscMonkCryptoHistory;
+      archive=history?.read(symbol,family);
+      if(!archive){history?.ensure(symbol,family);return null;}
+      fields=archive.fields;
+    }else{
+      const key=frame===60?"hourly":family, data=historical.get(key);
+      if(!data){loadArchive(key);return null;}
+      archive=key==="hourly"?data.playbooks[family]:data;
+      fields=data.fields;
+    }
+    const tape=archive?.tapes?.[id+":"+frame];
+    if(!tape||!Array.isArray(fields))return null;
+    return tape.rows.map(r=>Object.fromEntries(fields.map((f,i)=>[f,r[i]])));
+  }
   function collect(now, symbol) {
-    const found = new Map();
+    const found = new Map(), gate = new Map();
     const sessionStart = Math.floor(now / DAY) * DAY;
     let verified = 0;
     const forward=new Map();
@@ -128,6 +153,16 @@
       const previous = found.get(key);
       if (!previous || through >= previous.through) found.set(key, {family, id, frame, name, t, outcome, through, skip, symbol});
     }
+    function bracketRecord(family,id,frame,name,x,through,outcome=x.outcome){
+      if(!x||!name||!Number.isFinite(x.entryAt)||x.entryAt>through)return;
+      const side=x.side??Math.sign(x.target-x.entry);
+      const book=family==="catalog"?MMCatalog.books[MMCatalog.specs[id]?.group]?.name:families[family];
+      const c={symbol,family,id,frame,book,name,entryAt:x.entryAt,side,entry:x.entry,stop:x.stop,target:x.target,
+        through,outcome,exitAt:x.exitAt,amb:!!x.amb};
+      if(!book||!window.miscMonkGateInput||!MMLiveGate.bracket(c))return;
+      const key=MMLiveGate.tradeKey(c),last=gate.get(key);
+      if(!last||last.outcome==="open"&&outcome!=="open")gate.set(key,c);
+    }
     function tape(family, key, name, track, through) {
       const [id, frame] = key.split(":");
       const settled=(track.rows??[]).filter(x=>Number.isFinite(x.netR)||["target","stop","session cutoff"].includes(x.outcome));
@@ -135,6 +170,7 @@
         open:!!track.open,observed:track.observations?.length??0});
       const addFill = (x, outcome = x.outcome) => {
         if (Number.isFinite(x.entryAt)) add(family, id, +frame, name, x.entryAt, statusLabels[outcome] ?? outcome, through);
+        bracketRecord(family,id,+frame,name,x,through,outcome);
       };
       if (track.open) addFill(track.open, "open");
       for (const x of (track.rows ?? []).slice(-20)) addFill(x);
@@ -202,11 +238,24 @@
         for (const [track, records] of Object.entries(fa.forward ?? {})) {
           for (const x of records) if (x.leg === (["close", "retest"].includes(track) ? 2 : 1)) record(track, 0, x);
         }
+        const actual=window.miscMonkGoldFaJournal?.();
+        if(actual?.verifiedThrough===fa.verifiedThrough)for(const [mode,tr] of Object.entries(actual.tracks)){
+          for(const x of (["close","retest"].includes(mode)?tr.follow:tr.first)){
+            if(x.t<actual.activation||![1,-1].includes(x.side))continue;
+            const family="failed",id=(mode==="base"?"":mode==="rotation"?"rotate-":mode+"-")+(x.side===1?"long":"short");
+            bracketRecord(family,id,0,names[mode]?.[x.side===1?0:1],{...x,entryAt:x.t},fa.verifiedThrough,x.key);
+          }
+        }
         const structure = fa.structureStudy;
         if (structure?.verifiedThrough === fa.verifiedThrough) {
           for (const [key, track] of Object.entries(structure.tracks ?? {})) {
             const [mode, frame] = key.split(":");
-            for (const x of track.rows ?? []) record(mode, +frame, x);
+            for (const x of track.rows ?? []) {
+              record(mode, +frame, x);
+              if(![1,-1].includes(x.side))continue;
+              const id=(mode==="base"?"":mode==="rotation"?"rotate-":mode+"-")+(x.side===1?"long":"short");
+              bracketRecord("failed",id,+frame,names[mode]?.[x.side===1?0:1],x,fa.verifiedThrough);
+            }
           }
         }
       }
@@ -223,7 +272,7 @@
     }
     const rows = [...found.values()].sort((a, b) => b.t - a.t || Number(a.skip) - Number(b.skip) ||
       Math.abs(a.frame - 2) - Math.abs(b.frame - 2) || a.id.localeCompare(b.id));
-    return {verified, rows,forward};
+    return {verified, rows,forward,gate:[...gate.values()]};
   }
   function renderEvidence(symbol,context){
     if(!evidencePanel||!evidenceRows)return;
@@ -272,6 +321,7 @@
     const context = isDelta ? collect(Date.now() / 1000, symbol) : {rows: [], verified: 0};
     const days = Number(byId("outlook-paper-event-lookback").value);
     renderEvidence(symbol,context);
+    if(isDelta)window.miscMonkGateInput?.(symbol,Math.floor(Date.now()/1000),context.verified,context.gate,gateHistory);
     const oldest = context.verified ? "Verified paper feed through " + time(context.verified) + "." : "Waiting for a fresh paper event feed.";
     const cutoff = Date.now() / 1000 - recent;
     const headline = context.rows.find(x => !x.skip && x.t >= cutoff) ?? context.rows[0];
