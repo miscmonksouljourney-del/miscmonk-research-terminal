@@ -1418,10 +1418,10 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 </div>
 <p id="performance-scope" class="comparison-note" role="status"></p>
 <section id="outlier-events" class="fa-detail-panel" aria-labelledby="outlier-events-title" hidden>
-  <h3 id="outlier-events-title">Outlier Events</h3>
-  <div class="outlier-filters"><label>Playbook <select id="outlier-playbook"></select></label><label>Event <select id="outlier-event"></select></label><label>Lookback <select id="outlier-window"></select></label><label>Study candles <select id="outlier-frame" aria-label="Catalog study timeframe"></select></label></div>
+  <h3 id="outlier-events-title">Outlier Events · Pending log</h3>
+  <div class="outlier-filters"><label>Playbook <select id="outlier-playbook"></select></label><label>Event <select id="outlier-event"></select></label><label>Lookback <select id="outlier-window"></select></label></div>
   <p id="outlier-event-coverage" class="comparison-note" role="status"></p>
-  <div class="fa-structure-scroll"><table aria-label="Historical outlier events by occurrence"><thead><tr><th scope="col">Playbook</th><th scope="col">Event</th><th scope="col">Sessions observed / eligible</th><th scope="col" aria-sort="descending">Occurrence %</th></tr></thead><tbody id="outlier-event-rows"></tbody></table></div>
+  <div class="fa-structure-scroll"><table aria-label="Historical outlier events by occurrence"><thead><tr><th scope="col">Playbook</th><th scope="col">Event</th><th scope="col">Detected · IST</th><th scope="col">Sessions observed / eligible</th><th scope="col" aria-sort="descending">Occurrence %</th></tr></thead><tbody id="outlier-event-rows"></tbody></table></div>
 </section>
 <script src="catalog-study.js?v=1"></script>
 <script src="vwap-study.js?v=1"></script>
@@ -1485,7 +1485,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <details id="journal-outliers" class="fa-structure-card">
     <summary>Daily outlier event log</summary><p id="journal-outlier-status" class="comparison-note" role="status"></p>
     <div class="fa-structure-scroll"><table aria-label="Outlier study statistics">
-      <thead><tr><th scope="col">Event</th><th scope="col">Historical backtest</th><th scope="col">Forward paper</th></tr></thead><tbody id="journal-outlier-stats"></tbody>
+      <thead><tr><th scope="col">Event</th><th scope="col">Original backtest</th><th scope="col">Rolling completed sessions</th><th scope="col">Forward paper</th></tr></thead><tbody id="journal-outlier-stats"></tbody>
     </table></div>
     <div class="fa-structure-scroll"><table aria-label="Latest daily outlier occurrences">
       <thead><tr><th scope="col">Time · IST</th><th scope="col">Event</th><th scope="col">Study frame</th><th scope="col">Phase</th><th scope="col">Occurrence</th><th scope="col">Outcome</th></tr></thead><tbody id="journal-outlier-rows"></tbody>
@@ -1510,7 +1510,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 <details id="forward-outliers" class="fa-structure-card">
     <summary>Daily outlier paper journal</summary><p id="forward-outlier-status" class="comparison-note" role="status"></p>
     <div class="fa-structure-scroll"><table aria-label="Outlier study statistics">
-      <thead><tr><th scope="col">Event</th><th scope="col">Historical backtest</th><th scope="col">Forward paper</th></tr></thead><tbody id="forward-outlier-stats"></tbody>
+      <thead><tr><th scope="col">Event</th><th scope="col">Original backtest</th><th scope="col">Rolling completed sessions</th><th scope="col">Forward paper</th></tr></thead><tbody id="forward-outlier-stats"></tbody>
     </table></div>
     <div class="fa-structure-scroll"><table aria-label="Latest daily outlier occurrences">
       <thead><tr><th scope="col">Time · IST</th><th scope="col">Event</th><th scope="col">Study frame</th><th scope="col">Phase</th><th scope="col">Occurrence</th><th scope="col">Outcome</th></tr></thead><tbody id="forward-outlier-rows"></tbody>
@@ -5327,4 +5327,5 @@ const FAPaper=(()=>{
 #outlier-events th[aria-sort="descending"]::after,#journal-outliers th[aria-sort="descending"]::after{content:" ↓"}
 #fa-panel-controls button[hidden]{display:none}
 </style>
-<script src="outlier-events.js?v=daily-journal-1"></script><script src="paper-event-link.js?v=journal-evidence-2"></script>
+<script src="outlier-discovery.js?v=1"></script>
+<script src="outlier-events.js?v=live-queue-1"></script><script src="paper-event-link.js?v=journal-evidence-2"></script>

@@ -1,6 +1,7 @@
 /* Daily outlier observations and price-only paper studies. */
 const M=require("../catalog-study.js");
 const {calculateProfile}=require("../reversal-study.js");
+const discovery=require("../outlier-discovery.js");
 const DAY=M.DAY;
 const rules=[
  ["fa-lower-fail","Failed Auction","Lower reclaim → POC → closes back below value",["reclaim-low","poc","below"],null,-1],
@@ -40,8 +41,7 @@ function paper(symbol,b,index,side){
  return {side,entryAt:next.t,entry:round(entry),stop:round(signalRisk),target:round(target),exitAt:exitTime,exit:round(modeledExit),outcome,ambiguous,
   r:round((side*(modeledExit-entry)-fee*(entry+modeledExit))/risk)};
 }
-function auction(symbol,b,prior){
- const p=calculateProfile(prior.map(x=>({time:x.t,low:x.l,high:x.h,close:x.c,volume:x.volume})),prior[0].t);
+function auction(symbol,b,p){
  let lastOutside=null;
  const pending=rules.map(rule=>({rule,stage:0,done:false})), found=[];
  for(const [i,k] of b.entries()){
@@ -96,13 +96,15 @@ function replay(symbol,b,prior,peer){
  const d=b[0]?.t;
  if(!M.valid(b,d,1440)||!M.valid(prior,d-DAY,1440))throw Error("Incomplete consecutive UTC candles");
  const paired=!!peer&&M.valid(peer.b,d,1440)&&M.valid(peer.prior,d-DAY,1440);
- const v=vwapOutliers(symbol,b), rows=[...auction(symbol,b,prior),...v.found];
+ const profile=calculateProfile(prior.map(x=>({time:x.t,low:x.l,high:x.h,close:x.c,volume:x.volume})),prior[0].t);
+ const novel=discovery.scan(b,profile);
+ const v=vwapOutliers(symbol,b), rows=[...auction(symbol,b,profile),...v.found,...novel.matches.map(x=>x.row)];
  const tracks=M.scan(symbol,b,prior,-Infinity,paired?peer:null);
  for(const spec of catalog)for(const frame of M.frames){
   const obs=tracks[spec.id+":"+frame].observations[0];
   if(obs)rows.push([spec.id,frame,obs[0],obs[2],null]);
  }
  rows.sort((a,b)=>a[2]-b[2]||a[0].localeCompare(b[0])||a[1]-b[1]);
- return {paired,eligibleVwap:v.eligible,rows};
+ return {paired,eligibleVwap:v.eligible,rows,discoveryVersion:novel.version,anchors:novel.anchors,discovered:novel.matches.map(x=>x.spec)};
 }
 module.exports={replay,specs};

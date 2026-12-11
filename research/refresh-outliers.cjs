@@ -1,6 +1,7 @@
 /* Run from the repository root. Use --fixtures DIR for deterministic replay. */
 const fs=require("node:fs/promises"),path=require("node:path");
 const M=require("../catalog-study.js"),{replay,specs}=require("./outlier-replay.cjs");
+const discovery=require("../outlier-discovery.js");
 const DAY=M.DAY,symbols=Object.keys(M.assets),seedFrom="2026-11-19",pilotFrom="2026-12-11";
 const iso=t=>new Date(t*1000).toISOString().slice(0,10),stamp=d=>Date.parse(d+"T00:00:00Z")/1000;
 const [input,output,mode,fixtureDir,fixtureThrough]=process.argv.slice(2);
@@ -38,22 +39,41 @@ async function dayData(symbol,d){
 }
 async function refresh(){
  const out={...parsed,specs,frames:M.frames};
+ const registry=new Map([...specs,...parsed.specs??[]].map(spec=>[spec.id,spec]));
+ // Use the verified baseline when migrating older durable journals.
+ const baseline=process.env.OUTLIER_DISCOVERY_BASELINE?JSON.parse(await fs.readFile(process.env.OUTLIER_DISCOVERY_BASELINE,"utf8")):null;
+ if(baseline?.version===out.version){
+  for(const spec of baseline.specs)registry.set(spec.id,spec);
+  for(const s of symbols)for(const [date,x] of Object.entries(baseline.assets[s]??{})){
+   const prior=out.assets[s][date];
+   if(!prior)out.assets[s][date]=x;
+   else if(prior.discoveryVersion!==discovery.version&&x.discoveryVersion===discovery.version){
+    prior.discoveryVersion=x.discoveryVersion;prior.anchors=x.anchors;
+    const ids=new Set(prior.rows.map(row=>row[0]+":"+row[1]));
+    prior.rows.push(...x.rows.filter(row=>registry.get(row[0])?.discovered&&!ids.has(row[0]+":"+row[1])));
+    prior.rows.sort((a,b)=>a[2]-b[2]||a[0].localeCompare(b[0])||a[1]-b[1]);
+   }
+  }
+ }
  let updated=0, misses=0;
  for(let d=stamp(seedFrom);d<cutoff;d+=DAY){
   const date=iso(d);
-  const needs=symbols.filter(s=>!out.assets[s][date]||(M.peers[s]&&!out.assets[s][date].paired));
+  const needs=symbols.filter(s=>out.assets[s][date]?.discoveryVersion!==discovery.version||(M.peers[s]&&!out.assets[s][date].paired));
   if(!needs.length)continue;
   const batch=await Promise.allSettled(needs.map(s=>dayData(s,d)));
   for(const [i,x] of batch.entries()){
    const symbol=needs[i];
    if(x.status==="fulfilled"){
-    out.assets[symbol][date]=x.value;updated++;
+    const {discovered,...session}=x.value;
+    for(const spec of discovered)registry.set(spec.id,spec);
+    out.assets[symbol][date]=session;updated++;
     if(M.peers[symbol]&&!x.value.paired){misses++;console.warn(symbol,date,"peer archive unavailable");}
    }else {misses++;console.warn(symbol,date,x.reason.message);}
   }
   for(const key of cache.keys())if(Number(key.split(":")[1])<d)cache.delete(key);
  }
  for(const s of symbols)out.assets[s]=Object.fromEntries(Object.entries(out.assets[s]).sort(([a],[b])=>a.localeCompare(b)));
+ out.specs=[...registry.values()].sort((a,b)=>a.id.localeCompare(b.id));
  await fs.writeFile(output,JSON.stringify(out)+"\n");
  console.log(JSON.stringify({updated,misses,latest:Object.fromEntries(symbols.map(s=>[s,Object.keys(out.assets[s]).at(-1)]))}));
  if(fixtures&&misses)process.exitCode=1;
