@@ -799,6 +799,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #live-chart-workspace .chart-panel-buttons button[aria-expanded="true"]{border-color:#a388d8;background:#372b4b}
 #live-chart-workspace .chart-panel-buttons button[aria-expanded="true"]::before{content:"▾"}
 #live-chart-workspace .chart-detail-panel{padding:7px 9px;border-bottom:1px solid var(--liq-border)}
+#live-chart-workspace #market-statistics{margin:0;padding:10px 12px;min-width:0}
 #live-chart-workspace #footprint-combined-read{grid-template-columns:minmax(0,1fr)}
 #live-chart-workspace #live-trade-reason{margin:0;color:#dce8fa;font-size:12px}
 #live-chart-workspace .workspace-context{margin:0}
@@ -884,6 +885,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
             <div class="chart-panel-buttons" role="group" aria-label="Chart information panels">
               <button type="button" aria-expanded="false" aria-controls="chart-conditions-panel">Live charts &amp; trade conditions</button>
               <button type="button" aria-expanded="false" aria-controls="chart-statistics-panel">Statistical performance</button>
+              <button type="button" aria-expanded="false" aria-controls="chart-outlook-panel">Market Outlook &amp; Historical Statistics</button>
             </div>
             <p id="live-trade-condition"></p>
 <aside class="fa-paper-live" id="fa-paper-live" hidden aria-label="Failed Auction paper monitor">
@@ -951,6 +953,9 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
         <a id="decision-history-link" href="#market-statistics" hidden>View historical details</a>
       </section>
       </section>
+          </div>
+          <div id="chart-outlook-panel" class="chart-detail-panel" hidden>
+            <section id="market-statistics" class="market-panel overview-research" aria-label="Historical market assessment"><div class="seq-head"><h2 id="market-statistics-heading">Market Outlook &amp; Historical Statistics</h2></div><p id="seq-overview-path"></p><div id="seq-overview-metrics" class="overview-metrics"></div><div id="seq-overview-results"></div><p id="seq-overview-note" class="key-level-note">Awaiting verified market state.</p></section>
           </div>
 <section id="panel-liquidity" aria-label="Live market chart">
   <div class="liq-wrap">
@@ -1036,7 +1041,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
     <p>Volumes are in contracts. Bid volume is seller-initiated, ask volume is buyer-initiated, and delta is ask minus bid. The selected footprint shows the seven highest-volume rows and any marked pattern prices, ordered by price. Shading scales within each card. Higher timeframes group prices into intervals. Bars use UTC, weeks start Monday, and timestamps are displayed in IST. Live bars and capture CVD use Delta fills recorded while this page is open. A reconnect restarts capture. A closed 30m or 2m read requires the captured contract volume to match the exchange candles. The 30m read uses grouped price rows. Absorption, exhaustion and imbalance labels use experimental rules.</p>
   </details>
 </section>
-<section id="market-statistics" class="market-panel overview-research" aria-label="Historical market assessment"><div class="seq-head"><h2 id="market-statistics-heading">Market Outlook &amp; Historical Statistics</h2></div><p id="seq-overview-path"></p><div id="seq-overview-metrics" class="overview-metrics"></div><div id="seq-overview-results"></div><p id="seq-overview-note" class="key-level-note">Awaiting verified market state.</p></section><section id="cme-market-statistics" class="market-panel overview-research" aria-labelledby="cme-stats-heading" hidden>
+<section id="cme-market-statistics" class="market-panel overview-research" aria-labelledby="cme-stats-heading" hidden>
   <div class="seq-head">
     <h2 id="cme-stats-heading">MGC &amp; MNQ Historical Statistics</h2>
     <div class="seq-controls">
@@ -2034,10 +2039,8 @@ function renderOverview(){
   refreshPriceConditioned();
   const windowDays=overviewHistoryDays;
   const target=q("overview-results"),note=q("overview-note");
-  const section=document.getElementById("market-statistics");
   const detailLink=document.getElementById("decision-history-link");
   detailLink.hidden=true;
-  section.hidden=true;
   q("overview-metrics").replaceChildren();
   target.replaceChildren();
   const add=(parent,tag,copy)=>{const element=document.createElement(tag);element.textContent=copy;parent.append(element);return element};
@@ -2056,9 +2059,10 @@ function renderOverview(){
   renderEventWatch(true);
   const downside=asset.value==="XAUTUSD"&&m.state==="below"&&m.belowPdl&&m.hour<24;
   if(downside){
-    section.hidden=false;
     detailLink.hidden=false;
     renderDownsidePaths(target,note,m,windowDays,time,add);
+  }else{
+    note.textContent="The detailed outlook is available when XAUTUSD.P has a verified 1H close below both PDL and VAL.";
   }
   updateLiveStatFocus();
 }
@@ -2153,6 +2157,9 @@ setInterval(refreshPriceConditioned,15000);
       button.setAttribute("aria-expanded",String(expanded));
     };
     button.onclick=()=>setExpanded(detail.hidden);
+    if(detail.id==="chart-outlook-panel"){
+      document.getElementById("decision-history-link").addEventListener("click",()=>setExpanded(true));
+    }
     if(target&&detail.contains(target))setExpanded(true);
   }
 })();</script><script src="research-chat.js?v=target-study-1"></script><script>(()=>{
