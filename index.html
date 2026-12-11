@@ -286,11 +286,11 @@ main>#panel-performance{
   .performance-picker[data-picker="playbook"] .performance-picker-options{grid-template-columns:minmax(0,1fr)}
   .performance-picker-compact .performance-picker-options{max-width:100%}
 }
-#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button,#vwap-panel-controls button){
+#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button){
   background:linear-gradient(110deg,#2a233b,#222b40);border-color:#5c5078;color:#eee6fa;font-weight:600;
 }
-#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button,#vwap-panel-controls button):hover:not(:disabled):not([aria-expanded="true"]){border-color:#9782ba;background:#33334e}
-#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button,#vwap-panel-controls button)[aria-expanded="true"]{color:#e2f6ff;background:#263c54;border-color:#86cce8}
+#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button):hover:not(:disabled):not([aria-expanded="true"]){border-color:#9782ba;background:#33334e}
+#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button)[aria-expanded="true"]{color:#e2f6ff;background:#263c54;border-color:#86cce8}
 #panel-performance #performance-chart-toggle:disabled{opacity:.68}
 #panel-performance :is(select,button,summary):focus-visible{outline:2px solid #d2b4ff;outline-offset:2px}
 .performance-chart{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:8px 14px;align-items:center;padding:8px;margin:8px 0 0;border:1px solid var(--perf-line);border-radius:8px;background:#181b2b}
@@ -1341,11 +1341,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
       <button type="button" id="fa-forward-toggle" aria-controls="fa-forward-journal" aria-expanded="false"><span aria-hidden="true">▸</span> Forward testing</button>
       <button type="button" id="fa-monte-carlo-toggle" aria-controls="fa-monte-carlo" aria-expanded="false"><span aria-hidden="true">≈</span> Monte Carlo</button>
     </div>
-    <div id="vwap-panel-controls" role="group" aria-label="VWAP performance details" hidden>
-      <button type="button" id="vwap-stats-btn" aria-controls="vwap-stats-panel" aria-expanded="false"><span aria-hidden="true">▥</span> Results &amp; stats</button>
-      <button type="button" id="vwap-historical" aria-controls="vwap-log-panel" aria-expanded="false"><span aria-hidden="true">☷</span> Logs &amp; fills</button>
-      <button type="button" id="vwap-forward-btn" aria-controls="vwap-log-panel" aria-expanded="false"><span aria-hidden="true">▸</span> Forward testing</button>
-    </div>
   </header>
   <div id="performance-chart" class="performance-chart" hidden>
   <section class="fa-guide-intro" aria-labelledby="fa-guide-title">
@@ -1372,48 +1367,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <p>For both sides with overlapping entries allowed, the 200-day reference returned +38.86R gross. Of the 12 skipped signals, four would have reached POC first and eight would have stopped out.</p></div><div id="fa-return-rules" hidden><p>The original leg follows the 1H-reclaim rule. The completed original leg anchors the prior-session profile for the return. Each entry variant runs separately and holds at most one position at a time, including overnight. Results shown here are for the return leg only.</p><p>Gross modeled fills: no fees, slippage or funding. Unordered intraminute fills/exits and gaps are not scored. A move to target without the retest is not counted as a trade.</p></div>
     <div id="fa-rotate-rules" hidden><p>Use the prior completed UTC session’s estimated 70% volume profile and its fixed PDH and PDL. A wick or the previous hourly close beyond one value edge can qualify the 1H reclaim. If both qualify on the same close, skip.</p><p>One open position across both directions, including overnight; no 2m trigger, partial at POC, breakeven move, or time exit. Unverified exits due to missing data or unknown intraminute order are not scored. Gross results assume fills at the stated levels; the fee-only sensitivity is not a slippage or gap model.</p></div></details>
 </div>
-  <section id="vwap-study-panel" hidden aria-labelledby="vwap-study-title">
-    <h3 id="vwap-study-title">VWAP paper research · Delta XAUTUSD</h3>
-    <div class="filters">
-      <label>Lookback <select id="vwap-window"><option>5D</option><option>11D</option><option selected>22D</option><option>55D</option><option>100D</option><option>200D</option><option>Dates</option></select></label>
-      <label id="vwap-from-wrap" hidden>From (UTC) <input type="date" id="vwap-from"></label>
-      <label id="vwap-to-wrap" hidden>Through (UTC) <input type="date" id="vwap-to"></label>
-    </div>
-    <p id="vwap-rule"></p>
-    <p id="vwap-cov" aria-live="polite">Loading VWAP history…</p>
-    <div class="fa-scoreboard">
-      <div class="fa-equity">
-        <div class="fa-equity-head"><div><h3>Cumulative net P&amp;L</h3><p>Closed backtest trades · net R by exit time</p></div><strong id="vwap-equity-end"></strong></div>
-        <p id="vwap-equity-empty"></p>
-        <svg id="vwap-equity-svg" viewBox="0 0 600 140" preserveAspectRatio="none" role="img" aria-label="Cumulative VWAP net P&amp;L" hidden>
-          <line id="vwap-zero" x1="4" x2="596" stroke="#7d7693" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"></line>
-          <path id="vwap-equity-path" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"></path>
-        </svg>
-      </div>
-      <div class="fa-analysis">
-        <h3>Trade distribution</h3>
-        <div class="fa-dist">
-          <div class="fa-donut" id="vwap-donut" aria-hidden="true"><div><b id="vwap-donut-count">0</b><span>Closed trades</span></div></div>
-          <dl class="fa-dist-legend" id="vwap-distribution" aria-label="Winners, losers and breakevens"></dl>
-        </div>
-      </div>
-    </div>
-    <dl class="fa-kpis" id="vwap-summary" aria-label="VWAP backtest statistics"></dl>
-    <section id="vwap-stats-panel" class="fa-detail-panel" aria-labelledby="vwap-stats-title" hidden>
-      <h3 id="vwap-stats-title">All VWAP events · selected timeframe</h3>
-      <div class="scroll"><table><thead><tr><th>Event</th><th>Closed</th><th>Target first</th><th>Net positive</th><th>Net R / trade</th><th>Ending paper equity</th></tr></thead><tbody id="vwap-matrix"></tbody></table></div>
-    <p>UTC session reset · 1H setup + closed BOS/CHoCH · one paper position per event/timeframe. Prices use a 1-minute, volume-weighted HLC3 approximation. Illustrative $300 per track, 1% planned risk, 20× / 50% margin ceiling. Net results include modeled fees and slippage, not funding or liquidation.</p>
-    <p><b>Price-only baseline.</b> Footprint and delta are not tested: the minute archive does not contain verified aggressor trades.</p>
-    </section>
-    <section id="vwap-log-panel" class="fa-detail-panel" aria-labelledby="vwap-log-title" hidden>
-      <h3 id="vwap-log-title">Backtest logs &amp; modeled fills</h3>
-      <p id="vwap-fresh"></p>
-      <dl class="fa-kpis" id="vwap-forward-summary" aria-label="Forward paper statistics" hidden></dl>
-    <div class="scroll"><table><thead><tr><th>Setup · IST</th><th>Entry trigger · IST</th><th>Entry / stop / target</th><th>Exit · IST</th><th>Outcome</th><th>Net R</th></tr></thead><tbody id="vwap-journal"></tbody></table></div>
-      <button type="button" id="vwap-more" hidden>Show more decisions</button>
-    </section>
-    <pre id="vwap-paper-snapshot" data-status="unverified" hidden></pre>
-  </section>
 <div id="fa-date-controls" class="fa-date-controls" hidden>
   <fieldset id="fa-lookbacks" class="lookback-options"><legend>Lookback</legend><button type="button" data-days="5" aria-pressed="false">5D</button><button type="button" data-days="11" aria-pressed="false">11D</button><button type="button" data-days="22" aria-pressed="true">22D</button><button type="button" data-days="55" aria-pressed="false">55D</button><button type="button" data-days="100" aria-pressed="false">100D</button><button type="button" data-days="200" aria-pressed="false">200D</button></fieldset>
   <form id="fa-calendar" aria-label="Custom UTC session dates">
@@ -1432,7 +1385,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 <section id="fa-paper-results" aria-label="Historical Failed Auction backtests" hidden>
 <section class="fa-scoreboard" id="fa-scoreboard" aria-labelledby="fa-score-title">
   <div class="fa-equity">
-    <div class="fa-equity-head"><div><h3 id="fa-score-title">Cumulative gross P&amp;L</h3><p>Completed paper trades · gross R · plotted by exit time</p></div><strong id="fa-equity-end"></strong></div>
+    <div class="fa-equity-head"><div><h3 id="fa-score-title">Cumulative gross P&amp;L</h3><p id="fa-equity-caption">Completed paper trades · gross R · plotted by exit time</p></div><strong id="fa-equity-end"></strong></div>
     <svg id="fa-equity-svg" role="img" aria-labelledby="fa-equity-title"><title id="fa-equity-title">Cumulative paper profit and loss</title></svg>
   </div>
   <div class="fa-analysis">
@@ -1492,11 +1445,17 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   </div>
   <p id="fa-monte-carlo-sample" role="status"></p>
   <dl class="fa-kpis" id="fa-monte-carlo-kpis" aria-label="Simulated outcomes"></dl>
-  <p class="comparison-note">5,000 paths resample resolved backtest trades with replacement. Gross R excludes fees and slippage. Outcomes assume independent trades.</p>
+  <p class="comparison-note" id="fa-monte-carlo-note">5,000 paths resample resolved backtest trades with replacement. Gross R excludes fees and slippage. Outcomes assume independent trades.</p>
 </section>
 
 <section id="fa-forward-journal" class="fa-detail-panel" aria-labelledby="fa-forward-title" hidden>
 <h3 id="fa-forward-title">Forward testing &amp; edge</h3>
+<div id="vwap-forward-content" hidden>
+  <p id="vwap-fresh" role="status"></p>
+  <div class="scroll"><table><thead><tr><th>Setup · IST</th><th>Entry trigger · IST</th><th>Entry / stop / target</th><th>Exit · IST</th><th>Outcome</th><th>Net R</th></tr></thead><tbody id="vwap-journal"></tbody></table></div>
+  <button type="button" id="vwap-more" hidden>Show more decisions</button>
+</div>
+<div id="fa-forward-content">
 <details class="fa-structure-card" id="fa-structure-forward">
   <summary>BOS / CHoCH forward paper testing</summary>
   <p id="fa-structure-status" role="status"></p>
@@ -1528,7 +1487,10 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 </section><h4>Original FA → POC journal</h4><p id="fa-forward-status">Checking completed candles…</p>
 <p class="comparison-note">Delta gold · 1H Failed Auction · gross paper results, newest first. The 200-day comparison is frozen as of Dec 10 UTC.</p>
 <div class="fa-forward-table"><table><thead><tr><th>Signal · IST</th><th>1H context</th><th>Paper decision</th><th>Entry / stop / POC</th><th>200D reference</th></tr></thead><tbody id="fa-forward-rows"></tbody></table></div>
+</div>
 </section>
+<pre id="vwap-paper-snapshot" data-status="unverified" hidden></pre>
+
   <dl id="performance-cards" class="performance-metrics"></dl>
 </section><script src="daily-research.js?v=target-study-20261209"></script><div id="dashboard-content" hidden aria-hidden="true" style="display:none!important"><p id="status" role="status">Loading research data…</p><section class="filters" hidden aria-hidden="true" style="display:none!important"><label>Research<select><option>MM-R001 · Previous Day Range Behaviour</option></select></label><label>Playbook<select id="play"><option value="all">All playbooks</option><option value="fa">Failed Auction</option><option value="tc">Trend Continuation</option><option value="or">Order Flow Reversal</option></select></label><label>Summary period<select id="period"><option>5</option><option>11</option><option>22</option><option>55</option><option>100</option><option selected>200</option></select></label><label>Data<button id="refresh">Refresh results</button></label></section><section class="newlive" id="event-live" hidden aria-hidden="true" style="display:none!important"><h2>Live Intelligence · Registered market events</h2><p id="evstatus" role="status">Loading published watcher snapshot…</p><div class="cards"><article>Last completed close<strong id="evclose">—</strong></article><article>Opening regime<strong id="evopen">—</strong></article><article>Current value location<strong id="evstate">—</strong></article></div><h3>Previous day key levels · experimental profile</h3><div class="five" id="evlevels"></div><div class="split"><div><h3>Observed event log · IST</h3><ol id="evlog" class="eventlist"></ol><small>First occurrence only; early families have hourly observation timestamps. Exact order within an hour may be unknown.</small></div><div><h3>Historical possibilities · same-hour matching</h3><p id="evsample"></p><div id="evoutcomes"></div><small>Matching event set and current value location, not exact ordered sequence. Outcomes may overlap.</small></div></div><div class="narrative-block"><div><h3>Narrative</h3><p id="evnarrative">Await data.</p></div><div><h3>Execution</h3><strong class="warn">WAIT</strong><p>Profile validation and execution confirmation pending.</p></div></div></section><section class="newlive" id="event-research"><h2>Event Navigator · 23 event families</h2><p>Explore registered parent-to-child statistics. This is not an arbitrary sequence backtest.</p><div class="controls"><label>Session<select id="evsession"><option>Asia</option><option>London</option><option>New York</option></select></label><label>Assessment<select id="evmode"><option value="cumulative">Cumulative through session close</option><option value="inherited">Inherited from previous session</option></select></label><label>Parent event<select id="evparent"></select></label><button id="evundo">Undo</button><button id="evreset">Reset</button></div><p id="evpath"></p><p id="evresearchstatus"></p><div class="scroll"><table><thead><tr><th>Next registered event</th><th>Hits / sample</th><th>Frequency</th><th>Explore</th></tr></thead><tbody id="evrows"></tbody></table></div><details><summary>Full event registry</summary><ol id="evregistry"></ol></details></section><section id="assessment"><h2>Legacy PDH/PDL monitor · 1H</h2><p id="live" role="status">Checking latest completed hourly candle…</p><div class="cards"><article>Last confirmed close<strong id="liveprice">—</strong><small id="livetime">Awaiting verification</small></article><article>Auction state<strong id="state" style="font-size:19px">Unverified</strong><small id="momentum">—</small></article><article>Execution<strong id="execution" style="color:#92651e">WAIT</strong><small id="playbook">No confirmed setup</small></article></div><h3>Key levels</h3><div class="cards"><article>PDH<strong id="pdh">—</strong></article><article>PDL<strong id="pdl">—</strong></article><article>VAH / POC / VAL<strong style="font-size:17px">Unavailable</strong><small>Validated volume profile pending</small></article></div><div class="split"><div><h3>Market event sequence · IST</h3><p id="timeline">Await verified market data.</p><p class="source-note">Current feed: confirmed PDH/PDL events. Full event navigator pending integration.</p></div><div><h3>Historical possibilities</h3><p id="evidence">Await confirmed market event.</p><h3>Scenario assessment</h3><div class="scroll"><table><thead><tr><th>Scenario</th><th>Confirmation to monitor</th><th>Objective</th></tr></thead><tbody><tr><td>Bullish</td><td id="bull">—</td><td id="bulltarget">—</td></tr><tr><td>Bearish</td><td id="bear">—</td><td id="beartarget">—</td></tr><tr><td>Consolidation</td><td>Inside prior range without fresh confirmation</td><td>Wait</td></tr></tbody></table></div></div></div><div class="narrative-block"><div><h3>Narrative</h3><p id="concierge">Await verified market data.</p></div><div><h3>Execution</h3><p id="trigger">Wait for verified setup.</p></div><small>2m structure, footprint and delta are not connected. Public Delta Exchange India candles; completed UTC hours only.</small></div></section><section id="historical"><h2>Historical intelligence · Breakout outcomes</h2><div id="cards" class="cards"></div><p id="sample"></p></section><section><details open><summary>Historical statistical matrix · all windows</summary><div class="scroll"><table id="matrix"></table></div></details></section><section id="methodology"><details><summary>Historical interpretation and methodology</summary><p id="narrative"></p><p>PDH/PDL breaches are intraday excursions. Re-entry means a subsequent hourly close inside the previous day's range after a confirmed hourly breakout. No re-entry does not establish continuation or profitability; late-day events have shorter observation periods and may cross the opposite boundary. Session and playbook profitability tests are pending. Research uses completed UTC days and excludes incomplete current or prior days.</p><p><a href="latest.json">Aggregate source JSON</a> · Delta Exchange India · Preliminary research</p></details></section></div></main><script>const $=id=>document.getElementById(id),W=[5,11,22,55,100,200],L={pdh:'PDH breached',pdl:'PDL breached',both:'Both breached',neither:'Neither breached',up_confirm:'1H above PDH',down_confirm:'1H below PDL',up_reentry:'PDH re-entry',down_reentry:'PDL re-entry',up_hold:'PDH: no later inside close',down_hold:'PDL: no later inside close'};let D;function fmt(m){return m.pct===null?'—':m.pct.toFixed(1)+'%'}function render(){if(!D)return;let a=D[$('delta-asset').value],p=$('period').value,w=a.windows[p],play=$('play').value,keys=Object.keys(L).filter((k,i)=>i<6||play==='all'||(play==='tc'?i>=8:i<8));$('cards').innerHTML=keys.slice(6).map(k=>'<article>'+L[k]+'<strong>'+fmt(w.metrics[k])+'</strong><small>'+w.metrics[k].count+' / '+w.metrics[k].denominator+' confirmed events</small></article>').join('');$('sample').textContent=w.eligible_days+' eligible days · '+w.excluded_days+' excluded · through '+a.last_day+' UTC';$('matrix').innerHTML='<thead><tr><th>Event</th>'+W.map(n=>'<th>'+n+'D</th>').join('')+'</tr></thead><tbody>'+keys.map(k=>'<tr><td>'+L[k]+'</td>'+W.map(n=>{let m=a.windows[n].metrics[k];return '<td>'+fmt(m)+'<small>'+m.count+'/'+m.denominator+'</small></td>'}).join('')+'</tr>').join('')+'</tbody>';$('narrative').textContent=$('delta-asset').value+'.P: '+fmt(w.metrics.up_reentry)+' PDH re-entry and '+fmt(w.metrics.down_reentry)+' PDL re-entry. These are historical event probabilities, not trade win rates.'}async function load(){try{let r=await fetch('latest.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error(r.status);D=await r.json();render();$('status').textContent='Data through '+D[$('delta-asset').value].last_day+' UTC · fetched '+new Date().toLocaleString()}catch(e){$('status').textContent='Refresh failed; '+(D?'showing previously loaded data':'no data loaded')}}['delta-asset','period','play'].forEach(k=>$(k).onchange=render);$('refresh').onclick=load;load();function clearAssessment(){for(let k of ['liveprice','pdh','pdl','momentum','bull','bear','bulltarget','beartarget'])$(k).textContent='—';$('livetime').textContent='Awaiting verification';$('state').textContent='Unverified';$('playbook').textContent='No confirmed setup';$('evidence').textContent='Await confirmed market event.';$('timeline').textContent='Await verified market data.';$('concierge').textContent='Await verified market data.';$('trigger').textContent='WAIT — no verified setup.'}let liveSeq=0;async function live(){let seq=++liveSeq,a=$('delta-asset').value,p=$('period').value,el=$('live');clearAssessment();el.textContent='Checking '+a+'.P…';try{let now=Math.floor(Date.now()/1000),day=Math.floor(now/86400)*86400,cut=Math.floor(now/3600)*3600;let url='https://api.india.delta.exchange/v2/history/candles?resolution=1h&symbol='+encodeURIComponent(a)+'&start='+(day-86400)+'&end='+now;let res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);let j=await res.json();if(!j.success||!Array.isArray(j.result))throw Error('Invalid candle response');let rows=j.result.map(x=>({t:Number(x.time),h:Number(x.high),l:Number(x.low),c:Number(x.close)})).filter(x=>Object.values(x).every(Number.isFinite)).sort((x,y)=>x.t-y.t);let prev=rows.filter(x=>x.t>=day-86400&&x.t<day),cur=rows.filter(x=>x.t>=day&&x.t<cut);if(prev.length!==24||prev.some((x,i)=>x.t!==day-86400+i*3600)||!cur.length||cur.length!==(cut-day)/3600||cur.some((x,i)=>x.t!==day+i*3600))throw Error('Incomplete or stale hourly candles');let hi=Math.max(...prev.map(x=>x.h)),lo=Math.min(...prev.map(x=>x.l)),last=cur.at(-1),m=D?.[a]?.windows?.[p]?.metrics;if(!m)throw Error('Research unavailable');let up=cur.findIndex(x=>x.c>hi),dn=cur.findIndex(x=>x.c<lo),inside=x=>x.c>=lo&&x.c<=hi,ur=up>=0&&cur.slice(up+1).some(inside),dr=dn>=0&&cur.slice(dn+1).some(inside);let rate=k=>fmt(m[k])+' ('+m[k].count+'/'+m[k].denominator+')';let ist=x=>new Date((x.t+3600)*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true})+' IST';let events=[],outside=null;for(let x of cur){let side=x.c>hi?'PDH':x.c<lo?'PDL':null;if(side){if(side!==outside)events.push({type:side+' breakout',bar:x});outside=side}else if(outside){events.push({type:outside+' re-entry',bar:x});outside=null}}let timeline=events.map(e=>e.type+' at '+ist(e.bar)+' (close '+e.bar.c.toFixed(2)+')').join('\n');let firstUr=ur?cur.slice(up+1).find(inside):null,firstDr=dr?cur.slice(dn+1).find(inside):null;let msg=last.c>hi?'Latest 1H close above PDH. '+(ur?'An earlier upside re-entry occurred at '+ist(firstUr)+' (close '+firstUr.c.toFixed(2)+'); repeat breakout odds are not measured.':'Historical same-day re-entry: '+rate('up_reentry')+'. Monitor failed auction; wait for 1H re-entry.') :last.c<lo?'Latest 1H close below PDL. '+(dr?'An earlier downside re-entry occurred at '+ist(firstDr)+' (close '+firstDr.c.toFixed(2)+'); repeat breakout odds are not measured.':'Historical same-day re-entry: '+rate('down_reentry')+'. Monitor failed auction; wait for 1H re-entry.') :ur||dr?'Latest 1H close inside prior range; confirmed '+(ur&&dr?'both-side':ur?'upside':'downside')+' re-entry observed today. Monitor structural confirmation; post-re-entry target odds are not measured.':'Latest 1H close inside prior range; no confirmed re-entry event yet. Wait for a confirmed setup.';if(seq===liveSeq){let above=last.c>hi,below=last.c<lo,back=!above&&!below&&(ur||dr),prevClose=cur.length>1?cur.at(-2).c:prev.at(-1).c;let put=(k,v)=>$(k).textContent=v;put('liveprice',last.c.toFixed(2));put('livetime',new Date((last.t+3600)*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST · completed 1H');put('state',above?'Above PDH':below?'Below PDL':back?'Range re-entry observed':'Inside prior range');put('momentum',last.c>prevClose?'Latest close higher':last.c<prevClose?'Latest close lower':'Latest close unchanged');put('pdh',hi.toFixed(2));put('pdl',lo.toFixed(2));put('playbook',back?'Failed Auction candidate':above||below?'Failed Auction / Trend Continuation watch':'No confirmed setup');put('evidence',above&&!ur?'PDH re-entry: '+rate('up_reentry')+'; no later inside close: '+rate('up_hold'):below&&!dr?'PDL re-entry: '+rate('down_reentry')+'; no later inside close: '+rate('down_hold'):back?'Re-entry already observed. Post-re-entry target probability not yet researched.':'No matching fresh confirmed event. Historical matrix remains available below.');put('bull',below?'1H re-entry above PDL, then bullish structure':above?'Hold above PDH, then retest and bullish structure':'Fresh bullish structural confirmation');put('bear',above?'1H re-entry below PDH, then bearish structure':below?'Hold below PDL, then retest and bearish structure':'Fresh bearish structural confirmation');put('bulltarget','Not validated');put('beartarget','Not validated');put('timeline',timeline||'No confirmed range breakout or re-entry today.');put('concierge',msg+' '+(back?'Earlier confirmed re-entry: '+[firstUr?'PDH '+ist(firstUr):'',firstDr?'PDL '+ist(firstDr):''].filter(Boolean).join('; ')+'.':''));put('trigger','WAIT — '+(back?'verify 2m CHoCH/BOS, footprint/delta and structural risk before considering entry.':'wait for the relevant 1H event and 2m structural confirmation.'));}if(seq===liveSeq)el.textContent=ist(last)+' close: '+last.c+' | PDH '+hi+' | PDL '+lo+' | '+p+'D research. '+msg+' Historical rates are unconditional by time of day, not remaining-time forecasts.'}catch(e){if(seq===liveSeq){el.textContent='Live state unavailable: '+e.message+'. No current market interpretation issued.';clearAssessment()}}}['delta-asset','period'].forEach(k=>$(k).addEventListener('change',live));$('refresh').addEventListener('click',()=>setTimeout(live,1500));setTimeout(live,1500);setInterval(live,60000);</script><script>(()=>{const el=id=>document.getElementById(id),put=(id,v)=>el(id).textContent=v;let A,L,path=[];const fmt=n=>Number.isFinite(n)?n.toLocaleString("en-US",{maximumFractionDigits:5}):"—";const ist=t=>new Date(t).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST";const roots=["inside","above","below"];const names={inside:"Opened inside value",above:"Opened above VAH",below:"Opened below VAL"};function name(k){if(names[k])return names[k];const parts=k.split("."),id="MM-"+parts[0],r=A?.registry?.find(x=>x.id===id);return (r?r.id+" · "+r.name:k)+(parts.length>1?" ["+parts.slice(1).join(" / ")+"]":"")}function cell(tr,v){const td=document.createElement("td");td.textContent=v;tr.append(td);return td}function renderLive(){const a=L?.symbols?.[el("delta-asset").value];for(const k of ["evclose","evopen","evstate"])put(k,"—");el("evlevels").replaceChildren();el("evlog").replaceChildren();el("evoutcomes").replaceChildren();put("evsample","");if(!a||a.status!=="ok"){put("evstatus","Watcher snapshot unavailable.");put("evnarrative","No verified live observation.");return}const age=Date.now()-Date.parse(L.cutoff_utc),stale=age>75*60000||age<0;put("evstatus",(stale?"STALE · ":"Published snapshot · ")+ist(L.cutoff_utc)+" · Experimental / not automatically synchronized");put("evclose",fmt(a.close));put("evopen",a.open>a.levels.VAH?"Imbalanced above":a.open<a.levels.VAL?"Imbalanced below":a.open>a.levels.VAL&&a.open<a.levels.VAH?"Balanced":"Boundary");put("evstate",a.current_value_location);for(const k of ["PDH","VAH","POC","VAL","PDL"]){const art=document.createElement("article"),v=document.createElement("strong");art.textContent=k;v.textContent=fmt(a.levels[k]);art.append(v);el("evlevels").append(art)}for(const e of a.event_log){const li=document.createElement("li");li.textContent=name(e.event)+" · "+ist((e.event_minute_utc!=null?e.event_minute_utc+60:e.first_observed_close_utc)*1000)+(e.event_minute_utc!=null?" minute close":" observed by hour");el("evlog").append(li)}const s=a.statistics[el("period").value];put("evsample",s.matched+" matching days / "+s.eligible+" eligible · "+(s.matched<20?"Small sample; exploratory only.":"Experimental frequencies."));if(stale){put("evnarrative","Snapshot is stale. Do not use it as a current market assessment.");return}put("evnarrative","Last completed close is "+a.current_value_location+" relative to previous value. "+(s.matched?"Historical matches available; execution remains unconfirmed.":"No matching historical observations."));if(!s.outcomes.length){el("evoutcomes").textContent=s.matched?"No additional registered outcome observed in matched days by cutoff.":"No matching sample; probabilities unavailable.";return}const t=document.createElement("table");for(const o of s.outcomes){const tr=t.insertRow();cell(tr,name(o.event));cell(tr,o.count+"/"+o.denominator);cell(tr,o.pct+"%")}el("evoutcomes").append(t)}function research(reset=false){const w=A?.symbols?.[el("delta-asset").value]?.windows?.[el("period").value],ss=w?.sessions?.[el("evsession").value];if(!ss)return;const events=ss.events,select=el("evparent");if(reset||!path.length){path=["inside"];select.replaceChildren();for(const k of [...roots,...Object.keys(events)]){const o=document.createElement("option");o.value=k;o.textContent=name(k);select.append(o)}}let parent=path.at(-1);select.value=parent;put("evpath",path.map(name).join(" → "));put("evresearchstatus","Through "+A.end_utc+" UTC · "+w.excluded+" excluded days · experimental. Parent-level statistics, not conditional on arbitrary added history.");el("evrows").replaceChildren();for(const [k,v] of Object.entries(events).filter(([k,v])=>v.parent===parent)){const m=el("evmode").value==="inherited"?v.inherited:v;const tr=document.createElement("tr");cell(tr,name(k));cell(tr,m?m.count+"/"+(m.at_risk??m.parent_count):"—");cell(tr,m&&(m.pct??m.conditional_pct)!=null?(m.pct??m.conditional_pct)+"%":"Unavailable");const td=cell(tr,""),b=document.createElement("button");b.textContent="Explore";b.onclick=()=>{path.push(k);research()};td.append(b);el("evrows").append(tr)}if(!el("evrows").children.length){const tr=document.createElement("tr");const td=cell(tr,"No registered child for this event.");td.colSpan=4;el("evrows").append(tr)}}async function load(){try{const responses=await Promise.all(["event-statistics.json","live-events.json"].map(x=>fetch(x+"?t="+Date.now(),{cache:"no-store"})));if(responses.some(r=>!r.ok))throw Error("Feed unavailable");[A,L]=await Promise.all(responses.map(r=>r.json()));el("evregistry").replaceChildren();for(const e of A.registry){const li=document.createElement("li");li.textContent=e.id+" · "+e.name;el("evregistry").append(li)}renderLive();research(true)}catch(e){put("evstatus","Published event feed unavailable: "+e.message)}}for(const k of ["delta-asset","period"])el(k).addEventListener("change",()=>{renderLive();research(true)});el("evsession").onchange=()=>research(true);el("evmode").onchange=()=>research();el("evparent").onchange=()=>{path=[el("evparent").value];research()};el("evundo").onclick=()=>{if(path.length>1)path.pop();research()};el("evreset").onclick=()=>research(true);el("refresh").addEventListener("click",load);load();setInterval(()=>{if(L)renderLive()},60000)})();</script><script>(()=>{const data={"reference_day_utc":"2026-12-06","profile_status":"experimental_unvalidated","symbols":{"BTCUSD":{"PDH":47289,"VAH":47249.724,"POC":46684.586,"VAL":44574.592,"PDL":42925},"ETHUSD":{"PDH":1464,"VAH":1456.5669,"POC":1443.146025,"VAL":1398.2033,"PDL":1326.35},"SOLUSD":{"PDH":63,"VAH":61.725608,"POC":58.965509,"VAL":58.396584,"PDL":56.498},"XAUTUSD":{"PDH":3789.93,"VAH":3776.57029,"POC":3762.652425,"VAL":3759.14145,"PDL":3753.92}}};const asset=document.getElementById("delta-asset");
 const referenceProfiles = new Map();
@@ -4262,23 +4224,23 @@ const FAPaper=(()=>{
   const vwapSpecs=typeof MMVwap==="undefined"?[]:MMVwap.specs;
   let vwapKey=vwapSpecs[0]?.id;
   function vwapSelection(){
-    return {key:vwapKey,frame:timing.value==="original"?2:Number(timing.value)};
+    return {key:vwapKey,frame:timing.value==="original"?0:Number(timing.value)};
   }
   window.miscMonkVwapSelection=vwapSelection;
 
   function vwapChartModel(){
     const spec=vwapSpecs.find(item=>item.id===vwapKey);
     const {mode,side,band,goal}=spec;
-    const frame=vwapSelection().frame;
+    const frame=vwapSelection().frame,entryFrame=frame?frame+"m":"lower-timeframe";
     const label=n=>n===0?"VWAP":n===9?"Prior extreme":(n>0?"+":"−")+Math.abs(n)+"σ";
     const ref=band*side,target=goal===9?1.55:goal*side;
     const y=n=>.52-.105*n;
     const setup={
-      hold:["A completed 1H close stays on the trend side of a rising or falling VWAP.","A subsequent "+frame+"m pullback touches VWAP and closes back on the trend side."],
-      cross:["A completed 1H close crosses VWAP.","A later "+frame+"m retest touches VWAP and closes on the new side."],
+      hold:["A completed 1H close stays on the trend side of a rising or falling VWAP.","A subsequent "+entryFrame+" pullback touches VWAP and closes back on the trend side."],
+      cross:["A completed 1H close crosses VWAP.","A later "+entryFrame+" retest touches VWAP and closes on the new side."],
       fail:["A completed 1H close crosses against the original side of VWAP.","A later completed 1H close reclaims VWAP in the trade direction."],
       reject:["A completed 1H close moves outside "+label(band)+".","A later 1H close returns inside "+label(band)+" while VWAP is still ahead."],
-      extend:["A completed 1H close breaks beyond "+label(band)+".","A later "+frame+"m retest touches "+label(band)+" and closes back outside."]
+      extend:["A completed 1H close breaks beyond "+label(band)+".","A later "+entryFrame+" retest touches "+label(band)+" and closes back outside."]
     };
     const paths={
       hold:[ref+.8,ref,ref+.24,ref+.45,ref+.24,ref+.58,target],
@@ -4289,7 +4251,7 @@ const FAPaper=(()=>{
     };
     return {down:side<0,levels:[[y(ref),label(band)],[y(target),label(goal)]],points:[1,2,5,6],path:paths[mode].map(y),rules:[
       ...setup[mode],
-      "Wait for a directional "+frame+"m BOS or CHoCH. Model entry at the next minute open while the stop and target bracket the fill.",
+      "Wait for a directional "+entryFrame+" BOS or CHoCH. Model entry at the next minute open while the stop and target bracket the fill.",
       "Target "+label(goal)+". Place the stop beyond the "+(mode==="reject"||mode==="fail"?"excursion":"retest or pullback")+" extreme. Exit at session cutoff if still open."
     ]};
   }
@@ -4364,7 +4326,9 @@ const FAPaper=(()=>{
     if(vwapSelected()){
       const spec=vwapSpecs.find(item=>item.id===vwapKey);
       byId("fa-guide-title").textContent=spec.label;
-      byId("fa-guide-intro-text").textContent="VWAP backtest · "+vwapSelection().frame+"m structure confirmation. This chart illustrates the selected event.";
+      const frame=vwapSelection().frame;
+      byId("fa-guide-intro-text").textContent=frame?"VWAP backtest · "+frame+"m structure confirmation. This chart illustrates the selected event.":
+        "This chart illustrates the selected VWAP event. Original rule has no backtest results.";
       for(const rule of model.rules)add(stages,"li",rule);
       drawChart();
       return;
@@ -4433,7 +4397,7 @@ const FAPaper=(()=>{
   dateNote.textContent="Use one preset, or choose a From date. Leave To blank for a single UTC session.";
 
   function equityPlot(){
-    if(!chart||!curve.length||!chart.clientWidth)return;
+    if(!chart||!chart.clientWidth)return;
     const width=Math.max(280,chart.clientWidth),height=chart.clientHeight||225,left=37,right=width-16,top=12,bottom=height-25;
     chart.setAttribute("viewBox","0 0 "+width+" "+height);
     chart.replaceChildren();
@@ -4443,7 +4407,12 @@ const FAPaper=(()=>{
       if(label!=null)node.textContent=label;
       parent.append(node);return node;
     }
-    svg("title",{id:"fa-equity-title"},chart,"Cumulative paper profit and loss for the selected event, ending at "+rText(curve.at(-1)[1])+" gross.");
+    if(!curve.length){
+      svg("title",{id:"fa-equity-title"},chart,"No backtest results");
+      svg("text",{x:width/2,y:height/2,"text-anchor":"middle"},chart,"No backtest results for this selection");
+      return;
+    }
+    svg("title",{id:"fa-equity-title"},chart,"Cumulative "+(vwapSelected()?"net":"gross")+" P&L, ending at "+rText(curve.at(-1)[1])+".");
     const lo=Math.min(0,...curve.map(x=>x[1])),hi=Math.max(0,...curve.map(x=>x[1])),range=Math.max(hi-lo,1);
     const min=lo-.08*range,max=hi+.08*range;
     const px=t=>left+(right-left)*(t-chartStart)/(chartEnd-chartStart),py=v=>top+(bottom-top)*(max-v)/(max-min);
@@ -4477,11 +4446,20 @@ const FAPaper=(()=>{
   let cashDetails=null;
   function cashStats(matching,spec,start,lev){
     if(start==null)return null;
-    const tape=moneyTape[spec.mode??"base"],trades=new Map();
+    const isVwap=spec.mode==="vwap",tape=moneyTape[spec.mode??"base"],trades=new Map();
     const scored=matching.filter(x=>x[3]!=null).sort((a,b)=>a[4]-b[4]||a[0]-b[0]);
     let n=0,skip=0,gross=0,fees=0,equity=start,peak=start,drawdown=0,first=null;
     for(const [t,side,,,,struct] of scored){
-      const key=t+":"+side,[fill,move,fee,valid,risk]=spec.frame?struct:tape[key];
+      const key=t+":"+side;
+      // VWAP records report net P&L per unit and preserve the post-slippage fills.
+      let costs;
+      if(isVwap){
+        const fee=(struct.entry+struct.exit)*.000118;
+        const estimatedStop=struct.stop*(1-side*.0001);
+        const risk=Math.abs(struct.entry-estimatedStop)+(struct.entry+estimatedStop)*.000118;
+        costs=[struct.entry,struct.netUnit+fee,fee,true,risk];
+      }else costs=spec.frame?struct:tape[key];
+      const [fill,move,fee,valid,risk]=costs;
       const maxMargin=equity*.5;
       const qtyByMargin=maxMargin*lev/fill;
       const lots=spec.frame?Math.floor(Math.min(qtyByMargin,equity*.01/risk)/.001):Math.floor(qtyByMargin/.001);
@@ -4496,7 +4474,8 @@ const FAPaper=(()=>{
   function renderCash(spec){
     const start=paperAmount(),lev=+leverageInput.value,c=cashStats(visibleRows,spec,start,lev),box=byId("fa-usd-kpis");
     cashDetails=c;
-    byId("fa-sizing-indicator").textContent=spec.frame?"1% planned stop risk · 50% margin ceiling":"50% of current equity as margin";
+    const riskSized=spec.frame||spec.mode==="vwap";
+    byId("fa-sizing-indicator").textContent=riskSized?"1% planned stop risk · 50% margin ceiling":"50% of current equity as margin";
     box.replaceChildren();
     const card=(heading,value,sub)=>{const el=add(box,"div","");el.className="fa-kpi";add(el,"dt",heading);add(el,"dd",usd(c?.n?value:null));add(el,"small",sub);};
     card("Ending equity",c?.equity,start==null?"Enter starting capital":"Started at "+usd(start));
@@ -4505,9 +4484,9 @@ const FAPaper=(()=>{
     card("Max net drawdown",c?.drawdown,"At trade closes");
     const model=byId("fa-usd-model");
     if(!model.dataset.original)model.dataset.original=model.textContent;
-    model.textContent=spec.frame?"The structure study uses 1% of current paper equity as planned stop risk, capped at 50% margin at the selected leverage. Whole 0.001-XAUT lots; modeled fees, GST, and slippage included. Funding and liquidation excluded.":model.dataset.original;
+    model.textContent=riskSized?"The structure study uses 1% of current paper equity as planned stop risk, capped at 50% margin at the selected leverage. Whole 0.001-XAUT lots; modeled fees, GST, and slippage included. Funding and liquidation excluded.":model.dataset.original;
     byId("fa-usd-status").textContent=start==null?"Enter positive starting capital.":
-      c.n+" resolved trades · "+lev+"× leverage · "+(spec.frame?"First planned risk up to "+usd(start*.01)+".":"First trade: up to "+usd(start*.5)+" margin / "+usd(start*.5*lev)+" notional before lot rounding.")+(c.skip?" "+c.skip+" excluded: no whole lot fit or the modeled entry reached the target.":"");
+      c.n+" resolved trades · "+lev+"× leverage · "+(riskSized?"First planned risk up to "+usd(start*.01)+".":"First trade: up to "+usd(start*.5)+" margin / "+usd(start*.5*lev)+" notional before lot rounding.")+(c.skip?" "+c.skip+" excluded: no whole lot fit or the modeled entry reached the target.":"");
   }
   amountInput.addEventListener("input",render);
   leverageInput.addEventListener("change",render);
@@ -4577,14 +4556,26 @@ const FAPaper=(()=>{
     const sum=xs=>xs.reduce((a,x)=>a+x,0);
     let gross=0,peak=0,dd=0;curve=[[chartStart,0]];
     for(const [,,,r,t] of rows){gross+=r;peak=Math.max(peak,gross);dd=Math.max(dd,peak-gross);curve.push([t,gross]);}
-    curve.push([chartEnd,gross]);
+    if(vals.length||!vwapSelected())curve.push([chartEnd,gross]);
+    else curve=[];
+    const basis=vwapSelected()?"Net":"Gross";
+    byId("fa-score-title").textContent="Cumulative "+basis.toLowerCase()+" P&L";
+    byId("fa-equity-caption").textContent="Completed paper trades · "+basis.toLowerCase()+" R · plotted by exit time";
+    byId("fa-monte-carlo-title").textContent="Monte Carlo · "+basis+" R";
+    byId("fa-monte-carlo-note").textContent="5,000 paths resample resolved backtest trades with replacement. "+
+      (basis==="Net"?"Net R includes modeled fees and slippage.":"Gross R excludes fees and slippage.")+" Outcomes assume independent trades.";
+    statRows.closest("table").tHead.rows[0].cells[4].textContent=basis+" R";
+    const compareHead=byId("fa-event-comparison").closest("table").tHead.rows[0];
+    compareHead.cells[2].textContent=basis+" R";
+    compareHead.cells[3].textContent=basis+" R/trade";
+    logRows.closest("table").tHead.rows[0].cells[4].textContent=basis+" R";
     const label=byId("fa-equity-end");label.textContent=vals.length?rText(gross):"No resolved trades";label.toggleAttribute("data-negative",gross<0);
     const pct=n=>(vals.length?100*n/vals.length:0).toFixed(1)+"%";
     cards("fa-top-kpis",[
-      ["Total P&L",vals.length?rText(gross):"—","Gross · before trading costs"],
+      ["Total P&L",vals.length?rText(gross):"—",basis==="Net"?"After modeled trading costs":"Gross · before trading costs"],
       ["Max drawdown",vals.length?dd.toFixed(2)+"R":"—","Peak-to-trough at trade close"],
       ["Profitable trades",vals.length?pct(wins.length):"—",wins.length+" / "+vals.length+" resolved"],
-      ["Profit factor",loss.length?(sum(wins)/-sum(loss)).toFixed(2):"—","Gross wins ÷ gross losses"]
+      ["Profit factor",loss.length?(sum(wins)/-sum(loss)).toFixed(2):"—",basis+" wins ÷ "+basis.toLowerCase()+" losses"]
     ]);
     byId("fa-donut-count").textContent=String(vals.length);
     byId("fa-donut").style.background=vals.length?"conic-gradient("+colors[0]+" 0 "+pct(wins.length)+", "+colors[1]+" "+pct(wins.length)+" "+pct(wins.length+loss.length)+", "+colors[2]+" "+pct(wins.length+loss.length)+" 100%)":"#4a3b55";
@@ -4596,7 +4587,7 @@ const FAPaper=(()=>{
     const q=i=>{const x=(sorted.length-1)*i,j=Math.floor(x);return sorted[j]+(x-j)*((sorted[j+1]??sorted[j])-sorted[j]);};
     const spread=q(.75)-q(.25),out=sorted.filter(x=>x<q(.25)-1.5*spread||x>q(.75)+1.5*spread);
     cards("fa-analysis-kpis",[
-      ["Expectancy",vals.length?rText(gross/vals.length):"—","Gross per resolved trade"],
+      ["Expectancy",vals.length?rText(gross/vals.length):"—",basis+" per resolved trade"],
       ["Outlier P&L",vals.length?rText(sum(out)):"—",out.length+" trades outside 1.5× IQR"],
       ["Largest profit",rText(wins.length?Math.max(...wins):null),"Single paper trade"],
       ["Largest loss",rText(loss.length?Math.min(...loss):null),"Single paper trade"]
@@ -4709,17 +4700,58 @@ const FAPaper=(()=>{
   function renderLog(){
     const rows=visibleRows;
     logRows.replaceChildren();
-    for(const [time,side,code,r,exit,,trigger] of rows.slice(0,limit)){
+    const vwap=vwapSelected(),study=vwap?vwapSpecs.find(item=>item.id===vwapKey):null;
+    for(const [time,side,code,r,exit,record,trigger] of rows.slice(0,limit)){
       const tr=add(logRows,"tr","");
       const exitText=r!=null&&Number.isFinite(exit)?format.format(exit*1000):"—";
       const costed=cashDetails?.trades.get(time+":"+side);
-      for(const value of [format.format(time*1000),eventName(selection().mode,side)+(trigger?" · "+selection().frame+"m "+trigger:""),outcomes[code],exitText,rText(r),costed?usd(costed.margin)+" / "+usd(costed.notional):"—",usd(costed?.net),usd(costed?.equity)])add(tr,"td",value);
+      const eventLabel=vwap?study.label+(record?" · "+trigger+" · "+format.format(record.entryAt*1000)+" · "+
+        [record.entry,record.stop,record.target].map(x=>x.toFixed(2)).join(" / "):""):
+        eventName(selection().mode,side)+(trigger?" · "+selection().frame+"m "+trigger:"");
+      const state=vwap?(record?record.outcome==="session cutoff"?"Session cutoff":outcomes[code]+(record.amb?" · both touched":""):"Skip · "+trigger):outcomes[code];
+      for(const value of [format.format(time*1000),eventLabel,state,exitText,rText(r),costed?usd(costed.margin)+" / "+usd(costed.notional):"—",usd(costed?.net),usd(costed?.equity)])add(tr,"td",value);
     }
     logCount.textContent="Showing "+Math.min(limit,rows.length)+" of "+rows.length+" recorded entries and ignored signals · newest first · IST.";
     more.hidden=limit>=rows.length;
   }
 
+  function vwapRows(study,frame){
+    if(!frame)return [];
+    const {rows=[],skip=[]}=window.miscMonkVwapHistory?.read(study.id,frame,from,to)??{};
+    return [
+      ...rows.map(trade=>[trade.signal,study.side,trade.outcome==="target"?1:2,trade.netR,trade.exitAt,trade,trade.trigger]),
+      ...skip.map(([signal,exit,reason])=>[signal,study.side,4,null,exit,null,reason])
+    ].sort((a,b)=>b[0]-a[0]);
+  }
+  function renderVwap(){
+    const study=vwapSpecs.find(item=>item.id===vwapKey),{frame}=vwapSelection();
+    const archive=window.miscMonkVwapHistory,coverage=archive?.coverage(from,to);
+    const cashSpec={mode:"vwap",frame};
+    visibleRows=vwapRows(study,frame);
+    result.setAttribute("aria-label","Historical VWAP: "+study.label);
+    const note=!frame?"No backtest results for VWAP Original rule. Choose a structure timeframe to display results.":
+      coverage==null?(archive?.failed()?"VWAP historical archive unavailable.":"Loading VWAP history…"):
+      dateISO(from)+" to "+dateISO(to-dayLength)+" UTC sessions · "+coverage+" of "+((to-from)/dayLength)+" usable · net of modeled fees and slippage.";
+    scope.textContent=note;
+    summary.textContent=note;
+    const resolved=visibleRows.filter(row=>Number.isFinite(row[3]));
+    const wins=resolved.filter(row=>row[2]===1).length,stops=resolved.filter(row=>row[5].outcome==="stop").length;
+    const net=resolved.reduce((sum,row)=>sum+row[3],0);
+    statRows.replaceChildren();
+    const tr=add(statRows,"tr","");add(tr,"th",preset?preset+" days":"Calendar").scope="row";
+    for(const value of [wins,stops,resolved.length?(100*wins/resolved.length).toFixed(1)+"%":"—",rText(resolved.length?net:null)])add(tr,"td",value);
+    byId("fa-overlap-col").hidden=true;
+    const matrix=byId("fa-event-comparison");matrix.replaceChildren();
+    if(frame&&coverage!=null)for(const event of vwapSpecs){
+      const rows=vwapRows(event,frame).filter(row=>Number.isFinite(row[3]));
+      const total=rows.reduce((sum,row)=>sum+row[3],0),cash=cashStats(rows,cashSpec,paperAmount(),+leverageInput.value);
+      const tr=add(matrix,"tr","");add(tr,"th",event.label).scope="row";
+      for(const value of [rows.length?rows.filter(row=>row[2]===1).length+"/"+rows.length:"—",rText(rows.length?total:null),rText(rows.length?total/rows.length:null),usd(cash?.n?cash.net:null)])add(tr,"td",value);
+    }
+    renderScore();renderCash(cashSpec);renderLog();updateChart();renderMonteCarlo();
+  }
   function render(){
+    if(vwapSelected()&&vwapSpecs.length){renderVwap();return;}
     const spec=selection();
     visibleRows=spec.rows.filter(x=>matches(x,spec));
     byId("fa-paper-results").setAttribute("aria-label","Historical Failed Auction: "+registry.find(x=>x[0]===key)[1]);
@@ -4859,7 +4891,7 @@ const FAPaper=(()=>{
     if(vwapSelected()){
       vwapKey=value;
       syncEvent(vwapKey,false,"",eventTracks(vwapGroups));
-      updateChart();
+      render();
       document.dispatchEvent(new Event("miscmonk:vwap-selection"));
       return;
     }
@@ -4874,18 +4906,19 @@ const FAPaper=(()=>{
     const vwap=vwapSelected()&&vwapSpecs.length>0;
     timing.disabled=!eligible&&!vwap;
     syncPlaybook(playbook.value);
-    syncTiming(vwap?String(vwapSelection().frame):timing.value,timing.disabled,"",vwap?["structure"]:undefined);
+    syncTiming(timing.value,timing.disabled);
     syncEvent(vwap?vwapKey:key,!eligible&&!vwap,eligible||vwap?"":"No backtested events",eventTracks(vwap?vwapGroups:eventGroups));
     chartButton.disabled=!eligible&&!vwap;
     byId("vwap-guide-rules").hidden=!vwap;
-    dateControls.hidden=!eligible;
-    result.hidden=!eligible;
-    panelControls.hidden=!eligible;
+    dateControls.hidden=!eligible&&!vwap;
+    result.hidden=!eligible&&!vwap;
+    panelControls.hidden=!eligible&&!vwap;
+    for(const id of ["fa-structure-historical","fa-matched-evidence","fa-emerging-events","fa-forward-content"])byId(id).hidden=vwap;
+    byId("vwap-forward-content").hidden=!vwap;
     if(vwap){
-      scope.textContent="";
       for(const id of ["fa-structure-guide-rules","fa-baseline-rules","fa-return-rules","fa-rotate-rules"])byId(id).hidden=true;
       showPerformancePanel(null);
-      updateChart();
+      limit=20;render();
       return;
     }
     if(!eligible){
@@ -4898,8 +4931,8 @@ const FAPaper=(()=>{
   }
   timing.addEventListener("change",()=>{
     if(vwapSelected()){
-      syncTiming(String(vwapSelection().frame),false,"",["structure"]);
-      updateChart();
+      syncTiming(timing.value,timing.disabled);
+      render();
       document.dispatchEvent(new Event("miscmonk:vwap-selection"));
       return;
     }
@@ -4909,6 +4942,7 @@ const FAPaper=(()=>{
   more.addEventListener("click",()=>{limit+=20;renderLog();});
   chartButton.addEventListener("click",()=>showChart(chartPanel.hidden));
   playbook.addEventListener("change",refresh);asset.addEventListener("change",refresh);
+  document.addEventListener("miscmonk:vwap-history",()=>{if(vwapSelected()&&vwapSpecs.length)render();});
   new ResizeObserver(drawChart).observe(canvas);
   new MutationObserver(refresh).observe(panel,{attributes:true,attributeFilter:["hidden"]});
   if(paperFeed)new MutationObserver(renderMatched).observe(paperFeed,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["data-status"]});
@@ -4918,10 +4952,10 @@ const FAPaper=(()=>{
   refresh();
 })();</script>
 <style>
-#panel-performance :is(#fa-panel-controls,#vwap-panel-controls){grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
-#panel-performance :is(#fa-panel-controls,#vwap-panel-controls) button{min-height:28px;padding-block:3px}
-#panel-performance :is(#fa-panel-controls,#vwap-panel-controls,.fa-detail-panel,#fa-paper-log-more)[hidden]{display:none}
-#panel-performance :is(#fa-panel-controls,#vwap-panel-controls) span{margin-inline-end:3px;color:#afdcfa}
+#panel-performance #fa-panel-controls{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
+#panel-performance #fa-panel-controls button{min-height:28px;padding-block:3px}
+#panel-performance :is(#fa-panel-controls,.fa-detail-panel,#fa-paper-log-more)[hidden]{display:none}
+#panel-performance #fa-panel-controls span{margin-inline-end:3px;color:#afdcfa}
 #panel-performance #fa-paper-results{padding:0;border:0;background:transparent;margin:6px 0 0}
 #panel-performance .fa-scoreboard{
   display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:8px;
@@ -4996,23 +5030,6 @@ const FAPaper=(()=>{
 #panel-performance .fa-structure-scroll :is(th,td){text-align:left;padding:5px 8px}
 #panel-performance .fa-structure-scroll small{display:block;color:var(--perf-muted,#beb3cc);white-space:nowrap}
 </style><style>
-#panel-performance:has(#vwap-study-panel:not([hidden])) #performance-scope{display:none}
-#panel-performance:has(#vwap-study-panel:not([hidden])) #performance-chart{margin-bottom:6px}
-#panel-performance #vwap-study-title{margin:6px 0 4px;font-size:14px}
-#panel-performance .performance-picker-group[hidden]{display:none}
-#panel-performance .performance-picker[data-picker="timeframe"] .performance-picker-options:has([data-track="base"][hidden]){grid-template-columns:minmax(0,1fr);width:min(260px,100%)}
-#panel-performance #vwap-study-panel[hidden],#vwap-study-panel [hidden]{display:none}
-#vwap-study-panel p{color:var(--perf-muted,#beb3cc)}
-#vwap-study-panel .filters{align-items:end;margin:8px 0}
-#vwap-study-panel .filters input,#vwap-study-panel select{width:100%;min-height:30px;background:#181625;color:#eee4ff;border:1px solid #544469;border-radius:5px}
-#vwap-study-panel .fa-kpis[hidden]{display:none}
-#vwap-study-panel :is(th,td){text-align:left}
-#vwap-study-panel .fa-equity-head p,#vwap-study-panel #vwap-equity-empty{margin:3px 0;font-size:11px}
-#vwap-equity-svg{display:block;width:100%;height:154px;margin-top:4px;color:#57d7b6}
-#vwap-equity-end{color:#57d7b6;font-size:18px;font-variant-numeric:tabular-nums}
-#vwap-equity-end[data-negative]{color:#ff879b}
-#vwap-summary,#vwap-forward-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
-#vwap-log-panel .scroll{max-height:400px}
-#panel-performance #vwap-more{margin-top:6px}
-@media(max-width:560px){#vwap-summary,#vwap-forward-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
-</style><script src="vwap-panel.js?v=shared-performance-1"></script>
+#panel-performance .performance-picker-group[hidden],#panel-performance :is(#vwap-forward-content,#fa-forward-content,#vwap-more)[hidden]{display:none}
+#vwap-forward-content .scroll{max-height:400px;overflow:auto}
+</style><script src="vwap-panel.js?v=shared-results-1"></script>
