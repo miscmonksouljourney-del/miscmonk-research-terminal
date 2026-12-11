@@ -213,37 +213,54 @@ main>#panel-overview,main>#sequence-visible{grid-column:2;grid-row:2;min-width:0
   .research-rail .mm-tabs button{flex:1 1 auto;width:auto}
 }
 
-main>#panel-performance{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clamp(12px,2vw,22px)}
+main>#panel-performance{
+  grid-column:2;grid-row:2;min-width:0;margin:0;padding:clamp(12px,1.25vw,19px);
+  --perf-text:#f3eeff;--perf-muted:#b9b2ca;--perf-line:#403755;--perf-mint:#86e8bd;
+  background:radial-gradient(ellipse at 0 0,#28203b 0,transparent 55%),#131620;
+}
 #panel-performance[hidden]{display:none}
-.performance-heading h2{color:#eee4ff;font-size:clamp(18px,2vw,24px);margin:0}
-.performance-controls{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;margin:10px 0}
-.performance-controls label,.performance-event-control{display:grid;gap:3px;color:var(--terminal-muted);font-size:11px;min-width:0}
-#panel-performance :is(select,button){width:auto;min-height:30px}
-#panel-performance #performance-event{max-width:100%;width:max-content}
-#panel-performance #performance-chart-toggle{border-color:#605277;color:#e8dcff}
-.performance-chart{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;margin:0 0 12px;border:1px solid #423950;border-radius:9px;background:#171a27}
+.performance-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 18px;padding-bottom:9px;border-bottom:1px solid var(--perf-line)}
+.performance-toolbar h2{margin:0;color:var(--perf-text);font-size:clamp(18px,1.7vw,25px);font-weight:720;letter-spacing:-.035em}
+.performance-controls{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;min-width:0}
+.performance-controls label{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;color:var(--perf-muted);font-size:12px;min-width:0;max-width:100%}
+#panel-performance :is(select,button){width:auto;max-width:100%;min-height:32px;margin:0;padding:4px 8px;font-size:12px;border:1px solid #54476f;border-radius:6px;background:#211e32;color:var(--perf-text)}
+#panel-performance select:disabled{opacity:.68}
+#panel-performance #performance-event{width:min(29ch,100%);text-overflow:ellipsis}
+#panel-performance #performance-chart-toggle{background:#34294a;color:#eee3ff}
+#panel-performance #performance-chart-toggle:hover,#panel-performance #performance-chart-toggle[aria-expanded=true]{background:#473460}
+#panel-performance :is(select,button,summary):focus-visible{outline:2px solid #d2b4ff;outline-offset:2px}
+.performance-chart{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:8px 14px;align-items:center;padding:8px;margin:8px 0 0;border:1px solid var(--perf-line);border-radius:8px;background:#181b2b}
 .performance-chart[hidden]{display:none}
-.performance-chart canvas{width:100%;height:146px;display:block;border-radius:6px;background:#111624}
-.performance-chart ol{margin:0;padding-left:19px;color:#d8d0e5;font-size:12px}
-.performance-chart li+li{margin-top:5px}
-#performance-scope{margin:6px 0 10px}
-.performance-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:0}
-.performance-metric{min-width:0;padding:12px 14px;border:1px solid #343346;border-radius:10px;background:linear-gradient(145deg,#20212e,#171b25)}
-.performance-metric dt{color:#c9c2d7;font-size:12px;font-weight:600}
-.performance-metric dd{font-size:clamp(19px,2vw,28px);line-height:1.25;margin:5px 0 0;color:#eeeafd;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.performance-metric p{font-size:11px;color:var(--terminal-muted);margin:5px 0 0}
-.performance-gauge-card{grid-row:span 2}
-.performance-gauge-value{position:relative;display:grid;place-items:center;max-width:168px;aspect-ratio:1;margin:12px auto 7px!important;width:100%}
-.performance-gauge-value span{position:relative;font-size:clamp(20px,2.5vw,30px)}
-.performance-gauge{position:absolute;inset:0;border-radius:50%;background:conic-gradient(#66dfac 0 var(--covered),#3a4359 var(--covered) 100%);mask:radial-gradient(transparent 59%,#000 60%)}
-.performance-gauge[data-trade]{background:conic-gradient(#66dfac 0 var(--covered),#e7829f var(--covered) var(--losing),#3a4359 var(--losing) 100%)}
-.performance-counts{display:flex;justify-content:center;flex-wrap:wrap;gap:5px}
-.performance-counts span{padding:2px 6px;border-radius:99px;background:#2a2d40}
-.performance-counts .performance-positive{color:#9debc6;background:#234139}
-.performance-counts .performance-negative{color:#ffc1ce;background:#432b3a}
-@media(max-width:900px){.performance-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:620px){.performance-chart{grid-template-columns:1fr}.performance-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.performance-gauge-card{grid-row:auto}}
-@media(max-width:350px){.performance-metrics{grid-template-columns:1fr}}
+.performance-chart canvas{width:100%;height:138px;display:block;border-radius:6px;background:#111624}
+.performance-chart ol{margin:0;padding-left:20px;color:#ded4ec;font-size:12px}
+.performance-chart li+li{margin-top:3px}
+#performance-scope{margin:7px 0;color:var(--perf-muted);font-size:12px}
+.performance-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:0}
+.performance-metrics:empty{display:none}
+.performance-metric{min-width:0;padding:10px 12px;border:1px solid var(--perf-line);border-radius:9px;background:linear-gradient(148deg,#242238,#171b28)}
+.performance-metric dt{color:#cec4e0;font-size:12px;font-weight:650}
+.performance-metric dd{margin:3px 0 0;color:var(--perf-text);font-size:clamp(18px,1.8vw,27px);font-weight:720;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.performance-metric p{margin:4px 0 0;color:var(--perf-muted);font-size:11px;line-height:1.35}
+.performance-gauge-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:center;gap:4px 10px;border-color:#66547e;background:linear-gradient(115deg,#322543,#1b2432)}
+.performance-metrics:has(>.performance-metric:nth-child(5)) .performance-gauge-card{grid-column:span 2}
+.performance-gauge-value{position:relative;display:grid;place-items:center;grid-column:2;grid-row:1/3;width:64px;height:64px;margin:0!important}
+.performance-gauge-value span{position:relative;font-size:14px;white-space:nowrap}
+.performance-gauge{position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--perf-mint) 0 var(--covered),#403b56 var(--covered) 100%);mask:radial-gradient(transparent 60%,#000 62%)}
+.performance-gauge[data-trade]{background:conic-gradient(var(--perf-mint) 0 var(--covered),#e994ac var(--covered) var(--losing),#403b56 var(--losing) 100%)}
+.performance-gauge-card .performance-counts{display:flex;flex-wrap:wrap;gap:3px;margin:0;align-self:start}
+.performance-counts span{padding:2px 6px;border-radius:99px;background:#363247;white-space:nowrap}
+.performance-counts .performance-positive{color:#a0eac9;background:#243c37}
+.performance-counts .performance-negative{color:#ffc1ce;background:#472d3e}
+#panel-performance #fa-paper-results{margin-top:9px;padding:7px 10px;border:1px solid var(--perf-line);border-radius:8px;background:#1b1a2a}
+#panel-performance #fa-paper-results[hidden]{display:none}
+#panel-performance #fa-paper-results summary{cursor:pointer;color:#eee4ff;font-size:13px;font-weight:650}
+#panel-performance #fa-paper-results p{margin:5px 0;color:var(--perf-muted);font-size:12px}
+#panel-performance #fa-paper-results .fa-table{overflow-x:auto}
+#panel-performance #fa-paper-results :is(th,td){padding:5px 8px;font-variant-numeric:tabular-nums}
+#panel-performance #fa-paper-results tbody tr:nth-child(odd){background:#ffffff04}
+@media(max-width:810px){.performance-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:500px){.performance-chart{grid-template-columns:1fr}.performance-toolbar,.performance-controls{align-items:flex-start}.performance-metric{padding:8px}.performance-gauge-card{gap:4px}.performance-gauge-value{width:54px;height:54px}.performance-gauge-value span{font-size:12px}}
+@media(max-width:360px){.performance-metrics{grid-template-columns:1fr}.performance-metrics:has(>.performance-metric:nth-child(5)) .performance-gauge-card{grid-column:auto}}
 
 .outlook-card-grid li.is-live-stat{border-color:var(--terminal-green);background:linear-gradient(145deg,#213831,#171d25);box-shadow:0 0 0 1px #8be7b327,0 0 16px #8be7b323;grid-template-rows:auto auto auto auto 1fr;scroll-margin-top:16px}
 .outlook-card-grid.follow-through-grid li.is-live-stat{grid-template-rows:auto auto auto 1fr}
@@ -1143,20 +1160,21 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
     <button type="submit">Ask</button>
   </form>
 </section><section id="panel-performance" class="market-panel" role="tabpanel" aria-labelledby="tab-performance" hidden>
-  <div class="performance-heading"><h2>Playbook performance</h2></div>
+  <header class="performance-toolbar"><h2>Playbook performance</h2>
   <div class="performance-controls">
     <label>Playbook <select id="performance-playbook">
       <option>Failed Auction</option><option>Trend Continuation</option><option>Order Flow Reversal</option>
     </select></label>
     <button type="button" id="performance-chart-toggle" aria-controls="performance-chart" aria-expanded="false">Show event chart</button>
+  <label class="performance-event-control">Event <select id="performance-event" disabled><option>Loading events…</option></select></label>
   </div>
+  </header>
   <div id="performance-chart" class="performance-chart" hidden>
     <canvas id="performance-chart-canvas" aria-hidden="true"></canvas>
     <ol id="performance-chart-stages" aria-label="Illustrated playbook rules"></ol>
   </div>
-  <label class="performance-event-control">Event <select id="performance-event" disabled><option>Loading events…</option></select></label>
   <p id="performance-scope" class="comparison-note" role="status"></p>
-  <dl id="performance-cards" class="performance-metrics"></dl><details id="fa-paper-results" hidden open><summary>Failed Auction → prior POC · Paper backtest</summary>
+  <dl id="performance-cards" class="performance-metrics"></dl><details id="fa-paper-results" hidden><summary>Failed Auction → prior POC · Paper backtest</summary>
 <p><b>No positive edge demonstrated.</b> 3 of 11 paper entries hit POC before the stop; -0.83R per trade net. 193 of 200 archived sessions had complete current and prior 1m data (7 excluded). 2026-05-25 to 2026-12-10 UTC.</p>
 <div class="fa-table"><table><thead><tr><th scope="col">Sample</th><th scope="col">Paper entries</th><th scope="col">POC first</th><th scope="col">Stop first</th><th scope="col">Net R / trade</th><th scope="col">Profit factor</th></tr></thead><tbody><tr><th scope="row">200 days</th><td>11</td><td>3/11</td><td>8/11</td><td>-0.83R</td><td>0.31</td></tr><tr><th scope="row">100 days</th><td>6</td><td>1/6</td><td>5/6</td><td>-1.06R</td><td>0.19</td></tr><tr><th scope="row">55 days</th><td>5</td><td>1/5</td><td>4/5</td><td>-1.01R</td><td>0.23</td></tr><tr><th scope="row">22 days</th><td>2</td><td>0/2</td><td>2/2</td><td>-2.01R</td><td>0.00</td></tr><tr><th scope="row">Wick-only · 200D</th><td>5</td><td>1/5</td><td>4/5</td><td>-1.07R</td><td>0.20</td></tr><tr><th scope="row">Outside close → reclaim · 200D</th><td>6</td><td>2/6</td><td>4/6</td><td>-0.63R</td><td>0.42</td></tr><tr><th scope="row">Earlier 145 days</th><td>6</td><td>2/6</td><td>4/6</td><td>-0.68R</td><td>0.38</td></tr><tr><th scope="row">Latest 55 days</th><td>5</td><td>1/5</td><td>4/5</td><td>-1.01R</td><td>0.23</td></tr><tr><th scope="row">No 2m filter · 200D</th><td>15</td><td>3/15</td><td>12/15</td><td>-0.99R</td><td>0.33</td></tr><tr><th scope="row">Double costs · 200D</th><td>6</td><td>0/6</td><td>6/6</td><td>-1.67R</td><td>0.00</td></tr></tbody></table></div>
 <p>Lookbacks overlap. The earlier and latest slices do not. POC-first is an exit outcome, not a forecast. Cutoff exits: 0; unresolved same-minute stop/target bars counted as stop: 0.</p>
