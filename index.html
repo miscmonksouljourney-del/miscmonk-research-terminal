@@ -1058,6 +1058,14 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
         <section id="active-playbook-history" aria-labelledby="active-playbook-title">
           <h5 id="active-playbook-title">Playbook follow-through</h5>
           <div id="active-playbook-rates"><p>Awaiting a verified setup.</p></div><p id="shared-paper-event-stats" class="comparison-note"></p>
+          <section id="playbook-journal-evidence" hidden aria-labelledby="playbook-journal-evidence-title">
+            <h6 id="playbook-journal-evidence-title">Relevant playbook events</h6>
+            <div class="fa-structure-scroll"><table aria-label="Matched playbook event statistics">
+              <thead><tr><th scope="col">Event</th><th scope="col">Cumulative</th><th scope="col">Selected lookbacks</th><th scope="col">Paper history</th></tr></thead>
+              <tbody id="playbook-journal-evidence-rows"></tbody>
+            </table></div>
+            <p class="comparison-note">Cumulative adds matched hits and denominators across the selected windows. Trade rows count targets among resolved trades. Observation rows count sessions with the event.</p>
+          </section>
         </section>
         <section class="hour-start-odds" aria-labelledby="hour-start-title">
         <h5 id="hour-start-title">Odds at the start of the hour</h5>
@@ -1474,8 +1482,14 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <div class="fa-table"><table><thead><tr><th scope="col">Signal · IST</th><th scope="col">Event</th><th scope="col">Outcome</th><th scope="col">Modeled exit · IST</th><th scope="col">Gross R</th><th scope="col">Modeled margin / notional</th><th scope="col">Net USD</th><th scope="col">Equity after</th></tr></thead><tbody id="fa-paper-log-rows"></tbody></table></div>
   <button type="button" id="fa-trend-export" hidden>Download all Trend Continuation logs (CSV)</button>
   <button type="button" id="fa-paper-log-more">Show 20 more</button>
-  <details id="journal-outliers" class="fa-structure-card"><summary>Outlier observations</summary><p id="journal-outlier-status" class="comparison-note"></p>
-    <div class="fa-structure-scroll"><table aria-label="Outlier event observations by playbook"><thead><tr><th scope="col">Playbook</th><th scope="col">Event</th><th scope="col">Sessions observed / eligible</th><th scope="col" aria-sort="descending">Occurrence %</th></tr></thead><tbody id="journal-outlier-rows"></tbody></table></div>
+  <details id="journal-outliers" class="fa-structure-card">
+    <summary>Daily outlier event log</summary><p id="journal-outlier-status" class="comparison-note" role="status"></p>
+    <div class="fa-structure-scroll"><table aria-label="Outlier study statistics">
+      <thead><tr><th scope="col">Event</th><th scope="col">Historical backtest</th><th scope="col">Forward paper</th></tr></thead><tbody id="journal-outlier-stats"></tbody>
+    </table></div>
+    <div class="fa-structure-scroll"><table aria-label="Latest daily outlier occurrences">
+      <thead><tr><th scope="col">Time · IST</th><th scope="col">Event</th><th scope="col">Study frame</th><th scope="col">Phase</th><th scope="col">Occurrence</th><th scope="col">Outcome</th></tr></thead><tbody id="journal-outlier-rows"></tbody>
+    </table></div>
   </details>
 </section>
 </section>
@@ -1493,6 +1507,15 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 
 <section id="fa-forward-journal" class="fa-detail-panel" aria-labelledby="fa-forward-title" hidden>
 <h3 id="fa-forward-title">Forward testing &amp; edge</h3>
+<details id="forward-outliers" class="fa-structure-card">
+    <summary>Daily outlier paper journal</summary><p id="forward-outlier-status" class="comparison-note" role="status"></p>
+    <div class="fa-structure-scroll"><table aria-label="Outlier study statistics">
+      <thead><tr><th scope="col">Event</th><th scope="col">Historical backtest</th><th scope="col">Forward paper</th></tr></thead><tbody id="forward-outlier-stats"></tbody>
+    </table></div>
+    <div class="fa-structure-scroll"><table aria-label="Latest daily outlier occurrences">
+      <thead><tr><th scope="col">Time · IST</th><th scope="col">Event</th><th scope="col">Study frame</th><th scope="col">Phase</th><th scope="col">Occurrence</th><th scope="col">Outcome</th></tr></thead><tbody id="forward-outlier-rows"></tbody>
+    </table></div>
+  </details>
 <div id="delta-forward-content" hidden><p>Price-only paper tracks. Net R reflects modeled fees and slippage for this asset. USD sizing is not applied.</p><p id="delta-forward-status" role="status"></p><div class="fa-structure-scroll"><table aria-label="Delta asset paper event journal"><thead><tr><th>Setup · IST</th><th>Entry · IST</th><th>Entry / stop / target</th><th>Exit / decision · IST</th><th>Outcome</th><th>Net R</th></tr></thead><tbody id="delta-forward-rows"></tbody></table></div><button id="delta-forward-more" hidden type="button">Show more decisions</button></div>
 <div id="catalog-forward-content" hidden>
   <p id="catalog-forward-status" role="status"></p>
@@ -5293,7 +5316,7 @@ const FAPaper=(()=>{
 <script src="crypto-BTCUSD-failed-engine.js?v=1"></script><script src="crypto-ETHUSD-failed-engine.js?v=1"></script><script src="crypto-SOLUSD-failed-engine.js?v=1"></script>
 <style>#panel-performance[data-crypto-paper] :is(.fa-usd-control,#fa-sizing-indicator,#fa-usd-results){display:none!important} #panel-performance[data-crypto-paper] #fa-paper-log :is(th,td):nth-child(n+6){display:none} #panel-performance[data-crypto-paper] #fa-event-comparison td:last-child,#panel-performance[data-crypto-paper] #fa-paper-stats .fa-table:nth-of-type(2) th:last-child{display:none}</style>
 <script src="crypto-paper-runner.js?v=3"></script><script src="crypto-event-logs.js?v=shared-1"></script>
-<style>#outlook-paper-events{margin-top:8px}#outlook-paper-events .seq-head{align-items:center}#outlook-paper-events .scroll{max-height:250px;overflow:auto}#live-paper-event-narrative:empty{display:none}</style>
+<style>#outlook-paper-events{margin-top:8px}#outlook-paper-events .seq-head{align-items:center}#outlook-paper-events .scroll{max-height:250px;overflow:auto}#live-paper-event-narrative:empty{display:none}#playbook-journal-evidence .fa-structure-scroll{max-height:270px;overflow:auto}#playbook-journal-evidence th,#playbook-journal-evidence td{padding:4px 6px;vertical-align:top}</style>
 <pre id="catalog-paper-snapshot" hidden aria-label="Catalog paper verification"></pre>
 <script src="catalog-journal.js?v=1"></script>
 <style>
@@ -5304,4 +5327,4 @@ const FAPaper=(()=>{
 #outlier-events th[aria-sort="descending"]::after,#journal-outliers th[aria-sort="descending"]::after{content:" ↓"}
 #fa-panel-controls button[hidden]{display:none}
 </style>
-<script src="outlier-events.js?v=occurrence-2"></script><script src="paper-event-link.js?v=catalog-1"></script>
+<script src="outlier-events.js?v=daily-journal-1"></script><script src="paper-event-link.js?v=journal-evidence-2"></script>

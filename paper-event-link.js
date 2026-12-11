@@ -8,6 +8,12 @@
   const outlook = byId("outlook-paper-events");
   const outlookStatus = byId("outlook-paper-event-status");
   const outlookRows = byId("outlook-paper-event-rows");
+  const evidencePanel=byId("playbook-journal-evidence"), evidenceRows=byId("playbook-journal-evidence-rows");
+  const windows=byId("overview-stats-lookback");
+  let activePlaybook=null;
+  const percent=(n,d)=>d?(100*n/d).toFixed(1)+"% ("+n+"/"+d+")":"—";
+  const nameOf=e=>e.playbook??(e.family==="catalog"?MMCatalog.books[MMCatalog.specs[e.id].group].name:families[e.family]);
+  const studyFrame=e=>e.family==="catalog"||e.family==="outlier"?(e.frame===60?"1H study":e.frame+"m study"):frameLabel(e.frame);
   if (!note || !coach || !stats || !outlook || !outlookStatus || !outlookRows) return;
 
   const DAY = 86400, ageLimit = 300, recent = 3600;
@@ -59,6 +65,7 @@
   }
   function evidence(event, days) {
     const {symbol, family, id, frame} = event;
+    if(family==="outlier")return window.miscMonkOutlierJournal?.summary(symbol,id,frame,days)??null;
     if (family === "catalog") {
       const r=window.miscMonkCatalog?.summary(symbol,id,frame,days);
       return r?{...r,closed:r.n,usable:r.days,observation:MMCatalog.specs[id].kind==="observation"}:null;
@@ -113,6 +120,8 @@
     const found = new Map();
     const sessionStart = Math.floor(now / DAY) * DAY;
     let verified = 0;
+    const forward=new Map();
+    const trackKey=(family,id,frame)=>[family,id,frame].join(":");
     function add(family, id, frame, name, t, outcome, through, skip = false) {
       if (!name || !validFrames.includes(frame) || !Number.isFinite(t) || t > through || t < sessionStart) return;
       const key = [family, id, frame, t, skip ? outcome : "fill"].join(":");
@@ -121,6 +130,9 @@
     }
     function tape(family, key, name, track, through) {
       const [id, frame] = key.split(":");
+      const settled=(track.rows??[]).filter(x=>Number.isFinite(x.netR)||["target","stop","session cutoff"].includes(x.outcome));
+      forward.set(trackKey(family,id,+frame),{n:settled.length,target:settled.filter(x=>x.outcome==="target").length,
+        open:!!track.open,observed:track.observations?.length??0});
       const addFill = (x, outcome = x.outcome) => {
         if (Number.isFinite(x.entryAt)) add(family, id, +frame, name, x.entryAt, statusLabels[outcome] ?? outcome, through);
       };
@@ -179,6 +191,11 @@
           const filled = Number.isFinite(x.entry);
           const outcome = statusLabels[x.outcome] ?? x.outcome;
           if (!outcome) return;
+          const key=trackKey("failed",id,frame);
+          const totals=forward.get(key)??{n:0,target:0,open:false,observed:0};
+          if(filled&&["target","stop"].includes(x.outcome)){totals.n++;if(x.outcome==="target")totals.target++;}
+          if(filled&&x.outcome==="open")totals.open=true;
+          forward.set(key,totals);
           add("failed", id, frame, names[track][x.side === 1 ? 0 : 1],
             x.entryAt ?? x.signal, filled ? outcome : "Skip · " + outcome.replaceAll("_", " "), fa.verifiedThrough, !filled);
         };
@@ -206,7 +223,47 @@
     }
     const rows = [...found.values()].sort((a, b) => b.t - a.t || Number(a.skip) - Number(b.skip) ||
       Math.abs(a.frame - 2) - Math.abs(b.frame - 2) || a.id.localeCompare(b.id));
-    return {verified, rows};
+    return {verified, rows,forward};
+  }
+  function renderEvidence(symbol,context){
+    if(!evidencePanel||!evidenceRows)return;
+    const enabled=windows?.querySelectorAll("input:checked")??[];
+    const selected=[...enabled].map(x=>Number(x.value));
+    const active=activePlaybook?.symbol===symbol?activePlaybook.name:null;
+    const seen=new Set();
+    const live=context.rows.slice().sort((a,b)=>Number(nameOf(b)===active)-Number(nameOf(a)===active)||
+      Number(a.skip)-Number(b.skip)||b.t-a.t);
+    const unique=live.filter(e=>{
+      const key=[e.family,e.id,e.frame].join(":");
+      if(seen.has(key))return false;
+      seen.add(key);return true;
+    }).slice(0,4);
+    const completed=(window.miscMonkOutlierJournal?.latest(symbol)??[]).slice().sort((a,b)=>
+      Number(b.playbook===active)-Number(a.playbook===active)||b.t-a.t).slice(0,2);
+    const relevant=[...unique,...completed];
+    evidencePanel.hidden=!relevant.length||!selected.length;
+    const rows=relevant.map(e=>{
+      const results=selected.map(w=>{
+        const s=evidence(e,w);
+        return {w,hits:s?.observation?s.hits:s?.target,total:s?.observation?s.usable:s?.closed};
+      });
+      const totals=results.reduce((a,x)=>[a[0]+(x.hits??0),a[1]+(x.total??0)],[0,0]);
+      const forward=context.forward?.get([e.family,e.id,e.frame].join(":"));
+      const papers=e.family==="outlier"?evidence(e,selected.at(-1))?.forward:
+        forward?((forward.n?percent(forward.target,forward.n)+" target first":"0 closed")+
+          (forward.open?" · paper open":"")+(forward.observed?" · "+forward.observed+" observations":"")):null;
+      return [nameOf(e)+" → "+e.name+" · "+studyFrame(e)+(e.day?" · "+e.day+" UTC":""),
+        percent(...totals),results.map(x=>x.w+"D "+percent(x.hits,x.total)).join(" · "),papers??e.outcome];
+    });
+    const signature=JSON.stringify(rows);
+    if(evidenceRows.dataset.signature===signature)return;
+    evidenceRows.dataset.signature=signature;
+    evidenceRows.replaceChildren();
+    for(const values of rows){
+      const tr=document.createElement("tr");
+      for(const value of values){const td=document.createElement("td");td.textContent=value;tr.append(td);}
+      evidenceRows.append(tr);
+    }
   }
   function paint() {
     const symbol = asset.value;
@@ -214,11 +271,11 @@
     outlook.hidden = !isDelta;
     const context = isDelta ? collect(Date.now() / 1000, symbol) : {rows: [], verified: 0};
     const days = Number(byId("outlook-paper-event-lookback").value);
+    renderEvidence(symbol,context);
     const oldest = context.verified ? "Verified paper feed through " + time(context.verified) + "." : "Waiting for a fresh paper event feed.";
     const cutoff = Date.now() / 1000 - recent;
     const headline = context.rows.find(x => !x.skip && x.t >= cutoff) ?? context.rows[0];
-    const makeName = e => (e.family==="catalog"?MMCatalog.books[MMCatalog.specs[e.id].group].name:families[e.family]) + " → " + e.name;
-    const studyFrame=e=>e.family==="catalog"?(e.frame===60?"1H study":e.frame+"m study"):frameLabel(e.frame);
+    const makeName=e=>nameOf(e)+" → "+e.name;
     const describing = headline ? makeName(headline) + " · " + studyFrame(headline) + " at " + time(headline.t) +
       " (" + headline.outcome + "). " + evidenceText(headline, days) + "." : "";
     write(note, describing);
@@ -248,7 +305,13 @@
     if (x) new MutationObserver(paint).observe(x, {childList: true, attributes: true, attributeFilter: ["data-status"]});
   }
   asset.addEventListener("change", paint);
-  for (const event of ["miscmonk:extended-paper", "miscmonk:crypto-forward", "miscmonk:crypto-history", "miscmonk:catalog-history", "miscmonk:catalog-forward"]) document.addEventListener(event, paint);
+  windows?.addEventListener("change",paint);
+  document.addEventListener("miscmonk:playbook",e=>{
+    const next=e.detail;
+    if(next?.symbol===activePlaybook?.symbol&&next?.name===activePlaybook?.name)return;
+    activePlaybook=next;paint();
+  });
+  for (const event of ["miscmonk:extended-paper", "miscmonk:crypto-forward", "miscmonk:crypto-history", "miscmonk:catalog-history", "miscmonk:catalog-forward", "miscmonk:outlier-journal"]) document.addEventListener(event, paint);
   paint();
   setInterval(paint, 30000);
 })();

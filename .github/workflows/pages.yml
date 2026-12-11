@@ -3,8 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '25 1 * * *'
+    - cron: '15 3 * * *'
 permissions:
-  contents: read
+  contents: write
   actions: read
   pages: write
   id-token: write
@@ -23,8 +26,41 @@ jobs:
         run: node research/check-paper-coverage.cjs
       - name: Verify catalog replay coverage
         run: node research/check-catalog.cjs
+      - name: Update and persist completed UTC outlier sessions
+        env:
+          GIT_AUTHOR_NAME: MiscMonk Research
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: MiscMonk Research
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          ref=refs/heads/outlier-journal
+          seed=$(mktemp)
+          cp outlier-journal.json "$seed"
+          set +e
+          remote=$(git ls-remote --exit-code origin "$ref")
+          status=$?
+          set -e
+          parent=
+          if [ "$status" = 0 ]; then
+            git fetch --no-tags --depth=1 origin "$ref"
+            parent=$(git rev-parse FETCH_HEAD)
+            git show "$parent:outlier-journal.json" > "$seed"
+          elif [ "$status" != 2 ]; then
+            exit "$status"
+          fi
+          node research/refresh-outliers.cjs "$seed" outlier-journal.json
+          if [ -z "$parent" ] || ! cmp -s "$seed" outlier-journal.json; then
+            blob=$(git hash-object -w outlier-journal.json)
+            tree=$(printf '100644 blob %s\toutlier-journal.json\n' "$blob" | git mktree)
+            if [ -n "$parent" ]; then
+              commit=$(git commit-tree "$tree" -p "$parent" -m "Update daily outlier event journal")
+            else
+              commit=$(git commit-tree "$tree" -m "Initialize daily outlier event journal")
+            fi
+            git push origin "$commit:$ref"
+          fi
       - uses: actions/configure-pages@v5
-      - run: mkdir site && cp index.html latest.json event-statistics.json live-events.json daily-research.js research-chat.js footprint.js failed-auction-replay.js failed-auction-replay.json structure-backtest-data.js vwap-study.js vwap-panel.js vwap-archive.txt reversal-data.js reversal-archive.txt reversal-study.js reversal-forward.js trend-data.js trend-archive.json hourly-close-data.js hourly-close-archive.txt outlier-events.js paper-event-link.js extended-paper-study.js extended-paper-forward.js extended-paper-panel.js crypto-paper-runner.js crypto-event-logs.js crypto-BTCUSD-engine.js crypto-BTCUSD-vwap.txt crypto-BTCUSD-reversal.txt crypto-BTCUSD-trend.txt crypto-ETHUSD-engine.js crypto-ETHUSD-vwap.txt crypto-ETHUSD-reversal.txt crypto-ETHUSD-trend.txt crypto-SOLUSD-engine.js crypto-SOLUSD-vwap.txt crypto-SOLUSD-reversal.txt crypto-SOLUSD-trend.txt crypto-BTCUSD-failed.txt crypto-ETHUSD-failed.txt crypto-SOLUSD-failed.txt crypto-BTCUSD-failed-engine.js crypto-ETHUSD-failed-engine.js crypto-SOLUSD-failed-engine.js catalog-study.js catalog-journal.js catalog-XAUTUSD.txt catalog-BTCUSD.txt catalog-ETHUSD.txt catalog-SOLUSD.txt site/
+      - run: mkdir site && cp index.html latest.json event-statistics.json live-events.json daily-research.js research-chat.js footprint.js failed-auction-replay.js failed-auction-replay.json structure-backtest-data.js vwap-study.js vwap-panel.js vwap-archive.txt reversal-data.js reversal-archive.txt reversal-study.js reversal-forward.js trend-data.js trend-archive.json hourly-close-data.js hourly-close-archive.txt outlier-events.js paper-event-link.js extended-paper-study.js extended-paper-forward.js extended-paper-panel.js crypto-paper-runner.js crypto-event-logs.js crypto-BTCUSD-engine.js crypto-BTCUSD-vwap.txt crypto-BTCUSD-reversal.txt crypto-BTCUSD-trend.txt crypto-ETHUSD-engine.js crypto-ETHUSD-vwap.txt crypto-ETHUSD-reversal.txt crypto-ETHUSD-trend.txt crypto-SOLUSD-engine.js crypto-SOLUSD-vwap.txt crypto-SOLUSD-reversal.txt crypto-SOLUSD-trend.txt crypto-BTCUSD-failed.txt crypto-ETHUSD-failed.txt crypto-SOLUSD-failed.txt crypto-BTCUSD-failed-engine.js crypto-ETHUSD-failed-engine.js crypto-SOLUSD-failed-engine.js catalog-study.js catalog-journal.js catalog-XAUTUSD.txt catalog-BTCUSD.txt catalog-ETHUSD.txt catalog-SOLUSD.txt outlier-journal.json site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
