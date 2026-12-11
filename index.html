@@ -1234,6 +1234,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
     </select></label>
     <button type="button" id="performance-chart-toggle" aria-controls="performance-chart" aria-expanded="false">Show event chart</button>
   <label class="performance-event-control">Backtested event <select id="performance-event" disabled><option>Loading events…</option></select></label>
+  <label class="performance-event-control">Entry timeframe <select id="performance-entry-timeframe" disabled><option value="original">Original rule</option><option value="1">1m BOS / CHoCH</option><option value="2">2m BOS / CHoCH</option><option value="3">3m BOS / CHoCH</option><option value="5">5m BOS / CHoCH</option><option value="15">15m BOS / CHoCH</option></select></label>
     <div id="fa-panel-controls" role="group" aria-label="Performance details" hidden>
       <button type="button" id="fa-stats-toggle" aria-controls="fa-paper-stats" aria-expanded="false"><span aria-hidden="true">▥</span> Results &amp; stats</button>
       <button type="button" id="fa-log-toggle" aria-controls="fa-paper-log" aria-expanded="false"><span aria-hidden="true">☷</span> Logs &amp; fills</button>
@@ -1256,6 +1257,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
     <canvas id="performance-chart-canvas" role="img" aria-labelledby="fa-guide-chart-label"></canvas>
   </figure>
   <details class="fa-guide-assumptions"><summary>Exact rules and fill assumptions</summary>
+    <div id="fa-structure-guide-rules" hidden><p>Directional structure must break on a completed candle using a swing confirmed by two bars on each side. Enter at the next minute open. Cancel if the original target or stop trades before entry. Multiple entries cannot overlap within the same backtest portfolio. Unknown fills are not scored.</p></div>
     <div id="fa-baseline-rules"><p>The fixed levels use the prior completed UTC session's 70% volume profile estimated from one-minute candles. A wick outside value or a previous completed hourly close outside can qualify the reclaim. Skip entries already at or beyond POC.</p>
     <p>One position across both directions, even overnight. No 2m trigger, footprint filter, minimum R:R, prior-touch filter or time exit. Stops and targets are modeled at their stated levels before fees and slippage. A same-minute stop/target tie is not scored. No orders are submitted.</p>
     <p>Full 200-day reference: 193 usable sessions, 86 closes at or past POC excluded, one unresolved exit order, and 30 exits opened at or beyond a modeled level.</p>
@@ -1263,7 +1265,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
     <div id="fa-rotate-rules" hidden><p>Use the prior completed UTC session’s estimated 70% volume profile and its fixed PDH and PDL. A wick or the previous hourly close beyond one value edge can qualify the 1H reclaim. If both qualify on the same close, skip.</p><p>One open position across both directions, including overnight; no 2m trigger, partial at POC, breakeven move, or time exit. Unverified exits due to missing data or unknown intraminute order are not scored. Gross results assume fills at the stated levels; the fee-only sensitivity is not a slippage or gap model.</p></div></details>
 </div>
 <div id="fa-date-controls" class="fa-date-controls" hidden>
-  <fieldset id="fa-lookbacks" class="lookback-options"><legend>Lookback</legend><button type="button" data-days="5" aria-pressed="false">5D</button><button type="button" data-days="11" aria-pressed="false">11D</button><button type="button" data-days="22" aria-pressed="false">22D</button><button type="button" data-days="55" aria-pressed="false">55D</button><button type="button" data-days="100" aria-pressed="false">100D</button><button type="button" data-days="200" aria-pressed="true">200D</button></fieldset>
+  <fieldset id="fa-lookbacks" class="lookback-options"><legend>Lookback</legend><button type="button" data-days="5" aria-pressed="false">5D</button><button type="button" data-days="11" aria-pressed="false">11D</button><button type="button" data-days="22" aria-pressed="true">22D</button><button type="button" data-days="55" aria-pressed="false">55D</button><button type="button" data-days="100" aria-pressed="false">100D</button><button type="button" data-days="200" aria-pressed="false">200D</button></fieldset>
   <form id="fa-calendar" aria-label="Custom UTC session dates">
     <label>From <input id="fa-date-from" type="date" min="2026-05-25" max="2026-12-10" required></label>
     <label>To <input id="fa-date-to" type="date" min="2026-05-25" max="2026-12-10" aria-label="End date, optional"></label>
@@ -1271,10 +1273,11 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   </form>
   <label class="fa-usd-control">Starting capital (USD) <input id="fa-risk-usd" type="number" inputmode="decimal" value="300" min="0.01" max="100000000" step="0.01" aria-describedby="fa-usd-model"></label>
   <label class="fa-usd-control">Leverage <select id="fa-usd-leverage"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option><option value="15">15×</option><option value="20" selected>20×</option></select></label>
-  <span class="comparison-note">50% of current equity as margin</span>
+  <span class="comparison-note" id="fa-sizing-indicator">50% of current equity as margin</span>
   <p id="fa-date-note" aria-live="polite"></p>
 </div>
 <p id="performance-scope" class="comparison-note" role="status"></p>
+<script src="structure-backtest-data.js?v=20261211-1"></script>
 <section id="fa-paper-results" aria-label="Historical Failed Auction backtests" hidden>
 <section class="fa-scoreboard" id="fa-scoreboard" aria-labelledby="fa-score-title">
   <div class="fa-equity">
@@ -1297,7 +1300,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 </section>
 <details class="fa-structure-card" id="fa-structure-historical">
   <summary>BOS / CHoCH entry backtests</summary>
-  <label>Structure study lookback <select id="fa-structure-lookback"><option value="200">200 days</option><option value="100">100 days</option><option value="55">55 days</option><option value="22">22 days</option></select></label>
+  <label>Structure study lookback <select id="fa-structure-lookback"><option value="200">200 days</option><option value="100">100 days</option><option value="55">55 days</option><option value="22" selected>22 days</option></select></label>
   <p>Ending equity and resolved trades from $300 with 1% planned stop risk at 20×, capped at 50% margin. Delta gold archive through Dec 10 UTC. Original entry is the benchmark for each event. Directional results are separate equity replays of the corresponding side.</p>
   <div class="fa-structure-scroll"><table aria-label="BOS and CHoCH historical comparison"><thead><tr><th scope="col">Event</th><th scope="col">Original entry</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="fa-structure-hist-rows"></tbody></table></div>
 </details>
@@ -4065,9 +4068,16 @@ const FAPaper=(()=>{
     ["rotate-all","Both sides · Opposite value edge"],["rotate-long","Long · VAL → VAH (PDL stop)"],["rotate-short","Short · VAH → VAL (PDH stop)"],
     ...[["close","1H close"],["retest","POC retest"]].flatMap(([mode,fill])=>[
       [mode+"-all","Both return legs · "+fill],[mode+"-long","VAH → POC → VAH · "+fill],[mode+"-short","VAL → POC → VAL · "+fill]])];
-  const selection=(k=key)=>{const [mode,side]=k.split("-");return side?{mode,side,rows:mode==="rotate"?rotations:returns[mode]}:{mode:null,side:mode,rows:log};};
+  const timing=byId("performance-entry-timeframe");
+  const selection=(k=key)=>{
+    const [a,b]=k.split("-"),mode=b?a:null,side=b||a;
+    const frame=timing.value==="original"?0:Number(timing.value);
+    const track=mode==="rotate"?"rotation":mode??"base";
+    const records=frame?window.miscMonkStructureBacktests?.[track+":"+frame]:null;
+    return {mode,side,frame,unavailable:!!frame&&!records,rows:frame?(records??[]):mode==="rotate"?rotations:mode?returns[mode]:log};
+  };
   const eventName=(mode,side)=>mode==="rotate"?(side===1?"VAL → VAH long":"VAH → VAL short"):mode?(side===1?"VAH → POC → VAH long":"VAL → POC → VAL short"):(side===1?"VAL → POC long":"VAH → POC short");
-  const outcomes={1:"Target first",2:"Stop first",3:"Order unknown",4:"Ignored · position open",5:"Data gap · not scored",6:"Open at cutoff"};
+  const outcomes={1:"Target first",2:"Stop first",3:"Order unknown",4:"Ignored · position open",5:"Data gap · not scored",6:"Open at cutoff",7:"Not scored · modeled fill outside bracket"};
   const format=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
   const rText=x=>x==null?"—":(x>=0?"+":"−")+Math.abs(x).toFixed(2)+"R";
   let key="all",limit=20;
@@ -4140,7 +4150,18 @@ const FAPaper=(()=>{
     if (chartPanel.hidden) return;
     const model = chartModel();
     stages.replaceChildren();
-    for (const rule of model.rules) add(stages,"li",rule);
+    const spec=selection(),frame=spec.frame;
+    if(frame){
+      const trigger="Wait for the first directional "+frame+"m BOS or CHoCH after the 1H close. Enter on the next minute’s open only if the original stop and target are still ahead of the fill on their respective sides.";
+      const {mode,side}=spec,down=side==="short";
+      const edge=mode==="close"||mode==="retest"?(down?"VAL":"VAH"):(down?"VAH":"VAL");
+      const target=mode==="rotate"?(down?"VAL":"VAH"):mode==="close"||mode==="retest"?edge:"POC";
+      const exit="Keep the original stop and take profit at "+target+". The illustration shows the levels, not the lower-timeframe fill.";
+      const rules=mode==="close"||mode==="retest"?
+        [model.rules[0],model.rules[1],...(mode==="retest"?["Wait for the subsequent POC retest before arming the structure entry."]:[]),trigger,exit]:
+        [model.rules[0],"Wait for the 1H reclaim back inside prior value.",trigger,exit];
+      for(const rule of rules)add(stages,"li",rule);
+    }else{for(const rule of model.rules)add(stages,"li",rule);}
     drawChart();
   }
 
@@ -4166,10 +4187,10 @@ const FAPaper=(()=>{
   const dateControls=byId("fa-date-controls"),lookbacks=byId("fa-lookbacks"),calendar=byId("fa-calendar");
   const dateFrom=byId("fa-date-from"),dateTo=byId("fa-date-to"),dateNote=byId("fa-date-note");
   const usable=new Set(["2026-05-26","2026-05-27","2026-05-28","2026-05-29","2026-05-30","2026-05-31","2026-06-01","2026-06-02","2026-06-03","2026-06-04","2026-06-05","2026-06-06","2026-06-07","2026-06-08","2026-06-09","2026-06-10","2026-06-11","2026-06-12","2026-06-13","2026-06-14","2026-06-15","2026-06-16","2026-06-17","2026-06-18","2026-06-19","2026-06-20","2026-06-21","2026-06-22","2026-06-23","2026-06-24","2026-06-25","2026-06-26","2026-06-27","2026-06-28","2026-06-29","2026-06-30","2026-07-01","2026-07-02","2026-07-03","2026-07-04","2026-07-05","2026-07-06","2026-07-07","2026-07-08","2026-07-09","2026-07-10","2026-07-11","2026-07-12","2026-07-13","2026-07-14","2026-07-15","2026-07-16","2026-07-17","2026-07-18","2026-07-19","2026-07-20","2026-07-21","2026-07-22","2026-07-23","2026-07-24","2026-07-25","2026-07-28","2026-07-29","2026-07-30","2026-07-31","2026-08-01","2026-08-04","2026-08-05","2026-08-06","2026-08-07","2026-08-08","2026-08-09","2026-08-10","2026-08-11","2026-08-12","2026-08-13","2026-08-14","2026-08-15","2026-08-16","2026-08-17","2026-08-18","2026-08-19","2026-08-20","2026-08-21","2026-08-22","2026-08-23","2026-08-24","2026-08-25","2026-08-26","2026-08-27","2026-08-28","2026-08-29","2026-08-30","2026-08-31","2026-09-01","2026-09-02","2026-09-03","2026-09-04","2026-09-05","2026-09-06","2026-09-07","2026-09-08","2026-09-09","2026-09-10","2026-09-11","2026-09-12","2026-09-13","2026-09-14","2026-09-15","2026-09-16","2026-09-17","2026-09-18","2026-09-19","2026-09-22","2026-09-23","2026-09-24","2026-09-25","2026-09-26","2026-09-27","2026-09-28","2026-09-29","2026-09-30","2026-10-01","2026-10-02","2026-10-03","2026-10-04","2026-10-05","2026-10-06","2026-10-07","2026-10-08","2026-10-09","2026-10-10","2026-10-11","2026-10-12","2026-10-13","2026-10-14","2026-10-15","2026-10-16","2026-10-17","2026-10-18","2026-10-19","2026-10-20","2026-10-21","2026-10-22","2026-10-23","2026-10-24","2026-10-25","2026-10-26","2026-10-27","2026-10-28","2026-10-29","2026-10-30","2026-10-31","2026-11-01","2026-11-02","2026-11-03","2026-11-04","2026-11-05","2026-11-06","2026-11-07","2026-11-08","2026-11-09","2026-11-10","2026-11-11","2026-11-12","2026-11-13","2026-11-14","2026-11-15","2026-11-16","2026-11-17","2026-11-18","2026-11-19","2026-11-20","2026-11-21","2026-11-22","2026-11-23","2026-11-24","2026-11-25","2026-11-26","2026-11-27","2026-11-28","2026-11-29","2026-11-30","2026-12-01","2026-12-02","2026-12-03","2026-12-04","2026-12-05","2026-12-06","2026-12-07","2026-12-08","2026-12-09","2026-12-10"]);
-  let from=archiveStart,to=archiveEnd,preset=200,chartStart=from,chartEnd=to;
+  let from=archiveEnd-22*dayLength,to=archiveEnd,preset=22,chartStart=from,chartEnd=to;
   let visibleRows=[];
-  const inRange=(x,mode)=>{const t=x[0]-(mode==="retest"?0:1);return t>=from&&t<to;};
-  const matches=(x,{mode,side})=>inRange(x,mode)&&(side==="all"||x[1]===(side==="long"?1:-1));
+  const inRange=(x,mode,frame)=>{const t=x[0]-(frame||mode==="retest"?0:1);return t>=from&&t<to;};
+  const matches=(x,{mode,side,frame})=>inRange(x,mode,frame)&&(side==="all"||x[1]===(side==="long"?1:-1));
   function selectDates(start,finish,days){
     from=start;to=finish;preset=days;limit=20;
     for(const b of lookbacks.querySelectorAll("button[data-days]"))b.setAttribute("aria-pressed",String(+b.dataset.days===preset));
@@ -4240,10 +4261,11 @@ const FAPaper=(()=>{
     const tape=moneyTape[spec.mode??"base"],trades=new Map();
     const scored=matching.filter(x=>x[3]!=null).sort((a,b)=>a[4]-b[4]||a[0]-b[0]);
     let n=0,skip=0,gross=0,fees=0,equity=start,peak=start,drawdown=0,first=null;
-    for(const [t,side] of scored){
-      const key=t+":"+side,[fill,move,fee,valid]=tape[key];
+    for(const [t,side,,,,struct] of scored){
+      const key=t+":"+side,[fill,move,fee,valid,risk]=spec.frame?struct:tape[key];
       const maxMargin=equity*.5;
-      const lots=Math.floor(maxMargin*lev/(fill*.001));
+      const qtyByMargin=maxMargin*lev/fill;
+      const lots=spec.frame?Math.floor(Math.min(qtyByMargin,equity*.01/risk)/.001):Math.floor(qtyByMargin/.001);
       if(!valid||lots<1){skip++;continue;}
       const qty=lots*.001,pnl=qty*move,charge=qty*fee,notional=qty*fill,margin=notional/lev;
       n++;gross+=pnl;fees+=charge;equity+=pnl-charge;peak=Math.max(peak,equity);drawdown=Math.max(drawdown,peak-equity);
@@ -4255,14 +4277,18 @@ const FAPaper=(()=>{
   function renderCash(spec){
     const start=paperAmount(),lev=+leverageInput.value,c=cashStats(visibleRows,spec,start,lev),box=byId("fa-usd-kpis");
     cashDetails=c;
+    byId("fa-sizing-indicator").textContent=spec.frame?"1% planned stop risk · 50% margin ceiling":"50% of current equity as margin";
     box.replaceChildren();
     const card=(heading,value,sub)=>{const el=add(box,"div","");el.className="fa-kpi";add(el,"dt",heading);add(el,"dd",usd(c?.n?value:null));add(el,"small",sub);};
     card("Ending equity",c?.equity,start==null?"Enter starting capital":"Started at "+usd(start));
     card("Net P&L",c?.net,"After modeled trading costs");
     card("Delta fees + GST",c?.fees,"Across modeled entry and exit fills");
     card("Max net drawdown",c?.drawdown,"At trade closes");
+    const model=byId("fa-usd-model");
+    if(!model.dataset.original)model.dataset.original=model.textContent;
+    model.textContent=spec.frame?"The structure study uses 1% of current paper equity as planned stop risk, capped at 50% margin at the selected leverage. Whole 0.001-XAUT lots; modeled fees, GST, and slippage included. Funding and liquidation excluded.":model.dataset.original;
     byId("fa-usd-status").textContent=start==null?"Enter positive starting capital.":
-      c.n+" resolved trades · "+lev+"× leverage · First trade: up to "+usd(start*.5)+" margin / "+usd(start*.5*lev)+" notional before lot rounding."+(c.skip?" "+c.skip+" excluded: no whole lot fit or the modeled entry reached the target.":"");
+      c.n+" resolved trades · "+lev+"× leverage · "+(spec.frame?"First planned risk up to "+usd(start*.01)+".":"First trade: up to "+usd(start*.5)+" margin / "+usd(start*.5*lev)+" notional before lot rounding.")+(c.skip?" "+c.skip+" excluded: no whole lot fit or the modeled entry reached the target.":"");
   }
   amountInput.addEventListener("input",render);
   leverageInput.addEventListener("change",render);
@@ -4363,11 +4389,11 @@ const FAPaper=(()=>{
   function renderLog(){
     const rows=visibleRows;
     logRows.replaceChildren();
-    for(const [time,side,code,r,exit] of rows.slice(0,limit)){
+    for(const [time,side,code,r,exit,,trigger] of rows.slice(0,limit)){
       const tr=add(logRows,"tr","");
       const exitText=r!=null&&Number.isFinite(exit)?format.format(exit*1000):"—";
       const costed=cashDetails?.trades.get(time+":"+side);
-      for(const value of [format.format(time*1000),eventName(selection().mode,side),outcomes[code],exitText,rText(r),costed?usd(costed.margin)+" / "+usd(costed.notional):"—",usd(costed?.net),usd(costed?.equity)])add(tr,"td",value);
+      for(const value of [format.format(time*1000),eventName(selection().mode,side)+(trigger?" · "+selection().frame+"m "+trigger:""),outcomes[code],exitText,rText(r),costed?usd(costed.margin)+" / "+usd(costed.notional):"—",usd(costed?.net),usd(costed?.equity)])add(tr,"td",value);
     }
     logCount.textContent="Showing "+Math.min(limit,rows.length)+" of "+rows.length+" recorded entries and ignored signals · newest first · IST.";
     more.hidden=limit>=rows.length;
@@ -4377,9 +4403,10 @@ const FAPaper=(()=>{
     const spec=selection();
     visibleRows=spec.rows.filter(x=>matches(x,spec));
     byId("fa-paper-results").setAttribute("aria-label","Historical Failed Auction: "+registry.find(x=>x[0]===key)[1]);
-    byId("fa-baseline-rules").hidden=!!spec.mode;
-    byId("fa-return-rules").hidden=!spec.mode||spec.mode==="rotate";
-    byId("fa-rotate-rules").hidden=spec.mode!=="rotate";
+    byId("fa-baseline-rules").hidden=!!spec.mode||!!spec.frame;
+    byId("fa-return-rules").hidden=!spec.mode||spec.mode==="rotate"||!!spec.frame;
+    byId("fa-rotate-rules").hidden=spec.mode!=="rotate"||!!spec.frame;
+    byId("fa-structure-guide-rules").hidden=!spec.frame;
     byId("fa-guide-intro-text").textContent=spec.mode==="rotate"?
       "A failed auction starts when price cannot hold outside prior value and closes back inside. This test holds through POC for a full rotation to the opposite value edge.":spec.mode?
       "A failed auction starts when price cannot hold outside prior value and closes back inside. This test starts after that first rotation reaches POC and measures the return to the original edge.":
@@ -4393,8 +4420,8 @@ const FAPaper=(()=>{
     const tr=add(statRows,"tr",""),th=add(tr,"th",preset?preset+" days":"Calendar");th.scope="row";
     for(const v of [wins,losses,n?(100*wins/n).toFixed(1)+"%":"—",n?rText(gross):"—",skips])add(tr,"td",v);
     const gapCount=visibleRows.filter(x=>x[2]===5).length,openCount=visibleRows.filter(x=>x[2]===6).length;
-    summary.textContent=(n?rText(gross)+" gross · "+wins+"/"+n+" target first · "+rText(gross/n)+" per resolved trade.":eligible?"No resolved trades in this selection.":"No usable backtest sessions in this selection.")+(spec.mode&&spec.mode!=="rotate"?" Return leg only.":" "+skips+" overlaps ignored.");
-    byId("fa-overlap-col").hidden=!!spec.mode&&spec.mode!=="rotate";
+    summary.textContent=(n?rText(gross)+" gross · "+wins+"/"+n+" target first · "+rText(gross/n)+" per resolved trade.":eligible?"No resolved trades in this selection.":"No usable backtest sessions in this selection.")+(spec.mode&&spec.mode!=="rotate"?" Return leg only.":spec.frame?"":" "+skips+" overlaps ignored.");
+    byId("fa-overlap-col").hidden=!!spec.frame||(!!spec.mode&&spec.mode!=="rotate");
     tr.lastElementChild.hidden=byId("fa-overlap-col").hidden;
     const compare=byId("fa-event-comparison");compare.replaceChildren();
     for(const [choice,name] of registry.filter(([k])=>k!=="all"&&!k.endsWith("-all"))){
@@ -4406,7 +4433,8 @@ const FAPaper=(()=>{
       for(const v of [sample.length?sample.filter(x=>x[2]===1).length+"/"+sample.length:"—",sample.length?rText(sumR):"—",sample.length?rText(sumR/sample.length):"—",usd(cash?.n?cash.net:null)])add(row,"td",v);
     }
     scope.textContent=label+" UTC sessions · "+eligible+" of "+((to-from)/dayLength)+" usable · before fees and slippage."+(ties?" Unknown intraminute order: "+ties+" not scored.":"")+(gapCount?" Data gaps: "+gapCount+" not scored.":"")+(openCount?" Open at cutoff: "+openCount+".":"");
-    if(spec.mode==="rotate"){
+    if(spec.frame)scope.textContent+=spec.unavailable?" Structure results did not load.":" Entry: "+spec.frame+"m BOS / CHoCH after 1H confirmation.";
+    if(spec.mode==="rotate"&&!spec.frame){
       const dual=rotationDual.filter(t=>t>from&&t<=to).length;
       const feeNet=visibleRows.filter(x=>x[3]!=null).reduce((a,x)=>a+x[5],0);
       if(dual)scope.textContent+=" Both edges qualified: "+dual+" hourly closes skipped across both sides.";
@@ -4418,6 +4446,7 @@ const FAPaper=(()=>{
     const eligible=asset.value==="XAUTUSD"&&playbook.value==="Failed Auction";
     eventSelect.replaceChildren();
     eventSelect.disabled=!eligible;
+    timing.disabled=!eligible;
     chartButton.disabled=!eligible;
     dateControls.hidden=!eligible;
     result.hidden=!eligible;
@@ -4430,6 +4459,7 @@ const FAPaper=(()=>{
     eventSelect.value=key;limit=20;render();
   }
   eventSelect.addEventListener("change",()=>{key=eventSelect.value;limit=20;render();});
+  timing.addEventListener("change",()=>{limit=20;render();});
   more.addEventListener("click",()=>{limit+=20;renderLog();});
   chartButton.addEventListener("click",()=>showChart(chartPanel.hidden));
   playbook.addEventListener("change",refresh);asset.addEventListener("change",refresh);
