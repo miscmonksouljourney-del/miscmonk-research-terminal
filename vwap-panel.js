@@ -107,7 +107,7 @@ $("vwap-more").addEventListener("click",()=>{limit+=25;render();});
 selector.addEventListener("change",sync);asset.addEventListener("change",sync);
 const params=new URLSearchParams(location.search),study=params.get("study"),reader=params.get("paper")==="forward-reader";
 if(reader){snap.hidden=false;refresh();}
-setInterval(()=>{if(reader||active())refresh();},20000);
+setInterval(()=>{if(reader||active()||($("asset").value==="XAUTUSD"&&!$("panel-overview").hidden))refresh();},20000);
 if(study==="vwap"||study==="vwap-forward"){
  $("tab-performance")?.click();selector.value="VWAP";selector.dispatchEvent(new Event("change",{bubbles:true}));
  if(study==="vwap-forward"&&active()&&$("fa-forward-journal").hidden)$("fa-forward-toggle").click();

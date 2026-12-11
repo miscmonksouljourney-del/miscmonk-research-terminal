@@ -97,5 +97,5 @@ if(params.get("study")==="reversal-forward"){
  const picker=$("performance-playbook");picker.value="Order Flow Reversal";picker.dispatchEvent(new Event("change",{bubbles:true}));
  requestAnimationFrame(()=>{if(active()&&$("fa-forward-journal").hidden)$("fa-forward-toggle").click();});
 }
-setInterval(()=>{if(reader||active())refresh();},20000);sync();
+setInterval(()=>{if(reader||active()||($("asset").value==="XAUTUSD"&&!$("panel-overview").hidden))refresh();},20000);sync();
 })();

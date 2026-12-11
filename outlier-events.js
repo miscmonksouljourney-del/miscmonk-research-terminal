@@ -1,0 +1,53 @@
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id),box=$("outlier-events"),pick=$("outlier-playbook"),name=$("outlier-event"),windowPick=$("outlier-window"),symbol=$("asset");
+if(!box)return;
+const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",days=[5,11,22,55,100,200];
+const tests=[
+ ["Failed Auction","Lower reclaim → POC → closes back below value",["1H return inside from below value","POC touched","1H close below value"]],
+ ["Failed Auction","Upper reclaim → POC → closes back above value",["1H return inside from above value","POC touched","1H close above value"]],
+ ["Trend Continuation","PDH close above → opposite-side PDH retest held first",["1H close above PDH","PDH retest held below"],"PDH retest held above"],
+ ["Trend Continuation","PDL close below → opposite-side PDL retest held first",["1H close below PDL","PDL retest held above"],"PDL retest held below"],
+ ["Order Flow Reversal","PDH retest held below → hourly close above PDH",["PDH retest held below","1H close above PDH"]],
+ ["Order Flow Reversal","PDL retest held above → hourly close below PDL",["PDL retest held above","1H close below PDL"]]
+];
+const picks=["All playbooks",...new Set(tests.map(q=>q[0])),"VWAP"];
+for(const text of picks)pick.add(new Option(text,text));
+for(const n of days)windowPick.add(new Option(n+"D",n));windowPick.value="22";
+function filter(){
+ const previous=name.value;name.replaceChildren(new Option("All events",""));
+ for(const [play,text] of tests.filter(q=>pick.value==="All playbooks"||q[0]===pick.value))name.add(new Option(text,text));
+ if(Array.from(name.options).some(o=>o.value===previous))name.value=previous;
+ render();
+}
+function match(trace,stages,blocked){
+ let stage=0, groups=trace.split("|").flatMap((x,i)=>x.split(".").slice(i?1:0));
+ for(const g of groups){
+  if(stage&&blocked&&g.includes(blocked)){stage=0;continue;}
+  if(g.includes(stages[stage])&&++stage===stages.length)return true;
+ }
+ return false;
+}
+function render(){
+ if(!box.open)return;
+ const root=$("outlier-event-rows"),msg=$("outlier-event-coverage"),w=Number(windowPick.value),ix=window.miscMonkDailyResearch?.index;
+ root.replaceChildren();
+ if(pick.value==="VWAP"){msg.textContent="The historical event index does not contain VWAP bands. No outlier frequency is inferred from it.";return;}
+ if(!ix?.symbols?.[symbol.value]){msg.textContent="No compatible historical auction event index for this asset.";return;}
+ const h=days.indexOf(w),ts=tests.filter(([p,n])=>(pick.value==="All playbooks"||p===pick.value)&&(!name.value||n===name.value));
+ const tape=ix.symbols[symbol.value].slice(0,h+1).flat(),toCode=s=>alphabet[ix.events.indexOf(s)];
+ const total=tape.reduce((n,x)=>n+x[1],0);
+ const ordered=ts.flatMap(([play,text,steps,avoid])=>{
+  const codes=steps.map(toCode),excluded=avoid?toCode(avoid):null;
+  if(codes.some(x=>!x)||avoid&&!excluded)return [];
+  const count=tape.reduce((a,[trace,n])=>a+(match(trace,codes,excluded)?n:0),0);return count?[[play,text,count,total]]:[];
+ });
+ for(const values of ordered){
+  const tr=document.createElement("tr");
+  for(const v of [values[0],values[1],values[2]+"/"+values[3]]){const td=document.createElement("td");td.textContent=v;tr.append(td);}
+  root.append(tr);
+ }
+ msg.textContent=w+"D · "+total+" usable UTC sessions through "+ix.end+" · "+(ordered.length?"Historical occurrences only.":"No matching occurrences for these filters.");
+}
+pick.addEventListener("change",filter);name.addEventListener("change",render);windowPick.addEventListener("change",render);box.addEventListener("toggle",render);symbol.addEventListener("change",render);filter();
+})();

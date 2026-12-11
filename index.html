@@ -1026,7 +1026,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
           <div class="live-strip-metrics event-strip">
             <dl class="decision-summary">
               <div><dt>Decision</dt><dd id="live-direction">Wait</dd><dd><small>2m structure and footprint</small></dd></div>
-              <div><dt>Recommended playbook</dt><dd id="playbook-name" aria-live="polite">Wait</dd><dd><small id="playbook-note">Awaiting the latest completed 1H candle.</small></dd></div>
+              <div><dt>Recommended playbook</dt><dd id="playbook-name" aria-live="polite">Wait</dd><dd><small id="playbook-note">Awaiting the latest completed 1H candle.</small><small id="shared-paper-event-narrative" class="comparison-note" aria-live="polite"></small></dd></div>
             </dl>
             <dl>
               <dt>Most likely to happen</dt>
@@ -1056,7 +1056,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
         </section>
         <section id="active-playbook-history" aria-labelledby="active-playbook-title">
           <h5 id="active-playbook-title">Playbook follow-through</h5>
-          <div id="active-playbook-rates"><p>Awaiting a verified setup.</p></div>
+          <div id="active-playbook-rates"><p>Awaiting a verified setup.</p></div><p id="shared-paper-event-stats" class="comparison-note"></p>
         </section>
         <section class="hour-start-odds" aria-labelledby="hour-start-title">
         <h5 id="hour-start-title">Odds at the start of the hour</h5>
@@ -1383,6 +1383,13 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <p id="fa-date-note" aria-live="polite"></p>
 </div>
 <p id="performance-scope" class="comparison-note" role="status"></p>
+<details id="outlier-events" class="fa-structure-card">
+  <summary>Outlier Events</summary>
+  <p>Observed sequences without a matching trade-log rule. One occurrence per usable UTC session; same-minute tags are not assigned an order. This is not an exhaustive anomaly scan or a win rate.</p>
+  <div class="filters"><label>Playbook name <select id="outlier-playbook"></select></label><label>Event name <select id="outlier-event"></select></label><label>Lookback <select id="outlier-window"></select></label></div>
+  <p id="outlier-event-coverage" role="status"></p>
+  <div class="fa-structure-scroll"><table aria-label="Unscored historical events"><thead><tr><th>Playbook</th><th>Event</th><th>Sessions observed</th></tr></thead><tbody id="outlier-event-rows"></tbody></table></div>
+</details>
 <script src="vwap-study.js?v=1"></script>
 <script src="reversal-data.js?v=1"></script>
 <script src="trend-data.js?v=hourly-1"></script>
@@ -1457,6 +1464,12 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 
 <section id="fa-forward-journal" class="fa-detail-panel" aria-labelledby="fa-forward-title" hidden>
 <h3 id="fa-forward-title">Forward testing &amp; edge</h3>
+<div id="extended-forward-content" hidden>
+  <p>Price-only paper tracks. $300 per event and timeframe, 1% planned stop risk, 20× capped at 50% margin. No orders or alerts.</p>
+  <p id="extended-forward-status" role="status"></p>
+  <div class="fa-structure-scroll"><table aria-label="Paper event journal"><thead><tr><th>Setup</th><th>Entry</th><th>Entry / stop / target</th><th>Exit / decision</th><th>Outcome</th><th>Net R</th></tr></thead><tbody id="extended-forward-rows"></tbody></table></div>
+  <button type="button" id="extended-forward-more" hidden>Show more decisions</button>
+</div>
 <div id="vwap-forward-content" hidden>
   <p id="vwap-fresh" role="status"></p>
   <div class="scroll"><table><thead><tr><th>Setup · IST</th><th>Entry trigger · IST</th><th>Entry / stop / target</th><th>Exit · IST</th><th>Outcome</th><th>Net R</th></tr></thead><tbody id="vwap-journal"></tbody></table></div>
@@ -4219,9 +4232,9 @@ const FAPaper=(()=>{
   ];
   const registry=eventGroups.flatMap(group=>group.events);
   const timing=byId("performance-entry-timeframe");
-  const selection=(k=key)=>{
+  const selection=(k=key,frameOverride=null)=>{
     const [a,b]=k.split("-"),mode=b?a:null,side=b||a;
-    const frame=timing.value==="original"?0:Number(timing.value);
+    const frame=frameOverride??(timing.value==="original"?0:Number(timing.value));
     const track=mode==="rotate"?"rotation":mode??"base";
     const records=frame?window.miscMonkStructureBacktests?.[track+":"+frame]:null;
     return {mode,side,frame,unavailable:!!frame&&!records,rows:frame?(records??[]):mode==="rotate"?rotations:mode?returns[mode]:log};
@@ -4256,6 +4269,7 @@ const FAPaper=(()=>{
   }
   window.miscMonkVwapSelection=vwapSelection;
   window.miscMonkReversalSelection=()=>({key:reversalKey,frame:timing.value==="original"?0:specificFrame()});
+  window.miscMonkForwardSelection=()=>({key:currentResearch().key,frame:specificFrame()});
 
   function vwapChartModel(){
     const spec=vwapSpecs.find(item=>item.id===vwapKey);
@@ -4446,6 +4460,15 @@ const FAPaper=(()=>{
   let visibleRows=[];
   const inRange=(x,mode,frame)=>{const t=x[0]-(frame||mode==="retest"?0:1);return t>=from&&t<to;};
   const matches=(x,{mode,side,frame})=>inRange(x,mode,frame)&&(side==="all"||x[1]===(side==="long"?1:-1));
+  window.miscMonkOriginalEventEvidence=(id,frame,days=200)=>{
+    if(!registry.some(x=>x[0]===id)||![0,1,2,3,5,15].includes(frame))return null;
+    const spec=selection(id,frame),start=archiveEnd-days*dayLength;
+    const tape=spec.rows.filter(x=>{
+      const t=x[0]-(frame||spec.mode==="retest"?0:1);
+      return t>=start&&t<archiveEnd&&x[1]===(spec.side==="long"?1:-1)&&[1,2].includes(x[2]);
+    });
+    return {closed:tape.length,target:tape.filter(x=>x[2]===1).length,positive:null};
+  };
   function selectDates(start,finish,days){
     from=start;to=finish;preset=days;limit=20;
     for(const b of lookbacks.querySelectorAll("button[data-days]"))b.setAttribute("aria-pressed",String(+b.dataset.days===preset));
@@ -4811,7 +4834,7 @@ const FAPaper=(()=>{
     result.setAttribute("aria-label","Historical "+q.name+": "+study.label);
     const note=coverage==null?(archive?.failed()?q.name+" historical archive unavailable.":"Loading "+q.name+" history…"):
       dateISO(from)+" to "+dateISO(to-dayLength)+" UTC sessions · "+coverage+" of "+((to-from)/dayLength)+" usable · net of modeled fees and slippage.";
-    const caveat=reversalSelected()?" Price-only. Absorption and exhaustion await verified footprint data.":trendSelected()?" Price-only. Fixed 2R before costs; no paper forward test or alerts.":"";
+    const caveat=reversalSelected()?" Price-only. Absorption and exhaustion await verified footprint data.":trendSelected()?" Price-only. Fixed 2R before costs; no new alerts.":"";
     const entryNote=frame===60?" Entry at the qualifying 1H close; required retests still apply.":"";
     scope.textContent=note+entryNote+caveat;
     summary.textContent=note+entryNote+caveat;
@@ -4976,7 +4999,7 @@ const FAPaper=(()=>{
   const syncEvent=mountPerformancePicker("performance-event",[...eventGroups,...vwapGroups,...reversalGroups,...trendGroups],value=>{
     if(trendSelected()){
       trendKey=value;syncEvent(trendKey,false,"",eventTracks(trendGroups));
-      limit=20;render();return;
+      limit=20;render();document.dispatchEvent(new Event("miscmonk:paper-selection"));return;
     }
     if(reversalSelected()){
       reversalKey=value;
@@ -5014,12 +5037,13 @@ const FAPaper=(()=>{
     byId("reversal-guide-rules").hidden=!reversal;
     byId("reversal-forward-content").hidden=!reversal;
     byId("trend-guide-rules").hidden=!trend;
-    byId("fa-forward-toggle").hidden=!!trend;
+    byId("fa-forward-toggle").hidden=false;
     dateControls.hidden=!eligible&&!study;
     result.hidden=!eligible&&!study;
     panelControls.hidden=!eligible&&!study;
     for(const id of ["fa-structure-historical","fa-matched-evidence","fa-emerging-events","fa-forward-content"])byId(id).hidden=!!study;
     byId("vwap-forward-content").hidden=!vwap;
+    byId("extended-forward-content").hidden=true;
     if(study){
       for(const id of ["fa-structure-guide-rules","fa-baseline-rules","fa-return-rules","fa-rotate-rules"])byId(id).hidden=true;
       showPerformancePanel(null);
@@ -5145,6 +5169,9 @@ const FAPaper=(()=>{
 </style><style>
 #panel-performance .performance-picker-group[hidden],#panel-performance :is(#vwap-forward-content,#fa-forward-content,#vwap-more)[hidden]{display:none}
 #vwap-forward-content .scroll{max-height:400px;overflow:auto}
-</style><script src="vwap-panel.js?v=hourly-1"></script>
+</style><script src="vwap-panel.js?v=overview-1"></script>
 <pre id="reversal-paper-snapshot" data-status="unverified" hidden aria-label="Order Flow Reversal paper verification"></pre>
-<script src="reversal-study.js?v=1"></script><script src="reversal-forward.js?v=hourly-1"></script>
+<script src="reversal-study.js?v=1"></script><script src="reversal-forward.js?v=overview-1"></script>
+<pre id="extended-paper-snapshot" hidden aria-label="Additional paper track verification"></pre>
+<script src="extended-paper-study.js?v=1"></script><script src="extended-paper-forward.js?v=1"></script><script src="extended-paper-panel.js?v=1"></script>
+<script src="outlier-events.js?v=1"></script><script src="paper-event-link.js?v=1"></script>

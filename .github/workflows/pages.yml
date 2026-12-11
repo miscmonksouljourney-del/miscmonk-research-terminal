@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - run: mkdir site && cp index.html latest.json event-statistics.json live-events.json daily-research.js research-chat.js footprint.js failed-auction-replay.js failed-auction-replay.json structure-backtest-data.js vwap-study.js vwap-panel.js vwap-archive.txt reversal-data.js reversal-archive.txt reversal-study.js reversal-forward.js trend-data.js trend-archive.json hourly-close-data.js hourly-close-archive.txt site/
+      - run: mkdir site && cp index.html latest.json event-statistics.json live-events.json daily-research.js research-chat.js footprint.js failed-auction-replay.js failed-auction-replay.json structure-backtest-data.js vwap-study.js vwap-panel.js vwap-archive.txt reversal-data.js reversal-archive.txt reversal-study.js reversal-forward.js trend-data.js trend-archive.json hourly-close-data.js hourly-close-archive.txt outlier-events.js paper-event-link.js extended-paper-study.js extended-paper-forward.js extended-paper-panel.js site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
