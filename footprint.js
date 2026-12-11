@@ -1,6 +1,8 @@
 (()=>{
   "use strict";
   const panel=document.getElementById("panel-footprint");
+  const overview=document.getElementById("panel-overview");
+  const chartTabPanel=document.getElementById("panel-chart");
   const asset=document.getElementById("asset");
   const details=document.getElementById("footprint-status");
   const coverage=document.getElementById("footprint-coverage");
@@ -1279,7 +1281,7 @@
   function render(now=Date.now()){
     const symbol=asset.value;
     updateAnalysis(now);
-    if(panel.hidden||byId("panel-overview").hidden||!symbols.includes(symbol))return;
+    if((chartTabPanel.hidden&&(panel.hidden||overview.hidden))||!symbols.includes(symbol))return;
     const state=states.get(symbol);
     publishFormingMinute(state,symbol,now);
     renderBoard(state,symbol,now);
@@ -1382,7 +1384,8 @@
     refreshPrices();
     render();
   }
-  new MutationObserver(activate).observe(byId("panel-overview"),{attributes:true,attributeFilter:["hidden"]});
+  const tabObserver=new MutationObserver(activate);
+  for(const tabPanel of [overview,chartTabPanel])tabObserver.observe(tabPanel,{attributeFilter:["hidden"]});
   asset.addEventListener("change",()=>{
     auction=null;
     prices=null;

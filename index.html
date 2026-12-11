@@ -484,8 +484,8 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
 #panel-footprint .level-paths-scroll{max-height:min(57vh,560px);overflow:auto;border:1px solid #334159;border-radius:7px}
 #panel-footprint thead{position:sticky;top:0;z-index:1;background:#222a3d}
 #footprint-rows tr[data-peak] th{box-shadow:inset 2px 0 #d7b6f7;color:#ecd8ff}
-#panel-footprint [data-direction="buy"]{color:var(--footprint-buy);--footprint-heat:#4ccf9b29}
-#panel-footprint [data-direction="sell"]{color:var(--footprint-sell);--footprint-heat:#f5779229}
+:is(#panel-footprint,#panel-chart) [data-direction="buy"]{color:var(--footprint-buy);--footprint-heat:#4ccf9b29}
+:is(#panel-footprint,#panel-chart) [data-direction="sell"]{color:var(--footprint-sell);--footprint-heat:#f5779229}
 #footprint-rows td[data-direction]{background-image:linear-gradient(var(--footprint-heat),var(--footprint-heat));background-size:var(--footprint-fill,0%) 100%;background-position:right center;background-repeat:no-repeat}
 #footprint-rows .footprint-empty{text-align:left;color:var(--terminal-muted);padding:12px}
 #panel-footprint .footprint-comparison{margin:0 0 14px;padding:0;border:0;background:none}
@@ -495,11 +495,11 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
 .footprint-time-read p{margin:6px 0;line-height:1.5}
 .footprint-time-read p+p,#footprint-ladder-narrative p+p{border-top:1px solid #738ba134;padding-top:6px}
 .footprint-compare{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px}
-#panel-footprint .footprint-chart-card{min-width:0;margin:0;padding:12px;border:1px solid #35425b;border-radius:10px;background:#141a27}
+:is(#panel-footprint,#panel-chart) .footprint-chart-card{min-width:0;margin:0;padding:12px;border:1px solid #35425b;border-radius:10px;background:#141a27}
 .footprint-chart-card .seq-head{margin:0 0 8px;align-items:center}
 .footprint-chart-card .seq-head h4{margin:0;color:#d7eeff;font-size:14px}
 .footprint-chart-card label{display:flex;align-items:center;gap:6px;font-size:11px}
-#panel-footprint .footprint-fit-levels{display:inline-flex;margin-top:4px}
+:is(#panel-footprint,#panel-chart) .footprint-fit-levels{display:inline-flex;margin-top:4px}
 #footprint-fit-levels{width:auto;margin:0}
 #footprint-candle-chart{display:block;width:100%;height:clamp(218px,25vw,340px);border-radius:7px;background:#101622}
 #panel-footprint #footprint-combined-read{margin:12px 0 0}
@@ -508,7 +508,7 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
 .footprint-chart-meta{display:flex;gap:6px 12px;align-items:baseline;justify-content:space-between;flex-wrap:wrap;margin-top:4px}
 #footprint-candle-countdown{font-variant-numeric:tabular-nums;color:#9dd7ff;font-size:12px;font-weight:700}
 #footprint-candle-countdown[data-soon]{color:#f6cc82}
-#panel-footprint .footprint-bubble-toggle{display:inline-flex;margin:5px 7px 0 0}
+:is(#panel-footprint,#panel-chart) .footprint-bubble-toggle{display:inline-flex;margin:5px 7px 0 0}
 #footprint-big-trades{width:auto;margin:0}
 .footprint-pattern-legend{font-size:10px;color:var(--terminal-muted)}
 .footprint-pattern{display:inline-flex;align-items:center;justify-content:center;border-radius:4px;min-width:1.45em;margin:0 4px;padding:0 3px;font-size:10px;font-weight:750}
@@ -600,10 +600,10 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 .terminal-header .mm-tabs [role=tab][aria-selected="false"]:hover{color:#f5ecff;border-color:#574568}
 .terminal-header :is(button,select):focus-visible{outline:2px solid #b995ea;outline-offset:2px}
 #panel-footprint .footprint-compare{grid-template-columns:minmax(0,2.15fr) minmax(0,.86fr) minmax(0,1.06fr);align-items:stretch}
-#panel-footprint .footprint-chart-card{padding:11px 12px;border-color:#3d4963;background:linear-gradient(155deg,#1b2234,#141a28 58%);box-shadow:0 6px 16px #080d1a2e}
-#panel-footprint .footprint-chart-card:has(#footprint-candle-chart){border-top-color:#8177b3}
-#panel-footprint .footprint-chart-card:has(#footprint-board){border-top-color:#659da8}
-#panel-footprint #footprint-candle-chart{height:clamp(280px,30vw,530px)}
+:is(#panel-footprint,#panel-chart) .footprint-chart-card{padding:11px 12px;border-color:#3d4963;background:linear-gradient(155deg,#1b2234,#141a28 58%);box-shadow:0 6px 16px #080d1a2e}
+:is(#panel-footprint,#panel-chart) .footprint-chart-card:has(#footprint-candle-chart){border-top-color:#8177b3}
+:is(#panel-footprint,#panel-chart) .footprint-chart-card:has(#footprint-board){border-top-color:#659da8}
+:is(#panel-footprint,#panel-chart) #footprint-candle-chart{height:clamp(280px,30vw,530px)}
 #panel-footprint #footprint-statistics{border-top-color:#aa86c9;background:linear-gradient(155deg,#29213b,#181c2d 56%)}
 #footprint-statistics>h4{margin:0 0 10px;color:#f3e8ff;font-size:14px}
 #footprint-statistics>h5{margin:0 0 5px;color:#d0b7f3;font-size:11px}
@@ -615,11 +615,11 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   main>.terminal-header{flex-wrap:wrap}
   .terminal-header .header-controls{justify-content:flex-start}
   #panel-footprint .footprint-compare{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  #panel-footprint .footprint-chart-card:has(#footprint-candle-chart){grid-column:1/-1}
+  :is(#panel-footprint,#panel-chart) .footprint-chart-card:has(#footprint-candle-chart){grid-column:1/-1}
 }
 @media(max-width:640px){
   #panel-footprint .footprint-compare{grid-template-columns:minmax(0,1fr)}
-  #panel-footprint #footprint-candle-chart{height:255px}
+  :is(#panel-footprint,#panel-chart) #footprint-candle-chart{height:255px}
   .terminal-header .mm-tabs{max-width:100%}
   .terminal-header .mm-tabs [role=tab]{padding:6px 8px;font-size:11px}
 }
@@ -634,10 +634,10 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #panel-footprint .workspace-context h2{font-size:10px;letter-spacing:.035em}
 #panel-footprint .workspace-context :is(#auction-value,#price-now,#playbook-name){font-size:clamp(12px,1.02vw,16px)}
 #panel-footprint .workspace-context :is(#auction-close,#price-time,#auction-note,#playbook-note){font-size:10px}
-#panel-footprint .workspace-charts{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,.92fr);gap:10px}
-#panel-footprint .workspace-charts>.footprint-chart-card{box-shadow:none}
-#panel-footprint .workspace-charts>.footprint-chart-card:first-child{border-top-color:#8177b3}
-#panel-footprint .workspace-charts>.footprint-chart-card:nth-child(2){border-top-color:#659da8}
+:is(#panel-footprint,#panel-chart) .workspace-charts{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,.92fr);gap:10px}
+:is(#panel-footprint,#panel-chart) .workspace-charts>.footprint-chart-card{box-shadow:none}
+:is(#panel-footprint,#panel-chart) .workspace-charts>.footprint-chart-card:first-child{border-top-color:#8177b3}
+:is(#panel-footprint,#panel-chart) .workspace-charts>.footprint-chart-card:nth-child(2){border-top-color:#659da8}
 #panel-footprint #key-level-note{font-size:10px;margin-top:4px}
 #panel-footprint .statistics-heading{margin:0 0 10px;gap:6px}
 #panel-footprint .statistics-heading label{display:flex;align-items:center;gap:6px;font-size:10px}
@@ -653,10 +653,10 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #footprint-statistics .history-rate-table tr[hidden]{display:none}
 @media(max-width:1230px){
   #panel-footprint .market-workspace{grid-template-columns:minmax(0,1fr)}
-  #panel-footprint .workspace-charts>.footprint-chart-card:first-child{grid-column:auto}
+  :is(#panel-footprint,#panel-chart) .workspace-charts>.footprint-chart-card:first-child{grid-column:auto}
 }
 @media(max-width:760px){
-  #panel-footprint .workspace-context,#panel-footprint .workspace-charts{grid-template-columns:minmax(0,1fr)}
+  :is(#panel-footprint,#panel-chart) .workspace-context,:is(#panel-footprint,#panel-chart) .workspace-charts{grid-template-columns:minmax(0,1fr)}
   #panel-footprint .workspace-context>section+section{border-left:0;border-top:1px solid #42506c}
 }
 
@@ -683,7 +683,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #footprint-statistics .history-rate-table td small{font-size:9px}
 #footprint-statistics #next-step-panel summary{font-size:10px}
 @media(min-width:1231px){
-  #panel-footprint #footprint-candle-chart{height:clamp(180px,29vh,360px)}
+  :is(#panel-footprint,#panel-chart) #footprint-candle-chart{height:clamp(180px,29vh,360px)}
   #panel-footprint .footprint-header{margin-bottom:7px}
   #panel-footprint .footprint-comparison>h3{margin-bottom:4px}
 }
@@ -746,39 +746,39 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #panel-footprint .event-strip{grid-column:1/-1;margin:0}
 #panel-footprint .event-strip>dl{padding:3px 6px}
 #panel-footprint .event-strip dd{margin:0}
-#panel-footprint #footprint-pattern-details{margin:6px 0 0}
-#panel-footprint #footprint-pattern-details p{margin:3px 0;font-size:10px;line-height:1.35}
-#panel-footprint #footprint-pattern-details strong{font-size:inherit;color:#a1e6ee}
-#panel-footprint #footprint-pattern-details strong[data-pattern="exhaustion"]{color:#f5d796}
+:is(#panel-footprint,#panel-chart) #footprint-pattern-details{margin:6px 0 0}
+:is(#panel-footprint,#panel-chart) #footprint-pattern-details p{margin:3px 0;font-size:10px;line-height:1.35}
+:is(#panel-footprint,#panel-chart) #footprint-pattern-details strong{font-size:inherit;color:#a1e6ee}
+:is(#panel-footprint,#panel-chart) #footprint-pattern-details strong[data-pattern="exhaustion"]{color:#f5d796}
 @media(min-width:1231px){
   #panel-footprint .market-workspace{grid-template-columns:minmax(0,2.8fr) minmax(0,1.2fr)}
-  #panel-footprint .workspace-charts{grid-template-columns:minmax(0,2.7fr) minmax(0,.9fr)}
-  #panel-footprint #footprint-candle-chart{height:clamp(220px,36vh,410px)}
+  :is(#panel-footprint,#panel-chart) .workspace-charts{grid-template-columns:minmax(0,2.7fr) minmax(0,.9fr)}
+  :is(#panel-footprint,#panel-chart) #footprint-candle-chart{height:clamp(220px,36vh,410px)}
 }
 @media(max-width:720px){#panel-footprint #footprint-combined-read.footprint-live-strip{grid-template-columns:minmax(0,1fr)}}
-#panel-footprint :is(.chart-panel-controls,.chart-toolbar){display:flex;flex-wrap:wrap;align-items:center;gap:4px}
-#panel-footprint .chart-toolbar{margin:5px 0 6px}
-#panel-footprint .chart-toolbar label{display:flex;align-items:center;gap:4px;margin-left:auto;color:var(--terminal-muted);font-size:10px}
-#panel-footprint .chart-toolbar select{width:auto;min-width:68px;font-size:11px}
-#panel-footprint :is(.chart-panel-controls,.chart-toolbar) button{width:auto;min-height:24px;padding:3px 6px;border:1px solid #475776;background:#19273a;font-size:10px}
-#panel-footprint .chart-toolbar button[aria-pressed="true"]{border-color:#ab94df;background:#35294e;color:#f3eaff}
-#panel-footprint :is(.chart-panel-controls,.chart-toolbar) button:disabled{opacity:.5;cursor:default}
-#panel-footprint .chart-canvas-wrap{position:relative}
-#panel-footprint #chart-annotations{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#panel-footprint #footprint-candle-chart[data-tool]{cursor:crosshair;touch-action:none}
-#panel-footprint #chart-tool-hint{margin:0 0 4px;font-size:10px}
-#panel-footprint :is(.market-workspace,.workspace-charts):has(#candlestick-panel[data-maximized]:not([hidden])){grid-template-columns:minmax(0,1fr)}
-#panel-footprint #candlestick-panel[data-maximized] #footprint-candle-chart{height:clamp(280px,60vh,740px)}
-#panel-footprint #candlestick-panel[data-minimized]{align-self:start}
-#panel-footprint #chart-panel-content[hidden],#panel-footprint #chart-tool-hint[hidden]{display:none}
+:is(#panel-footprint,#panel-chart) :is(.chart-panel-controls,.chart-toolbar){display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+:is(#panel-footprint,#panel-chart) .chart-toolbar{margin:5px 0 6px}
+:is(#panel-footprint,#panel-chart) .chart-toolbar label{display:flex;align-items:center;gap:4px;margin-left:auto;color:var(--terminal-muted);font-size:10px}
+:is(#panel-footprint,#panel-chart) .chart-toolbar select{width:auto;min-width:68px;font-size:11px}
+:is(#panel-footprint,#panel-chart) :is(.chart-panel-controls,.chart-toolbar) button{width:auto;min-height:24px;padding:3px 6px;border:1px solid #475776;background:#19273a;font-size:10px}
+:is(#panel-footprint,#panel-chart) .chart-toolbar button[aria-pressed="true"]{border-color:#ab94df;background:#35294e;color:#f3eaff}
+:is(#panel-footprint,#panel-chart) :is(.chart-panel-controls,.chart-toolbar) button:disabled{opacity:.5;cursor:default}
+:is(#panel-footprint,#panel-chart) .chart-canvas-wrap{position:relative}
+:is(#panel-footprint,#panel-chart) #chart-annotations{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+:is(#panel-footprint,#panel-chart) #footprint-candle-chart[data-tool]{cursor:crosshair;touch-action:none}
+:is(#panel-footprint,#panel-chart) #chart-tool-hint{margin:0 0 4px;font-size:10px}
+:is(#panel-footprint,#panel-chart) :is(.market-workspace,.workspace-charts):has(#candlestick-panel[data-maximized]:not([hidden])){grid-template-columns:minmax(0,1fr)}
+:is(#panel-footprint,#panel-chart) #candlestick-panel[data-maximized] #footprint-candle-chart{height:clamp(280px,60vh,740px)}
+:is(#panel-footprint,#panel-chart) #candlestick-panel[data-minimized]{align-self:start}
+:is(#panel-footprint,#panel-chart) #chart-panel-content[hidden],:is(#panel-footprint,#panel-chart) #chart-tool-hint[hidden]{display:none}
 </style><style>
 #live-chart-workspace{
   --liq-border:#38445e;--liq-muted:#b4c4d9;--liq-ink:#edf4ff;--liq-gold:#ffe19a;
   --key-level-pdh:#f3a8be;--key-level-vah:#e9aafc;--key-level-poc:#efc487;--key-level-val:#a9c0ff;--key-level-pdl:#97dfb4
 }
 #live-chart-workspace [hidden]{display:none!important}
-#panel-footprint #live-chart-workspace{gap:0;min-width:0;border:1px solid #465572;border-radius:10px;background:#141d2e;overflow:hidden}
-#panel-footprint #live-chart-workspace:has(>.workspace-footprint[hidden]){grid-template-columns:minmax(0,1fr)}
+:is(#panel-footprint,#panel-chart) #live-chart-workspace{gap:0;min-width:0;border:1px solid #465572;border-radius:10px;background:#141d2e;overflow:hidden}
+:is(#panel-footprint,#panel-chart) #live-chart-workspace:has(>.workspace-footprint[hidden]){grid-template-columns:minmax(0,1fr)}
 #live-chart-workspace #panel-liquidity{min-width:0;margin:0;padding:7px 8px;border:0;border-radius:0;background:transparent}
 #live-chart-workspace .workspace-footprint{min-width:0;margin:0;padding:8px 10px;border:0;border-inline-start:1px solid var(--liq-border);border-radius:0;background:transparent}
 #live-chart-workspace .workspace-footprint .seq-head{margin:0 0 6px}
@@ -920,12 +920,21 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #live-chart-workspace .workspace-context{margin:0}
 #live-chart-workspace .footprint-confirmation-note{margin:4px 0;color:#b4c5df;font-size:11px}
 @media(max-width:760px){#live-chart-workspace .chart-decision{grid-template-columns:minmax(0,1fr)}}
+#panel-chart{--footprint-buy:#8deac3;--footprint-sell:#ffadbb}
+html[data-asset-kind="cme"] #panel-chart #live-chart-workspace{display:none}
+#panel-chart #live-chart-workspace{grid-template-columns:minmax(0,1fr)}
+#panel-chart #live-chart-workspace > :is(.chart-decision,.chart-detail-panel){display:none}
+#panel-chart #live-chart-workspace .workspace-footprint{border-inline-start:0;border-top:1px solid var(--liq-border)}
+#panel-chart #panel-liquidity :is(.liq-heat canvas,#candlestick-panel #footprint-candle-chart){
+  height:max(320px,calc(100dvh - 180px))
+}
 </style><main><header class="masthead terminal-header">
   <div class="terminal-brand"><h1>MiscMonk</h1><div><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div></div>
   <nav class="header-controls" aria-label="Research controls">
-    <div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Live Chart Analytics</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button></div>
+    <div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Live Chart Analytics</button><button type="button" role="tab" id="tab-chart" aria-selected="false" aria-controls="panel-chart" tabindex="-1">Chart</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button></div>
   </nav>
 </header>
+<div id="panel-chart" role="tabpanel" aria-labelledby="tab-chart" hidden></div>
 <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
 <p id="live-gate-unsupported" class="comparison-note" hidden>Historical only here. No verified live decision feed for this CME asset.</p>
 
@@ -2567,7 +2576,18 @@ setInterval(refreshPriceConditioned,15000);
 })();</script><script>(()=>{
   const tabs=[...document.querySelectorAll(".mm-tabs [role=tab]")];
   const panels=tabs.map(tab=>document.getElementById(tab.getAttribute("aria-controls")));
+  const chartPanel=document.getElementById("panel-chart");
+  const workspace=document.getElementById("live-chart-workspace");
+  const chartHome=workspace.parentElement;
+  const unsupportedNotice=document.getElementById("live-gate-unsupported");
+  const noticeHome=unsupportedNotice.parentElement;
   function show(index,focus=false){
+    // Keep one chart instance so selections, drawings and feed state travel with it.
+    const chartParent=panels[index]===chartPanel?chartPanel:chartHome;
+    if(workspace.parentElement!==chartParent){
+      chartParent.append(workspace);
+      (chartParent===chartPanel?chartPanel:noticeHome).prepend(unsupportedNotice);
+    }
     tabs.forEach((tab,i)=>{
       const active=i===index;
       tab.setAttribute("aria-selected",String(active));
@@ -2594,7 +2614,7 @@ setInterval(refreshPriceConditioned,15000);
   updateOrientation();
   const hashId = location.hash.slice(1);
   const target = document.getElementById(hashId === "liquidity" ? "panel-liquidity" : hashId);
-  const linkedTab = panels.findIndex(panel => target && panel.contains(target));
+  const linkedTab = panels.findIndex(panel => target && (panel===target || panel.contains(target)));
   const overviewLink = hashId === "market-statistics" || hashId.startsWith("stat-live-");
   show(linkedTab >= 0 ? linkedTab : overviewLink ? tabs.findIndex(tab => tab.id === "tab-overview") : 0);
   const overlays=document.getElementById("liq-chart-settings");
@@ -2743,10 +2763,10 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=gate1-live-coach-1"></script><script>(()=>{
+})();</script><script src="footprint.js?v=full-chart-tab-1"></script><script>(()=>{
   "use strict";
   const $=id=>document.getElementById(id);
-  const panel=$("panel-overview"), asset=$("asset"), gold=$("liq-gold");
+  const overview=$("panel-overview"), chartPanel=$("panel-chart"), asset=$("asset"), gold=$("liq-gold");
   const status=$("liq-status");
   const depth=50, every=5000;
   const priceBands={XAUTUSD:.1,BTCUSD:5,ETHUSD:.25,SOLUSD:.01};
@@ -2767,7 +2787,7 @@ setInterval(refreshPriceConditioned,15000);
   const depthOptions=[...chartMode.options].filter(option=>depthModes.has(option.value));
   let preferredView=chartMode.value, preferredStandardView="footprint";
   const depthView=()=>activeSymbol===asset.value&&supportedDepth(activeSymbol)&&depthModes.has(chartMode.value);
-  const enabled=()=>!panel.hidden&&depthView()&&!document.hidden;
+  const enabled=()=>(!overview.hidden||!chartPanel.hidden)&&depthView()&&!document.hidden;
   function syncChartView(){
     const supported=supportedDepth(asset.value);
     chartMode.value=supported?preferredView:preferredStandardView;
@@ -3669,7 +3689,8 @@ setInterval(refreshPriceConditioned,15000);
   canvas.addEventListener("pointerleave",()=>{canvas.title="";});
   document.addEventListener("miscmonk:auction",()=>{if(enabled())renderGuide();});
   asset.addEventListener("change",sync);
-  new MutationObserver(sync).observe(panel,{attributes:true,attributeFilter:["hidden"]});
+  const tabObserver=new MutationObserver(sync);
+  for(const tabPanel of [overview,chartPanel])tabObserver.observe(tabPanel,{attributeFilter:["hidden"]});
   document.addEventListener("visibilitychange",sync);
   sync();
 })();</script>
