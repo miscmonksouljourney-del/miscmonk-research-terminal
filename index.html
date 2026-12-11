@@ -1218,6 +1218,22 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   </header>
   <p id="performance-scope" class="comparison-note" role="status"></p>
 <details id="fa-paper-results" hidden open><summary>Failed Auction → prior POC · One-position backtest</summary>
+<section class="fa-scoreboard" id="fa-scoreboard" aria-labelledby="fa-score-title">
+  <div class="fa-equity">
+    <div class="fa-equity-head"><div><h3 id="fa-score-title">Cumulative gross P&amp;L</h3><p>Completed paper trades · R units · 200-day window</p></div><strong id="fa-equity-end"></strong></div>
+    <svg id="fa-equity-svg" role="img" aria-labelledby="fa-equity-title"><title id="fa-equity-title">Cumulative paper profit and loss</title></svg>
+  </div>
+  <dl class="fa-kpis" id="fa-top-kpis" aria-label="Selected event performance"></dl>
+  <div class="fa-analysis">
+    <h3>Trades analysis</h3>
+    <h4>Trade distribution</h4>
+    <div class="fa-dist">
+      <div class="fa-donut" id="fa-donut" aria-hidden="true"><div><b id="fa-donut-count"></b><span>Resolved trades</span></div></div>
+      <dl id="fa-dist-legend" class="fa-dist-legend" aria-label="Win, loss and breakeven distribution"></dl>
+    </div>
+    <dl class="fa-kpis" id="fa-analysis-kpis" aria-label="Additional statistics"></dl>
+  </div>
+</section>
 <p><b id="fa-paper-summary">+25.20R gross · 134/422 POC first · one open position.</b></p>
 <div class="fa-table"><table><thead><tr><th scope="col">Lookback</th><th scope="col">POC first</th><th scope="col">Stop first</th><th scope="col">POC hit rate</th><th scope="col">Gross R</th><th scope="col">Overlaps ignored</th></tr></thead><tbody id="fa-paper-stat-rows"></tbody></table></div>
 <p>For both sides with overlapping entries allowed, the same 200-day test returned +38.86R gross. Of the 12 skipped signals, 4 would have hit POC and 8 would have stopped out. Lookbacks overlap; the direction rows split the combined 200-day run.</p>
@@ -3475,6 +3491,83 @@ const FAPaper=(()=>{
     updateChart();
   }
 
+
+  const exitTape=[[1779847260,1,-1],[1779858900,1,-1],[1779977580,1,1.04449534],[1780005600,-1,-1],[1780009500,-1,-1],[1780012860,-1,-1],[1780257600,-1,-1],[1780261380,-1,-1],[1780264800,-1,0.05384476],[1780268460,-1,-1],[1780275600,-1,0.4546883],[1780362060,1,-1],[1780375560,1,4.84728277],[1780391160,-1,-1],[1780402800,-1,-1],[1780405920,-1,0.13730439],[1780429020,1,-1],[1780437420,1,-1],[1780441440,1,-1],[1780538760,-1,0.89168873],[1780546260,-1,-1],[1780561800,-1,-1],[1780563840,-1,-1],[1780585200,-1,-1],[1780617660,-1,0.26978265],[1780646400,1,-1],[1780650000,1,-1],[1780658040,1,-1],[1780662000,1,0.70667981],[1780794480,-1,-1],[1780884000,-1,-1],[1780891500,1,-1],[1780927200,-1,-1],[1780948920,-1,-1],[1780963200,1,-1],[1780989300,-1,0.66596713],[1781010000,-1,-1],[1781013960,-1,0.29784723],[1781205060,1,1.14025006],[1781222400,-1,-1],[1781384520,-1,-1],[1781445840,-1,-1],[1781571600,1,0.84109552],[1781575200,1,-1],[1781580780,1,1.2687387],[1781619480,-1,0.37005694],[1781622000,1,0.22890268],[1781664300,-1,0.39674425],[1781673060,1,-1],[1781677080,1,-1],[1781681640,1,-1],[1781696100,1,-1],[1781701560,1,-1],[1781704860,1,0.12664358],[1781709300,-1,-1],[1781745060,1,3.09063153],[1781762760,1,-1],[1781766120,1,-1],[1782004620,1,-1],[1782011040,1,1.56835956],[1782028860,-1,-1],[1782032640,-1,0.90592235],[1782046320,-1,-1],[1782359700,1,0.87359063],[1782442380,-1,5.41481913],[1782608880,1,-1],[1782618060,1,-1],[1782629160,1,-1],[1782637380,1,-1],[1782651600,1,-1],[1782683400,1,-1],[1782684000,1,4.29325251],[1782839280,-1,1.17206241],[1782936240,-1,3.90995324],[1782943500,-1,-1],[1782950760,-1,-1],[1782961080,-1,-1],[1782962400,-1,-1],[1782970620,-1,-1],[1783213560,-1,-1],[1783232940,-1,-1],[1783245660,-1,-1],[1783263540,-1,-1],[1783299600,-1,1.73746977],[1783306920,-1,0.1974534],[1783389600,1,0.13113593],[1783394160,1,-1],[1783425600,-1,-1],[1783434900,-1,1.23489513],[1783441200,1,4.35103093],[1783488540,1,-1],[1783490820,1,-1],[1783494180,1,-1],[1783682940,1,-1],[1783689840,1,-1],[1783693920,1,-1],[1783716780,1,0.29121688],[1783787640,-1,-1],[1783817220,-1,23.49429002],[1784002200,1,-1],[1784016540,1,-1],[1784032200,1,5.43028749],[1784034060,-1,-1],[1784038380,-1,-1],[1784045100,-1,0.47015156],[1784139660,-1,-1],[1784204160,-1,2.5239535],[1784250000,1,-1],[1784272260,1,-1],[1784278800,1,-1],[1784285400,1,-1],[1784296800,1,-1],[1784300460,1,-1],[1784498640,1,-1],[1784509260,1,-1],[1784563380,-1,-1],[1784566800,1,0.09258075],[1784575260,1,0.7551971],[1784881740,1,0.25313934],[1785286800,1,-1],[1785290460,1,0.3962088],[1785309000,-1,-1],[1785321660,-1,2.74482227],[1785330300,1,-1],[1785344400,1,0.04654293],[1785348000,-1,-1],[1785355260,-1,-1],[1785389400,-1,-1],[1785392880,-1,0.23918366],[1785398700,-1,-1],[1785489000,1,-1],[1785814200,-1,0.56869248],[1785820380,-1,3.47323475],[1785823200,-1,-1],[1785826860,-1,-1],[1785834000,-1,0.05380806],[1785841560,-1,0.16444496],[1786036200,-1,-1],[1786042860,-1,-1],[1786058820,-1,-1],[1786068120,1,0.3078624],[1786248120,-1,-1],[1786377600,1,0.05803409],[1786381500,1,-1],[1786384860,1,0.72534351],[1786510140,-1,-1],[1786510920,-1,-1],[1786517340,-1,-1],[1786557960,-1,-1],[1786575600,-1,-1],[1786593600,1,-1],[1786626000,1,-1],[1786702140,1,-1],[1786710120,1,0.68222594],[1786718760,-1,0.30275052],[1786876560,-1,1.65126564],[1786890540,1,-1],[1786898040,1,1.96868536],[1787020440,-1,1.07825621],[1787139660,1,-1],[1787140860,1,-1],[1787205600,-1,-1],[1787230260,-1,-1],[1787274000,-1,-1],[1787533200,-1,-1],[1787623500,-1,2.63828853],[1787626920,1,-1],[1787632440,1,-1],[1787648400,1,-1],[1787656680,1,1.11925278],[1787670900,1,-1],[1787691780,-1,-1],[1787704560,-1,1.63316426],[1787706000,-1,0.12101467],[1787722200,-1,-1],[1787724960,-1,0.51598708],[1787738580,1,-1],[1787742420,1,-1],[1787745720,1,0.75008191],[1787752800,1,0.02463001],[1787789400,1,-1],[1787792400,1,-1],[1787810520,1,-1],[1787819700,1,-1],[1787853720,1,-1],[1787862960,1,-1],[1787872800,1,-1],[1787879400,1,6.33241251],[1788073980,-1,-1],[1788091800,-1,-1],[1788094800,-1,-1],[1788098460,-1,-1],[1788102720,-1,12.48417348],[1788105840,-1,-1],[1788113940,-1,-1],[1788117540,-1,-1],[1788138000,1,-1],[1788174300,1,-1],[1788178140,1,-1],[1788229800,-1,0.9387814],[1788350400,1,-1],[1788356520,1,12.76314865],[1788362100,-1,0.29672753],[1788390240,-1,-1],[1788490860,-1,-1],[1788507720,-1,-1],[1788518760,-1,-1],[1788524940,-1,-1],[1788526800,1,-1],[1788530820,1,0.41874827],[1788660060,1,-1],[1788668640,1,0.38649947],[1788678540,1,-1],[1788825660,1,-1],[1788862260,1,-1],[1788865680,1,-1],[1788869520,1,-1],[1788883140,1,-1],[1788919200,1,-1],[1788926760,1,-1],[1788932640,1,1.31088274],[1788956340,-1,1.19355116],[1788969600,-1,0.07691086],[1788976800,-1,-1],[1788980520,-1,0.29854132],[1789017420,-1,-1],[1789029240,-1,1.75294373],[1789093920,1,-1],[1789096020,1,-1],[1789129800,1,-1],[1789139280,-1,0.25201032],[1789269060,-1,-1],[1789276140,-1,-1],[1789287240,1,-1],[1789291860,1,-1],[1789318800,-1,-1],[1789351260,-1,-1],[1789450320,-1,8.70425547],[1789476540,1,8.17147719],[1789525440,1,5.97591494],[1789637220,1,-1],[1789646280,1,1.23160628],[1789657380,-1,-1],[1789673220,-1,0.9485955],[1789737900,-1,0.81947944],[1789761600,-1,-1],[1789765320,-1,-1],[1790039160,-1,-1],[1790054400,1,-1],[1790100000,1,0.00573202],[1790114700,-1,-1],[1790119140,-1,-1],[1790121660,-1,-1],[1790136840,-1,-1],[1790142180,-1,2.45962191],[1790161380,1,-1],[1790254980,1,-1],[1790301720,-1,-1],[1790312280,-1,2.99318364],[1790345040,-1,0.85575875],[1790355600,-1,-1],[1790360280,-1,-1],[1790370240,-1,-1],[1790549100,-1,19.78861679],[1790662380,1,0.61119874],[1790697960,-1,0.5501139],[1790780640,-1,-1],[1790784000,-1,0.0358795],[1790831940,1,0.67167197],[1790855820,1,0.64671047],[1790872080,1,-1],[1790877840,1,-1],[1790898720,1,0.69392555],[1790924400,-1,-1],[1791087480,-1,0.56849315],[1791223200,1,1.08359033],[1791230400,-1,-1],[1791241620,-1,1.99199569],[1791256140,1,-1],[1791270480,1,-1],[1791295440,-1,-1],[1791306000,-1,-1],[1791342780,1,-1],[1791347760,1,-1],[1791444060,-1,-1],[1791446700,-1,-1],[1791450000,-1,-1],[1791455940,-1,2.69293094],[1791462360,-1,-1],[1791467340,-1,-1],[1791469200,-1,-1],[1791474540,-1,2.6619642],[1791479100,-1,-1],[1791488340,-1,-1],[1791707640,-1,-1],[1791720540,-1,-1],[1791731520,-1,-1],[1791785040,-1,2.87081393],[1791788400,1,0.56608202],[1791858240,1,1.74804107],[1791889680,-1,-1],[1791897600,-1,-1],[1791922920,1,-1],[1791932880,1,-1],[1791947100,1,-1],[1791954420,1,-1],[1792107600,-1,3.16436985],[1792215300,1,-1],[1792224240,1,-1],[1792240200,1,-1],[1792246500,1,-1],[1792301880,1,-1],[1792318440,1,-1],[1792329360,1,-1],[1792375200,-1,-1],[1792400820,-1,-1],[1792406280,-1,-1],[1792407600,-1,-1],[1792411200,-1,0.17355538],[1792418640,1,-1],[1792436400,1,-1],[1792465440,1,0.49059201],[1792509120,1,-1],[1792544400,1,-1],[1792552320,1,-1],[1792556040,1,0.59015703],[1792587600,-1,-1],[1792592880,-1,-1],[1792596180,-1,-1],[1792600740,-1,-1],[1792604340,-1,-1],[1792625700,-1,1.54904063],[1792944180,-1,-1],[1793023740,-1,-1],[1793062860,1,-1],[1793068320,1,1.31621853],[1793073900,1,0.04921626],[1793080860,1,-1],[1793103900,1,4.05684927],[1793106000,-1,-1],[1793151000,-1,1.96902746],[1793226240,-1,3.24497314],[1793243280,1,-1],[1793252580,1,-1],[1793503260,-1,-1],[1793506200,-1,0.93776881],[1793524320,-1,0.11783317],[1793532120,1,-1],[1793534760,1,-1],[1793548620,1,-1],[1793559600,1,-1],[1793571000,1,2.05377838],[1793695380,-1,9.97537345],[1793754900,-1,-1],[1793761260,-1,2.46986688],[1793768400,-1,-1],[1794020880,-1,-1],[1794043500,-1,-1],[1794070860,-1,-1],[1794100500,1,0.02538903],[1794276120,-1,0.79614125],[1794362700,1,-1],[1794369600,1,-1],[1794388740,1,-1],[1794392220,1,-1],[1794397380,1,-1],[1794531600,1,-1],[1794548820,1,-1],[1794550020,1,-1],[1794554340,1,-1],[1794557280,1,-1],[1794561960,1,-1],[1794566340,1,-1],[1794582000,1,-1],[1794720600,1,-1],[1794722460,1,-1],[1794730440,1,-1],[1794783780,1,3.94706047],[1794808800,-1,0.09861216],[1794884760,1,0.64778984],[1794922320,1,-1],[1794929100,1,1.21969874],[1794958680,1,-1],[1795051740,1,-1],[1795055400,1,-1],[1795224780,1,-1],[1795318620,1,-1],[1795383720,-1,-1],[1795388400,-1,-1],[1795501680,-1,6.94636909],[1795830780,-1,-1],[1795833240,-1,-1],[1795963260,-1,-1],[1796004120,-1,2.30577121],[1796018760,1,0.53129501],[1796024700,1,-1],[1796038980,1,-1],[1796104980,1,-1],[1796108400,1,0.03775534],[1796127300,-1,-1],[1796130000,-1,-1],[1796217600,1,28.71130639],[1796220900,-1,1.12985276],[1796275740,-1,21.40159179],[1796291040,-1,-1],[1796400120,1,1.17491554],[1796414400,-1,-1],[1796432880,-1,-1],[1796555460,-1,-1],[1796560260,-1,-1],[1796605740,-1,1.0155254],[1796677200,1,-1],[1796680800,1,-1],[1796761920,-1,-1],[1796764800,-1,2.15528763],[1796792520,-1,1.89117987],[1796803200,1,-1],[1796806800,1,0.10020323],[1796814480,-1,0.79982279],[1796824860,-1,-1],[1796839200,-1,-1],[1796911500,-1,1.05789817]],chart=byId("fa-equity-svg");
+  let curve=[];
+  const colors=["var(--fa-good)","var(--fa-bad)","var(--fa-even)"];
+  const archiveStart=Date.parse("2026-05-25T00:00:00Z")/1000,archiveEnd=Date.parse("2026-12-11T00:00:00Z")/1000;
+  function equityPlot(){
+    if(!chart||!curve.length||!chart.clientWidth)return;
+    const width=Math.max(280,chart.clientWidth),height=chart.clientHeight||225,left=37,right=width-16,top=12,bottom=height-25;
+    chart.setAttribute("viewBox","0 0 "+width+" "+height);
+    chart.replaceChildren();
+    function svg(tag,props={},parent=chart,label){
+      const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
+      for(const [k,v] of Object.entries(props))node.setAttribute(k,String(v));
+      if(label!=null)node.textContent=label;
+      parent.append(node);return node;
+    }
+    svg("title",{id:"fa-equity-title"},chart,"Cumulative paper profit and loss for the selected event, ending at "+rText(curve.at(-1)[1])+" gross.");
+    const lo=Math.min(0,...curve.map(x=>x[1])),hi=Math.max(0,...curve.map(x=>x[1])),range=Math.max(hi-lo,1);
+    const min=lo-.08*range,max=hi+.08*range;
+    const px=t=>left+(right-left)*(t-archiveStart)/(archiveEnd-archiveStart),py=v=>top+(bottom-top)*(max-v)/(max-min);
+    const defs=svg("defs"),grad=svg("linearGradient",{id:"fa-eq-fill",x1:"0%",x2:"0%",y1:"0%",y2:"100%"},defs);
+    svg("stop",{offset:"0%","stop-color":"#57d7b6","stop-opacity":".34"},grad);svg("stop",{offset:"100%","stop-color":"#57d7b6","stop-opacity":".03"},grad);
+    for(let j=0;j<5;j++){
+      const v=min+(max-min)*j/4,y=py(v);
+      svg("line",{x1:left,x2:right,y1:y,y2:y,stroke:"#40374d","stroke-dasharray":"3 4"});
+      svg("text",{x:left-6,y:y+4,"text-anchor":"end"},chart,Math.round(v)+"R");
+    }
+    const zero=py(0);
+    svg("line",{x1:left,x2:right,y1:zero,y2:zero,stroke:"#89789b","stroke-dasharray":"3 3"});
+    const p=curve.map(([t,v])=>[+px(t).toFixed(2),+py(v).toFixed(2)]);
+    let path="M"+p[0].join(" ");
+    for(const [x,y] of p.slice(1))path+=" H"+x+" V"+y;
+    svg("path",{d:path+" V"+zero+" H"+left+" Z",fill:"url(#fa-eq-fill)"});
+    svg("path",{d:path,stroke:"#57d7b6","stroke-width":"1.7",fill:"none","stroke-linejoin":"round"});
+    svg("circle",{cx:p.at(-1)[0],cy:p.at(-1)[1],r:3,fill:"#57d7b6"});
+    const marks=width<510?[[archiveStart,"May 25"],[Date.parse("2026-09-01")/1000,"Sep"],[archiveEnd,"Dec 10"]]:[[archiveStart,"May 25"],[Date.parse("2026-07-01")/1000,"Jul"],[Date.parse("2026-09-01")/1000,"Sep"],[Date.parse("2026-11-01")/1000,"Nov"],[archiveEnd,"Dec 10"]];
+    marks.forEach(([t,l],i)=>svg("text",{x:px(t),y:height-5,"text-anchor":i===0?"start":i===marks.length-1?"end":"middle"},chart,l));
+  }
+  function renderScore(){
+    const sel=key==="all"?0:key==="long"?1:-1;
+    const rows=exitTape.filter(x=>!sel||x[1]===sel),vals=rows.map(x=>x[2]);
+    const wins=vals.filter(n=>n>0),loss=vals.filter(n=>n<0),even=vals.length-wins.length-loss.length;
+    const sum=xs=>xs.reduce((a,x)=>a+x,0);
+    let gross=0,peak=0,dd=0;curve=[[archiveStart,0]];
+    for(const [t,,r] of rows){gross+=r;peak=Math.max(peak,gross);dd=Math.max(dd,peak-gross);curve.push([t,gross]);}
+    curve.push([archiveEnd,gross]);
+    const label=byId("fa-equity-end");label.textContent=rText(gross);label.toggleAttribute("data-negative",gross<0);
+    function cards(id,items){
+      const box=byId(id);box.replaceChildren();
+      for(const [heading,value,sub] of items){const c=add(box,"div","");c.className="fa-kpi";add(c,"dt",heading);add(c,"dd",value);add(c,"small",sub);}
+    }
+    const pct=n=>(100*n/vals.length).toFixed(1)+"%";
+    cards("fa-top-kpis",[
+      ["Total P&L",rText(gross),"Gross · before trading costs"],
+      ["Max drawdown",dd.toFixed(2)+"R","Peak-to-trough at trade close"],
+      ["Profitable trades",pct(wins.length),wins.length+" / "+vals.length+" resolved"],
+      ["Profit factor",loss.length?(sum(wins)/-sum(loss)).toFixed(2):"—","Gross wins ÷ gross losses"]
+    ]);
+    byId("fa-donut-count").textContent=String(vals.length);
+    byId("fa-donut").style.background="conic-gradient("+colors[0]+" 0 "+pct(wins.length)+", "+colors[1]+" "+pct(wins.length)+" "+pct(wins.length+loss.length)+", "+colors[2]+" "+pct(wins.length+loss.length)+" 100%)";
+    const legend=byId("fa-dist-legend");legend.replaceChildren();
+    [["Winners",wins.length],["Losers",loss.length],["Breakevens",even]].forEach(([name,n],i)=>{
+      const row=add(legend,"div","");row.style.setProperty("--dot",colors[i]);add(row,"dt",name);add(row,"dd",n+" trades");add(row,"dd",pct(n));
+    });
+    const sorted=[...vals].sort((a,b)=>a-b);
+    const q=i=>{const x=(sorted.length-1)*i,j=Math.floor(x);return sorted[j]+(x-j)*((sorted[j+1]??sorted[j])-sorted[j]);};
+    const spread=q(.75)-q(.25),out=sorted.filter(x=>x<q(.25)-1.5*spread||x>q(.75)+1.5*spread);
+    cards("fa-analysis-kpis",[
+      ["Expectancy",rText(gross/vals.length),"Gross per resolved trade"],
+      ["Outlier P&L",rText(sum(out)),out.length+" trades outside 1.5× IQR"],
+      ["Largest profit",rText(wins.length?Math.max(...wins):null),"Single paper trade"],
+      ["Largest loss",rText(loss.length?Math.min(...loss):null),"Single paper trade"]
+    ]);
+    equityPlot();
+  }
+  if(chart)new ResizeObserver(equityPlot).observe(chart);
+
   function renderLog(){
     const rows=key==="all"?log:log.filter(x=>x[1]===(key==="long"?1:-1));
     logRows.replaceChildren();
@@ -3493,7 +3586,7 @@ const FAPaper=(()=>{
     const [,wins,losses,ties,gross,skips]=hist[key][0],n=wins+losses;
     summary.textContent=rText(gross)+" gross · "+wins+"/"+n+" POC first · "+rText(gross/n)+" per resolved trade · "+skips+" overlaps ignored.";
     scope.textContent="Same one-position replay, May 25–Dec 10, 2026 UTC · 193 usable sessions · before fees and slippage. "+(ties?"One same-minute tie excluded from results.":"");
-    renderLog();updateChart();
+    renderScore();renderLog();updateChart();
   }
   function refresh(){
     const eligible=asset.value==="XAUTUSD"&&playbook.value==="Failed Auction";
@@ -3514,4 +3607,21 @@ const FAPaper=(()=>{
   new ResizeObserver(drawChart).observe(canvas);
   new MutationObserver(refresh).observe(panel,{attributes:true,attributeFilter:["hidden"]});
   refresh();
-})();</script></html>
+})();</script>
+<style>
+#panel-performance .fa-scoreboard{padding:0;border:0;background:transparent;margin:8px 0 14px;--fa-good:#57d7b6;--fa-bad:#ff879b;--fa-even:#f3ba68}
+#panel-performance .fa-equity,#panel-performance .fa-analysis{background:#171624;border:1px solid var(--perf-line,#423554);border-radius:10px;padding:13px}
+#panel-performance .fa-equity-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#panel-performance .fa-scoreboard :is(h3,h4){font-size:14px;line-height:1.35;color:#eee4ff;margin:0}#panel-performance .fa-scoreboard h4{margin-top:8px;font-size:12px;color:#cab9df}#panel-performance .fa-equity-head p{margin:3px 0 0}
+#panel-performance #fa-equity-end{font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--fa-good);margin-top:0}#panel-performance #fa-equity-end[data-negative]{color:var(--fa-bad)}
+#panel-performance #fa-equity-svg{display:block;width:100%;height:232px;overflow:visible;margin-top:4px} #panel-performance #fa-equity-svg text{font:11px system-ui;fill:#c8bbd8} 
+#panel-performance .fa-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0}
+#panel-performance .fa-kpi{border:1px solid var(--perf-line,#423554);border-radius:8px;padding:9px;background:#201b30;min-width:0}
+#panel-performance .fa-kpi dt{font-size:11px;color:#c9badc} #panel-performance .fa-kpi dd{font-size:19px;line-height:1.25;color:#eee4ff;font-variant-numeric:tabular-nums;margin:4px 0} #panel-performance .fa-kpi small{font-size:10px;color:#baaacb} 
+#panel-performance .fa-dist{display:flex;align-items:center;gap:clamp(16px,5vw,58px);margin:13px 0 14px}
+#panel-performance .fa-donut{width:132px;aspect-ratio:1;flex:0 0 132px;display:grid;place-items:center;border-radius:50%;background:#4a3b55}
+#panel-performance .fa-donut>div{width:72%;aspect-ratio:1;display:flex;flex-direction:column;justify-content:center;align-items:center;border-radius:50%;background:#171624;font:11px/1.25 system-ui;color:#e8def3;text-align:center}
+#panel-performance .fa-donut b{font-size:21px} #panel-performance .fa-dist-legend{width:min(100%,380px);margin:0} #panel-performance .fa-dist-legend>div{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:5px 0} #panel-performance .fa-dist-legend dd{margin:0;white-space:nowrap;font-variant-numeric:tabular-nums} #panel-performance .fa-dist-legend dt::before{content:"";width:7px;height:7px;border-radius:100%;display:inline-block;background:var(--dot);margin-right:6px} 
+@media(max-width:680px){#panel-performance .fa-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#panel-performance #fa-equity-svg{height:190px}}
+@media(max-width:430px){#panel-performance .fa-dist{align-items:flex-start;flex-direction:column}#panel-performance .fa-donut{align-self:center}}
+</style></html>
