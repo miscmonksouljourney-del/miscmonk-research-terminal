@@ -944,11 +944,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
             </div>
 <aside class="fa-paper-live" id="fa-paper-live" hidden aria-label="Failed Auction one-position paper monitor">
 <p><b id="fa-paper-state" role="status">WAIT · Failed Auction (paper)</b><button id="fa-paper-link" type="button">Backtest</button></p>
-<p id="fa-paper-why">Checking completed candles.</p><details id="fa-forward-journal" class="fa-forward-journal">
-<summary>Forward paper journal</summary><p id="fa-forward-status">Checking completed candles…</p>
-<p class="comparison-note">Delta gold · 1H Failed Auction · gross paper results, newest first. The 200-day comparison is frozen as of Dec 10 UTC.</p>
-<div class="fa-forward-table"><table><thead><tr><th>Signal · IST</th><th>1H context</th><th>Paper decision</th><th>Entry / stop / POC</th><th>200D reference</th></tr></thead><tbody id="fa-forward-rows"></tbody></table></div>
-</details></aside>
+<p id="fa-paper-why">Checking completed candles.</p></aside>
 <pre id="fa-paper-snapshot" data-status="unverified" hidden aria-label="Forward paper verification"></pre>
           </div>
           <div id="chart-conditions-panel" class="chart-detail-panel" hidden>
@@ -1266,6 +1262,27 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <p id="fa-date-note" aria-live="polite"></p>
 </div>
 <p id="performance-scope" class="comparison-note" role="status"></p>
+<details id="fa-forward-journal" class="fa-forward-journal" hidden open><summary>Forward testing &amp; edge</summary><section id="fa-edge-board" aria-labelledby="fa-edge-title"><h4 id="fa-edge-title">Forward edge board</h4>
+  <label for="fa-edge-mode">Compare by</label> <select id="fa-edge-mode"><option value="session">Current UTC session</option><option value="all">All sessions · review only</option></select>
+  <p id="fa-edge-status" role="status">Waiting for verified forward data.</p>
+  <div class="fa-forward-table"><table><thead><tr><th scope="col">Event and fill</th><th scope="col">Closed trades / days</th><th scope="col">Net R/trade</th><th scope="col">Net win rate</th><th scope="col">Lower estimate</th><th scope="col">Status</th></tr></thead><tbody id="fa-edge-rows"></tbody></table></div>
+  <p class="comparison-note">Forward trades only, trailing 90 days. A setup needs at least 30 resolved trades across 20 separate UTC entry days in the same direction and session, with both average net R and its conservative lower estimate above zero. The lower estimate is the 10th percentile of resamples in three-session blocks. Costs model 1 bp fees per side plus GST, 1 bp adverse entry/stop slippage, and stop gaps. Funding and live fills are not verified. No orders.</p>
+</section>
+<section id="fa-return-tracks" aria-labelledby="fa-return-title">
+  <h4 id="fa-return-title">Active return-leg paper tracks</h4>
+  <p class="comparison-note">Two independent simulations. Each holds one position across its first and return legs. The original FA → POC journal and alerts are unchanged.</p>
+  <div class="fa-track-summaries">
+    <p id="fa-return-status-close">Checking 1H-close track…</p>
+    <p id="fa-return-status-retest">Checking POC-retest track…</p>
+  </div>
+  <label for="fa-return-filter">Show track</label>
+  <select id="fa-return-filter"><option value="close">Return at confirming 1H close</option><option value="retest">Return at POC after confirmation</option></select>
+  <p id="fa-return-scope" role="status"></p>
+  <div class="fa-forward-table"><table><thead><tr><th scope="col">Time · IST</th><th scope="col">Event</th><th scope="col">Paper decision</th><th scope="col">Entry / stop / target</th></tr></thead><tbody id="fa-return-rows"></tbody></table></div>
+</section><h4>Original FA → POC journal</h4><p id="fa-forward-status">Checking completed candles…</p>
+<p class="comparison-note">Delta gold · 1H Failed Auction · gross paper results, newest first. The 200-day comparison is frozen as of Dec 10 UTC.</p>
+<div class="fa-forward-table"><table><thead><tr><th>Signal · IST</th><th>1H context</th><th>Paper decision</th><th>Entry / stop / POC</th><th>200D reference</th></tr></thead><tbody id="fa-forward-rows"></tbody></table></div>
+</details>
 <section id="fa-paper-results" aria-label="Failed Auction to prior POC one-position backtest" hidden>
 <section class="fa-scoreboard" id="fa-scoreboard" aria-labelledby="fa-score-title">
   <div class="fa-equity">
@@ -3350,6 +3367,155 @@ setInterval(refreshPriceConditioned,15000);
 </style><style>.fa-paper-live{grid-column:1/-1}</style><script>
 
 /* FA→POC v2 paper only. One position across both directions. */
+/* Separate, paper-only simulations for both return-entry variants. */
+const FAReturn=(()=>{
+const validEntry=(x,p)=>p.side*(p.target-x)>0&&p.side*(x-p.stop)>0;
+const openExit=(p,o)=>p.side*(o-p.stop)<=0?"stop":p.side*(o-p.target)>=0?"target":null;
+const stopTouch=(p,b)=>p.side===1?b.l<=p.stop:b.h>=p.stop;
+const tpTouch=(p,b)=>p.side===1?b.h>=p.target:b.l<=p.target;
+function run(mode,minuteMap,firsts,start,until,activation){
+ let pos=null,idea=null;
+ const out={first:[],follow:[],skips:[],flow:{notConfirmedByCutoff:0,notFilledByCutoff:0,overwritten:0,confirmationPastTarget:0,targetBeforeRetest:0,confirmation:0,dataGap:0},pending:null};
+ function close(key,t,intrabar){
+  const p=pos;
+  const risk=p.side*(p.entry-p.stop),rr=key==="target"?p.side*(p.target-p.entry)/risk:key==="stop"?-1:null;
+  (p.leg===1?out.first:out.follow).push({...p,key,exitAt:t,exitOpen:minuteMap.get(t)?.o,rr});
+  pos=null;
+  if(mode==="none"||p.leg!==1||key!=="target"||t<activation)return;
+  const nextSide=-p.side;
+  idea={side:nextSide,poc:p.target,stop:nextSide===1?p.p.VAL:p.p.VAH,target:nextSide===1?p.p.VAH:p.p.VAL,parent:p.t,firstConfirmAfter:intrabar?t+60:t+1};
+ }
+ function expire(key,t){out.skips.push({...idea,leg:2,key,t,rr:null});idea=null;}
+ function fillRetest(t){pos={...idea,leg:2,entry:idea.poc,t};idea=null;}
+ for(let t=start;t<=until;t+=60){
+  const b=minuteMap.get(t),prior=minuteMap.get(t-60);
+  if(!b&&t<until){if(pos){close("data_gap",t,false);}if(idea){out.flow.dataGap++;expire("data_gap",t);}continue;}
+  if(pos&&b){const k=openExit(pos,b.o);if(k)close(k,t,false);}
+  let armNow=false;
+  if(!pos&&idea&&!idea.confirm&&t%3600===0&&prior&&t>=idea.firstConfirmAfter&&idea.side*(prior.c-idea.poc)>0){
+   out.flow.confirmation++;
+   if(!validEntry(prior.c,idea)){expire("confirmation_past_target",t);out.flow.confirmationPastTarget++;}
+   else if(mode==="close"){pos={...idea,leg:2,entry:prior.c,t,confirm:t};idea=null;}
+   else{idea.confirm=t;armNow=true;}
+  }
+  if(!pos&&idea?.confirm&&b){
+    if(idea.side*(b.o-idea.target)>=0){expire("target_before_retest",t);out.flow.targetBeforeRetest++;}
+    else if(idea.side*(b.o-idea.poc)<=0)fillRetest(t);
+  }
+  if(!pos&&!armNow&&firsts.has(t)){
+   if(idea){out.flow.overwritten++;expire("replaced_by_new_first_leg",t);}
+   const a=firsts.get(t);
+   pos={leg:1,t,side:a.side,entry:a.entry,target:a.target,stop:a.stop,p:a.p};
+  }
+  if(!b)break;
+  if(pos){
+    const gap=openExit(pos,b.o),stop=stopTouch(pos,b),target=tpTouch(pos,b);
+    if(gap||stop||target)close(gap||(stop&&target?"ambiguous":stop?"stop":"target"),t,!gap);
+  }else if(idea?.confirm){
+    const fill=idea.side===1?b.l<=idea.poc:b.h>=idea.poc;
+    const target=tpTouch(idea,b);
+    if(target&&!fill){expire("target_before_retest",t);out.flow.targetBeforeRetest++;}
+    else if(fill){
+      fillRetest(t);
+      if(target)close("touch_order_unknown",t,true);
+      else if(stopTouch(pos,b))close("stop",t,true);
+    }
+  }
+ }
+ if(pos)(pos.leg===1?out.first:out.follow).push({...pos,key:"open",rr:null});
+ if(idea){out.flow[idea.confirm?"notFilledByCutoff":"notConfirmedByCutoff"]++;out.pending=idea;}
+ out.open=pos;
+ return out;
+}
+
+function prepare(rows){
+ const minutes=new Map(),firsts=new Map();
+ for(let i=1;i<rows.length;i++){
+   const current=rows[i].b,previous=rows[i-1],p=previous.p;
+   if(!p||!previous.b.length)throw Error("Return-track prior profile missing");
+   const {VAL,POC,VAH}=p;let last=previous.b.at(-1).c;
+   let lo=Infinity,hi=-Infinity;
+   for(let n=0;n<current.length;n++){
+     const x=current[n];minutes.set(x.t,x);lo=Math.min(lo,x.l);hi=Math.max(hi,x.h);
+     if((n+1)%60!==0)continue;
+     if(x.c>VAL&&x.c<VAH){
+       const long=lo<VAL||last<VAL,short=hi>VAH||last>VAH;
+       const side=x.c<POC?(long?1:0):x.c>POC?(short?-1:0):0;
+       if(side)firsts.set(x.t+60,{p,side,entry:x.c,target:POC,stop:side===1?VAL-0.01:VAH+0.01});
+     }
+     last=x.c;lo=Infinity;hi=-Infinity;
+   }
+ }
+ return {minutes,firsts};
+}
+
+return {run,prepare};
+})();
+
+/* Forward-only evidence screen. No order execution. */
+const FAEdge=(()=>{
+  const unit=86400, fees=.0001*1.18, slip=.0001;
+  const utcDate=t=>Math.floor((t-1)/unit);
+  function session(t){
+    const m=(t%unit)/60;
+    return m<390?"Asia":m<780?"London":"New York";
+  }
+  const id=(track,x)=>track+":"+x.t+":"+x.side;
+  function net(x){
+    if(x.key!=="target"&&x.key!=="stop")return null;
+    const risk=x.side*(x.entry-x.stop);
+    if(!(risk>0))return null;
+    const fill=x.entry*(1+x.side*slip);
+    const fair=x.key==="target"?x.target:x.stop;
+    const raw=x.key==="stop"&&Number.isFinite(x.exitOpen)?
+      (x.side===1?Math.min(fair,x.exitOpen):Math.max(fair,x.exitOpen)):fair;
+    const exit=x.key==="target"?raw:raw*(1-x.side*slip);
+    return (x.side*(exit-fill)-fees*(exit+fill))/risk;
+  }
+  function evaluate(history,side,when,activation,context){
+    const r=history.filter(x=>x.side===side&&x.t>=Math.max(activation,when-90*unit)&&x.exitAt<when&&(!context||session(x.t)===context)).map(x=>[utcDate(x.t),net(x)]).filter(x=>x[1]!==null);
+    const days=new Map();
+    let sum=0,wins=0;
+    for(const [d,v] of r){
+      const curr=days.get(d)??[0,0];curr[0]+=v;curr[1]++;days.set(d,curr);sum+=v;if(v>0)wins++;
+    }
+    const n=r.length,d=days.size,avg=n?sum/n:null;
+    if(n<30||d<20)return {n,d,avg,sum,wins,lower:null,status:"collecting"};
+    let seed=912677;
+    const clusters=[...days.entries()].sort((a,b)=>a[0]-b[0]).map(x=>x[1]),resampled=[];
+    for(let rep=0;rep<450;rep++){
+      let total=0,count=0;
+      for(let j=0;j<d;){
+        seed=(1664525*seed+1013904223)>>>0;
+        const start=Math.floor(seed/4294967296*d);
+        for(let b=0;b<3&&j<d;b++,j++){
+          const a=clusters[(start+b)%d];total+=a[0];count+=a[1];
+        }
+      }
+      resampled.push(total/count);
+    }
+    resampled.sort((a,b)=>a-b);const lower=resampled[Math.floor(.1*resampled.length)];
+    return {n,d,avg,sum,wins,lower,status:avg>0&&lower>0?"qualified":"no_edge"};
+  }
+  function board(tracks,cut,activation,context){
+    const cfg=[["base",tracks.base.first],["close",tracks.close.follow],["retest",tracks.retest.follow]];
+    const cells=[],eligible=[],open=[];
+    for(const [track,h] of cfg)for(const side of [1,-1]){
+      cells.push({track,side,...evaluate(h,side,cut,activation,context)});
+      for(const x of h.filter(x=>x.side===side)){
+        if(x.key==="open")open.push(id(track,x));
+        if(x.t<activation||x.t>cut-60||x.t<cut-25*60)continue;
+        if(x.key==="ambiguous"||x.key==="touch_order_unknown"||x.key==="data_gap")continue;
+        const stats=evaluate(h,side,x.t,activation,session(x.t));
+        if(stats.status==="qualified")eligible.push({id:id(track,x),track,side,signal:x.t,session:session(x.t),entry:x.entry,stop:x.stop,target:x.target,outcome:x.key,...stats});
+      }
+    }
+    eligible.sort((a,b)=>b.lower-a.lower||b.avg-a.avg||a.signal-b.signal);
+    cells.sort((a,b)=>(b.status==="qualified")-(a.status==="qualified")||(b.avg??-Infinity)-(a.avg??-Infinity));
+    return {cells,best:eligible[0]??null,open};
+  }
+  return {board,evaluate,session,net,id};
+})();
 const FAPaper=(()=>{
   const day=86400, tick=0.01;
   const valid=(bars,start,n)=>bars.length===n&&bars.every((x,i)=>x.t===start+i*60&&[x.o,x.h,x.l,x.c,x.volume].every(Number.isFinite)&&x.l>0&&x.l<=Math.min(x.o,x.c)&&x.h>=Math.max(x.o,x.c)&&x.volume>=0);
@@ -3455,6 +3621,70 @@ const FAPaper=(()=>{
     }
   }
 
+
+  const returnStart=1796972400;
+  let returnTracks=null,forwardCut=null,latestBoard=null;
+  const edgeMode=get("fa-edge-mode"),edgeRows=get("fa-edge-rows"),edgeStatus=get("fa-edge-status");
+  const zone=FAEdge.session;
+  const eventLabel=(track,side)=>track==="base"?(side===1?"VAL → POC":"VAH → POC"):(side===1?"VAH → POC → VAH":"VAL → POC → VAL")+(track==="close"?" · 1H close":" · POC retest");
+  const showR=r=>Number.isFinite(r)?(r>=0?"+":"")+r.toFixed(2)+"R":"—";
+  function edgeRender(){
+    edgeRows.replaceChildren();
+    if(!returnTracks||!forwardCut){edgeStatus.textContent="WAIT · Forward data not verified.";return;}
+    const current=zone(forwardCut),all=edgeMode.value==="all",b=all?FAEdge.board(returnTracks,forwardCut,returnStart,null):latestBoard;
+    const eligible=latestBoard.best;
+    edgeStatus.textContent=eligible?"QUALIFIED FOR REVIEW · "+eventLabel(eligible.track,eligible.side)+" · "+eligible.session+" · "+showR(eligible.avg)+" net/trade":"WAIT · No fresh signal has cleared the edge screen · "+current+" session.";
+    for(const c of b.cells){
+      const tr=document.createElement("tr");
+      for(const v of [eventLabel(c.track,c.side),c.n+" / "+c.d,showR(c.avg),c.n?(100*c.wins/c.n).toFixed(1)+"%":"—",showR(c.lower),all?"Review only":c.status==="qualified"?"Eligible if signaled":c.status==="collecting"?"Collecting":"No confirmed edge"]){
+        const td=document.createElement("td");td.textContent=v;tr.append(td);
+      }
+      edgeRows.append(tr);
+    }
+  }
+  edgeMode.addEventListener("change",edgeRender);
+  const returnMode=get("fa-return-filter");
+  const modeLabel={close:"1H-close track",retest:"POC-retest track"};
+  const verdict={target:"Target first",stop:"Stop first",ambiguous:"Exit order unknown",touch_order_unknown:"Retest/target order unknown",open:"Paper open",data_gap:"Unscored · data gap",confirmation_past_target:"Skip · close at or past target",target_before_retest:"Skip · target before retest",replaced_by_new_first_leg:"Skip · new first-leg setup"};
+  function trackStatus(o){
+    if(o.open){const p=o.open;return "paper "+(p.side===1?"long":"short")+" open ("+(p.leg===1?"first leg":"return leg")+")";}
+    if(o.pending)return o.pending.confirm?"confirmed; waiting for POC retest":"waiting for a 1H return confirmation";
+    return "flat; watching for a Failed Auction";
+  }
+  function trackRender(){
+    const table=get("fa-return-rows"),scope=get("fa-return-scope");table.replaceChildren();
+    if(!returnTracks){
+      for(const k of ["close","retest"])get("fa-return-status-"+k).textContent=modeLabel[k]+" · waiting for verified candles";
+      scope.textContent="No new paper event recorded while minute history is unverified.";return;
+    }
+    for(const k of ["close","retest"])get("fa-return-status-"+k).textContent=modeLabel[k]+" · "+trackStatus(returnTracks[k]);
+    const o=returnTracks[returnMode.value]??returnTracks.close;
+    const rows=[...o.first,...o.follow,...o.skips].filter(x=>x.t>=returnStart).sort((a,b)=>b.t-a.t);
+    scope.textContent=rows.length?"Showing "+Math.min(rows.length,20)+" of "+rows.length+" paper decisions since "+stamp(returnStart)+" IST. Gross R excludes costs.":"No paper decisions in this track since "+stamp(returnStart)+" IST.";
+    for(const row of rows.slice(0,20)){
+      const tr=document.createElement("tr");
+      const event=row.leg===1?(row.side===1?"VAL → POC":"VAH → POC"):(row.side===1?"VAH → POC → VAH":"VAL → POC → VAL");
+      const label=(verdict[row.key]??row.key)+(Number.isFinite(row.rr)?" · "+(row.rr>=0?"+":"")+row.rr.toFixed(2)+"R":"");
+      for(const val of [stamp(row.t),event,label,row.entry==null?"—":[row.entry,row.stop,row.target].map(fmt).join(" / ")]){
+        const cell=document.createElement("td");cell.textContent=val;tr.append(cell);
+      }
+      table.append(tr);
+    }
+  }
+  function trackRefresh(rows,cut){
+    try{
+      const {minutes,firsts}=FAReturn.prepare(rows);
+      returnTracks={base:FAReturn.run("none",minutes,firsts,anchor,cut,returnStart),close:FAReturn.run("close",minutes,firsts,anchor,cut,returnStart),retest:FAReturn.run("retest",minutes,firsts,anchor,cut,returnStart)};
+      forwardCut=cut;latestBoard=FAEdge.board(returnTracks,cut,returnStart,zone(cut));
+      const payload=JSON.parse(snapshot.textContent);
+      payload.edge={version:1,screen:"forward-only",session:zone(cut),...latestBoard};
+      payload.forward=Object.fromEntries(Object.entries(returnTracks).map(([track,o])=>[track,[...o.first,...o.follow,...o.skips].filter(x=>x.t>=returnStart).sort((a,b)=>b.t-a.t).slice(0,120).map(x=>({signal:x.t,side:x.side,leg:x.leg,outcome:x.key,entry:x.entry,stop:x.stop,target:x.target,grossR:x.rr,netR:FAEdge.net(x)}))]));
+      snapshot.textContent=JSON.stringify(payload);
+    }catch(e){returnTracks=null;latestBoard=null;forwardCut=null;}
+    trackRender();edgeRender();
+  }
+  returnMode?.addEventListener("change",trackRender);
+
   const number=x=>x===null||x===undefined||x===""?NaN:Number(x);
   async function load(d,end){
     if(end===d+day&&archive.has(d))return archive.get(d);
@@ -3470,7 +3700,7 @@ const FAPaper=(()=>{
     if(p)archive.set(d,row);
     return row;
   }
-  function selection(){result.hidden=asset.value!=="XAUTUSD"||!!(play&&play.value!=="Failed Auction");}
+  function selection(){result.hidden=asset.value!=="XAUTUSD"||!!(play&&play.value!=="Failed Auction");get("fa-forward-journal").hidden=result.hidden;}
   async function refresh(){
     if(asset.value!=="XAUTUSD"||active!==null)return;
     const cut=Math.floor((Date.now()/1000-6)/60)*60;
@@ -3487,12 +3717,12 @@ const FAPaper=(()=>{
       }
       const state=create();
       for(let i=1;i<rows.length;i++)scan(state,rows[i].b,rows[i-1].p,rows[i-1].b.at(-1).c,rows[i+1]?.b[0]);
-      draw(state,cut);journalState(state,cut,true);seen=cut;
-    }catch(e){if(n===gen){show("WAIT · Paper state unverified","Minute history is incomplete. No new paper entry until continuity is verified.");journalState(null,null,false);}}
+      draw(state,cut);journalState(state,cut,true);trackRefresh(rows,cut);seen=cut;
+    }catch(e){if(n===gen){show("WAIT · Paper state unverified","Minute history is incomplete. No new paper entry until continuity is verified.");journalState(null,null,false);returnTracks=null;trackRender();edgeRender();}}
     finally{if(active===n)active=null;}
   }
   function change(){
-    ++gen;active=null;seen=-1;panel.hidden=asset.value!=="XAUTUSD";selection();journalState(null,null,false);
+    ++gen;active=null;seen=-1;panel.hidden=asset.value!=="XAUTUSD";selection();journalState(null,null,false);returnTracks=null;trackRender();edgeRender();
     if(!panel.hidden)refresh();
   }
   get("fa-paper-link").addEventListener("click",()=>{
@@ -3817,4 +4047,4 @@ const FAPaper=(()=>{
 #panel-performance #fa-calendar{display:flex;gap:5px 8px;flex-wrap:wrap;align-items:end;margin:0}
 #panel-performance #fa-calendar input{display:block;max-width:100%;color-scheme:dark;border-radius:6px;border:1px solid #554871;background:#211b30;color:#eee4ff}
 #panel-performance #fa-date-note{flex:1 0 100%;margin:0;font-size:11px;color:#c5b5d4}
-</style><style>#fa-forward-journal{grid-column:1/-1;border:1px solid var(--terminal-violet,#785ba0);border-radius:7px;padding:5px 8px;margin:5px 0;background:#1c192a}#fa-forward-journal summary{cursor:pointer;color:#eee4ff;font-size:11px;font-weight:650}#fa-forward-journal p{margin:4px 0}#fa-forward-journal .fa-forward-table{overflow-x:auto}#fa-forward-journal table{min-width:560px}#fa-forward-journal :is(td,th){font-size:11px;padding:5px 7px}#fa-paper-snapshot:not([hidden]){white-space:pre-wrap;overflow-wrap:anywhere;max-height:400px;overflow:auto}</style></html>
+</style><style>#fa-forward-journal{grid-column:1/-1;border:1px solid var(--terminal-violet,#785ba0);border-radius:7px;padding:5px 8px;margin:5px 0;background:#1c192a}#fa-forward-journal summary{cursor:pointer;color:#eee4ff;font-size:11px;font-weight:650}#fa-forward-journal p{margin:4px 0}#fa-forward-journal .fa-forward-table{overflow-x:auto}#fa-forward-journal table{min-width:560px}#fa-forward-journal :is(td,th){font-size:11px;padding:5px 7px}#fa-paper-snapshot:not([hidden]){white-space:pre-wrap;overflow-wrap:anywhere;max-height:400px;overflow:auto}</style><style>#fa-return-tracks{background:transparent;border:0;border-top:1px solid #503e68;border-radius:0;margin:9px 0 2px;padding:8px 0 0}#fa-return-title{margin:0;color:#eee4ff;font-size:12px}#fa-return-tracks :is(label,select){font-size:11px}#fa-return-filter{display:inline-block;width:auto;max-width:100%;padding:3px 5px;min-height:27px}#fa-return-tracks .fa-track-summaries{display:flex;flex-wrap:wrap;gap:5px 12px;margin:4px 0 6px}.fa-track-summaries p{border:1px solid #4a3a61;border-radius:5px;padding:4px 6px}#fa-edge-board{background:transparent;border:0;border-top:1px solid #503e68;border-radius:0;margin:9px 0 2px;padding:8px 0 0}#fa-edge-title{margin:0;color:#eee4ff;font-size:12px}#fa-edge-mode{display:inline-block;width:auto;padding:3px 5px;min-height:27px;font-size:11px}#fa-edge-status{font-weight:650}</style><style>#panel-performance #fa-forward-journal{margin:8px 0;padding:9px 12px}#panel-performance #fa-forward-journal[hidden]{display:none}#panel-performance #fa-forward-journal>summary{font-size:13px}#fa-forward-journal h4{color:#eee4ff}#fa-forward-journal .fa-forward-table :is(td,th){padding:5px 7px}</style></html>
