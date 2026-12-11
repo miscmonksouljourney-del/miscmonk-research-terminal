@@ -1401,18 +1401,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <p id="outlier-event-coverage" role="status"></p>
   <div class="fa-structure-scroll"><table aria-label="Unscored historical events"><thead><tr><th>Playbook</th><th>Event</th><th>Sessions observed</th></tr></thead><tbody id="outlier-event-rows"></tbody></table></div>
 </details>
-<section id="delta-event-logs" class="fa-detail-panel" aria-labelledby="delta-event-log-title" hidden>
-  <h3 id="delta-event-log-title">Delta event logs</h3>
-  <p id="delta-event-log-scope" role="status"></p>
-  <div class="filters">
-    <label>Backtested event <select id="delta-log-event"></select></label>
-    <label>Entry timeframe <select id="delta-log-timeframe"><option value="60">1H candle close</option><option value="1">1m BOS/CHoCH</option><option value="2">2m BOS/CHoCH</option><option value="3">3m BOS/CHoCH</option><option value="5">5m BOS/CHoCH</option><option value="15">15m BOS/CHoCH</option></select></label>
-    <label>Lookback <select id="delta-log-window"><option value="5">5D</option><option value="11">11D</option><option value="22" selected>22D</option><option value="55">55D</option><option value="100">100D</option><option value="200">200D</option></select></label>
-  </div>
-  <div class="filters"><button id="delta-log-show-history" type="button" aria-pressed="true">Backtest event log</button><button id="delta-log-show-forward" type="button" aria-pressed="false">Forward paper log</button></div>
-  <div class="fa-structure-scroll"><table aria-label="Delta asset price-only trade decisions"><thead><tr><th>Setup · IST</th><th>Entry trigger · IST</th><th>Entry / stop / target</th><th>Exit / decision · IST</th><th>Outcome</th><th>Net R</th></tr></thead><tbody id="delta-event-log-rows"></tbody></table></div>
-  <button type="button" id="delta-log-more" hidden>Show more decisions</button>
-</section>
 <script src="vwap-study.js?v=1"></script>
 <script src="reversal-data.js?v=1"></script>
 <script src="trend-data.js?v=hourly-1"></script>
@@ -1487,6 +1475,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 
 <section id="fa-forward-journal" class="fa-detail-panel" aria-labelledby="fa-forward-title" hidden>
 <h3 id="fa-forward-title">Forward testing &amp; edge</h3>
+<div id="delta-forward-content" hidden><p>Price-only paper tracks. Net R reflects modeled fees and slippage for this asset. USD sizing is not applied.</p><p id="delta-forward-status" role="status"></p><div class="fa-structure-scroll"><table aria-label="Delta asset paper event journal"><thead><tr><th>Setup · IST</th><th>Entry · IST</th><th>Entry / stop / target</th><th>Exit / decision · IST</th><th>Outcome</th><th>Net R</th></tr></thead><tbody id="delta-forward-rows"></tbody></table></div><button id="delta-forward-more" hidden type="button">Show more decisions</button></div>
 <div id="extended-forward-content" hidden>
   <p>Price-only paper tracks. $300 per event and timeframe, 1% planned stop risk, 20× capped at 50% margin. No orders or alerts.</p>
   <p id="extended-forward-status" role="status"></p>
@@ -4272,7 +4261,14 @@ const FAPaper=(()=>{
   function vwapSelected(){return playbook.value==="VWAP"&&asset.value==="XAUTUSD";}
   const reversalSelected=()=>playbook.value==="Order Flow Reversal"&&asset.value==="XAUTUSD";
   const trendSelected=()=>playbook.value==="Trend Continuation"&&asset.value==="XAUTUSD";
-  const isNetResearch=()=>vwapSelected()||reversalSelected()||trendSelected();
+  const cryptoFamily=()=>["BTCUSD","ETHUSD","SOLUSD"].includes(asset.value)?({"Failed Auction":"failed","VWAP":"vwap","Order Flow Reversal":"reversal","Trend Continuation":"trend"})[playbook.value]??null:null;
+  const isNetResearch=()=>vwapSelected()||reversalSelected()||trendSelected()||!!cryptoFamily();
+  const faCryptoSpecs=registry.filter(([id])=>id!=="all"&&!id.endsWith("-all")).map(([id,label])=>{
+    const side=id.endsWith("short")?-1:1,part=id.split("-"),mode=part.length===1?"base":part[0]==="rotate"?"rotation":part[0];
+    return {id:"fa-"+mode+"-"+(side>0?"long":"short"),label,side,mode};
+  });
+  const cryptoKey={},cryptoFrame={};
+  function publicSpecs(f){return f==="failed"?faCryptoSpecs:f==="vwap"?vwapSpecs:f==="reversal"?reversalSpecs:trendSpecs;}
   const reversalSpecs=window.miscMonkReversal?.specs??[];
   const trendSpecs=window.miscMonkTrend?.specs??[];
   let reversalKey=reversalSpecs[0]?.id,trendKey=trendSpecs[0]?.id,studyOwner=null,baseFrame=null;
@@ -4280,6 +4276,8 @@ const FAPaper=(()=>{
   const specificFrame=()=>timing.value==="original"?60:Number(timing.value);
   const frameLabel=f=>f===60?"1H":f+"m";
   function currentResearch(){
+    const f=cryptoFamily();
+    if(f){const list=publicSpecs(f);return {name:playbook.value,list,key:cryptoKey[f]??list[0]?.id,archive:window.miscMonkCryptoHistory?.adapter(asset.value,f),crypto:true};}
     if(trendSelected())return {name:"Trend Continuation",list:trendSpecs,key:trendKey,archive:window.miscMonkTrend};
     return reversalSelected()
       ?{name:"Order Flow Reversal",list:reversalSpecs,key:reversalKey,archive:window.miscMonkReversal}
@@ -4293,9 +4291,10 @@ const FAPaper=(()=>{
   window.miscMonkVwapSelection=vwapSelection;
   window.miscMonkReversalSelection=()=>({key:reversalKey,frame:timing.value==="original"?0:specificFrame()});
   window.miscMonkForwardSelection=()=>({key:currentResearch().key,frame:specificFrame()});
+  window.miscMonkCryptoSelection=()=>({symbol:asset.value,family:cryptoFamily(),key:currentResearch().key,frame:specificFrame()});
 
   function vwapChartModel(){
-    const spec=vwapSpecs.find(item=>item.id===vwapKey);
+    const q=currentResearch(),spec=q.list.find(item=>item.id===q.key);
     const {mode,side,band,goal}=spec;
     const frame=specificFrame(),entryFrame=frameLabel(frame);
     const label=n=>n===0?"VWAP":n===9?"Prior extreme":(n>0?"+":"−")+Math.abs(n)+"σ";
@@ -4322,7 +4321,7 @@ const FAPaper=(()=>{
     ]};
   }
   function reversalChartModel(){
-    const spec=reversalSpecs.find(x=>x.id===reversalKey), frame=specificFrame(), edge=spec.side===1?"PDL":"PDH";
+    const q=currentResearch(),spec=q.list.find(x=>x.id===q.key), frame=specificFrame(), edge=spec.side===1?"PDL":"PDH";
     const setup=spec.mode==="wick"
       ? "An hourly candle wicks beyond "+edge+" then closes back inside the previous range, without a prior hourly close outside during the excursion."
       : "A completed 1H candle closes outside "+edge+". A later 1H candle closes back inside the previous range.";
@@ -4333,7 +4332,7 @@ const FAPaper=(()=>{
     return {down:spec.side<0,levels:[[.30,"POC"],[.58,edge]],points:[1,2,5,6],path:spec.mode==="retest"?[.51,.77,.51,.57,.52,.46,.30]:[.53,.77,.51,.46,.54,.43,.30],rules};
   }
   function trendChartModel(){
-    const spec=trendSpecs.find(x=>x.id===trendKey),f=specificFrame(),level=spec.mode==="prior"?(spec.side===1?"PDH":"PDL"):(spec.side===1?"VAH":"VAL");
+    const q=currentResearch(),spec=q.list.find(x=>x.id===q.key),f=specificFrame(),level=spec.mode==="prior"?(spec.side===1?"PDH":"PDL"):(spec.side===1?"VAH":"VAL");
     return {down:spec.side<0,levels:[[.28,"2R"],[.57,level],[.70,"Stop"]],points:[1,3,5,6],path:[.76,.48,.46,.57,.54,.44,.28],rules:[
       "Require a completed 1H close across prior "+level+" in the breakout direction.",
       "A later "+frameLabel(f)+" retest touches the level from the accepted side and closes back on that side.",
@@ -4342,10 +4341,12 @@ const FAPaper=(()=>{
     ]};
   }
   function chartModel(){
-    if(trendSelected())return trendChartModel();
-    if(reversalSelected())return reversalChartModel();
-    if(vwapSelected())return vwapChartModel();
-    const {mode,side}=selection();
+    const f=cryptoFamily();
+    if(trendSelected()||f==="trend")return trendChartModel();
+    if(reversalSelected()||f==="reversal")return reversalChartModel();
+    if(vwapSelected()||f==="vwap")return vwapChartModel();
+    const q=f==="failed"?currentResearch():null,e=q?.list.find(x=>x.id===q.key);
+    const {mode,side}=e?{mode:e.mode==="rotation"?"rotate":e.mode==="base"?null:e.mode,side:e.side<0?"short":"long"}:selection();
     const down=side==="short";
     if(mode==="rotate"){
       const origin=down?"VAH":"VAL",target=down?"VAL":"VAH",stop=down?"PDH":"PDL";
@@ -4413,6 +4414,16 @@ const FAPaper=(()=>{
     stages.replaceChildren();
     const eventContext=byId("performance-guide-event");
     eventContext.hidden=true;
+    if(cryptoFamily()){
+      const q=currentResearch(),e=q.list.find(x=>x.id===q.key),f=specificFrame();
+      byId("fa-guide-title").textContent=q.name;
+      byId("fa-guide-intro-text").textContent="Illustrative rules for "+asset.value+" · "+e.label+". These are paper rules, not live entries.";
+      for(const rule of model.rules){
+        const line=rule.replace("$0.01 beyond","one instrument tick beyond");
+        add(stages,"li",cryptoFamily()==="failed"&&f!==60?line.replace(/Enter at the (?:completed |confirming )?1H close[^.]*\./i,"Require a directional "+frameLabel(f)+" BOS/CHoCH before the modeled next-minute entry."):line);
+      }
+      drawChart();return;
+    }
     if(trendSelected()){
       const spec=trendSpecs.find(item=>item.id===trendKey);
       byId("fa-guide-title").textContent="What is Trend Continuation?";
@@ -4564,7 +4575,7 @@ const FAPaper=(()=>{
   const paperAmount=()=>amountInput.validity.valid&&amountInput.valueAsNumber>0?amountInput.valueAsNumber:null;
   let cashDetails=null;
   function cashStats(matching,spec,start,lev){
-    if(start==null)return null;
+    if(start==null||cryptoFamily())return null;
     const isVwap=spec.mode==="vwap",tape=moneyTape[spec.mode??"base"],trades=new Map();
     const scored=matching.filter(x=>x[3]!=null).sort((a,b)=>a[4]-b[4]||a[0]-b[0]);
     let n=0,skip=0,gross=0,fees=0,equity=start,peak=start,drawdown=0,first=null;
@@ -4591,6 +4602,7 @@ const FAPaper=(()=>{
     return {n,skip,gross,fees,net:equity-start,equity,drawdown,trades,first};
   }
   function renderCash(spec){
+    if(cryptoFamily()){cashDetails=null;return;}
     const start=paperAmount(),lev=+leverageInput.value,c=cashStats(visibleRows,spec,start,lev),box=byId("fa-usd-kpis");
     cashDetails=c;
     const riskSized=spec.frame||spec.mode==="vwap";
@@ -4825,7 +4837,7 @@ const FAPaper=(()=>{
       const exitText=r!=null&&Number.isFinite(exit)?format.format(exit*1000):"—";
       const costed=cashDetails?.trades.get(time+":"+side);
       const eventLabel=vwap?study.label+(record?" · "+trigger+" · "+format.format(record.entryAt*1000)+" · "+
-        [record.entry,record.stop,record.target].map(x=>x.toFixed(2)).join(" / "):""):
+        [record.entry,record.stop,record.target].map(x=>x.toFixed(cryptoFamily()&&asset.value==="SOLUSD"?4:2)).join(" / "):""):
         eventName(selection().mode,side)+(trigger?" · "+selection().frame+"m "+trigger:"");
       const state=vwap?(record?record.outcome==="session cutoff"?"Session cutoff":outcomes[code]+(record.amb?" · both touched":""):"Skip · "+trigger):outcomes[code];
       for(const value of [format.format(time*1000),eventLabel,state,exitText,rText(r),costed?usd(costed.margin)+" / "+usd(costed.notional):"—",usd(costed?.net),usd(costed?.equity)])add(tr,"td",value);
@@ -4835,6 +4847,7 @@ const FAPaper=(()=>{
   }
 
   function researchArchive(q,frame){
+    if(q.crypto)return q.archive;
     if(frame===60){
       const p=window.miscMonkHourlyClose;
       p?.ensure();
@@ -4858,8 +4871,8 @@ const FAPaper=(()=>{
     result.setAttribute("aria-label","Historical "+q.name+": "+study.label);
     const note=coverage==null?(archive?.failed()?q.name+" historical archive unavailable.":"Loading "+q.name+" history…"):
       dateISO(from)+" to "+dateISO(to-dayLength)+" UTC sessions · "+coverage+" of "+((to-from)/dayLength)+" usable · net of modeled fees and slippage.";
-    const caveat=reversalSelected()?" Price-only. Absorption and exhaustion await verified footprint data.":trendSelected()?" Price-only. Fixed 2R before costs; no new alerts.":"";
-    const entryNote=frame===60?" Entry at the qualifying 1H close; required retests still apply.":"";
+    const caveat=q.crypto?" Asset-specific net R; USD sizing is not applied.":reversalSelected()?" Price-only. Absorption and exhaustion await verified footprint data.":trendSelected()?" Price-only. Fixed 2R before costs; no new alerts.":"";
+    const entryNote=frame===60?(cryptoFamily()==="failed"?" Original event fill applies, including the separate POC-retest rule.":" Entry at the qualifying 1H close; required retests still apply."):"";
     scope.textContent=note+entryNote+caveat;
     summary.textContent=note+entryNote+caveat;
     const resolved=visibleRows.filter(row=>Number.isFinite(row[3]));
@@ -5020,7 +5033,11 @@ const FAPaper=(()=>{
   const trendGroups=[
     ["prior","Prior-day extreme breakout → retest"],["value","Value boundary acceptance → retest"]
   ].map(([mode,title])=>({id:"trend-"+mode,title,events:trendSpecs.filter(x=>x.mode===mode).map(x=>[x.id,x.label])}));
-  const syncEvent=mountPerformancePicker("performance-event",[...eventGroups,...vwapGroups,...reversalGroups,...trendGroups],value=>{
+  const cryptoFaGroup=[{id:"crypto-failed",title:"Failed Auction",events:faCryptoSpecs.map(x=>[x.id,x.label])}];
+  const cryptoGroups=f=>f==="failed"?cryptoFaGroup:f==="vwap"?vwapGroups:f==="reversal"?reversalGroups:trendGroups;
+  const syncEvent=mountPerformancePicker("performance-event",[...eventGroups,...vwapGroups,...reversalGroups,...trendGroups,...cryptoFaGroup],value=>{
+    const f=cryptoFamily();
+    if(f){cryptoKey[f]=value;syncEvent(value,false,"",eventTracks(cryptoGroups(f)));limit=20;render();document.dispatchEvent(new Event("miscmonk:crypto-selection"));return;}
     if(trendSelected()){
       trendKey=value;syncEvent(trendKey,false,"",eventTracks(trendGroups));
       limit=20;render();document.dispatchEvent(new Event("miscmonk:paper-selection"));return;
@@ -5046,29 +5063,29 @@ const FAPaper=(()=>{
   function refresh(){
     const eligible=asset.value==="XAUTUSD"&&playbook.value==="Failed Auction";
     const vwap=vwapSelected()&&vwapSpecs.length>0,reversal=reversalSelected()&&reversalSpecs.length>0,trend=trendSelected()&&trendSpecs.length>0,study=vwap||reversal||trend;
-    timing.disabled=!eligible&&!study;
-    const owner=trend?"trend":reversal?"reversal":vwap?"vwap":eligible?"failed":null;
+    const f=cryptoFamily(),unsupported=!eligible&&!study&&!f;
+    timing.disabled=unsupported;
+    const owner=f?"crypto:"+f:trend?"trend":reversal?"reversal":vwap?"vwap":eligible?"failed":null;
     if(owner!==studyOwner){
-      if(owner){if(studyOwner===null)baseFrame=timing.value;timing.value=structureDefaults[owner];}
+      if(owner){if(studyOwner===null)baseFrame=timing.value;timing.value=(f?cryptoFrame[f]:structureDefaults[owner])??"original";}
       else {timing.value=baseFrame;baseFrame=null;}
       studyOwner=owner;
     }
     syncPlaybook(playbook.value);
     syncTiming(timing.value,timing.disabled);
-    syncEvent(trend?trendKey:reversal?reversalKey:vwap?vwapKey:key,!eligible&&!study,eligible||study?"":"No backtested events",eventTracks(trend?trendGroups:reversal?reversalGroups:vwap?vwapGroups:eventGroups));
-    chartButton.disabled=!eligible&&!study;
+    syncEvent(f?currentResearch().key:trend?trendKey:reversal?reversalKey:vwap?vwapKey:key,unsupported,unsupported?"No backtested events":"",eventTracks(f?cryptoGroups(f):trend?trendGroups:reversal?reversalGroups:vwap?vwapGroups:eventGroups));
+    chartButton.disabled=unsupported;
     byId("vwap-guide-rules").hidden=!vwap;
     byId("reversal-guide-rules").hidden=!reversal;
     byId("reversal-forward-content").hidden=!reversal;
     byId("trend-guide-rules").hidden=!trend;
     byId("fa-forward-toggle").hidden=false;
-    dateControls.hidden=!eligible&&!study;
-    result.hidden=!eligible&&!study;
-    panelControls.hidden=!eligible&&!study;
-    for(const id of ["fa-structure-historical","fa-matched-evidence","fa-emerging-events","fa-forward-content"])byId(id).hidden=!!study;
+    dateControls.hidden=unsupported;result.hidden=unsupported;panelControls.hidden=unsupported;
+    panel.toggleAttribute("data-crypto-paper",!!f);byId("delta-forward-content").hidden=!f;
+    for(const id of ["fa-structure-historical","fa-matched-evidence","fa-emerging-events","fa-forward-content"])byId(id).hidden=!!study||!!f;
     byId("vwap-forward-content").hidden=!vwap;
     byId("extended-forward-content").hidden=true;
-    if(study){
+    if(study||f){
       for(const id of ["fa-structure-guide-rules","fa-baseline-rules","fa-return-rules","fa-rotate-rules"])byId(id).hidden=true;
       showPerformancePanel(null);
       limit=20;render();
@@ -5083,7 +5100,7 @@ const FAPaper=(()=>{
     limit=20;render();
   }
   timing.addEventListener("change",()=>{
-    if(studyOwner)structureDefaults[studyOwner]=timing.value;
+    if(cryptoFamily())cryptoFrame[cryptoFamily()]=timing.value;else if(studyOwner)structureDefaults[studyOwner]=timing.value;
     if(vwapSelected()){
       syncTiming(timing.value,timing.disabled);
       render();
@@ -5093,6 +5110,7 @@ const FAPaper=(()=>{
     syncTiming(timing.value,timing.disabled);
     limit=20;render();
     if(reversalSelected())document.dispatchEvent(new Event("miscmonk:reversal-selection"));
+    if(cryptoFamily())document.dispatchEvent(new Event("miscmonk:crypto-selection"));
   });
   more.addEventListener("click",()=>{limit+=20;renderLog();});
   chartButton.addEventListener("click",()=>showChart(chartPanel.hidden));
@@ -5100,6 +5118,7 @@ const FAPaper=(()=>{
   document.addEventListener("miscmonk:vwap-history",()=>{if(vwapSelected()&&vwapSpecs.length)render();});
   document.addEventListener("miscmonk:reversal-history",()=>{if(reversalSelected()&&reversalSpecs.length)render();});
   document.addEventListener("miscmonk:trend-history",()=>{if(trendSelected()&&trendSpecs.length)render();});
+  document.addEventListener("miscmonk:crypto-history",()=>{if(cryptoFamily())render();});
   document.addEventListener("miscmonk:hourly-history",()=>{if(isNetResearch()&&specificFrame()===60)render();});
   new ResizeObserver(drawChart).observe(canvas);
   new MutationObserver(refresh).observe(panel,{attributes:true,attributeFilter:["hidden"]});
@@ -5197,10 +5216,11 @@ const FAPaper=(()=>{
 <pre id="reversal-paper-snapshot" data-status="unverified" hidden aria-label="Order Flow Reversal paper verification"></pre>
 <script src="reversal-study.js?v=1"></script><script src="reversal-forward.js?v=overview-1"></script>
 <pre id="extended-paper-snapshot" hidden aria-label="Additional paper track verification"></pre>
-<script src="extended-paper-study.js?v=1"></script><script src="extended-paper-forward.js?v=overview-2"></script><script src="extended-paper-panel.js?v=1"></script>
+<script src="extended-paper-study.js?v=1"></script><script src="extended-paper-forward.js?v=overview-2"></script><script src="extended-paper-panel.js?v=shared-1"></script>
 <pre id="crypto-paper-snapshot" hidden aria-label="Other Delta asset paper verification"></pre>
 <script src="crypto-BTCUSD-engine.js?v=1"></script><script src="crypto-ETHUSD-engine.js?v=1"></script><script src="crypto-SOLUSD-engine.js?v=1"></script>
-<style>#panel-performance:has(#delta-event-logs:not([hidden])) :is(#performance-chart-toggle,.performance-picker:has(#performance-event),.performance-picker[data-picker="timeframe"]){display:none}</style><script src="crypto-BTCUSD-failed-engine.js?v=1"></script><script src="crypto-ETHUSD-failed-engine.js?v=1"></script><script src="crypto-SOLUSD-failed-engine.js?v=1"></script>
-<script src="crypto-paper-runner.js?v=3"></script><script src="crypto-event-logs.js?v=verified-4"></script>
+<script src="crypto-BTCUSD-failed-engine.js?v=1"></script><script src="crypto-ETHUSD-failed-engine.js?v=1"></script><script src="crypto-SOLUSD-failed-engine.js?v=1"></script>
+<style>#panel-performance[data-crypto-paper] :is(.fa-usd-control,#fa-sizing-indicator,#fa-usd-results){display:none!important} #panel-performance[data-crypto-paper] #fa-paper-log :is(th,td):nth-child(n+6){display:none} #panel-performance[data-crypto-paper] #fa-event-comparison td:last-child,#panel-performance[data-crypto-paper] #fa-paper-stats .fa-table:nth-of-type(2) th:last-child{display:none}</style>
+<script src="crypto-paper-runner.js?v=3"></script><script src="crypto-event-logs.js?v=shared-1"></script>
 <style>#outlook-paper-events{margin-top:8px}#outlook-paper-events .seq-head{align-items:center}#outlook-paper-events .scroll{max-height:250px;overflow:auto}#live-paper-event-narrative:empty{display:none}</style>
 <script src="outlier-events.js?v=vwap-2"></script><script src="paper-event-link.js?v=matched-3"></script>

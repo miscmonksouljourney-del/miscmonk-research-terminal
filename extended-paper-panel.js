@@ -13,8 +13,8 @@ let shown=25,keySeen="";
 function paint(){
  const k=fam(),on=asset.value==="XAUTUSD"&&(k==="trend"||(tf()===60&&["vwap","reversal"].includes(k)));
  pane.hidden=!on;
- if(mode.value==="VWAP")$("vwap-forward-content").hidden=on;
- if(mode.value==="Order Flow Reversal")$("reversal-forward-content").hidden=on;
+ if(asset.value==="XAUTUSD"&&mode.value==="VWAP")$("vwap-forward-content").hidden=on;
+ if(asset.value==="XAUTUSD"&&mode.value==="Order Flow Reversal")$("reversal-forward-content").hidden=on;
  if(!on||view.hidden)return;
  const sel=window.miscMonkForwardSelection?.(), key=sel?.key+":"+tf();
  if(key!==keySeen){shown=25;keySeen=key;}
