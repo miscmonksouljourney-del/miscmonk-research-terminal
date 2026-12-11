@@ -225,49 +225,64 @@ main>#panel-performance{
 .performance-controls label{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;color:var(--perf-muted);font-size:12px;min-width:0;max-width:100%}
 #panel-performance :is(select,button){width:auto;max-width:100%;min-height:32px;margin:0;padding:4px 8px;font-size:12px;border:1px solid #54476f;border-radius:6px;background:#211e32;color:var(--perf-text)}
 #panel-performance select:disabled{opacity:.68}
-.performance-event-picker{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-width:0}
-.performance-event-label{font-size:12px;color:var(--perf-muted)}
-#panel-performance #performance-event{
+.performance-picker{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-width:0}
+.performance-picker-label{font-size:12px;color:var(--perf-muted)}
+#panel-performance .performance-picker-toggle{
   display:inline-flex;align-items:center;gap:10px;max-width:min(100%,38ch);text-align:left;
   background:linear-gradient(110deg,#302844,#222c43);border-color:#726296;font-weight:650;
 }
-#performance-event-value{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#panel-performance #performance-event::after{content:"▾";color:#bdeaff;margin-inline-start:auto}
-#panel-performance #performance-event[aria-expanded="true"]{background:#2d3b58;border-color:#8bd5fa}
-#panel-performance #performance-event[aria-expanded="true"]::after{content:"▴"}
-#panel-performance #performance-event:disabled{opacity:.68}
-#performance-event-options{
+.performance-picker-toggle span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#panel-performance .performance-picker-toggle::after{content:"▾";color:#bdeaff;margin-inline-start:auto}
+#panel-performance .performance-picker-toggle[aria-expanded="true"]{background:#2d3b58;border-color:#8bd5fa}
+#panel-performance .performance-picker-toggle[aria-expanded="true"]::after{content:"▴"}
+#panel-performance .performance-picker-toggle:disabled{opacity:.68}
+.performance-picker-options{
   position:absolute;z-index:8;inset-block-start:calc(100% + 5px);inset-inline-end:0;
   box-sizing:border-box;width:min(100%,560px);max-height:min(65vh,480px);overflow:auto;
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:8px;
   border:1px solid #625780;border-radius:12px;
   background:linear-gradient(144deg,#29243b,#171c2e 72%);box-shadow:0 16px 35px #060811c9;
 }
-#performance-event-options[hidden]{display:none}
-.performance-event-group{
+.performance-picker-options[hidden]{display:none}
+.performance-picker-group{
   --event-accent:#a1ddff;display:grid;gap:2px;align-content:start;min-width:0;padding:5px;
   border:1px solid #3a3a54;border-top:2px solid var(--event-accent);border-radius:7px;background:#171b2b;
 }
-.performance-event-group[data-track="rotate"]{--event-accent:#c8abf5}
-.performance-event-group[data-track="close"]{--event-accent:#8ee5c3}
-.performance-event-group[data-track="retest"]{--event-accent:#f5c68d}
-.performance-event-group h3{margin:1px 4px 3px;font-size:11px;font-weight:720;letter-spacing:.055em;text-transform:uppercase;color:var(--event-accent)}
-#panel-performance .performance-event-group button{
+.performance-picker-group[data-track="rotate"]{--event-accent:#c8abf5}
+.performance-picker-group[data-track="close"]{--event-accent:#8ee5c3}
+.performance-picker-group[data-track="retest"]{--event-accent:#f5c68d}
+.performance-picker-group h3{margin:1px 4px 3px;font-size:11px;font-weight:720;letter-spacing:.055em;text-transform:uppercase;color:var(--event-accent)}
+#panel-performance .performance-picker-group button{
   display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;
   width:100%;min-height:30px;padding:4px 6px;text-align:left;line-height:1.25;border-color:transparent;background:transparent;
 }
-#panel-performance .performance-event-group button:hover{background:#293149}
-#panel-performance .performance-event-group button[aria-pressed="true"]{
+#panel-performance .performance-picker-group button:hover{background:#293149}
+#panel-performance .performance-picker-group button[aria-pressed="true"]{
   background:#25344b;border-color:var(--event-accent);color:#f0f7ff;font-weight:700;
 }
-.performance-event-group button[aria-pressed="true"]::after{content:"✓";color:var(--event-accent)}
+.performance-picker-group button[aria-pressed="true"]::after{content:"✓";color:var(--event-accent)}
 @media(max-width:900px){
   .performance-toolbar{grid-template-columns:minmax(0,1fr)}
   .performance-controls{justify-content:flex-start}
 }
-@media(max-width:480px){#performance-event-options{grid-template-columns:minmax(0,1fr)}}
-#panel-performance #performance-chart-toggle{background:#34294a;color:#eee3ff}
-#panel-performance #performance-chart-toggle:hover,#panel-performance #performance-chart-toggle[aria-expanded=true]{background:#473460}
+#panel-performance .performance-picker select[hidden]{display:none}
+.performance-picker-compact{position:relative}
+.performance-picker-compact .performance-picker-options{width:min(270px,calc(100vw - 30px));grid-template-columns:minmax(0,1fr)}
+.performance-picker[data-picker="playbook"] .performance-picker-options{inset-inline-start:0;inset-inline-end:auto}
+.performance-picker-compact .performance-picker-timeframes{width:min(360px,calc(100vw - 30px));grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
+.performance-picker-group[data-track="playbooks"]{--event-accent:#c8abf5}
+.performance-picker-group[data-track="structure"]{--event-accent:#8ee5c3}
+@media(max-width:1100px){.performance-picker-compact{position:static}}
+@media(max-width:480px){
+  .performance-picker-options,.performance-picker-compact .performance-picker-timeframes{grid-template-columns:minmax(0,1fr)}
+  .performance-picker-compact .performance-picker-options{max-width:100%}
+}
+#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button){
+  background:linear-gradient(110deg,#2a233b,#222b40);border-color:#5c5078;color:#eee6fa;font-weight:600;
+}
+#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button):hover:not(:disabled){border-color:#9782ba;background:#33334e}
+#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button)[aria-expanded="true"]{color:#e2f6ff;background:#263c54;border-color:#86cce8}
+#panel-performance #performance-chart-toggle:disabled{opacity:.68}
 #panel-performance :is(select,button,summary):focus-visible{outline:2px solid #d2b4ff;outline-offset:2px}
 .performance-chart{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:8px 14px;align-items:center;padding:8px;margin:8px 0 0;border:1px solid var(--perf-line);border-radius:8px;background:#181b2b}
 .performance-chart[hidden]{display:none}
@@ -1269,18 +1284,34 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 </section><section id="panel-performance" class="market-panel" role="tabpanel" aria-labelledby="tab-performance" hidden>
   <header class="performance-toolbar"><h2>Playbook performance</h2>
   <div class="performance-controls">
-    <label>Playbook <select id="performance-playbook">
-      <option>Failed Auction</option><option>Trend Continuation</option><option>Order Flow Reversal</option>
-    </select></label>
+    <div class="performance-picker performance-picker-compact" data-picker="playbook">
+      <span class="performance-picker-label" id="performance-playbook-label">Playbook</span>
+      <select id="performance-playbook" aria-labelledby="performance-playbook-label" hidden>
+        <option>Failed Auction</option><option>Trend Continuation</option><option>Order Flow Reversal</option>
+      </select>
+      <button type="button" class="performance-picker-toggle" id="performance-playbook-choice" aria-labelledby="performance-playbook-label performance-playbook-choice-value" aria-expanded="false" aria-controls="performance-playbook-choice-options">
+        <span id="performance-playbook-choice-value">Failed Auction</span>
+      </button>
+      <div class="performance-picker-options" id="performance-playbook-choice-options" role="group" aria-labelledby="performance-playbook-label" hidden></div>
+    </div>
     <button type="button" id="performance-chart-toggle" aria-controls="performance-chart" aria-expanded="false">Show event chart</button>
-    <div class="performance-event-picker" id="performance-event-picker">
-      <span class="performance-event-label" id="performance-event-label">Backtested event</span>
-      <button type="button" id="performance-event" aria-labelledby="performance-event-label performance-event-value" aria-expanded="false" aria-controls="performance-event-options" disabled>
+    <div class="performance-picker">
+      <span class="performance-picker-label" id="performance-event-label">Backtested event</span>
+      <button type="button" class="performance-picker-toggle" id="performance-event" aria-labelledby="performance-event-label performance-event-value" aria-expanded="false" aria-controls="performance-event-options" disabled>
         <span id="performance-event-value">Loading events…</span>
       </button>
-      <div id="performance-event-options" role="group" aria-labelledby="performance-event-label" hidden></div>
+      <div class="performance-picker-options" id="performance-event-options" role="group" aria-labelledby="performance-event-label" hidden></div>
     </div>
-  <label class="performance-event-control">Entry timeframe <select id="performance-entry-timeframe" disabled><option value="original">Original rule</option><option value="1">1m BOS / CHoCH</option><option value="2">2m BOS / CHoCH</option><option value="3">3m BOS / CHoCH</option><option value="5">5m BOS / CHoCH</option><option value="15">15m BOS / CHoCH</option></select></label>
+    <div class="performance-picker performance-picker-compact" data-picker="timeframe">
+      <span class="performance-picker-label" id="performance-entry-label">Entry timeframe</span>
+      <select id="performance-entry-timeframe" aria-labelledby="performance-entry-label" hidden disabled>
+        <option value="original">Original rule</option><option value="1">1m BOS / CHoCH</option><option value="2">2m BOS / CHoCH</option><option value="3">3m BOS / CHoCH</option><option value="5">5m BOS / CHoCH</option><option value="15">15m BOS / CHoCH</option>
+      </select>
+      <button type="button" class="performance-picker-toggle" id="performance-entry-choice" aria-labelledby="performance-entry-label performance-entry-choice-value" aria-expanded="false" aria-controls="performance-entry-choice-options" disabled>
+        <span id="performance-entry-choice-value">Original rule</span>
+      </button>
+      <div class="performance-picker-options performance-picker-timeframes" id="performance-entry-choice-options" role="group" aria-labelledby="performance-entry-label" hidden></div>
+    </div>
   </div>
     <div id="fa-panel-controls" role="group" aria-label="Performance details" hidden>
       <button type="button" id="fa-stats-toggle" aria-controls="fa-paper-stats" aria-expanded="false"><span aria-hidden="true">▥</span> Results &amp; stats</button>
@@ -4086,8 +4117,6 @@ const FAPaper=(()=>{
 (()=>{
   const byId=id=>document.getElementById(id),panel=byId("panel-performance"),asset=byId("asset");
   const playbook=byId("performance-playbook"),scope=byId("performance-scope");
-  const eventToggle=byId("performance-event"),eventPicker=byId("performance-event-picker");
-  const eventOptions=byId("performance-event-options"),eventValue=byId("performance-event-value");
   const chartButton=byId("performance-chart-toggle"),chartPanel=byId("performance-chart"),canvas=byId("performance-chart-canvas"),stages=byId("performance-chart-stages");
   const result=byId("fa-paper-results"),statRows=byId("fa-paper-stat-rows"),summary=byId("fa-paper-summary"),logRows=byId("fa-paper-log-rows"),logCount=byId("fa-paper-log-count"),more=byId("fa-paper-log-more");
   if(!panel||!asset||!result||!statRows||!logRows)return;
@@ -4502,81 +4531,109 @@ const FAPaper=(()=>{
     }
     renderScore();renderCash(spec);renderLog();updateChart();renderMonteCarlo();
   }
-  const eventChoices=new Map();
-  for(const {id,title,events} of eventGroups){
-    const group=add(eventOptions,"div","");
-    group.className="performance-event-group";
-    group.dataset.track=id;
-    group.setAttribute("role","group");
-    const heading=add(group,"h3",title);
-    heading.id="performance-event-group-"+id;
-    group.setAttribute("aria-labelledby",heading.id);
-    for(const [value,label,shortLabel=label] of events){
-      const button=add(group,"button",shortLabel);
-      button.type="button";
-      button.dataset.event=value;
-      eventChoices.set(value,button);
-      button.addEventListener("click",()=>{
-        key=value;
-        limit=20;
-        syncEventSelection();
-        showEventPicker(false);
-        eventToggle.focus();
-        render();
-      });
-    }
-  }
-  function syncEventSelection(){
-    eventValue.textContent=registry.find(([value])=>value===key)[1];
-    for(const [value,button] of eventChoices)button.setAttribute("aria-pressed",String(value===key));
-  }
-  function showEventPicker(open){
-    eventOptions.hidden=!open;
-    eventToggle.setAttribute("aria-expanded",String(open));
-  }
-  eventToggle.addEventListener("click",()=>showEventPicker(eventOptions.hidden));
-  eventPicker.addEventListener("keydown",event=>{
-    if(event.key==="Escape"&&!eventOptions.hidden){
-      event.preventDefault();
-      showEventPicker(false);
-      eventToggle.focus();
-    }else if(event.target===eventToggle&&event.key==="ArrowDown"){
-      event.preventDefault();
-      showEventPicker(true);
-      eventChoices.get(key).focus();
-    }else if(eventOptions.contains(event.target)){
-      const choices=[...eventChoices.values()];
-      const index=choices.indexOf(event.target);
-      const next={ArrowUp:index-1,ArrowDown:index+1,Home:0,End:choices.length-1}[event.key];
-      if(next!==undefined){
-        event.preventDefault();
-        choices[(next+choices.length)%choices.length].focus();
+  function mountPerformancePicker(id,groups,onSelect){
+    const toggle=byId(id),picker=toggle.parentElement;
+    const options=byId(id+"-options"),valueLabel=byId(id+"-value");
+    const choices=[];
+    let selected;
+    for(const {id:track,title,events} of groups){
+      const group=add(options,"div","");
+      group.className="performance-picker-group";
+      group.dataset.track=track;
+      group.setAttribute("role","group");
+      const heading=add(group,"h3",title);
+      heading.id=id+"-group-"+track;
+      group.setAttribute("aria-labelledby",heading.id);
+      for(const [value,label,shortLabel=label] of events){
+        const button=add(group,"button",shortLabel);
+        button.type="button";
+        button.dataset.event=value;
+        choices.push({button,label,value});
+        button.addEventListener("click",()=>{
+          show(false);
+          toggle.focus();
+          onSelect(value);
+        });
       }
     }
-  });
-  eventPicker.addEventListener("focusout",event=>{
-    if(!eventPicker.contains(event.relatedTarget))showEventPicker(false);
-  });
-  document.addEventListener("pointerdown",event=>{
-    if(!eventOptions.hidden&&!eventPicker.contains(event.target))showEventPicker(false);
+    function show(open){
+      options.hidden=!open;
+      toggle.setAttribute("aria-expanded",String(open));
+    }
+    toggle.addEventListener("click",()=>show(options.hidden));
+    picker.addEventListener("keydown",event=>{
+      if(event.key==="Escape"&&!options.hidden){
+        event.preventDefault();
+        show(false);
+        toggle.focus();
+      }else if(event.target===toggle&&event.key==="ArrowDown"){
+        event.preventDefault();
+        show(true);
+        (selected??choices[0]).button.focus();
+      }else if(options.contains(event.target)){
+        const index=choices.findIndex(choice=>choice.button===event.target);
+        const next={ArrowUp:index-1,ArrowDown:index+1,Home:0,End:choices.length-1}[event.key];
+        if(next!==undefined){
+          event.preventDefault();
+          choices[(next+choices.length)%choices.length].button.focus();
+        }
+      }
+    });
+    picker.addEventListener("focusout",event=>{
+      if(!picker.contains(event.relatedTarget))show(false);
+    });
+    document.addEventListener("pointerdown",event=>{
+      if(!options.hidden&&!picker.contains(event.target))show(false);
+    });
+    return (value,disabled=false,message="")=>{
+      show(false);
+      selected=choices.find(choice=>choice.value===value);
+      toggle.disabled=disabled;
+      valueLabel.textContent=message||selected?.label||"";
+      for(const choice of choices)choice.button.setAttribute("aria-pressed",String(choice===selected));
+    };
+  }
+
+  function optionsOf(select){
+    return Array.from(select.options,option=>[option.value,option.textContent]);
+  }
+  function selectOption(select,value){
+    if(select.value===value)return;
+    select.value=value;
+    select.dispatchEvent(new Event("change",{bubbles:true}));
+  }
+  const syncPlaybook=mountPerformancePicker("performance-playbook-choice",[
+    {id:"playbooks",title:"Playbooks",events:optionsOf(playbook)}
+  ],value=>selectOption(playbook,value));
+  const entryOptions=optionsOf(timing);
+  const syncTiming=mountPerformancePicker("performance-entry-choice",[
+    {id:"base",title:"Original entry",events:entryOptions.slice(0,1)},
+    {id:"structure",title:"Structure confirmation",events:entryOptions.slice(1)}
+  ],value=>selectOption(timing,value));
+  const syncEvent=mountPerformancePicker("performance-event",eventGroups,value=>{
+    key=value;
+    syncEvent(key);
+    limit=20;
+    render();
   });
 
   function refresh(){
     const eligible=asset.value==="XAUTUSD"&&playbook.value==="Failed Auction";
-    showEventPicker(false);
-    eventToggle.disabled=!eligible;
     timing.disabled=!eligible;
+    syncPlaybook(playbook.value);
+    syncTiming(timing.value,timing.disabled);
+    syncEvent(key,!eligible,eligible?"":"No backtested events");
     chartButton.disabled=!eligible;
     dateControls.hidden=!eligible;
     result.hidden=!eligible;
     panelControls.hidden=!eligible;
     if(!eligible){
-      eventValue.textContent="No backtested events";scope.textContent="No approved trade backtests for this asset and playbook yet.";
+      scope.textContent="No approved trade backtests for this asset and playbook yet.";
       showChart(false);showPerformancePanel(null);return;
     }
-    syncEventSelection();limit=20;render();
+    limit=20;render();
   }
-  timing.addEventListener("change",()=>{limit=20;render();});
+  timing.addEventListener("change",()=>{syncTiming(timing.value,timing.disabled);limit=20;render();});
   more.addEventListener("click",()=>{limit+=20;renderLog();});
   chartButton.addEventListener("click",()=>showChart(chartPanel.hidden));
   playbook.addEventListener("change",refresh);asset.addEventListener("change",refresh);
@@ -4588,7 +4645,6 @@ const FAPaper=(()=>{
 #panel-performance #fa-panel-controls{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
 #panel-performance #fa-panel-controls button{min-height:28px;padding-block:3px}
 #panel-performance :is(#fa-panel-controls,.fa-detail-panel,#fa-paper-log-more)[hidden]{display:none}
-#panel-performance #fa-panel-controls button[aria-expanded="true"]{color:#bfefff;background:#243751;border-color:#74bad9}
 #panel-performance #fa-panel-controls span{margin-inline-end:3px;color:#afdcfa}
 #panel-performance #fa-paper-results{padding:0;border:0;background:transparent;margin:6px 0 0}
 #panel-performance .fa-scoreboard{
