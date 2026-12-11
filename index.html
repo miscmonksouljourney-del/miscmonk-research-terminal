@@ -956,7 +956,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
             </div></div>
           <div class="liq-modebar">
           <label id="heatmap-mode-wrap" hidden>View <select id="heatmap-mode"><option value="heat">Heatmap</option><option value="heat-candles">Heatmap + Candlestick</option></select></label>
-          <label id="chart-mode-wrap">View <select id="liq-chart-mode"><option value="standard">Candlestick</option><option value="footprint">Candlestick + Footprint</option><option value="depth" selected>Candlestick + Live Depth</option><option value="candles">Candlestick + Live Depth + Footprint</option></select></label>
+          <label id="chart-mode-wrap">View <select id="liq-chart-mode"><option value="standard">Candlestick</option><option value="footprint">Candlestick + Footprint</option></select></label>
           <label id="liq-frame-wrap" hidden>Chart timeframe <select id="liq-chart-frame"><option value="1m">1m</option><option value="2m">2m</option><option value="5m">5m</option><option value="15m">15m</option><option value="30m">30m</option><option value="1h" selected>1H</option><option value="4h">4H</option></select></label>
           <label id="standard-frame-wrap" hidden>Chart timeframe<select id="footprint-candle-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
             <label id="footprint-frame-wrap" hidden>Footprint timeframe<select id="footprint-order-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option selected>30m</option><option>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
@@ -2772,7 +2772,7 @@ setInterval(refreshPriceConditioned,15000);
 })();</script><script src="footprint.js?v=full-chart-tab-1"></script><script>(()=>{
   "use strict";
   const $=id=>document.getElementById(id);
-  const overview=$("panel-overview"), chartPanel=$("panel-chart"), asset=$("asset"), gold=$("liq-gold");
+  const asset=$("asset"), gold=$("liq-gold");
   const heatmapPanel=$("panel-heatmap"), heatmapMode=$("heatmap-mode");
   const status=$("liq-status");
   const depth=50, every=5000;
@@ -2790,19 +2790,13 @@ setInterval(refreshPriceConditioned,15000);
   const heat=$("liq-heat"), canvas=$("liq-heat-canvas");
   const chartMode=$("liq-chart-mode"), chartFrame=$("liq-chart-frame");
   const standardChart=$("candlestick-panel"), depthSettings=$("liq-chart-settings");
-  const depthModes=new Set(["depth","candles"]);
-  const depthOptions=[...chartMode.options].filter(option=>depthModes.has(option.value));
-  let preferredView=chartMode.value, preferredStandardView="footprint";
   const onHeatmap=()=>!heatmapPanel.hidden;
-  const combinedHeatmap=()=>onHeatmap()&&heatmapMode.value==="heat-candles";
-  const depthView=()=>activeSymbol===asset.value&&supportedDepth(activeSymbol)&&(onHeatmap()||depthModes.has(chartMode.value));
-  const enabled=()=>(!overview.hidden||!chartPanel.hidden||onHeatmap())&&depthView()&&!document.hidden;
+  const candlesEnabled=()=>onHeatmap()&&heatmapMode.value==="heat-candles";
+  const depthView=()=>onHeatmap()&&activeSymbol===asset.value&&supportedDepth(activeSymbol);
+  const enabled=()=>depthView()&&!document.hidden;
   function syncChartView(){
-    const supported=supportedDepth(asset.value);
-    chartMode.value=supported?preferredView:preferredStandardView;
-    for(const option of depthOptions)option.disabled=!supported;
     const showDepth=depthView();
-    const showFootprint=!onHeatmap()&&["footprint","candles"].includes(chartMode.value);
+    const showFootprint=!onHeatmap()&&chartMode.value==="footprint";
     $("chart-mode-wrap").hidden=onHeatmap();
     $("heatmap-mode-wrap").hidden=!onHeatmap();
     $("workspace-footprint").hidden=!showFootprint;
@@ -2821,7 +2815,6 @@ setInterval(refreshPriceConditioned,15000);
   }
   const candleSpans={"1m":60000,"2m":120000,"5m":300000,"15m":900000,"30m":1800000,"1h":3600000,"4h":14400000};
   const candleTime=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hourCycle:"h23",hour:"2-digit",minute:"2-digit"});
-  const candlesEnabled=()=>onHeatmap()?combinedHeatmap():depthModes.has(chartMode.value);
   let candleRequest=null,candleState=null,candleRetry=0,candleHover=null;
   let patternHits=[];
   const samples=[],historyMs=180000;
@@ -3239,13 +3232,12 @@ setInterval(refreshPriceConditioned,15000);
     const candles=candlesEnabled();
     updateCandleTimer();
     $("liq-frame-wrap").hidden=!candles;
-    $("liq-heat-title").textContent=combinedHeatmap()?"Order-book heatmap + candlestick":candles?"Candles + live depth":"Order-book heatmap";
+    $("liq-heat-title").textContent=candles?"Order-book heatmap + candlestick":"Order-book heatmap";
     $("liq-pattern-legend").hidden=!candles;
-    $("liq-chart-legend").textContent=combinedHeatmap()?"Heatmap · up to 3 minutes of sampled depth · Right bars show latest depth":
-      candles?"Right bars · latest depth only":"Brighter = larger resting orders · Right bars show latest depth";
-    canvas.setAttribute("aria-label",combinedHeatmap()?
-      "Candlesticks over recent sampled order-book depth, with selected trading levels and latest depth bars":candles?
-      "Historical candlesticks with live footprint pattern markers, selected trading levels and a latest-only order-book ladder":
+    $("liq-chart-legend").textContent=candles?"Heatmap · up to 3 minutes of sampled depth · Right bars show latest depth":
+      "Brighter = larger resting orders · Right bars show latest depth";
+    canvas.setAttribute("aria-label",candles?
+      "Candlesticks over recent sampled order-book depth, with selected trading levels and latest depth bars":
       "Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth");
     heat.hidden=!candles&&!samples.length;
     if(!candles)$("liq-heat-count").textContent=samples.length?samples.length+" snapshots · up to 3 min since opening":"";
@@ -3382,7 +3374,7 @@ setInterval(refreshPriceConditioned,15000);
       if(priceY===null||(Math.abs(py-priceY)>=15&&Math.abs(py-timerY)>=13)){ctx.fillStyle="#b2c6dc";ctx.fillText(formatPrice(level),axisLeft+6,py+4);}
     }
     ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
-    if(combinedHeatmap())drawDepthTiles(ctx,samples.filter(row=>row.stamp>=Math.max(start,now-historyMs)),x,y,now);
+    drawDepthTiles(ctx,samples.filter(row=>row.stamp>=Math.max(start,now-historyMs)),x,y,now);
     for(const b of bars){
       const cx=x(b.t+span/2), rising=b.close>=b.open, color=rising?"#82e0b3":"#fa97ac";
       ctx.strokeStyle=color;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(cx,y(b.high));ctx.lineTo(cx,y(b.low));ctx.stroke();
@@ -3671,11 +3663,7 @@ setInterval(refreshPriceConditioned,15000);
   }
   setInterval(()=>{if(enabled()){const now=Date.now();importSharedPrints(now);updateCandleTimer();drawHeat();}},1000);
   for(const key of ["bids","asks","last","mid","ladder"])$("liq-show-"+key).addEventListener("change",drawHeat);
-  chartMode.addEventListener("change",()=>{
-    if(supportedDepth(asset.value))preferredView=chartMode.value;
-    else preferredStandardView=chartMode.value;
-    switchLiquidityChart();
-  });
+  chartMode.addEventListener("change",syncChartView);
   chartFrame.addEventListener("change",switchLiquidityChart);
   heatmapMode.addEventListener("change",switchLiquidityChart);
   canvas.addEventListener("pointermove",e=>{
@@ -3709,7 +3697,7 @@ setInterval(refreshPriceConditioned,15000);
   document.addEventListener("miscmonk:auction",()=>{if(enabled())renderGuide();});
   asset.addEventListener("change",sync);
   const tabObserver=new MutationObserver(sync);
-  for(const tabPanel of [overview,chartPanel,heatmapPanel])tabObserver.observe(tabPanel,{attributeFilter:["hidden"]});
+  tabObserver.observe(heatmapPanel,{attributeFilter:["hidden"]});
   document.addEventListener("visibilitychange",sync);
   sync();
 })();</script>
