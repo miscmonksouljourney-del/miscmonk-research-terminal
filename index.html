@@ -923,6 +923,8 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #panel-chart{--footprint-buy:#8deac3;--footprint-sell:#ffadbb}
 html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspace{display:none}
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace{grid-template-columns:minmax(0,1fr)}
+#panel-overview #live-chart-workspace{grid-template-columns:minmax(0,1fr)}
+#panel-overview #live-chart-workspace > :is(.liq-chart-header,#panel-liquidity,#workspace-footprint){display:none}
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace > :is(.chart-decision,.chart-detail-panel){display:none}
 #panel-chart #live-chart-workspace .workspace-footprint{border-inline-start:0;border-top:1px solid var(--liq-border)}
 :is(#panel-chart,#panel-heatmap) #panel-liquidity :is(.liq-heat canvas,#candlestick-panel #footprint-candle-chart){
