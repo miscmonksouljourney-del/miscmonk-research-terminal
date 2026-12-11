@@ -1003,7 +1003,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
       </section>
           </div>
           <div id="chart-outlook-panel" class="chart-detail-panel" hidden>
-            <section id="market-statistics" class="market-panel overview-research" aria-label="Historical market assessment"><div class="seq-head"><h2 id="market-statistics-heading">Market Outlook &amp; Historical Statistics</h2></div><p id="seq-overview-path"></p><div id="seq-overview-metrics" class="overview-metrics"></div><div id="seq-overview-results"></div><p id="seq-overview-note" class="key-level-note">Awaiting verified market state.</p></section>
+            <section id="market-statistics" class="market-panel overview-research" aria-label="Historical market assessment"><div class="seq-head"><h2 id="market-statistics-heading" tabindex="-1">Market Outlook &amp; Historical Statistics</h2></div><p id="seq-overview-path"></p><div id="seq-overview-metrics" class="overview-metrics"></div><div id="seq-overview-results"></div><p id="seq-overview-note" class="key-level-note">Awaiting verified market state.</p></section>
 <section id="today-events" class="today-events outlook-observed" aria-labelledby="today-events-heading" hidden>
       <h3 id="today-events-heading">Today’s events</h3>
       <dl>
@@ -2335,11 +2335,21 @@ setInterval(refreshPriceConditioned,15000);
   overlays.addEventListener("toggle",()=>{
     if(overlays.open)showChartPanel(overlays);
   });
-  document.getElementById("decision-history-link").addEventListener("click",()=>{
-    showChartPanel(document.getElementById("chart-outlook-panel"));
+  const outlookPanel=document.getElementById("chart-outlook-panel");
+  const outlookHeading=document.getElementById("market-statistics-heading");
+  document.getElementById("decision-history-link").addEventListener("click",event=>{
+    event.preventDefault();
+    showChartPanel(outlookPanel);
+    outlookHeading.focus({preventScroll:true});
+    outlookPanel.scrollIntoView({block:"nearest"});
   });
   const linkedDetail=chartPanels.find(({detail})=>target&&detail.contains(target));
-  if(linkedDetail)showChartPanel(linkedDetail.detail);
+  if(linkedDetail?.detail===outlookPanel){
+    // Older links could leave the Outlook fragment behind on reload.
+    history.replaceState(history.state,"",location.pathname+location.search);
+  }else if(linkedDetail){
+    showChartPanel(linkedDetail.detail);
+  }
 })();</script><script src="research-chat.js?v=target-study-1"></script><script>(()=>{
   const index=window.miscMonkDailyResearch?.["index"] ?? null;
   const {alphabet,analyze}=window.miscMonkSequences??{};
