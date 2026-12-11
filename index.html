@@ -1356,6 +1356,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
       <button type="button" id="fa-log-toggle" aria-controls="fa-paper-log" aria-expanded="false"><span aria-hidden="true">☷</span> Logs &amp; fills</button>
       <button type="button" id="fa-forward-toggle" aria-controls="fa-forward-journal" aria-expanded="false"><span aria-hidden="true">▸</span> Forward testing</button>
       <button type="button" id="fa-monte-carlo-toggle" aria-controls="fa-monte-carlo" aria-expanded="false"><span aria-hidden="true">≈</span> Monte Carlo</button>
+      <button type="button" id="outlier-events-toggle" aria-controls="outlier-events" aria-expanded="false">Outlier Events</button>
     </div>
   </header>
   <div id="performance-chart" class="performance-chart" hidden>
@@ -1408,13 +1409,12 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <p id="fa-date-note" aria-live="polite"></p>
 </div>
 <p id="performance-scope" class="comparison-note" role="status"></p>
-<details id="outlier-events" class="fa-structure-card">
-  <summary>Outlier Events</summary>
-  <p>Observed sequences without a matching trade-log rule. One occurrence per usable UTC session; same-minute tags are not assigned an order. This is not an exhaustive anomaly scan or a win rate.</p>
-  <div class="filters"><label>Playbook name <select id="outlier-playbook"></select></label><label>Event name <select id="outlier-event"></select></label><label>Lookback <select id="outlier-window"></select></label></div>
-  <p id="outlier-event-coverage" role="status"></p>
-  <div class="fa-structure-scroll"><table aria-label="Unscored historical events"><thead><tr><th>Playbook</th><th>Event</th><th>Sessions observed</th></tr></thead><tbody id="outlier-event-rows"></tbody></table></div>
-</details>
+<section id="outlier-events" class="fa-detail-panel" aria-labelledby="outlier-events-title" hidden>
+  <h3 id="outlier-events-title">Outlier Events</h3>
+  <div class="outlier-filters"><label>Playbook <select id="outlier-playbook"></select></label><label>Event <select id="outlier-event"></select></label><label>Lookback <select id="outlier-window"></select></label><label>Study candles <select id="outlier-frame" aria-label="Catalog study timeframe"></select></label></div>
+  <p id="outlier-event-coverage" class="comparison-note" role="status"></p>
+  <div class="fa-structure-scroll"><table aria-label="Historical outlier events by occurrence"><thead><tr><th scope="col">Playbook</th><th scope="col">Event</th><th scope="col">Sessions observed / eligible</th><th scope="col" aria-sort="descending">Occurrence %</th></tr></thead><tbody id="outlier-event-rows"></tbody></table></div>
+</section>
 <script src="catalog-study.js?v=1"></script>
 <script src="vwap-study.js?v=1"></script>
 <script src="reversal-data.js?v=1"></script>
@@ -1475,7 +1475,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <button type="button" id="fa-trend-export" hidden>Download all Trend Continuation logs (CSV)</button>
   <button type="button" id="fa-paper-log-more">Show 20 more</button>
   <details id="journal-outliers" class="fa-structure-card"><summary>Outlier observations</summary><p id="journal-outlier-status" class="comparison-note"></p>
-    <div class="fa-structure-scroll"><table aria-label="Outlier event observations by playbook"><thead><tr><th scope="col">Playbook</th><th scope="col">Event</th><th scope="col">Observed / eligible</th></tr></thead><tbody id="journal-outlier-rows"></tbody></table></div>
+    <div class="fa-structure-scroll"><table aria-label="Outlier event observations by playbook"><thead><tr><th scope="col">Playbook</th><th scope="col">Event</th><th scope="col">Sessions observed / eligible</th><th scope="col" aria-sort="descending">Occurrence %</th></tr></thead><tbody id="journal-outlier-rows"></tbody></table></div>
   </details>
 </section>
 </section>
@@ -4237,7 +4237,8 @@ const FAPaper=(()=>{
   const panelControls=byId("fa-panel-controls");
   const monteCarloButton=byId("fa-monte-carlo-toggle"),monteCarloPanel=byId("fa-monte-carlo");
   const horizon=byId("fa-monte-carlo-horizon");
-  const detailButtons=[byId("fa-stats-toggle"),byId("fa-log-toggle"),byId("fa-forward-toggle"),monteCarloButton];
+  const outlierButton=byId("outlier-events-toggle");
+  const detailButtons=[byId("fa-stats-toggle"),byId("fa-log-toggle"),byId("fa-forward-toggle"),monteCarloButton,outlierButton];
   function showPerformancePanel(active){
     for(const button of detailButtons){
       const open=button===active;
@@ -4447,57 +4448,65 @@ const FAPaper=(()=>{
     });
   }
 
+  const playbookGuides={
+    "Failed Auction": [
+      "What is a Failed Auction?",
+      "Price trades beyond the prior value area, where most of the previous session’s volume traded, then closes the hour back inside. That close is the reclaim. The playbook tests whether price rotates toward the point of control (POC), the highest-volume price area, or runs farther to the opposite value edge."
+    ],
+    "Order Flow Reversal": [
+      "What is an Order Flow Reversal?",
+      "Aggressive buying or selling loses its ability to move price at a key level. Heavy volume with little price progress can signal absorption, while fading aggressive activity can signal exhaustion. A break of price structure can confirm the turn. This backtest uses price reclaims of prior-day extremes. Footprint and delta confirmation sit outside that model."
+    ],
+    "Trend Continuation": [
+      "What is Trend Continuation?",
+      "Price breaks a reference level and keeps moving in that direction. This playbook requires an hourly close beyond the prior day’s high, low, or value edge, followed by a retest that closes on the breakout side."
+    ],
+    "VWAP": [
+      "What is VWAP?",
+      "Volume-weighted average price (VWAP) gives more weight to prices where more volume traded since the session reset. This playbook tests holds, crosses, and reclaims of VWAP, as well as reversals and continuations around its standard-deviation bands."
+    ],
+    "research-liquidity": [
+      "What is Liquidity Trading?",
+      "Traders use known highs and lows as reference points where stops and breakout orders may cluster. This playbook studies what price does after crossing those levels, including a reclaim back inside the range, a retest, or continued trading beyond the level."
+    ],
+    "research-smc": [
+      "What is SMC · Market Structure?",
+      "Smart Money Concepts (SMC) uses confirmed swing highs and lows to describe market structure. A break of structure in the existing direction suggests continuation. A change of character breaks a swing against that direction and can signal a turn. The selected event defines any extra sweep, retest, or higher-timeframe condition."
+    ],
+    "research-ict": [
+      "What is ICT · Time and Execution?",
+      "The Inner Circle Trader (ICT) playbook studies when price sweeps a reference level, shifts structure, or revisits a fair value gap. A fair value gap is a price interval between the first and third candles of a three-candle move. Some events only qualify in a specified New York time window."
+    ],
+    "research-session": [
+      "What is Session / Opening Range?",
+      "An opening range is the high and low traded during a fixed period after a session opens. This playbook freezes those levels or a completed session’s range, then tests whether price breaks and holds an edge, returns inside it, or sweeps one side and moves toward the other."
+    ],
+    "research-profile": [
+      "What is Volume Profile / Value Migration?",
+      "Volume profile groups volume by price to show where the market traded most heavily. The point of control is the busiest price area. Value migration tracks whether that point and the value area shift with price. The playbook also studies reactions at high- and low-volume price zones."
+    ]
+  };
+
   function updateChart() {
     if (chartPanel.hidden) return;
-    const model = chartModel();
+    const model=chartModel();
     stages.replaceChildren();
-    const eventContext=byId("performance-guide-event");
-    eventContext.hidden=true;
-    if(catalogBook()){
-      const e=catalogCurrent();
-      byId("fa-guide-title").textContent=catalogBook().name;
-      byId("fa-guide-intro-text").textContent=e.label;
-      for(const rule of model.rules)add(stages,"li",rule);
-      drawChart();return;
-    }
-    if(cryptoFamily()){
-      const q=currentResearch(),e=q.list.find(x=>x.id===q.key),f=specificFrame();
-      byId("fa-guide-title").textContent=q.name;
-      byId("fa-guide-intro-text").textContent="Illustrative rules for "+asset.value+" · "+e.label+". These are paper rules, not live entries.";
+    const [title,intro]=playbookGuides[playbook.value];
+    byId("fa-guide-title").textContent=title;
+    byId("fa-guide-intro-text").textContent=intro;
+    const research=isNetResearch()?currentResearch():null;
+    const selectedEvent=research?.list.find(e=>e.id===research.key)?.label??registry.find(e=>e[0]===key)?.[1];
+    const context=byId("performance-guide-event");
+    context.hidden=!selectedEvent;
+    context.textContent=selectedEvent?"Selected event · "+selectedEvent:"";
+    if(research){
+      const frame=specificFrame();
       for(const rule of model.rules){
-        const line=rule.replace("$0.01 beyond","one instrument tick beyond");
-        add(stages,"li",cryptoFamily()==="failed"&&f!==60?line.replace(/Enter at the (?:completed |confirming )?1H close[^.]*\./i,"Require a directional "+frameLabel(f)+" BOS/CHoCH before the modeled next-minute entry."):line);
+        const line=cryptoFamily()?rule.replace("$0.01 beyond","one instrument tick beyond"):rule;
+        add(stages,"li",cryptoFamily()==="failed"&&frame!==60?
+          line.replace(/Enter at the (?:completed |confirming )?1H close[^.]*\./i,"Require a directional "+frameLabel(frame)+" BOS/CHoCH before the modeled next-minute entry."):line);
       }
       drawChart();return;
-    }
-    if(trendSelected()){
-      const spec=trendSpecs.find(item=>item.id===trendKey);
-      byId("fa-guide-title").textContent="What is Trend Continuation?";
-      byId("fa-guide-intro-text").textContent="Trend Continuation looks for price to keep moving in the breakout direction. This playbook tests whether price can hold beyond the prior day’s high or low (PDH/PDL) or a prior value-area edge (VAH/VAL). A completed 1H close confirms the breakout, and a later retest must close on the breakout side before the entry rule applies.";
-      eventContext.textContent="Selected event · "+spec.label+". This price-only backtest targets twice the initial risk (2R) before trading costs.";
-      eventContext.hidden=false;
-      for(const rule of model.rules)add(stages,"li",rule);
-      drawChart();return;
-    }
-    if(reversalSelected()){
-      const spec=reversalSpecs.find(item=>item.id===reversalKey);
-      byId("fa-guide-title").textContent="What is an Order Flow Reversal?";
-      byId("fa-guide-intro-text").textContent="An Order Flow Reversal starts when aggressive buying or selling loses its ability to move price at a key level. Absorption is heavy aggressive volume with little price progress. Exhaustion is fading aggressive participation at an extreme. A directional break of structure can help confirm the turn.";
-      eventContext.textContent="Selected event · "+spec.label+". This price-only backtest uses a prior-day range reclaim and targets prior POC. Footprint and delta confirmation are outside this test.";
-      eventContext.hidden=false;
-      for(const rule of model.rules)add(stages,"li",rule);
-      drawChart();return;
-    }
-    if(vwapSelected()){
-      const spec=vwapSpecs.find(item=>item.id===vwapKey);
-      byId("fa-guide-title").textContent="What is VWAP?";
-      byId("fa-guide-intro-text").textContent="Volume-weighted average price (VWAP) measures the average price since the session reset, giving more weight to prices with higher volume. This playbook studies holds, crosses, and reclaims around VWAP, plus reversals and continuations at its standard-deviation bands.";
-      const frame=vwapSelection().frame;
-      eventContext.textContent="Selected event · "+spec.label+" · "+(specificFrame()===60?"1H candle-close entry.":frame+"m structure confirmation.");
-      eventContext.hidden=false;
-      for(const rule of model.rules)add(stages,"li",rule);
-      drawChart();
-      return;
     }
     const spec=selection(),frame=spec.frame;
     if(frame){
@@ -4951,10 +4960,6 @@ const FAPaper=(()=>{
     byId("fa-return-rules").hidden=!spec.mode||spec.mode==="rotate"||!!spec.frame;
     byId("fa-rotate-rules").hidden=spec.mode!=="rotate"||!!spec.frame;
     byId("fa-structure-guide-rules").hidden=!spec.frame;
-    byId("fa-guide-intro-text").textContent=spec.mode==="rotate"?
-      "A failed auction starts when price cannot hold outside prior value and closes back inside. This test holds through POC for a full rotation to the opposite value edge.":spec.mode?
-      "A failed auction starts when price cannot hold outside prior value and closes back inside. This test starts after that first rotation reaches POC and measures the return to the original edge.":
-      "Price tests beyond a prior value-area edge but cannot hold outside it. A completed hourly close back inside is the reclaim. This playbook tests the rotation from that edge back to the prior point of control (POC), the highest-volume area of the prior session.";
     const wins=visibleRows.filter(x=>x[2]===1).length,losses=visibleRows.filter(x=>x[2]===2).length,
       ties=visibleRows.filter(x=>x[2]===3).length,skips=visibleRows.filter(x=>x[2]===4).length,n=wins+losses;
     const gross=visibleRows.reduce((a,x)=>a+(x[3]??0),0);
@@ -5140,8 +5145,8 @@ const FAPaper=(()=>{
     byId("trend-guide-rules").hidden=!trend;
     byId("catalog-guide-rules").hidden=!catalog;
     byId("catalog-liquidity-reference").hidden=catalog?.id!=="research-liquidity"||asset.value!=="XAUTUSD";
-    byId("fa-forward-toggle").hidden=false;
-    dateControls.hidden=unsupported;result.hidden=unsupported;panelControls.hidden=unsupported;
+    for(const button of detailButtons)button.hidden=button!==outlierButton&&unsupported;
+    dateControls.hidden=unsupported;result.hidden=unsupported;panelControls.hidden=false;
     panel.toggleAttribute("data-crypto-paper",!!f||!!catalog);byId("delta-forward-content").hidden=!f;
     for(const id of ["fa-structure-historical","fa-matched-evidence","fa-emerging-events","fa-forward-content"])byId(id).hidden=!!study||!!f||!!catalog;
     byId("vwap-forward-content").hidden=!vwap;
@@ -5157,7 +5162,6 @@ const FAPaper=(()=>{
       scope.textContent=isSwing?"Research playbook · Backtest results pending.":"No approved trade backtests for this asset and playbook yet.";
       showChart(false);showPerformancePanel(null);return;
     }
-    byId("fa-guide-title").textContent="What is a Failed Auction?";
     limit=20;render();
   }
   timing.addEventListener("change",()=>{
@@ -5292,4 +5296,12 @@ const FAPaper=(()=>{
 <style>#outlook-paper-events{margin-top:8px}#outlook-paper-events .seq-head{align-items:center}#outlook-paper-events .scroll{max-height:250px;overflow:auto}#live-paper-event-narrative:empty{display:none}</style>
 <pre id="catalog-paper-snapshot" hidden aria-label="Catalog paper verification"></pre>
 <script src="catalog-journal.js?v=1"></script>
-<script src="outlier-events.js?v=catalog-1"></script><script src="paper-event-link.js?v=catalog-1"></script>
+<style>
+#outlier-events .outlier-filters{display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center;margin-top:5px}
+#outlier-events .outlier-filters label{display:flex;align-items:center;gap:5px;max-width:100%;font-size:12px}
+#outlier-events .outlier-filters select{min-width:0;max-width:min(100%,360px);min-height:28px;padding:3px 7px}
+#outlier-events th:last-child,#outlier-events td:last-child,#journal-outliers th:last-child,#journal-outliers td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#outlier-events th[aria-sort="descending"]::after,#journal-outliers th[aria-sort="descending"]::after{content:" ↓"}
+#fa-panel-controls button[hidden]{display:none}
+</style>
+<script src="outlier-events.js?v=occurrence-2"></script><script src="paper-event-link.js?v=catalog-1"></script>
