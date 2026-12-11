@@ -4725,8 +4725,8 @@ const FAPaper=(()=>{
     };
   }
 
-  function optionsOf(select){
-    return Array.from(select.options,option=>[option.value,option.textContent]);
+  function optionsOf(container){
+    return Array.from(container.querySelectorAll("option"),option=>[option.value,option.textContent]);
   }
   function selectOption(select,value){
     if(select.value===value)return;
