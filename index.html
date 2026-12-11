@@ -1231,6 +1231,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
       <button type="button" id="fa-stats-toggle" aria-controls="fa-paper-stats" aria-expanded="false"><span aria-hidden="true">▥</span> Results &amp; stats</button>
       <button type="button" id="fa-log-toggle" aria-controls="fa-paper-log" aria-expanded="false"><span aria-hidden="true">☷</span> Logs &amp; fills</button>
       <button type="button" id="fa-forward-toggle" aria-controls="fa-forward-journal" aria-expanded="false"><span aria-hidden="true">▸</span> Forward testing</button>
+      <button type="button" id="fa-monte-carlo-toggle" aria-controls="fa-monte-carlo" aria-expanded="false"><span aria-hidden="true">≈</span> Monte Carlo</button>
     </div>
   </div>
   </header>
@@ -1300,6 +1301,17 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <div class="fa-table"><table><thead><tr><th scope="col">Signal · IST</th><th scope="col">Event</th><th scope="col">Outcome</th><th scope="col">Modeled exit · IST</th><th scope="col">Gross R</th></tr></thead><tbody id="fa-paper-log-rows"></tbody></table></div>
   <button type="button" id="fa-paper-log-more">Show 20 more</button>
 </section>
+</section>
+
+<section class="fa-detail-panel" id="fa-monte-carlo" aria-labelledby="fa-monte-carlo-title" hidden>
+  <div class="fa-monte-carlo-head">
+    <h3 id="fa-monte-carlo-title">Monte Carlo · Gross R</h3>
+    <label for="fa-monte-carlo-horizon">Trades per path</label>
+    <select id="fa-monte-carlo-horizon"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option></select>
+  </div>
+  <p id="fa-monte-carlo-sample" role="status"></p>
+  <dl class="fa-kpis" id="fa-monte-carlo-kpis" aria-label="Simulated outcomes"></dl>
+  <p class="comparison-note">5,000 paths resample resolved backtest trades with replacement. Gross R excludes fees and slippage. Outcomes assume independent trades.</p>
 </section>
 
 <section id="fa-forward-journal" class="fa-detail-panel" aria-labelledby="fa-forward-title" hidden>
@@ -3769,7 +3781,9 @@ const FAPaper=(()=>{
   const result=byId("fa-paper-results"),statRows=byId("fa-paper-stat-rows"),summary=byId("fa-paper-summary"),logRows=byId("fa-paper-log-rows"),logCount=byId("fa-paper-log-count"),more=byId("fa-paper-log-more");
   if(!panel||!asset||!result||!statRows||!logRows)return;
   const panelControls=byId("fa-panel-controls");
-  const detailButtons=[byId("fa-stats-toggle"),byId("fa-log-toggle"),byId("fa-forward-toggle")];
+  const monteCarloButton=byId("fa-monte-carlo-toggle"),monteCarloPanel=byId("fa-monte-carlo");
+  const horizon=byId("fa-monte-carlo-horizon");
+  const detailButtons=[byId("fa-stats-toggle"),byId("fa-log-toggle"),byId("fa-forward-toggle"),monteCarloButton];
   function showPerformancePanel(active){
     for(const button of detailButtons){
       const open=button===active;
@@ -3777,7 +3791,9 @@ const FAPaper=(()=>{
       byId(button.getAttribute("aria-controls")).hidden=!open;
     }
     if(active&&!chartPanel.hidden)showChart(false);
+    if(active===monteCarloButton)renderMonteCarlo();
   }
+  horizon.addEventListener("change",renderMonteCarlo);
   for(const button of detailButtons){
     button.addEventListener("click",()=>showPerformancePanel(button.getAttribute("aria-expanded")==="true"?null:button));
   }
@@ -3984,6 +4000,65 @@ const FAPaper=(()=>{
       "Based on "+c.n+" resolved trades at "+usd(budget)+" planned stop risk."+(c.skip?" "+c.skip+" excluded from the USD view: no whole lot fit or modeled entry reached the target.":"");
   }
   amountInput.addEventListener("input",render);
+  function cards(id,items){
+    const box=byId(id);
+    box.replaceChildren();
+    for(const [heading,value,sub] of items){
+      const card=add(box,"div","");
+      card.className="fa-kpi";
+      add(card,"dt",heading);
+      add(card,"dd",value);
+      add(card,"small",sub);
+    }
+  }
+
+  function simulateReturns(returns,tradesPerPath,paths){
+    // Start from the same random stream so changing a filter gives reproducible comparisons.
+    let seed=20261211;
+    const ending=[],drawdowns=[];
+    let losses=0;
+    for(let path=0;path<paths;path++){
+      let total=0,peak=0,drawdown=0;
+      for(let trade=0;trade<tradesPerPath;trade++){
+        seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+        total+=returns[Math.floor(seed/4294967296*returns.length)];
+        peak=Math.max(peak,total);
+        drawdown=Math.max(drawdown,peak-total);
+      }
+      ending.push(total);
+      drawdowns.push(drawdown);
+      if(total<-1e-9)losses++;
+    }
+    ending.sort((a,b)=>a-b);
+    drawdowns.sort((a,b)=>a-b);
+    const percentile=(values,p)=>values[Math.ceil(p*paths)-1];
+    return {
+      p10:percentile(ending,.1),median:percentile(ending,.5),p90:percentile(ending,.9),
+      drawdown:percentile(drawdowns,.9),lossRate:losses/paths
+    };
+  }
+
+  function renderMonteCarlo(){
+    if(monteCarloPanel.hidden)return;
+    const returns=visibleRows.map(row=>row[3]).filter(Number.isFinite);
+    const sample=byId("fa-monte-carlo-sample");
+    if(!returns.length){
+      sample.textContent="No resolved trades for this event and date range.";
+      cards("fa-monte-carlo-kpis",[]);
+      return;
+    }
+    const tradesPerPath=Number(horizon.value);
+    const {p10,median,p90,drawdown,lossRate}=simulateReturns(returns,tradesPerPath,5000);
+    sample.textContent=returns.length+" resolved "+(returns.length===1?"trade":"trades")+" in the current selection."+
+      (returns.length<10?" Small sample.":"");
+    cards("fa-monte-carlo-kpis",[
+      ["Median finish",rText(median),"P50 ending P&L"],
+      ["Ending P&L range",rText(p10)+" to "+rText(p90),"P10 to P90"],
+      ["Paths ending negative",(100*lossRate).toFixed(1)+"%","Ending P&L below zero"],
+      ["Max drawdown",drawdown.toFixed(2)+"R","P90 peak-to-trough loss"]
+    ]);
+  }
+
   function renderScore(){
     const rows=visibleRows.filter(x=>x[3]!=null).sort((a,b)=>a[4]-b[4]||a[0]-b[0]),vals=rows.map(x=>x[3]);
     chartStart=from;chartEnd=Math.max(to,rows.at(-1)?.[4]??to);
@@ -3993,10 +4068,6 @@ const FAPaper=(()=>{
     for(const [,,,r,t] of rows){gross+=r;peak=Math.max(peak,gross);dd=Math.max(dd,peak-gross);curve.push([t,gross]);}
     curve.push([chartEnd,gross]);
     const label=byId("fa-equity-end");label.textContent=vals.length?rText(gross):"No resolved trades";label.toggleAttribute("data-negative",gross<0);
-    function cards(id,items){
-      const box=byId(id);box.replaceChildren();
-      for(const [heading,value,sub] of items){const c=add(box,"div","");c.className="fa-kpi";add(c,"dt",heading);add(c,"dd",value);add(c,"small",sub);}
-    }
     const pct=n=>(vals.length?100*n/vals.length:0).toFixed(1)+"%";
     cards("fa-top-kpis",[
       ["Total P&L",vals.length?rText(gross):"—","Gross · before trading costs"],
@@ -4074,7 +4145,7 @@ const FAPaper=(()=>{
       if(dual)scope.textContent+=" Both edges qualified: "+dual+" hourly closes skipped across both sides.";
       if(n)scope.textContent+=" Fee-only sensitivity: "+rText(feeNet)+" (1 bp/side + GST; no slippage or funding).";
     }
-    renderScore();renderCash(spec);renderLog();updateChart();
+    renderScore();renderCash(spec);renderLog();updateChart();renderMonteCarlo();
   }
   function refresh(){
     const eligible=asset.value==="XAUTUSD"&&playbook.value==="Failed Auction";
@@ -4112,6 +4183,12 @@ const FAPaper=(()=>{
 #panel-performance :is(.fa-equity,.fa-analysis,.fa-detail-panel){min-width:0;background:#171624;border:1px solid var(--perf-line);border-radius:9px;padding:9px 10px}
 #panel-performance :is(.fa-detail-panel,.fa-scoreboard) h3{margin:0;color:#eee4ff;font-size:14px;line-height:1.35}
 #panel-performance .fa-detail-panel{margin:8px 0 0}
+#panel-performance .fa-monte-carlo-head{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px}
+#panel-performance .fa-monte-carlo-head h3{margin-inline-end:auto}
+#panel-performance .fa-monte-carlo-head label{color:var(--perf-muted);font-size:11px}
+#panel-performance #fa-monte-carlo-kpis:empty{display:none}
+#panel-performance #fa-monte-carlo p{margin:5px 0;color:var(--perf-muted);font-size:11px}
+
 #panel-performance .fa-usd-control{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 #panel-performance #fa-risk-usd{width:8ch;min-width:7em}
 #panel-performance #fa-usd-results{margin:8px 0 0;padding:9px 10px;background:#171624;border:1px solid var(--perf-line);border-radius:9px}
