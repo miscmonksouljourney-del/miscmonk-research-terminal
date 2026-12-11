@@ -2,6 +2,8 @@
 "use strict";
 const M=MMCatalog, byId=id=>document.getElementById(id), asset=byId("asset"), picker=byId("performance-playbook");
 const DAY=M.DAY, activation=Date.parse("2026-12-11T11:15:00Z")/1000, origin=Math.floor(activation/DAY)*DAY;
+// New Naked POC tracks start fresh on the first full UTC session after release.
+const nakedPOCActivation=Date.parse("2026-12-12T00:00:00Z")/1000;
 const reader=new URLSearchParams(location.search).get("paper")==="forward-reader";
 const snapshots=new Map(), busy=new Map(), tried=new Map(), history=new Map(), getting=new Map(), failed=new Set(), fullDays=new Map(), requests=new Map(), scored=new Map();
 const format=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false});
@@ -16,7 +18,12 @@ function ensure(symbol){
   const r=await fetch("catalog-"+symbol+".txt");if(!r.ok)throw Error("Missing replay");
   const bytes=Uint8Array.from(atob((await r.text()).trim()),x=>x.charCodeAt(0));
   const a=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
-  if(a.version!==1||a.symbol!==symbol||!Array.isArray(a.usable)||!completeSet.every(k=>a.tapes[k]))throw Error("Invalid replay");
+  const extra=MMNakedPOCArchive[symbol];
+  if(a.version!==1||a.symbol!==symbol||!Array.isArray(a.usable)||!extra||a.start!==extra.start||a.end!==extra.end||
+    JSON.stringify(a.usable)!==JSON.stringify(extra.usable)||JSON.stringify(a.fields)!==JSON.stringify(M.fields))
+    throw Error("Invalid replay");
+  Object.assign(a.tapes,extra.tapes);
+  if(!completeSet.every(k=>a.tapes[k]))throw Error("Incomplete replay");
   history.set(symbol,a);failed.delete(symbol);
  })();
  getting.set(symbol,task);
@@ -79,6 +86,7 @@ async function refresh(symbol){
    try{
     const run=await replay(symbol,d,end);
     for(const [key,x] of Object.entries(run.tapes)){
+     if(key.startsWith("vp-npoc-")&&d<nakedPOCActivation)continue;
      const track=tracks[key];
      track.rows.push(...x.rows);track.skip.push(...x.skip);track.observations.push(...x.observations);track.open=x.open;track.pending=x.pending;
     }
@@ -124,6 +132,7 @@ function render(){
  const {id,frame}=selection, symbol=asset.value,p=get(symbol), track=p?.tracks[id+":"+frame], spec=M.specs[id];
  const status=byId("catalog-forward-status"),body=byId("catalog-forward-rows");
  body.replaceChildren();
+ if(id.startsWith("vp-npoc-")&&Date.now()/1000<nakedPOCActivation){status.textContent="Paper journal starts "+stamp(nakedPOCActivation)+".";return;}
  if(id==="ict-smt"&&!M.peers[symbol]){status.textContent="A synchronized gold peer is unconfigured.";return;}
  if(id==="ict-smt"&&p&&!p.paired){status.textContent="The peer minute feed is unverified.";return;}
  if(!p){status.textContent=Date.now()/1000<activation?"Paper journal starts "+stamp(activation)+".":"Waiting for complete verified minute candles.";return;}
@@ -134,7 +143,7 @@ function render(){
   ...(track.open?[[track.open.entryAt,track.open.trigger,"Paper open",track.open]]:[])
  ].sort((a,b)=>b[0]-a[0]);
  status.textContent=spec.label+" · "+(frame===60?"1H":frame+"m")+" · Verified through "+stamp(p.verifiedThrough)+
-  " · Paper pilot from "+stamp(activation)+(p.gaps.length?" · "+p.gaps.length+" session gaps":"")+
+  " · Paper pilot from "+stamp(id.startsWith("vp-npoc-")?nakedPOCActivation:activation)+(p.gaps.length?" · "+p.gaps.length+" session gaps":"")+
   (track.pending?" · Waiting for "+track.pending:"")+(records.length?" · "+records.length+" decisions":" · No decisions yet")+".";
  for(const [time,trigger,outcome,x] of records.slice(0,40)){
   const tr=document.createElement("tr");

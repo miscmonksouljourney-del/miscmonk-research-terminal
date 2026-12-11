@@ -1,12 +1,18 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),z=require("node:zlib");
 const M=require("../catalog-study.js");
 const ids=Object.keys(M.specs);
+const naked=require("../naked-poc-study-data.js");
 assert.equal(Object.keys(M.books).length,5);
 const keys=ids.flatMap(id=>M.frames.map(f=>id+":"+f)).sort();
 const load=s=>JSON.parse(z.gunzipSync(Buffer.from(fs.readFileSync("catalog-"+s+".txt","utf8"),"base64")));
 for(const symbol of Object.keys(M.assets)){
  const a=load(symbol);
- assert.equal(a.symbol,symbol);assert.deepEqual(Object.keys(a.tapes).sort(),keys);
+ assert.equal(a.symbol,symbol);
+ const extra=naked[symbol];
+ assert.equal(extra.start,a.start);assert.equal(extra.end,a.end);assert.deepEqual(extra.usable,a.usable);
+ for(const k of Object.keys(extra.tapes)){assert(k.startsWith("vp-npoc-"));assert(!a.tapes[k]);}
+ Object.assign(a.tapes,extra.tapes);
+ assert.deepEqual(Object.keys(a.tapes).sort(),keys);
  assert.deepEqual(a.fields,M.fields);assert.equal(a.usable.length,22);
  for(const [key,tape] of Object.entries(a.tapes)){
   const id=key.split(":")[0],spec=M.specs[id];
@@ -36,6 +42,28 @@ for(const symbol of Object.keys(M.assets)){
  const pre=M.scan(symbol,b,prior,date+M.DAY+60);
  assert(Object.values(pre).every(x=>!x.rows.length&&!x.observations.length&&!x.skip.length&&!x.open));
 }
+
+const date=1796947200;
+const priorPOC=Array.from({length:1440},(_,i)=>{
+ const close=i<432?120.5:i<1008?130.5:140.5;
+ return {t:date-M.DAY+i*60,o:close,c:close,l:100,h:160,volume:1};
+});
+const sample=(cross=false)=>Array.from({length:1440},(_,i)=>{
+ const o=i<76?125:cross?132:129,c=i<75?125:cross?132:129;
+ return {t:date+i*60,o,c,l:i===0?119:i===120&&cross?130.4:Math.min(o,c)-.1,h:Math.max(o,c)+.1+(i===75&&!cross?2:0),volume:1};
+});
+const rejectedPOC=M.scan("XAUTUSD",sample(),priorPOC);
+assert.equal(rejectedPOC["vp-poc:60"].observations[0][0],date+76*60);
+assert.equal(rejectedPOC["vp-npoc-target:60"].rows[0].outcome,"target");
+assert.equal(rejectedPOC["vp-npoc-reject:60"].rows[0].side,-1);
+assert.equal(rejectedPOC["vp-npoc-accept:60"].rows.length,0);
+const acceptedPOC=M.scan("XAUTUSD",sample(true),priorPOC);
+assert.equal(acceptedPOC["vp-npoc-accept:60"].rows[0].signal,date+180*60);
+assert.equal(acceptedPOC["vp-npoc-reject:60"].rows.length,0);
+assert.equal(M.scan("XAUTUSD",sample(true).slice(0,130),priorPOC)["vp-npoc-accept:60"].rows.length,0);
+const touched=sample();touched[0].h=131;
+assert.equal(M.scan("XAUTUSD",touched,priorPOC)["vp-npoc-target:60"].rows.length,0);
+
 const index=fs.readFileSync("index.html","utf8");
 for(const [,attrs,body] of index.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
  if(!/src=|type=["']application\//.test(attrs)&&body.trim())new Function(body);

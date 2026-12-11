@@ -55,7 +55,10 @@ book("profile","Volume Profile / Value Migration",[
  ["vp-lvn","LVN rejection or traversal","On the first qualifying revisit of the frozen prior-day low-volume bin, measure rejection as a close back outside the entry edge. Target 2R."],
  ["vp-through","LVN traversal","Log a first revisit of the prior low-volume bin that closes through the far edge.","observation"],
  ["vp-hvn","HVN acceptance or rotation","Two successive study bars close inside the frozen prior-day POC bin, with the first opening outside. Target the opposite bin edge."],
- ["vp-poc","Untouched prior POC retest","Log the first minute range that reaches frozen prior POC.","observation"],
+ ["vp-poc","Naked POC · first touch (observation)","Freeze the previous UTC session’s estimated POC. Count the first subsequent minute range that contains it, through the UTC session cutoff. This counts sessions, not wins.","observation"],
+ ["vp-npoc-target","Naked POC · value reclaim → POC","Before the prior UTC POC is touched, require the first candle to trade outside prior value and close back between that value edge and POC. Enter at the next minute open; stop one tick beyond the reclaim candle; target the untouched POC."],
+ ["vp-npoc-reject","Naked POC · first-touch rejection","Find the first minute to reach the POC from a known side. If its study candle closes back on the approach side, enter at the next minute open away from POC. Stop one tick beyond the touch candle; target 2R."],
+ ["vp-npoc-accept","Naked POC · cross and retest hold","If the first-touch study candle closes across POC, wait up to six study candles for the first retest. It must open and close on the new side without an intervening close back through POC. Enter at the next minute open; stop one tick beyond the retest candle; target 2R."],
 ]);
 const peers={BTCUSD:"ETHUSD",ETHUSD:"BTCUSD",SOLUSD:"ETHUSD"};
 const fields=["signal","entryAt","exitAt","trigger","entry","stop","target","exit","outcome","amb","netR","side"];
@@ -146,6 +149,8 @@ function scan(symbol,b,prior,activation=-Infinity,peer=null){
   for(let i=0;i<n;i++){peerHigh[i+1]=Math.max(peerHigh[i],peer.b[i].h);peerLow[i+1]=Math.min(peerLow[i],peer.b[i].l);}
  }
  const out={};
+ const firstPOCTouch=vp?b.findIndex(x=>touch(x,vp.POC)):-1;
+ const touchApproach=firstPOCTouch<0?0:Math.sign(b[firstPOCTouch].o-vp.POC);
  for(const frame of frames){
   const bars=frame===60?hourly:structure(b,frame);
   const candidates={},observations={},mem={};
@@ -160,10 +165,8 @@ function scan(symbol,b,prior,activation=-Infinity,peer=null){
    const time=Math.max(...touches), first=touches[0]===touches[1]?"Both extremes in the same minute · order unknown":touches[0]<touches[1]?"Prior low swept first":"Prior high swept first";
    observed("liq-dual",b[time].t+60,first);
   }
-  if(vp){
-   const ix=b.findIndex(x=>touch(x,vp.POC));
-   if(ix>=0)observed("vp-poc",b[ix].t+60,"First touch of frozen prior POC");
-  }
+  if(firstPOCTouch>=0)observed("vp-poc",b[firstPOCTouch].t+60,"First minute-range touch of frozen prior POC");
+  let pocReclaimed=false, pocCross=null;
   let hour=0, hourSide=0, fvg=null, flipped=null, balanced=null, order=null, breaker=null,block=null;
   let raid=null, choch=null, induced=null, ote=null, orBreak=null, ibBreak=null, lvnSeen=false, noValue=false, migrated=false;
   for(let j=0;j<bars.length;j++){
@@ -171,6 +174,28 @@ function scan(symbol,b,prior,activation=-Infinity,peer=null){
    while(hour<hourly.length&&hourly[hour].until<=k.until){hourSide=hourly[hour].regime;hour++;}
    const near=j>=10?bars.slice(j-10,j):[];
    const displaced=near.length&&Math.abs(k.c-k.o)>=near.reduce((v,x)=>v+x.h-x.l,0)/near.length;
+   // One prior-session level per UTC day. A candle reaching it cannot also arm a trade toward it.
+   if(vp&&vp.VAL<vp.POC&&vp.POC<vp.VAH){
+    const level=vp.POC;
+    if(k.until>=activation&&(firstPOCTouch<0||firstPOCTouch>=k.end)&&!pocReclaimed){
+     const d=k.l<vp.VAL&&k.c>vp.VAL&&k.c<level?1:k.h>vp.VAH&&k.c<vp.VAH&&k.c>level?-1:0;
+     // Reject gap-through bars that closed on the opposite side without showing a touch.
+     if(d&&d*(level-k.o)>0&&d*(level-k.c)>0){
+      add("vp-npoc-target",k,d,extreme(k,d),level,"Value reclaim toward untouched POC");pocReclaimed=true;
+     }
+    }
+    if(touchApproach&&firstPOCTouch>=k.i&&firstPOCTouch<k.end){
+     if(onSide(k.c,level,touchApproach))add("vp-npoc-reject",k,touchApproach,extreme(k,touchApproach),null,"First-touch rejection");
+     else if(onSide(k.c,level,-touchApproach))pocCross={j,d:-touchApproach};
+    }else if(pocCross){
+     const {d,j:cross}=pocCross;
+     if(j-cross>6||!onSide(k.c,level,d))pocCross=null;
+     else if(touch(k,level)){
+      if(onSide(k.o,level,d))add("vp-npoc-accept",k,d,extreme(k,d),null,"First retest held after POC cross");
+      pocCross=null;
+     }
+    }
+   }
    const sw=sweep(k,priorRange);
    const edge=d=>d>0?priorRange.l:priorRange.h, opposite=d=>edge(-d);
    const untouched=d=>d>0?beforeHigh[k.end]<priorRange.h:beforeLow[k.end]>priorRange.l;

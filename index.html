@@ -1423,7 +1423,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <p id="outlier-event-coverage" class="comparison-note" role="status"></p>
   <div class="fa-structure-scroll"><table aria-label="Historical outlier events by occurrence"><thead><tr><th scope="col">Asset</th><th scope="col">Playbook</th><th scope="col">Event</th><th scope="col">Detected · IST</th><th scope="col">Sessions observed / eligible</th><th scope="col" aria-sort="descending">Occurrence %</th></tr></thead><tbody id="outlier-event-rows"></tbody></table></div>
 </section>
-<script src="catalog-study.js?v=1"></script>
+<script src="catalog-study.js?v=naked-poc-1"></script>
 <script src="vwap-study.js?v=1"></script>
 <script src="reversal-data.js?v=1"></script>
 <script src="trend-data.js?v=hourly-1"></script>
@@ -4524,7 +4524,7 @@ const FAPaper=(()=>{
     ],
     "research-profile": [
       "What is Volume Profile / Value Migration?",
-      "Volume profile groups volume by price to show where the market traded most heavily. The point of control is the busiest price area. Value migration tracks whether that point and the value area shift with price. The playbook also studies reactions at high- and low-volume price zones."
+      "Volume profile groups volume by price to show where the market traded most heavily. The point of control is the busiest price area. Value migration tracks whether that point and the value area shift with price. The playbook also studies high- and low-volume zones and the previous UTC session’s naked POC: the estimated busiest price that has not yet been revisited."
     ]
   };
 
@@ -4972,10 +4972,19 @@ const FAPaper=(()=>{
     const entryNote=q.catalog?" "+frameLabel(frame)+" study candles.":frame===60?(cryptoFamily()==="failed"?" Original event fill applies, including the separate POC-retest rule.":" Entry at the qualifying 1H close; required retests still apply."):"";
     const observation=q.catalog&&study.kind==="observation", missingPeer=q.catalog&&study.id==="ict-smt"&&!MMCatalog.peers[asset.value];
     const hits=new Set(visibleRows.filter(row=>row[2]===8).map(row=>Math.floor((row[0]-1)/dayLength))).size;
+    const nakedPoc=q.catalog&&study.id.startsWith("vp-npoc-");
     const observationNote=missingPeer?" A synchronized gold peer is unconfigured.":observation&&coverage!=null?
       " Observation frequency: "+hits+"/"+coverage+" eligible UTC sessions"+(coverage?" ("+(100*hits/coverage).toFixed(1)+"%).":"."):"";
     scope.textContent=note+entryNote+caveat+observationNote;
     summary.textContent=note+entryNote+caveat+observationNote;
+    if(nakedPoc){
+      const trades=visibleRows.filter(row=>Number.isFinite(row[3])),n=trades.length;
+      const target=trades.filter(row=>row[5].outcome==="target").length;
+      const positive=trades.filter(row=>row[3]>0).length;
+      const avg=n?trades.reduce((sum,row)=>sum+row[3],0)/n:null;
+      scope.textContent+=n?" "+target+"/"+n+" targets first · "+positive+"/"+n+" net-positive · "+rText(avg)+" average per trade.":coverage==null?"":" No completed modeled trades.";
+      summary.textContent=scope.textContent+" Prior UTC session only; estimated volume profile. Price-only, paper research.";
+    }
     const resolved=visibleRows.filter(row=>Number.isFinite(row[3]));
     const wins=resolved.filter(row=>row[2]===1).length,stops=resolved.filter(row=>row[5].outcome==="stop").length;
     const net=resolved.reduce((sum,row)=>sum+row[3],0);
@@ -5227,6 +5236,13 @@ const FAPaper=(()=>{
   document.addEventListener("miscmonk:reversal-history",()=>{if(reversalSelected()&&reversalSpecs.length)render();});
   document.addEventListener("miscmonk:trend-history",()=>{if(trendSelected()&&trendSpecs.length)render();});
   document.addEventListener("miscmonk:catalog-history",()=>{if(catalogBook())render();});
+  if(new URLSearchParams(location.search).get("study")==="naked-poc")requestAnimationFrame(()=>{
+    byId("tab-performance").click();
+    playbook.value="research-profile";
+    catalogKeys["research-profile"]="vp-npoc-target";
+    playbook.dispatchEvent(new Event("change",{bubbles:true}));
+    requestAnimationFrame(()=>{if(byId("fa-paper-stats").hidden)byId("fa-stats-toggle").click();});
+  });
   document.addEventListener("miscmonk:crypto-history",()=>{if(cryptoFamily())render();});
   document.addEventListener("miscmonk:hourly-history",()=>{if(isNetResearch()&&specificFrame()===60)render();});
   new ResizeObserver(drawChart).observe(canvas);
@@ -5337,7 +5353,8 @@ const FAPaper=(()=>{
 <script src="crypto-paper-runner.js?v=3"></script><script src="crypto-event-logs.js?v=shared-1"></script>
 <style>#outlook-paper-events{margin-top:8px}#outlook-paper-events .seq-head{align-items:center}#outlook-paper-events .scroll{max-height:250px;overflow:auto}#live-paper-event-narrative:empty{display:none}#playbook-journal-evidence .fa-structure-scroll{max-height:270px;overflow:auto}#playbook-journal-evidence th,#playbook-journal-evidence td{padding:4px 6px;vertical-align:top}</style>
 <pre id="catalog-paper-snapshot" hidden aria-label="Catalog paper verification"></pre>
-<script src="catalog-journal.js?v=combined-1"></script>
+<script src="naked-poc-study-data.js?v=1"></script>
+<script src="catalog-journal.js?v=naked-poc-1"></script>
 <style>
 :is(#outlier-events,#combined-paper-log) .outlier-filters{display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center;margin-top:5px}
 :is(#outlier-events,#combined-paper-log) .outlier-filters label{display:flex;align-items:center;gap:5px;max-width:100%;font-size:12px}
