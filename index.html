@@ -1218,7 +1218,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   </header>
   <p id="performance-scope" class="comparison-note" role="status"></p>
 <details id="fa-paper-results" hidden open><summary>Failed Auction → prior POC · One-position backtest</summary>
-<p><b id="fa-paper-summary">+25.20R gross · 134/422 POC first · one open position.</b> +0.06R per resolved trade before fees and slippage. 193 usable sessions · 2026-05-25 to 2026-12-10 UTC.</p>
+<p><b id="fa-paper-summary">+25.20R gross · 134/422 POC first · one open position.</b></p>
 <div class="fa-table"><table><thead><tr><th scope="col">Lookback</th><th scope="col">POC first</th><th scope="col">Stop first</th><th scope="col">POC hit rate</th><th scope="col">Gross R</th><th scope="col">Overlaps ignored</th></tr></thead><tbody id="fa-paper-stat-rows"></tbody></table></div>
 <p>For both sides with overlapping entries allowed, the same 200-day test returned +38.86R gross. Of the 12 skipped signals, 4 would have hit POC and 8 would have stopped out. Lookbacks overlap; the direction rows split the combined 200-day run.</p>
 <details><summary>Exact rules and fill assumptions</summary>
@@ -3491,7 +3491,7 @@ const FAPaper=(()=>{
       for(const v of [hit,stop,(100*hit/(hit+stop)).toFixed(1)+"%",rText(gross),ignored])add(tr,"td",v);
     }
     const [,wins,losses,ties,gross,skips]=hist[key][0],n=wins+losses;
-    summary.textContent=rText(gross)+" gross · "+wins+"/"+n+" POC first · "+skips+" overlaps ignored.";
+    summary.textContent=rText(gross)+" gross · "+wins+"/"+n+" POC first · "+rText(gross/n)+" per resolved trade · "+skips+" overlaps ignored.";
     scope.textContent="Same one-position replay, May 25–Dec 10, 2026 UTC · 193 usable sessions · before fees and slippage. "+(ties?"One same-minute tie excluded from results.":"");
     renderLog();updateChart();
   }
