@@ -1457,6 +1457,12 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <div class="scroll"><table><thead><tr><th>Setup · IST</th><th>Entry trigger · IST</th><th>Entry / stop / target</th><th>Exit · IST</th><th>Outcome</th><th>Net R</th></tr></thead><tbody id="vwap-journal"></tbody></table></div>
   <button type="button" id="vwap-more" hidden>Show more decisions</button>
 </div>
+<div id="reversal-forward-content" hidden>
+  <p>Six price-only reversal events across five entry timeframes. Thirty independent paper tracks: $300 each, 1% planned stop risk, 20× with a 50% margin cap. No alerts, orders, or footprint shortcuts.</p>
+  <p id="reversal-forward-status" role="status"></p>
+  <div class="fa-structure-scroll"><table aria-label="Order Flow Reversal forward paper journal"><thead><tr><th>Setup · IST</th><th>Trigger · IST</th><th>Entry / stop / target</th><th>Exit · IST</th><th>Outcome</th><th>Net R</th></tr></thead><tbody id="reversal-forward-rows"></tbody></table></div>
+  <button type="button" id="reversal-forward-more" hidden>Show more decisions</button>
+</div>
 <div id="fa-forward-content">
 <details class="fa-structure-card" id="fa-structure-forward">
   <summary>BOS / CHoCH forward paper testing</summary>
@@ -4239,6 +4245,7 @@ const FAPaper=(()=>{
     return {key:vwapKey,frame:timing.value==="original"?0:Number(timing.value)};
   }
   window.miscMonkVwapSelection=vwapSelection;
+  window.miscMonkReversalSelection=()=>({key:reversalKey,frame:specificFrame()});
 
   function vwapChartModel(){
     const spec=vwapSpecs.find(item=>item.id===vwapKey);
@@ -4926,7 +4933,7 @@ const FAPaper=(()=>{
     if(reversalSelected()){
       reversalKey=value;
       syncEvent(reversalKey,false,"",eventTracks(reversalGroups));
-      limit=20;render();return;
+      limit=20;render();document.dispatchEvent(new Event("miscmonk:reversal-selection"));return;
     }
     if(vwapSelected()){
       vwapKey=value;
@@ -4953,7 +4960,7 @@ const FAPaper=(()=>{
     chartButton.disabled=!eligible&&!study;
     byId("vwap-guide-rules").hidden=!vwap;
     byId("reversal-guide-rules").hidden=!reversal;
-    byId("fa-forward-toggle").hidden=!!reversal;
+    byId("reversal-forward-content").hidden=!reversal;
     dateControls.hidden=!eligible&&!study;
     result.hidden=!eligible&&!study;
     panelControls.hidden=!eligible&&!study;
@@ -4983,6 +4990,7 @@ const FAPaper=(()=>{
     }
     syncTiming(timing.value,timing.disabled);
     limit=20;render();
+    if(reversalSelected())document.dispatchEvent(new Event("miscmonk:reversal-selection"));
   });
   more.addEventListener("click",()=>{limit+=20;renderLog();});
   chartButton.addEventListener("click",()=>showChart(chartPanel.hidden));
@@ -5080,3 +5088,5 @@ const FAPaper=(()=>{
 #panel-performance .performance-picker-group[hidden],#panel-performance :is(#vwap-forward-content,#fa-forward-content,#vwap-more)[hidden]{display:none}
 #vwap-forward-content .scroll{max-height:400px;overflow:auto}
 </style><script src="vwap-panel.js?v=shared-results-1"></script>
+<pre id="reversal-paper-snapshot" data-status="unverified" hidden aria-label="Order Flow Reversal paper verification"></pre>
+<script src="reversal-study.js?v=1"></script><script src="reversal-forward.js?v=1"></script>
