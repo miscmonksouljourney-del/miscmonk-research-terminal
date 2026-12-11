@@ -268,13 +268,19 @@ main>#panel-performance{
 #panel-performance .performance-picker select[hidden]{display:none}
 .performance-picker-compact{position:relative}
 .performance-picker-compact .performance-picker-options{width:min(270px,calc(100vw - 30px));grid-template-columns:minmax(0,1fr)}
-.performance-picker[data-picker="playbook"] .performance-picker-options{inset-inline-start:0;inset-inline-end:auto}
+.performance-picker[data-picker="playbook"] .performance-picker-options{
+  inset-inline-start:0;inset-inline-end:auto;width:min(570px,calc(100vw - 30px));
+  grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);
+}
 .performance-picker-compact .performance-picker-timeframes{width:min(360px,calc(100vw - 30px));grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
-.performance-picker-group[data-track="playbooks"]{--event-accent:#c8abf5}
+.performance-picker-group[data-track="day"]{--event-accent:#c8abf5}
+.performance-picker-group[data-track="swing"]{--event-accent:#8ee5c3}
 .performance-picker-group[data-track="structure"]{--event-accent:#8ee5c3}
+@media(max-width:1300px){.performance-picker[data-picker="playbook"]{position:static}}
 @media(max-width:1100px){.performance-picker-compact{position:static}}
 @media(max-width:480px){
-  .performance-picker-options,.performance-picker-compact .performance-picker-timeframes{grid-template-columns:minmax(0,1fr)}
+  .performance-picker-options,.performance-picker-compact .performance-picker-timeframes,
+  .performance-picker[data-picker="playbook"] .performance-picker-options{grid-template-columns:minmax(0,1fr)}
   .performance-picker-compact .performance-picker-options{max-width:100%}
 }
 #panel-performance :is(#performance-chart-toggle,#fa-panel-controls button){
@@ -1287,7 +1293,19 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
     <div class="performance-picker performance-picker-compact" data-picker="playbook">
       <span class="performance-picker-label" id="performance-playbook-label">Playbook</span>
       <select id="performance-playbook" aria-labelledby="performance-playbook-label" hidden>
-        <option>Failed Auction</option><option>Trend Continuation</option><option>Order Flow Reversal</option>
+        <optgroup label="Day Trading + Scalping" data-track="day">
+          <option>Failed Auction</option>
+          <option>Trend Continuation</option>
+          <option>Order Flow Reversal</option>
+        </optgroup>
+        <optgroup label="Swing Trading" data-track="swing">
+          <option value="swing-vcp">Volatility Contraction Pattern (VCP) breakout · Mark Minervini</option>
+          <option value="swing-wedge-pop">Wedge Pop breakout · Oliver Kell</option>
+          <option value="swing-ema-crossback">EMA Crossback pullback · Oliver Kell</option>
+          <option value="swing-prior-day-breakout">Systematic prior-day high/low breakout · Andrea Unger</option>
+          <option value="swing-volatility-breakout">Volatility expansion breakout · Larry Williams</option>
+          <option value="swing-post-impulse-fade">Post-impulse range fade with weekly volume-profile confluence · Patrick Nill</option>
+        </optgroup>
       </select>
       <button type="button" class="performance-picker-toggle" id="performance-playbook-choice" aria-labelledby="performance-playbook-label performance-playbook-choice-value" aria-expanded="false" aria-controls="performance-playbook-choice-options">
         <span id="performance-playbook-choice-value">Failed Auction</span>
@@ -4715,9 +4733,10 @@ const FAPaper=(()=>{
     select.value=value;
     select.dispatchEvent(new Event("change",{bubbles:true}));
   }
-  const syncPlaybook=mountPerformancePicker("performance-playbook-choice",[
-    {id:"playbooks",title:"Playbooks",events:optionsOf(playbook)}
-  ],value=>selectOption(playbook,value));
+  const playbookGroups=Array.from(playbook.querySelectorAll("optgroup"),group=>({
+    id:group.dataset.track,title:group.label,events:optionsOf(group)
+  }));
+  const syncPlaybook=mountPerformancePicker("performance-playbook-choice",playbookGroups,value=>selectOption(playbook,value));
   const entryOptions=optionsOf(timing);
   const syncTiming=mountPerformancePicker("performance-entry-choice",[
     {id:"base",title:"Original entry",events:entryOptions.slice(0,1)},
@@ -4741,7 +4760,8 @@ const FAPaper=(()=>{
     result.hidden=!eligible;
     panelControls.hidden=!eligible;
     if(!eligible){
-      scope.textContent="No approved trade backtests for this asset and playbook yet.";
+      const isSwing=playbook.selectedOptions[0]?.parentElement.dataset.track==="swing";
+      scope.textContent=isSwing?"Research playbook · Backtest results pending.":"No approved trade backtests for this asset and playbook yet.";
       showChart(false);showPerformancePanel(null);return;
     }
     limit=20;render();
