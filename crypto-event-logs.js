@@ -2,7 +2,7 @@
 "use strict";
 const $=id=>document.getElementById(id),asset=$("asset"),play=$("performance-playbook"),box=$("delta-event-logs"),
  picker=$("delta-log-event"),timing=$("delta-log-timeframe"),windowDays=$("delta-log-window"),tbody=$("delta-event-log-rows"),status=$("delta-event-log-scope");
-const ASSETS=["BTCUSD","ETHUSD","SOLUSD"],families={"VWAP":"vwap","Order Flow Reversal":"reversal","Trend Continuation":"trend"},cache=new Map(),working=new Map();
+const ASSETS=["BTCUSD","ETHUSD","SOLUSD"],families={"Failed Auction":"failed","VWAP":"vwap","Order Flow Reversal":"reversal","Trend Continuation":"trend"},cache=new Map(),working=new Map();
 let fail="",limit=25,view="history",lastKey="";
 const key=()=>asset.value+":"+families[play.value],show=t=>new Date(t*1000).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
 const number=n=>Number.isFinite(n)?n.toLocaleString("en-IN",{maximumFractionDigits:6}):"—";
@@ -23,14 +23,15 @@ async function ensure(sym,fam){
 function paint(){
  const sym=asset.value,f=families[play.value],target=key(),on=ASSETS.includes(sym)&&!!f;
  box.hidden=!on;
- if(ASSETS.includes(sym)&&!f&&play.value==="Failed Auction")$("performance-scope").textContent="Failed Auction is not yet replayed for "+sym+". Other crypto event logs are available under VWAP, Reversal, and Trend Continuation.";
+ if(on)$("performance-scope").textContent="Use the asset-specific event and timeframe filters below. Performance stats are unchanged.";
+
  if(!on)return;
  const a=cache.get(target);tbody.replaceChildren();
  if(!a){status.textContent=fail||"Loading the asset’s historical event tape…";return;}
  if(lastKey!==target){
   const prev=picker.value;picker.replaceChildren(...a.specs.map(x=>new Option(x.label,x.id)));
   if(a.specs.some(x=>x.id===prev))picker.value=prev;
-  timing.value="60";limit=25;lastKey=target;
+  timing.value="60";timing.options[0].textContent=f==="failed"?"1H / original event fill":"1H candle close";limit=25;lastKey=target;
  }
  const fwd=view==="forward",d=Number(windowDays.value),start=a.end-d*86400,tag=picker.value+":"+timing.value;
  const raw=a.tapes[tag],included=t=>t>=start&&t<a.end;

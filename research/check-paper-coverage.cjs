@@ -28,5 +28,19 @@ for(const sym of ["BTCUSD","ETHUSD","SOLUSD"]){
   check(a.tapes,keys(ids,all),sym+" "+f+" historical coverage");
   check(Object.fromEntries(engine[f].flatMap(m=>m.specs.flatMap(x=>m.frames.map(tf=>[x.id+":"+tf,true])))),keys(ids,all),sym+" "+f+" forward coverage");
  }
+ const failed=zip("crypto-"+sym+"-failed.txt"), ids=failed.specs.map(x=>x.id);
+ assert.equal(new Set(ids).size,8,sym+" Failed Auction event registry");
+ check(failed.tapes,keys(ids,all),sym+" Failed Auction historical coverage");
+ vm.runInNewContext(read("crypto-"+sym+"-failed-engine.js"),engineBox);
+ const fa=engineBox.window.miscMonkCryptoFailedEngine[sym];
+ assert.equal(typeof fa.replay,"function",sym+" Failed Auction forward engine");
+ const d=1796947200, DAY=86400;
+ const bars=(start,n)=>Array.from({length:n},(_,i)=>{
+   const o=1000+Math.sin(i/24)*5,c=1000+Math.sin((i+1)/24)*5;
+   return {t:start+i*60,o,c,h:Math.max(o,c)+1,l:Math.min(o,c)-1,volume:10};
+ });
+ const prev=bars(d-DAY,1440), current=bars(d,121);
+ const profile=fa.calculateProfile(prev.map(x=>({time:x.t,low:x.l,high:x.h,close:x.c,volume:x.volume})),d-DAY);
+ check(fa.replay([{b:prev,p:profile},{b:current,p:null}],d,d+121*60,d),keys(ids,all),sym+" Failed Auction forward replay on a partial session");
 }
-console.log("Verified declared coverage: XAUTUSD 228 directional settings; BTCUSD, ETHUSD, SOLUSD 180 each. Crypto Failed Auction and swing research are explicitly outside this release gate.");
+console.log("Verified declared coverage: 228 directional paper settings for each of the four supported Delta symbols. Unspecified swing rules are outside this release gate.");

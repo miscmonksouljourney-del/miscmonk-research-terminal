@@ -6,7 +6,7 @@ const historical=new Map(),loading=new Map(),tags={target:"target reached",stop:
 const labelAt=t=>new Date(t*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:false})+" IST";
 const frameLabel=f=>f===0?"original fill rule":f===60?"1H candle close":f+"m BOS/CHoCH";
 const archives={vwap:"vwap-archive.txt",reversal:"reversal-archive.txt",trend:"trend-archive.json",hourly:"hourly-close-archive.txt"};
-const families={vwap:"VWAP",reversal:"Order Flow Reversal",trend:"Trend Continuation",fa:"Failed Auction"};
+const families={failed:"Failed Auction",vwap:"VWAP",reversal:"Order Flow Reversal",trend:"Trend Continuation",fa:"Failed Auction"};
 async function getArchive(k){
  if(historical.has(k)||loading.has(k))return;
  const p=(async()=>{const u=archives[k];if(!u)return;
@@ -41,7 +41,7 @@ function paint(){
 
  if(asset.value!=="XAUTUSD"){
   const sym=asset.value,cap=window.miscMonkCryptoForward,hist=window.miscMonkCryptoHistory,recent=[];
-  for(const family of ["vwap","reversal","trend"]){
+  for(const family of ["failed","vwap","reversal","trend"]){
    if(!["ready","partial"].includes(cap?.status(sym,family)))continue;
    const p=cap.get(sym,family);
    if(!p||!Number.isFinite(p.verifiedThrough)||p.verifiedThrough>now||now-p.verifiedThrough>300)continue;
@@ -58,7 +58,7 @@ function paint(){
   const [id,f]=e.k.split(":"),name=a?.specs?.find(x=>x.id===id)?.label??id;
   const lines=a?.tapes?.[e.k]?.rows??[],out=a?.fields?.indexOf("outcome"),net=a?.fields?.indexOf("netR");
   const match=lines.length&&out>=0&&net>=0?lines.filter(x=>x[out]==="target").length+"/"+lines.length+" target first; "+lines.filter(x=>x[net]>0).length+"/"+lines.length+" positive net R in the matching 200D backtest.":"No matched historical trade rate available yet.";
-  const text=families[e.family]+" → "+name+" · "+frameLabel(+f)+" at "+labelAt(e.candidate.entryAt)+" ("+(tags[e.candidate.outcome]??e.candidate.outcome)+"). "+match;
+  const text=families[e.family]+" → "+name+" · "+(e.family==="failed"&&+f===60?"original event fill":frameLabel(+f))+" at "+labelAt(e.candidate.entryAt)+" ("+(tags[e.candidate.outcome]??e.candidate.outcome)+"). "+match;
   note.textContent="Paper journal: "+text;stats.textContent=text+" Separate from the live setup recommendation.";return;
  }
  const found=[];

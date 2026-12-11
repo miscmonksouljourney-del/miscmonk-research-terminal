@@ -1,7 +1,7 @@
 (()=>{
 "use strict";
 const DAY=86400,activation=Date.parse("2026-12-11T10:30:00Z")/1000,origin=Math.floor(activation/DAY)*DAY;
-const symbols=["BTCUSD","ETHUSD","SOLUSD"],books=["vwap","reversal","trend"],out=new Map(),phase=new Map(),last=new Map(),working=new Map(),complete=new Map(),scored=new Map(),reqs=new Map();
+const symbols=["BTCUSD","ETHUSD","SOLUSD"],books=["failed","vwap","reversal","trend"],out=new Map(),phase=new Map(),last=new Map(),working=new Map(),complete=new Map(),scored=new Map(),reqs=new Map();
 const isReader=new URLSearchParams(location.search).get("paper")==="forward-reader";
 const k=(sym,fam)=>sym+":"+fam;
 function publish(){
@@ -40,16 +40,28 @@ async function refresh(sym,fam){
  if(!symbols.includes(sym)||!books.includes(fam))return;
  const cut=Math.floor((Date.now()/1000-6)/60)*60,id=k(sym,fam);
  if(cut<activation||last.get(id)===cut||working.has(id))return;
- const engine=window.miscMonkCryptoEngine?.[sym];
- if(!engine?.[fam])return;
+ const engine=window.miscMonkCryptoEngine?.[sym], fa=window.miscMonkCryptoFailedEngine?.[sym];
+ if(fam==="failed"?!fa:!engine?.[fam])return;
  last.set(id,cut);working.set(id,true);
  try{
+  if(fam==="failed"){
+   const sessions=[];
+   for(let d=origin-DAY;d<cut;d+=DAY){
+    const end=Math.min(d+DAY,cut),b=await candles(sym,d,end);
+    const p=end===d+DAY?fa.calculateProfile(b.map(x=>({time:x.t,low:x.l,high:x.h,close:x.c,volume:x.volume})),d):null;
+    sessions.push({b,p});
+   }
+   const tapes=fa.replay(sessions,origin,cut,activation);
+   if(Object.keys(tapes).length!==48)throw Error("Failed Auction coverage");
+   out.set(id,{symbol:sym,playbook:fam,activation,verifiedThrough:cut,gaps:[],tapes});phase.set(id,"ready");return;
+  }
   const blank=()=>({rows:[],skip:[],open:null,pending:null}),tapes=Object.fromEntries(engine[fam].flatMap(M=>M.specs.flatMap(spec=>M.frames.map(f=>[spec.id+":"+f,blank()]))));
-  if(![120,36,24].includes(Object.keys(tapes).length))throw Error("coverage");
+  if(Object.keys(tapes).length!==({vwap:120,reversal:36,trend:24})[fam])throw Error("coverage");
   const gaps=[];let verifiedThrough=null;
   for(let d=origin;d<cut;d+=DAY){
    const end=Math.min(cut,d+DAY);
    try{const x=await day(sym,fam,d,end,engine);
+    if(Object.keys(x).length!==Object.keys(tapes).length)throw Error("incomplete coverage");
     for(const [k,a] of Object.entries(x)){
      if(!tapes[k])throw Error("event identifier");
      tapes[k].rows.push(...a.rows);tapes[k].skip.push(...a.skip);
