@@ -944,7 +944,12 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
             </div>
 <aside class="fa-paper-live" id="fa-paper-live" hidden aria-label="Failed Auction one-position paper monitor">
 <p><b id="fa-paper-state" role="status">WAIT · Failed Auction (paper)</b><button id="fa-paper-link" type="button">Backtest</button></p>
-<p id="fa-paper-why">Checking completed candles.</p></aside>
+<p id="fa-paper-why">Checking completed candles.</p><details id="fa-forward-journal" class="fa-forward-journal">
+<summary>Forward paper journal</summary><p id="fa-forward-status">Checking completed candles…</p>
+<p class="comparison-note">Delta gold · 1H Failed Auction · gross paper results, newest first. The 200-day comparison is frozen as of Dec 10 UTC.</p>
+<div class="fa-forward-table"><table><thead><tr><th>Signal · IST</th><th>1H context</th><th>Paper decision</th><th>Entry / stop / POC</th><th>200D reference</th></tr></thead><tbody id="fa-forward-rows"></tbody></table></div>
+</details></aside>
+<pre id="fa-paper-snapshot" data-status="unverified" hidden aria-label="Forward paper verification"></pre>
           </div>
           <div id="chart-conditions-panel" class="chart-detail-panel" hidden>
   <header class="footprint-header live-trading-header">
@@ -3356,13 +3361,14 @@ const FAPaper=(()=>{
     const t=p.side===1?x.h>=p.target:x.l<=p.target;
     return s&&t?"ambiguous":s?"stop":t?"target":null;
   }
-  const create=()=>({pos:null,last:null,note:null});
+  const create=()=>({pos:null,last:null,note:null,journal:[]});
   function scan(s,b,p,prevClose,nextFirst){
     const {VAL,POC,VAH}=p;
     if(!Number.isFinite(prevClose)||![VAL,POC,VAH].every(Number.isFinite)||!(VAL<POC&&POC<VAH))throw Error("Prior-day profile unavailable");
     const settled=(key,t)=>{
       const a=s.pos;s.last={...a,key,t,rr:key==="target"?a.side*(a.target-a.entry)/(a.side*(a.entry-a.stop)):key==="stop"?-1:null};s.pos=null;
       if(s.closed)s.closed.push(s.last);
+      const opened=s.journal?.findLast(j=>j.type==="entry"&&j.signal===a.t);if(opened)Object.assign(opened,{outcome:key,closedAt:t,grossR:s.last.rr});
     };
     let low=Infinity,high=-Infinity;
     for(let i=0;i<b.length;i++){
@@ -3380,11 +3386,13 @@ const FAPaper=(()=>{
             if(s.pos){
               s.note={why:"New 1H reclaim ignored while the original position was open.",t};
               if(s.ignored)s.ignored.push({t,side});
+              s.journal?.push({type:"skip",signal:t,side,reason:"Position already open"});
             }else{
               s.pos={side,entry:x.c,stop:side===1?VAL-tick:VAH+tick,target:POC,t};
+              s.journal?.push({type:"entry",signal:t,side,entry:x.c,stop:s.pos.stop,target:POC,val:VAL,vah:VAH,regime:"back inside prior value",pattern:(side===1?prevClose<VAL:prevClose>VAH)?"outside close → reclaim":"wick sweep → reclaim",outcome:null});
               s.note=null;
             }
-          }else s.note={why:"Reclaim close is already at or beyond its POC target.",t};
+          }else{ s.note={why:"Reclaim close is already at or beyond its POC target.",t}; s.journal?.push({type:"skip",signal:t,side:long===short?0:long?1:-1,reason:"POC not ahead"}); }
         }
       }
       prevClose=x.c;low=Infinity;high=-Infinity;
@@ -3423,6 +3431,30 @@ const FAPaper=(()=>{
       show("WAIT · Failed Auction (paper)","Flat. Waiting for a 1H close back inside prior VAL or VAH with POC still ahead.",cut);
     }
   }
+
+  const pilot=1796972400;
+  const forward=get("fa-forward-status"),forwardRows=get("fa-forward-rows"),snapshot=get("fa-paper-snapshot");
+  snapshot.hidden=new URLSearchParams(location.search).get("paper")==="forward-reader"?false:true;
+  function journalState(s,cut,ready){
+    snapshot.dataset.status=ready?"ready":"unverified";
+    const rows=ready?s.journal.filter(x=>x.signal>=pilot).slice(-120).reverse():[];
+    snapshot.textContent=JSON.stringify({schema:1,symbol:"XAUTUSD",playbook:"FA-POC-v2",pilotFrom:pilot,verifiedThrough:ready?cut:null,rows});
+    if(!ready){forward.textContent="Waiting for complete candle data. No alerts while state is unverified.";return;}
+    forward.textContent=(rows.length?rows.length+" recent journal events":"No paper entries or skips since pilot start")+" · verified through "+stamp(cut)+" IST";
+    forwardRows.replaceChildren();
+    for(const row of rows.slice(0,20)){
+      const edge=row.side===1?"VAL":row.side===-1?"VAH":"Value edge";
+      const counts=row.side===1?"60/207 POC first":row.side===-1?"74/215 POC first":"—";
+      const vals=row.type==="entry"?[row.entry,row.stop,row.target].map(fmt).join(" / "):"—";
+      const outcome=row.type==="skip"?row.reason:!row.outcome?"PAPER OPEN":row.outcome==="ambiguous"?"Exit order unknown":(row.outcome==="target"?"POC first":"Stop first")+" · "+(row.grossR>=0?"+":"")+row.grossR.toFixed(2)+"R";
+      const tr=document.createElement("tr");
+      for(const val of [stamp(row.signal),edge+(row.pattern?" · "+row.pattern:" reclaim"),outcome,vals,counts]){
+        const td=document.createElement("td");td.textContent=val;tr.append(td);
+      }
+      forwardRows.append(tr);
+    }
+  }
+
   const number=x=>x===null||x===undefined||x===""?NaN:Number(x);
   async function load(d,end){
     if(end===d+day&&archive.has(d))return archive.get(d);
@@ -3455,12 +3487,12 @@ const FAPaper=(()=>{
       }
       const state=create();
       for(let i=1;i<rows.length;i++)scan(state,rows[i].b,rows[i-1].p,rows[i-1].b.at(-1).c,rows[i+1]?.b[0]);
-      draw(state,cut);seen=cut;
-    }catch(e){if(n===gen)show("WAIT · Paper state unverified","Minute history is incomplete. No new paper entry until continuity is verified.");}
+      draw(state,cut);journalState(state,cut,true);seen=cut;
+    }catch(e){if(n===gen){show("WAIT · Paper state unverified","Minute history is incomplete. No new paper entry until continuity is verified.");journalState(null,null,false);}}
     finally{if(active===n)active=null;}
   }
   function change(){
-    ++gen;active=null;seen=-1;panel.hidden=asset.value!=="XAUTUSD";selection();
+    ++gen;active=null;seen=-1;panel.hidden=asset.value!=="XAUTUSD";selection();journalState(null,null,false);
     if(!panel.hidden)refresh();
   }
   get("fa-paper-link").addEventListener("click",()=>{
@@ -3785,4 +3817,4 @@ const FAPaper=(()=>{
 #panel-performance #fa-calendar{display:flex;gap:5px 8px;flex-wrap:wrap;align-items:end;margin:0}
 #panel-performance #fa-calendar input{display:block;max-width:100%;color-scheme:dark;border-radius:6px;border:1px solid #554871;background:#211b30;color:#eee4ff}
 #panel-performance #fa-date-note{flex:1 0 100%;margin:0;font-size:11px;color:#c5b5d4}
-</style></html>
+</style><style>#fa-forward-journal{grid-column:1/-1;border:1px solid var(--terminal-violet,#785ba0);border-radius:7px;padding:5px 8px;margin:5px 0;background:#1c192a}#fa-forward-journal summary{cursor:pointer;color:#eee4ff;font-size:11px;font-weight:650}#fa-forward-journal p{margin:4px 0}#fa-forward-journal .fa-forward-table{overflow-x:auto}#fa-forward-journal table{min-width:560px}#fa-forward-journal :is(td,th){font-size:11px;padding:5px 7px}#fa-paper-snapshot:not([hidden]){white-space:pre-wrap;overflow-wrap:anywhere;max-height:400px;overflow:auto}</style></html>
