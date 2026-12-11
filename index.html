@@ -4008,6 +4008,65 @@ const FAPaper=(()=>{
   }
   amountInput.addEventListener("input",render);
   leverageInput.addEventListener("change",render);
+  function cards(id,items){
+    const box=byId(id);
+    box.replaceChildren();
+    for(const [heading,value,sub] of items){
+      const card=add(box,"div","");
+      card.className="fa-kpi";
+      add(card,"dt",heading);
+      add(card,"dd",value);
+      add(card,"small",sub);
+    }
+  }
+
+  function simulateReturns(returns,tradesPerPath,paths){
+    // Start from the same random stream so changing a filter gives reproducible comparisons.
+    let seed=20261211;
+    const ending=[],drawdowns=[];
+    let losses=0;
+    for(let path=0;path<paths;path++){
+      let total=0,peak=0,drawdown=0;
+      for(let trade=0;trade<tradesPerPath;trade++){
+        seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+        total+=returns[Math.floor(seed/4294967296*returns.length)];
+        peak=Math.max(peak,total);
+        drawdown=Math.max(drawdown,peak-total);
+      }
+      ending.push(total);
+      drawdowns.push(drawdown);
+      if(total<-1e-9)losses++;
+    }
+    ending.sort((a,b)=>a-b);
+    drawdowns.sort((a,b)=>a-b);
+    const percentile=(values,p)=>values[Math.ceil(p*paths)-1];
+    return {
+      p10:percentile(ending,.1),median:percentile(ending,.5),p90:percentile(ending,.9),
+      drawdown:percentile(drawdowns,.9),lossRate:losses/paths
+    };
+  }
+
+  function renderMonteCarlo(){
+    if(monteCarloPanel.hidden)return;
+    const returns=visibleRows.map(row=>row[3]).filter(Number.isFinite);
+    const sample=byId("fa-monte-carlo-sample");
+    if(!returns.length){
+      sample.textContent="No resolved trades for this event and date range.";
+      cards("fa-monte-carlo-kpis",[]);
+      return;
+    }
+    const tradesPerPath=Number(horizon.value);
+    const {p10,median,p90,drawdown,lossRate}=simulateReturns(returns,tradesPerPath,5000);
+    sample.textContent=returns.length+" resolved "+(returns.length===1?"trade":"trades")+" in the current selection."+
+      (returns.length<10?" Small sample.":"");
+    cards("fa-monte-carlo-kpis",[
+      ["Median finish",rText(median),"P50 ending P&L"],
+      ["Ending P&L range",rText(p10)+" to "+rText(p90),"P10 to P90"],
+      ["Paths ending negative",(100*lossRate).toFixed(1)+"%","Ending P&L below zero"],
+      ["Max drawdown",drawdown.toFixed(2)+"R","P90 peak-to-trough loss"]
+    ]);
+  }
+
   function renderScore(){
     const rows=visibleRows.filter(x=>x[3]!=null).sort((a,b)=>a[4]-b[4]||a[0]-b[0]),vals=rows.map(x=>x[3]);
     chartStart=from;chartEnd=Math.max(to,rows.at(-1)?.[4]??to);
