@@ -1381,6 +1381,18 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <p>Ending equity and resolved trades from $300 with 1% planned stop risk at 20×, capped at 50% margin. Delta gold archive through Dec 10 UTC. Original entry is the benchmark for each event. Directional results are separate equity replays of the corresponding side.</p>
   <div class="fa-structure-scroll"><table aria-label="BOS and CHoCH historical comparison"><thead><tr><th scope="col">Event</th><th scope="col">Original entry</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="fa-structure-hist-rows"></tbody></table></div>
 </details>
+<details class="fa-structure-card" id="fa-matched-evidence">
+  <summary>Matched backtest and forward outcomes</summary>
+  <p>Same event, direction and entry timeframe. Historical uses the selected dates; forward uses the available paper journal since launch. Target-first compares the target with the actual bracket stop; net wins include modeled fees and slippage. Neither is the Market Overview’s price-touch frequency.</p>
+  <p id="fa-matched-status" role="status"></p>
+  <div class="fa-structure-scroll"><table aria-label="Matched trade outcomes for eight events"><thead><tr><th scope="col">Event</th><th scope="col">Historical target first</th><th scope="col">Historical net wins</th><th scope="col">Forward target first</th><th scope="col">Forward net wins</th></tr></thead><tbody id="fa-matched-rows"></tbody></table></div>
+</details>
+<details class="fa-structure-card" id="fa-emerging-events">
+  <summary>Patterns found in the data</summary>
+  <p>Exploratory two-step price sequences following the first historical occurrence of the current verified 1H value state. Not a trade, signal or win probability. Same-minute events are not put in an invented order.</p>
+  <p id="fa-emerging-status" role="status"></p>
+  <div class="fa-structure-scroll"><table aria-label="Discovered two-step market sequences"><thead><tr><th scope="col">Ordered sequence</th><th scope="col">Historical matches</th></tr></thead><tbody id="fa-emerging-rows"></tbody></table></div>
+</details>
 <section class="fa-detail-panel" id="fa-paper-stats" aria-labelledby="fa-paper-stats-title" hidden>
   <h3 id="fa-paper-stats-title">Backtest results &amp; statistics</h3>
   <p><b id="fa-paper-summary"></b></p>
@@ -4475,6 +4487,107 @@ const FAPaper=(()=>{
   }
   if(chart)new ResizeObserver(equityPlot).observe(chart);
 
+
+  const evidenceBox=byId("fa-matched-evidence"), emergingBox=byId("fa-emerging-events"), paperFeed=byId("fa-paper-snapshot");
+  const evidenceNumber=(h,n)=>n===0?"No resolved trades":(100*h/n).toFixed(1)+"% ("+h+"/"+n+")";
+  function verifiedPaper(){
+    if(paperFeed?.dataset.status!=="ready")return null;
+    try{
+      const x=JSON.parse(paperFeed.textContent),age=Date.now()/1000-x.verifiedThrough;
+      return x.schema===1&&x.symbol==="XAUTUSD"&&x.playbook==="FA-POC-v2"&&age>=0&&age<=300?x:null;
+    }catch{return null;}
+  }
+  function forwardRates(spec,payload){
+    if(!payload)return ["Unverified","Unverified"];
+    const track=spec.mode==="rotate"?"rotation":spec.mode??"base",side=spec.side==="long"?1:-1;
+    if(spec.frame){
+      const p=payload.structureStudy;
+      const cell=p?.version===1&&p.verifiedThrough===payload.verifiedThrough?p.tracks?.[track+":"+spec.frame]?.stats?.[side===1?"long":"short"]:null;
+      if(!cell)return ["Unverified","Unverified"];
+      if(payload.verifiedThrough<=p.activation)return ["Not started","Not started"];
+      return [evidenceNumber(cell.w,cell.n),evidenceNumber(cell.netWins,cell.n)];
+    }
+    if(!Array.isArray(payload.forward?.[track]))return ["Unverified","Unverified"];
+    const leg=track==="base"||track==="rotation"?1:2;
+    const rows=payload.forward[track].filter(x=>x.leg===leg&&x.side===side&&["target","stop"].includes(x.outcome));
+    const resolvedNet=rows.filter(x=>Number.isFinite(x.netR)&&side*(x.target-x.entry*(1+side*.0001))>0);
+    return [evidenceNumber(rows.filter(x=>x.outcome==="target").length,rows.length),evidenceNumber(resolvedNet.filter(x=>x.netR>0).length,resolvedNet.length)];
+  }
+  function historicalRates(spec){
+    if(spec.unavailable)return ["Unverified","Unverified"];
+    const rows=spec.rows.filter(x=>x[3]!=null&&matches(x,spec)),tape=moneyTape[spec.mode??"base"];
+    const net=rows.map(x=>spec.frame?x[5]:tape[x[0]+":"+x[1]]).filter(a=>a?.[3]&&Number.isFinite(a[1])&&Number.isFinite(a[2]));
+    return [evidenceNumber(rows.filter(x=>x[2]===1).length,rows.length),evidenceNumber(net.filter(a=>a[1]>a[2]).length,net.length)];
+  }
+  function renderMatched(){
+    if(!evidenceBox?.open||panel.hidden||result.hidden)return;
+    const body=byId("fa-matched-rows"),p=verifiedPaper();
+    const timeLabel=timing.value==="original"?"Original entry":timing.value+"m BOS / CHoCH";
+    byId("fa-matched-status").textContent=(preset?preset+"D":"Selected dates")+" · "+timeLabel+
+      " · "+(p?"Forward through "+format.format(p.verifiedThrough*1000)+" IST.":"Forward evidence is unverified.")+
+      " Footprint and delta are not included in these studies.";
+    body.replaceChildren();
+    for(const [id,name] of registry.filter(([k])=>k!=="all"&&!k.endsWith("-all"))){
+      const spec=selection(id),tr=add(body,"tr",""),h=add(tr,"th","");h.scope="row";
+      const btn=add(h,"button",name);btn.type="button";
+      btn.setAttribute("aria-pressed",String(id===key));
+      btn.addEventListener("click",()=>{key=id;syncEvent(key);limit=20;render();byId("fa-usd-results")?.scrollIntoView({block:"nearest"});});
+      for(const v of [...historicalRates(spec),...forwardRates(spec,p)])add(tr,"td",v);
+    }
+  }
+  const discAlphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  function discoverPairs(index,symbol,state,windowDays){
+    const anchors={inside:"1H close inside value",below:"1H close below value",above:"1H close above value",boundary:"1H close at a value boundary"};
+    const name=anchors[state],anchor=discAlphabet[index.events.indexOf(name)],bands=index.symbols?.[symbol];
+    const idx=[5,11,22,55,100,200].indexOf(windowDays);
+    if(!name||!anchor||!bands||idx<0)return null;
+    const allowed=new Set(index.events.map((label,i)=>[label,discAlphabet[i]]).filter(([label,c])=>
+      c&&c!==anchor&&/^(?:(?:VAH|VAL|POC|PDH|PDL) (?:touched|crossed|retest held)|1H close )/.test(label)
+    ).map(([,c])=>c));
+    const knownTouch=new Set(["VAH touched","VAL touched","POC touched"]);
+    const counts=new Map();let n=0;
+    for(const band of bands.slice(0,idx+1))for(const [trace,w] of band){
+      const groups=trace.split("|").flatMap((chunk,j)=>chunk.split(".").slice(j?1:0));
+      const t=groups.findIndex(group=>group.includes(anchor));
+      if(t<0)continue;
+      n+=w;
+      const seen=new Set();
+      let first=[];
+      for(let j=t+1;j<groups.length;j++){
+        const each=[...new Set(groups[j])].filter(c=>allowed.has(c));
+        if(!each.length)continue;
+        if(!first.length){first=each;continue;}
+        if(!each.some(b=>!first.includes(b)))continue;
+        for(const x of first)for(const y of each){
+          if(x===y||first.includes(y))continue;
+          const a=index.events[discAlphabet.indexOf(x)],b=index.events[discAlphabet.indexOf(y)];
+          if(knownTouch.has(a)&&knownTouch.has(b))continue;
+          seen.add(a+" → "+b);
+        }
+        break;
+      }
+      for(const pair of seen)counts.set(pair,(counts.get(pair)??0)+w);
+    }
+    return {name,n,top:[...counts].filter(([,h])=>n>=15&&h>=3).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,3)};
+  }
+  let emergenceKey="";
+  function renderEmerging(){
+    if(!emergingBox?.open||panel.hidden||result.hidden)return;
+    const body=byId("fa-emerging-rows"),note=byId("fa-emerging-status");
+    const x=window.miscMonkAuctionRead?.(), index=window.miscMonkDailyResearch?.index;
+    const fresh=x?.symbol===asset.value&&x.cut===Math.floor(Date.now()/3600000)*3600;
+    const hash=[preset,asset.value,fresh?x.state:null,index?.end].join(":");
+    if(hash===emergenceKey)return;
+    emergenceKey=hash;body.replaceChildren();
+    if(!preset){note.textContent="Choose a preset lookback to explore sequences; custom dates still apply to trade outcomes.";return;}
+    if(!fresh||!index){note.textContent="Waiting for a verified hourly value state and historical archive.";return;}
+    const info=discoverPairs(index,asset.value,x.state,preset);
+    if(!info){note.textContent="No comparable archive for this value state.";return;}
+    note.textContent=info.name+" · "+preset+"D · "+info.n+" matching UTC days through "+index.end+
+       (info.top.length?". Next two distinct event groups by day close; pairs can overlap.":" · No pattern cleared 15 matching days and 3 occurrences.");
+    for(const [name,h] of info.top){const tr=add(body,"tr","");add(tr,"th",name).scope="row";add(tr,"td",evidenceNumber(h,info.n));}
+  }
+
   function renderLog(){
     const rows=visibleRows;
     logRows.replaceChildren();
@@ -4529,7 +4642,7 @@ const FAPaper=(()=>{
       if(dual)scope.textContent+=" Both edges qualified: "+dual+" hourly closes skipped across both sides.";
       if(n)scope.textContent+=" Fee-only sensitivity: "+rText(feeNet)+" (1 bp/side + GST; no slippage or funding).";
     }
-    renderScore();renderCash(spec);renderLog();updateChart();renderMonteCarlo();
+    renderScore();renderCash(spec);renderLog();updateChart();renderMonteCarlo();renderMatched();renderEmerging();
   }
   function mountPerformancePicker(id,groups,onSelect){
     const toggle=byId(id),picker=toggle.parentElement;
@@ -4639,6 +4752,10 @@ const FAPaper=(()=>{
   playbook.addEventListener("change",refresh);asset.addEventListener("change",refresh);
   new ResizeObserver(drawChart).observe(canvas);
   new MutationObserver(refresh).observe(panel,{attributes:true,attributeFilter:["hidden"]});
+  if(paperFeed)new MutationObserver(renderMatched).observe(paperFeed,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["data-status"]});
+  evidenceBox?.addEventListener("toggle",renderMatched);
+  emergingBox?.addEventListener("toggle",renderEmerging);
+  document.addEventListener("miscmonk:auction",renderEmerging);
   refresh();
 })();</script>
 <style>
