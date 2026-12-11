@@ -466,6 +466,13 @@ main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:
 .footprint-time-card :is(th,td):first-child{width:39%}
 .footprint-time-card td[data-direction]{background-image:linear-gradient(var(--footprint-heat),var(--footprint-heat));background-size:var(--footprint-fill,0%) 100%;background-repeat:no-repeat;background-position:right}
 .footprint-time-card td.footprint-empty{width:auto;text-align:left;color:var(--terminal-muted)}
+#footprint-board tr[data-key-level]{background:color-mix(in srgb,var(--level-color) 11%,transparent)}
+#footprint-board tr[data-key-level] th{box-shadow:inset 2px 0 var(--level-color);padding-inline-start:6px}
+#footprint-board .footprint-level-badge{
+  display:inline-block;margin-inline-start:4px;padding:0 3px;border:1px solid currentColor;border-radius:3px;
+  color:var(--badge-color);font-size:.85em;line-height:1.2;white-space:nowrap;
+}
+#footprint-board .footprint-reference-only{color:var(--terminal-muted)}
 @media(max-width:880px){#panel-footprint .footprint-grid{grid-template-columns:minmax(0,1fr)}}
 #order-flow-overview{margin:12px 0;padding:10px 12px;border:1px solid var(--terminal-line);border-radius:8px}
 #order-flow-overview h3{margin:0 0 6px;font-size:14px}
@@ -702,7 +709,9 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #panel-footprint #chart-panel-content[hidden],#panel-footprint #chart-tool-hint[hidden]{display:none}
 </style><style>
 #live-chart-workspace{
-  --liq-border:#38445e;--liq-muted:#b4c4d9;--liq-ink:#edf4ff;--liq-gold:#ffe19a}
+  --liq-border:#38445e;--liq-muted:#b4c4d9;--liq-ink:#edf4ff;--liq-gold:#ffe19a;
+  --key-level-pdh:#f3a8be;--key-level-vah:#e9aafc;--key-level-poc:#efc487;--key-level-val:#a9c0ff;--key-level-pdl:#97dfb4
+}
 #live-chart-workspace [hidden]{display:none!important}
 #panel-footprint #live-chart-workspace{gap:0;min-width:0;border:1px solid #465572;border-radius:10px;background:#141d2e;overflow:hidden}
 #panel-footprint #live-chart-workspace:has(>.workspace-footprint[hidden]){grid-template-columns:minmax(0,1fr)}
@@ -2355,7 +2364,7 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=delta-overlays-4"></script><script>(()=>{
+})();</script><script src="footprint.js?v=footprint-key-levels-1"></script><script>(()=>{
   "use strict";
   const $=id=>document.getElementById(id);
   const panel=$("panel-overview"), asset=$("asset"), gold=$("liq-gold");
@@ -2414,8 +2423,11 @@ setInterval(refreshPriceConditioned,15000);
   const priorNames=["PDH","VAH","POC","VAL","PDL"];
   const keyChecked=name=>checked("key-"+name.toLowerCase());
   const shownKeys=()=>priorNames.some(keyChecked);
-  const colors={PDH:"#f3a8be",VAH:"#e9aafc",POC:"#efc487",VAL:"#a9c0ff",PDL:"#97dfb4",
-    VWAP:"#ffffff",HVN:"#82dacb",LVN:"#e8b783",1:"#8edbf9",2:"#b5b8ff",3:"#e0a8e9"};
+  const workspaceStyle=getComputedStyle($("live-chart-workspace"));
+  const colors={
+    ...Object.fromEntries(priorNames.map(name=>[name,workspaceStyle.getPropertyValue("--key-level-"+name.toLowerCase()).trim()])),
+    VWAP:"#ffffff",HVN:"#82dacb",LVN:"#e8b783",1:"#8edbf9",2:"#b5b8ff",3:"#e0a8e9"
+  };
   const checked=id=>$("liq-"+id).checked;
   let guide, lastBook=null, bubbles=[], hits=[], tape=[], connection=null, reconnect=0, connectedSince=0, lastMessage=0;
   const tapeMax=3000, bubbleMax=4000, printHistoryMs=day, printStoreKey=()=>activeSymbol==="XAUTUSD"?"miscmonk-xaut-captured-prints-v1":"miscmonk-"+activeSymbol.toLowerCase()+"-captured-prints-v1";

@@ -578,7 +578,7 @@
     }
   }
 
-  function boardCard(root,frame,start,sample,flow,symbol,signal){
+  function boardCard(root,frame,start,sample,flow,symbol,signal,levels){
     const [label,,group]=frame;
     const card=put(root,"article","");
     card.className="footprint-time-card";
@@ -620,13 +620,33 @@
     for(const price of markers.keys()){
       if(sample.levels.has(price))shown.set(price,sample.levels.get(price));
     }
+    const references=new Map();
+    for(const [name,color] of Object.entries(levelColors)){
+      const level=levels?.[name];
+      if(!Number.isFinite(level)||level<sample.low||level>sample.high)continue;
+      const price=groupedPrice(level,step);
+      if(!references.has(price))references.set(price,[]);
+      references.get(price).push({name,level,color});
+      shown.set(price,sample.levels.get(price)??{price});
+    }
     const top=[...shown.values()].sort((a,b)=>b.price-a.price);
-    const max=Math.max(...top.map(row=>Math.max(row.bid,row.ask)));
+    const max=Math.max(...top.map(row=>Math.max(row.bid??0,row.ask??0)));
     for(const row of top){
       const tr=put(body,"tr","");
       const price=put(tr,"th",priceLabel(row.price,step));
       price.scope="row";
       if(step)price.title="From "+decimal.format(row.price)+" up to "+decimal.format(row.price+step)+" (exclusive)";
+      const keys=references.get(row.price);
+      if(keys){
+        tr.dataset.keyLevel="";
+        tr.style.setProperty("--level-color",keys[0].color);
+        for(const {name,level,color} of keys){
+          const badge=put(price,"span",name);
+          badge.className="footprint-level-badge";
+          badge.style.setProperty("--badge-color",color);
+          badge.title=name+" "+decimal.format(level);
+        }
+      }
       for(const {type,event} of markers.get(row.price)||[]){
         tr.dataset.patternRow="";
         const badge=put(price,"span",type==="absorption"?"A":"E");
@@ -636,8 +656,12 @@
         badge.setAttribute("aria-label",badge.title);
       }
       for(const [amount,side] of [[row.bid,"sell"],[row.ask,"buy"]]){
-        const cell=put(tr,"td",decimal.format(amount));
-        if(amount){
+        const cell=put(tr,"td",amount===undefined?"—":decimal.format(amount));
+        if(amount===undefined){
+          cell.className="footprint-reference-only";
+          cell.setAttribute("aria-label","No captured trades at this price");
+          cell.title="No captured trades at this price";
+        }else if(amount){
           cell.dataset.direction=side;
           cell.style.setProperty("--footprint-fill",100*amount/max+"%");
         }
@@ -891,7 +915,10 @@
     countdown.toggleAttribute("data-soon",seconds<=15);
     countdown.title="Closes "+boardStamp.format(end)+" IST";
   }
-  const levelColors={VAH:"#c7a7ff",POC:"#f8ca7e",VAL:"#c7a7ff",PDH:"#82dfb0",PDL:"#ff9ead"};
+  const workspaceStyle=getComputedStyle(byId("live-chart-workspace"));
+  const levelColors=Object.fromEntries(["PDH","VAH","POC","VAL","PDL"].map(name=>[
+    name,workspaceStyle.getPropertyValue("--key-level-"+name.toLowerCase()).trim()
+  ]));
   const candleSources={"1m":"1m","2m":"1m","3m":"3m","5m":"5m","15m":"15m","30m":"30m",
     "1H":"1h","4H":"4h",Daily:"1d",Weekly:"1d",Monthly:"1d"};
   let chartData,chartRequest,chartRetry=0,chartVersion=0,boardKey="";
@@ -1203,7 +1230,7 @@
     const flow=boardFlow(sample);
     const signal=sample?footprintPatterns(sample,priceSteps[symbol]*footprint[2]):null;
     rememberFootprintMarkers(state,footprint[0],start,sample,signal);
-    boardCard(root,footprint,start,sample,flow,symbol,signal);
+    boardCard(root,footprint,start,sample,flow,symbol,signal,levels);
     renderFootprintPatterns(patterns,signal);
   }
 
