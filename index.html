@@ -4377,8 +4377,11 @@ const FAPaper=(()=>{
     const eventContext=byId("performance-guide-event");
     eventContext.hidden=true;
     if(trendSelected()){
-      byId("fa-guide-title").textContent=trendSpecs.find(x=>x.id===trendKey).label;
-      byId("fa-guide-intro-text").textContent="Trend Continuation in this test means an hourly breakout that holds on a later retest. This chart illustrates the rules, not historical prices.";
+      const spec=trendSpecs.find(item=>item.id===trendKey);
+      byId("fa-guide-title").textContent="What is Trend Continuation?";
+      byId("fa-guide-intro-text").textContent="Trend Continuation looks for price to keep moving in the breakout direction. This playbook tests whether price can hold beyond the prior day’s high or low (PDH/PDL) or a prior value-area edge (VAH/VAL). A completed 1H close confirms the breakout, and a later retest must close on the breakout side before the entry rule applies.";
+      eventContext.textContent="Selected event · "+spec.label+". This price-only backtest targets twice the initial risk (2R) before trading costs.";
+      eventContext.hidden=false;
       for(const rule of model.rules)add(stages,"li",rule);
       drawChart();return;
     }
