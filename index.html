@@ -1186,6 +1186,13 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
       <label>History<select id="manual-history"><option value="5">5D</option><option value="11">11D</option><option value="22">22D</option><option value="55">55D</option><option value="100">100D</option><option value="200" selected>200D</option></select></label>
     </div>
   </div>
+  <details id="navigator-structure-guide" class="overview-explanation">
+    <summary>How BOS and CHoCH confirm an entry</summary>
+    <p><strong>BOS (break of structure):</strong> a completed candle closes through a confirmed swing in the same direction as the last structure break. A first break without an established direction is also labeled BOS for this study. <strong>CHoCH (change of character):</strong> the first completed break in the opposite direction from the last one.</p>
+    <p><strong>Confirmation:</strong> a swing needs two candles on each side before it is known. Longs require a close above a confirmed swing high; shorts require a close below a confirmed swing low. A wick alone does not count.</p>
+    <p><strong>Failed Auction entry test:</strong> after the completed 1H signal, wait for the first directional BOS or CHoCH on the selected 1m, 2m, 3m, 5m or 15m chart. Use the next minute's open for the simulated entry; keep the original stop and target. The POC-retest variant still requires the retest before the structure break. No entry if the target or stop is reached while waiting.</p>
+    <p>This explains the entry research. It does not add BOS or CHoCH as selectable Navigator steps or change forward testing.</p>
+  </details>
   <section class="manual-builder" aria-labelledby="manual-builder-title">
     <h3 id="manual-builder-title">Build your sequence</h3>
     <p>Start with any event. Add, reorder, or repeat steps to test the path you want.</p>
