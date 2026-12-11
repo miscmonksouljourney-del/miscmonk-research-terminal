@@ -1339,6 +1339,30 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
       <button type="button" id="fa-monte-carlo-toggle" aria-controls="fa-monte-carlo" aria-expanded="false"><span aria-hidden="true">≈</span> Monte Carlo</button>
     </div>
   </header>
+  <section id="vwap-study-panel" hidden aria-labelledby="vwap-study-title">
+    <h3 id="vwap-study-title">VWAP paper research · Delta XAUTUSD</h3>
+    <p>UTC session reset · 1H setup + closed BOS/CHoCH · one paper position per event/timeframe. Prices use a 1-minute, volume-weighted HLC3 approximation. Illustrative $300 per track, 1% planned risk, 20× / 50% margin ceiling. Net results include modeled fees and slippage, not funding or liquidation.</p>
+    <p><b>Price-only baseline.</b> Footprint and delta are not tested: the minute archive does not contain verified aggressor trades.</p>
+    <div class="filters">
+      <label>Backtested event <select id="vwap-event"></select></label>
+      <label>Entry timeframe <select id="vwap-frame"></select></label>
+      <label>Lookback <select id="vwap-window"><option>5D</option><option>11D</option><option selected>22D</option><option>55D</option><option>100D</option><option>200D</option><option>Dates</option></select></label>
+      <label id="vwap-from-wrap" hidden>From (UTC) <input type="date" id="vwap-from"></label>
+      <label id="vwap-to-wrap" hidden>Through (UTC) <input type="date" id="vwap-to"></label>
+    </div>
+    <p id="vwap-rule"></p>
+    <p id="vwap-cov" aria-live="polite">Loading VWAP history…</p>
+    <div class="cards" id="vwap-summary"></div>
+    <div class="filters">
+      <button type="button" id="vwap-historical" aria-pressed="true">Backtest event log</button>
+      <button type="button" id="vwap-forward-btn" aria-pressed="false">Forward paper log</button>
+    </div>
+    <p id="vwap-fresh"></p>
+    <div class="scroll"><table><thead><tr><th>Setup · IST</th><th>Entry trigger · IST</th><th>Entry / stop / target</th><th>Exit · IST</th><th>Outcome</th><th>Net R</th></tr></thead><tbody id="vwap-journal"></tbody></table></div>
+    <button type="button" id="vwap-more" hidden>Show more decisions</button>
+    <details><summary>All VWAP events · selected timeframe</summary><div class="scroll"><table><thead><tr><th>Event</th><th>Closed</th><th>Target first</th><th>Net positive</th><th>Net R / trade</th><th>Ending paper equity</th></tr></thead><tbody id="vwap-matrix"></tbody></table></div></details>
+    <pre id="vwap-paper-snapshot" data-status="unverified" hidden></pre>
+  </section>
   <div id="performance-chart" class="performance-chart" hidden>
   <section class="fa-guide-intro" aria-labelledby="fa-guide-title">
     <h3 id="fa-guide-title">What is a Failed Auction?</h3>
@@ -4857,4 +4881,17 @@ const FAPaper=(()=>{
 #panel-performance .fa-structure-scroll table{min-width:570px;font-variant-numeric:tabular-nums}
 #panel-performance .fa-structure-scroll :is(th,td){text-align:left;padding:5px 8px}
 #panel-performance .fa-structure-scroll small{display:block;color:var(--perf-muted,#beb3cc);white-space:nowrap}
-</style>
+</style><style>
+#panel-performance:has(#vwap-study-panel:not([hidden])) :is(#performance-chart-toggle,.performance-picker:has(#performance-event),.performance-picker[data-picker="timeframe"],#performance-scope){display:none}
+#panel-performance #vwap-study-panel[hidden],#vwap-study-panel [hidden]{display:none}
+#vwap-study-panel p{color:var(--perf-muted,#beb3cc)}
+#vwap-study-panel .filters{align-items:end;margin:8px 0}
+#vwap-study-panel .filters input,#vwap-study-panel select{width:100%;min-height:30px;background:#181625;color:#eee4ff;border:1px solid #544469;border-radius:5px}
+#vwap-study-panel .cards{margin:8px 0}
+#vwap-study-panel .cards article{background:#181625;color:#eee4ff}
+#vwap-study-panel .cards strong{color:#eee4ff}
+#vwap-study-panel :is(th,td){text-align:left}
+#vwap-study-panel :is(#vwap-historical,#vwap-forward-btn){width:auto}
+#vwap-study-panel button[aria-pressed="true"]{outline:1px solid #c7b4fc}
+#vwap-study-panel details{margin-top:8px}
+</style><script src="vwap-study.js?v=1"></script><script src="vwap-panel.js?v=1"></script>
