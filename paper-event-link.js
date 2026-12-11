@@ -38,10 +38,28 @@ function snapshot(id,now){
 function paint(){
  const now=Date.now()/1000;
  if(!["BTCUSD","ETHUSD","SOLUSD","XAUTUSD"].includes(asset.value)){note.textContent="";stats.textContent="";return;}
+
  if(asset.value!=="XAUTUSD"){
-  note.textContent="";
-  stats.textContent="Historical auction observations are available. Matched trade-journal statistics have not been verified for this asset.";
-  return;
+  const sym=asset.value,cap=window.miscMonkCryptoForward,hist=window.miscMonkCryptoHistory,recent=[];
+  for(const family of ["vwap","reversal","trend"]){
+   if(!["ready","partial"].includes(cap?.status(sym,family)))continue;
+   const p=cap.get(sym,family);
+   if(!p||!Number.isFinite(p.verifiedThrough)||p.verifiedThrough>now||now-p.verifiedThrough>300)continue;
+   for(const [k,x] of Object.entries(p.tapes)){
+    const candidate=x.open?{...x.open,outcome:"open"}:x.rows?.at(-1);
+    if(!candidate||!Number.isFinite(candidate.entryAt)||candidate.entryAt>p.verifiedThrough||candidate.entryAt<now-3600)continue;
+    recent.push({k,family,candidate});
+   }
+  }
+  recent.sort((a,b)=>b.candidate.entryAt-a.candidate.entryAt||a.k.localeCompare(b.k));
+  const e=recent[0];
+  if(!e){note.textContent="";stats.textContent="No verified recent trade-journal fill to match. Historical auction observations above are price-event rates, not trade wins.";return;}
+  const a=hist?.read(sym,e.family);if(!a)hist?.ensure(sym,e.family);
+  const [id,f]=e.k.split(":"),name=a?.specs?.find(x=>x.id===id)?.label??id;
+  const lines=a?.tapes?.[e.k]?.rows??[],out=a?.fields?.indexOf("outcome"),net=a?.fields?.indexOf("netR");
+  const match=lines.length&&out>=0&&net>=0?lines.filter(x=>x[out]==="target").length+"/"+lines.length+" target first; "+lines.filter(x=>x[net]>0).length+"/"+lines.length+" positive net R in the matching 200D backtest.":"No matched historical trade rate available yet.";
+  const text=families[e.family]+" → "+name+" · "+frameLabel(+f)+" at "+labelAt(e.candidate.entryAt)+" ("+(tags[e.candidate.outcome]??e.candidate.outcome)+"). "+match;
+  note.textContent="Paper journal: "+text;stats.textContent=text+" Separate from the live setup recommendation.";return;
  }
  const found=[];
  function add(type,id,frame,name,r,snap){
@@ -89,6 +107,6 @@ function paint(){
 function attach(){
  for(const id of ["fa-paper-snapshot","vwap-paper-snapshot","reversal-paper-snapshot","extended-paper-snapshot"]){const x=$(id);if(x)new MutationObserver(paint).observe(x,{childList:true,subtree:true,attributes:true,attributeFilter:["data-status"]});}
 }
-asset.addEventListener("change",paint);document.addEventListener("miscmonk:extended-paper",paint);
+asset.addEventListener("change",paint);document.addEventListener("miscmonk:extended-paper",paint);document.addEventListener("miscmonk:crypto-forward",paint);
 attach();paint();setInterval(paint,30000);
 })();

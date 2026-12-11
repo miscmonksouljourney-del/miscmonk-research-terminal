@@ -1390,6 +1390,18 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <p id="outlier-event-coverage" role="status"></p>
   <div class="fa-structure-scroll"><table aria-label="Unscored historical events"><thead><tr><th>Playbook</th><th>Event</th><th>Sessions observed</th></tr></thead><tbody id="outlier-event-rows"></tbody></table></div>
 </details>
+<section id="delta-event-logs" class="fa-detail-panel" aria-labelledby="delta-event-log-title" hidden>
+  <h3 id="delta-event-log-title">Delta event logs</h3>
+  <p id="delta-event-log-scope" role="status"></p>
+  <div class="filters">
+    <label>Backtested event <select id="delta-log-event"></select></label>
+    <label>Entry timeframe <select id="delta-log-timeframe"><option value="60">1H candle close</option><option value="1">1m BOS/CHoCH</option><option value="2">2m BOS/CHoCH</option><option value="3">3m BOS/CHoCH</option><option value="5">5m BOS/CHoCH</option><option value="15">15m BOS/CHoCH</option></select></label>
+    <label>Lookback <select id="delta-log-window"><option value="5">5D</option><option value="11">11D</option><option value="22" selected>22D</option><option value="55">55D</option><option value="100">100D</option><option value="200">200D</option></select></label>
+  </div>
+  <div class="filters"><button id="delta-log-show-history" type="button" aria-pressed="true">Backtest event log</button><button id="delta-log-show-forward" type="button" aria-pressed="false">Forward paper log</button></div>
+  <div class="fa-structure-scroll"><table aria-label="Delta asset price-only trade decisions"><thead><tr><th>Setup · IST</th><th>Entry trigger · IST</th><th>Entry / stop / target</th><th>Exit / decision · IST</th><th>Outcome</th><th>Net R</th></tr></thead><tbody id="delta-event-log-rows"></tbody></table></div>
+  <button type="button" id="delta-log-more" hidden>Show more decisions</button>
+</section>
 <script src="vwap-study.js?v=1"></script>
 <script src="reversal-data.js?v=1"></script>
 <script src="trend-data.js?v=hourly-1"></script>
@@ -5174,4 +5186,7 @@ const FAPaper=(()=>{
 <script src="reversal-study.js?v=1"></script><script src="reversal-forward.js?v=overview-1"></script>
 <pre id="extended-paper-snapshot" hidden aria-label="Additional paper track verification"></pre>
 <script src="extended-paper-study.js?v=1"></script><script src="extended-paper-forward.js?v=1"></script><script src="extended-paper-panel.js?v=1"></script>
-<script src="outlier-events.js?v=1"></script><script src="paper-event-link.js?v=1"></script>
+<pre id="crypto-paper-snapshot" hidden aria-label="Other Delta asset paper verification"></pre>
+<script src="crypto-BTCUSD-engine.js?v=1"></script><script src="crypto-ETHUSD-engine.js?v=1"></script><script src="crypto-SOLUSD-engine.js?v=1"></script>
+<script src="crypto-paper-runner.js?v=1"></script><script src="crypto-event-logs.js?v=1"></script>
+<script src="outlier-events.js?v=1"></script><script src="paper-event-link.js?v=crypto-1"></script>
