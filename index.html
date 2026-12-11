@@ -756,21 +756,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   :is(#panel-footprint,#panel-chart) #footprint-candle-chart{height:clamp(220px,36vh,410px)}
 }
 @media(max-width:720px){#panel-footprint #footprint-combined-read.footprint-live-strip{grid-template-columns:minmax(0,1fr)}}
-:is(#panel-footprint,#panel-chart) :is(.chart-panel-controls,.chart-toolbar){display:flex;flex-wrap:wrap;align-items:center;gap:4px}
-:is(#panel-footprint,#panel-chart) .chart-toolbar{margin:5px 0 6px}
-:is(#panel-footprint,#panel-chart) .chart-toolbar label{display:flex;align-items:center;gap:4px;margin-left:auto;color:var(--terminal-muted);font-size:10px}
-:is(#panel-footprint,#panel-chart) .chart-toolbar select{width:auto;min-width:68px;font-size:11px}
-:is(#panel-footprint,#panel-chart) :is(.chart-panel-controls,.chart-toolbar) button{width:auto;min-height:24px;padding:3px 6px;border:1px solid #475776;background:#19273a;font-size:10px}
-:is(#panel-footprint,#panel-chart) .chart-toolbar button[aria-pressed="true"]{border-color:#ab94df;background:#35294e;color:#f3eaff}
-:is(#panel-footprint,#panel-chart) :is(.chart-panel-controls,.chart-toolbar) button:disabled{opacity:.5;cursor:default}
-:is(#panel-footprint,#panel-chart) .chart-canvas-wrap{position:relative}
-:is(#panel-footprint,#panel-chart) #chart-annotations{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-:is(#panel-footprint,#panel-chart) #footprint-candle-chart[data-tool]{cursor:crosshair;touch-action:none}
-:is(#panel-footprint,#panel-chart) #chart-tool-hint{margin:0 0 4px;font-size:10px}
-:is(#panel-footprint,#panel-chart) :is(.market-workspace,.workspace-charts):has(#candlestick-panel[data-maximized]:not([hidden])){grid-template-columns:minmax(0,1fr)}
-:is(#panel-footprint,#panel-chart) #candlestick-panel[data-maximized] #footprint-candle-chart{height:clamp(280px,60vh,740px)}
-:is(#panel-footprint,#panel-chart) #candlestick-panel[data-minimized]{align-self:start}
-:is(#panel-footprint,#panel-chart) #chart-panel-content[hidden],:is(#panel-footprint,#panel-chart) #chart-tool-hint[hidden]{display:none}
 </style><style>
 #live-chart-workspace{
   --liq-border:#38445e;--liq-muted:#b4c4d9;--liq-ink:#edf4ff;--liq-gold:#ffe19a;
@@ -784,7 +769,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #live-chart-workspace .workspace-footprint .seq-head{margin:0 0 6px}
 #live-chart-workspace .workspace-footprint h4{margin:0;color:#d7eeff;font-size:14px}
 @media(max-width:760px){#live-chart-workspace .workspace-footprint{border-inline-start:0;border-top:1px solid var(--liq-border)}}
-#live-chart-workspace:has(#candlestick-panel[data-maximized]:not([hidden])) .workspace-footprint{border-inline-start:0;border-top:1px solid var(--liq-border)}
 
 #panel-liquidity .liq-wrap{min-width:0}
 #live-chart-workspace .liq-modebar{
@@ -836,7 +820,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #panel-liquidity .liq-note{color:var(--liq-muted);font-size:12px;margin:5px 0 0;overflow-wrap:anywhere}
 #panel-liquidity .liq-note:empty{display:none}
 #panel-liquidity #footprint-candle-chart{height:clamp(290px,44vh,570px)}
-#panel-liquidity #candlestick-panel[data-maximized] #footprint-candle-chart{height:clamp(320px,69vh,820px)}
 #panel-liquidity #candlestick-panel[hidden]{display:none}
 @media(max-width:760px){
   #panel-liquidity .liq-heat canvas{height:clamp(300px,50vh,550px)}
@@ -933,12 +916,12 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 </style><main><header class="masthead terminal-header">
   <div class="terminal-brand"><h1>MiscMonk</h1><div><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div></div>
   <nav class="header-controls" aria-label="Research controls">
-    <div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview">Live Chart Analytics</button><button type="button" role="tab" id="tab-chart" aria-selected="false" aria-controls="panel-chart" tabindex="-1">Chart</button><button type="button" role="tab" id="tab-heatmap" aria-selected="false" aria-controls="panel-heatmap" tabindex="-1">Heatmap</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button></div>
+    <div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-chart" aria-selected="true" aria-controls="panel-chart">Candlestick Chart</button><button type="button" role="tab" id="tab-heatmap" aria-selected="false" aria-controls="panel-heatmap" tabindex="-1">Heatmap</button><button type="button" role="tab" id="tab-overview" aria-selected="false" aria-controls="panel-overview" tabindex="-1">Live Analytics</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button></div>
   </nav>
 </header>
-<div id="panel-chart" role="tabpanel" aria-labelledby="tab-chart" hidden></div>
+<div id="panel-chart" role="tabpanel" aria-labelledby="tab-chart"></div>
 <div id="panel-heatmap" role="tabpanel" aria-labelledby="tab-heatmap" hidden></div>
-<div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+<div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" hidden>
 <p id="live-gate-unsupported" class="comparison-note" hidden>Historical only here. No verified live decision feed for this CME asset.</p>
 
 <section id="panel-footprint" class="market-panel" aria-labelledby="live-trading-panel-title">
@@ -1158,23 +1141,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
       </div>
     </div>
       <section id="candlestick-panel" class="footprint-chart-card" aria-labelledby="liq-heat-title" hidden>
-        <div class="seq-head"><div class="chart-panel-controls">
-          <button type="button" id="chart-maximize" aria-controls="chart-panel-content" aria-pressed="false">Maximize</button>
-          <button type="button" id="chart-minimize" aria-controls="chart-panel-content" aria-expanded="true">Minimize</button>
-        </div></div>
-        <div id="chart-panel-content">
-        <div class="chart-toolbar" role="group" aria-label="Candlestick chart tools">
-          <button type="button" data-chart-tool="crosshair" aria-pressed="false">Crosshair</button>
-          <button type="button" data-chart-tool="horizontal" aria-pressed="false">Horizontal line</button>
-          <button type="button" data-chart-tool="ray" aria-pressed="false">Ray</button>
-          <button type="button" data-chart-tool="trend" aria-pressed="false">Trend line</button>
-          <button type="button" id="chart-undo" disabled>Undo drawing</button>
-        </div>
-        <p id="chart-tool-hint" class="comparison-note" role="status" hidden></p>
-        <div class="chart-canvas-wrap">
-          <canvas id="footprint-candle-chart" tabindex="0" role="img" aria-label="Candlestick chart" aria-describedby="chart-tool-hint"></canvas>
-          <canvas id="chart-annotations" aria-hidden="true"></canvas>
-        </div>
+        <canvas id="footprint-candle-chart" role="img" aria-label="Candlestick chart"></canvas>
         <div class="footprint-chart-meta">
           <p id="footprint-candle-status" class="comparison-note"></p>
           <span><span class="comparison-note">Next candle close </span><span id="footprint-candle-countdown" role="timer">—</span></span>
@@ -1183,7 +1150,6 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
         <p id="footprint-bubble-status" class="comparison-note"></p>
         <label class="footprint-fit-levels"><input id="footprint-fit-levels" type="checkbox" checked> Fit all key levels</label>
         <p id="footprint-candle-levels" hidden></p>
-        </div>
       </section>
   </div>
 </section>
@@ -2769,7 +2735,7 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=full-chart-tab-1"></script><script>(()=>{
+})();</script><script src="footprint.js?v=candlestick-chart-1"></script><script>(()=>{
   "use strict";
   const $=id=>document.getElementById(id);
   const asset=$("asset"), gold=$("liq-gold");
