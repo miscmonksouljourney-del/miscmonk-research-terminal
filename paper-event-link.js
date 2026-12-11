@@ -102,9 +102,10 @@
   }
   function collect(now, symbol) {
     const found = new Map();
+    const sessionStart = Math.floor(now / DAY) * DAY;
     let verified = 0;
     function add(family, id, frame, name, t, outcome, through, skip = false) {
-      if (!name || !validFrames.includes(frame) || !Number.isFinite(t) || t > through || t < now - recent) return;
+      if (!name || !validFrames.includes(frame) || !Number.isFinite(t) || t > through || t < sessionStart) return;
       const key = [family, id, frame, t, skip ? outcome : "fill"].join(":");
       const previous = found.get(key);
       if (!previous || through >= previous.through) found.set(key, {family, id, frame, name, t, outcome, through, skip, symbol});
@@ -195,15 +196,16 @@
     const context = isDelta ? collect(Date.now() / 1000, symbol) : {rows: [], verified: 0};
     const days = Number(byId("outlook-paper-event-lookback").value);
     const oldest = context.verified ? "Verified paper feed through " + time(context.verified) + "." : "Waiting for a fresh paper event feed.";
-    const headline = context.rows.find(x => !x.skip) ?? context.rows[0];
+    const cutoff = Date.now() / 1000 - recent;
+    const headline = context.rows.find(x => !x.skip && x.t >= cutoff) ?? context.rows[0];
     const makeName = e => families[e.family] + " → " + e.name;
     const describing = headline ? makeName(headline) + " · " + frameLabel(headline.frame) + " at " + time(headline.t) +
       " (" + headline.outcome + "). " + evidenceText(headline, days) + "." : "";
     write(note, describing);
-    write(coach, describing ? "Paper journal · " + describing : "");
+    write(coach, describing ? (headline.t < cutoff ? "Earlier this UTC session · " : "Paper journal · ") + describing : "");
     write(stats, describing || (isDelta ? oldest : ""));
-    write(outlookStatus, oldest + (context.rows.length ? " Latest decisions in the past hour." :
-      context.verified ? " No paper decisions in the past hour." : ""));
+    write(outlookStatus, oldest + (context.rows.length ? " Latest decisions in this UTC session." :
+      context.verified ? " No paper decisions in this UTC session." : ""));
     const rows = context.rows.slice(0, 6).map(event => [makeName(event), frameLabel(event.frame),
       time(event.t), event.outcome, evidenceText(event, days)]);
     const signature = JSON.stringify(rows);
