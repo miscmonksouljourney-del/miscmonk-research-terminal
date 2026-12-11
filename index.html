@@ -1295,6 +1295,12 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <p class="comparison-note" id="fa-usd-status" role="status"></p>
   <p class="comparison-note" id="fa-usd-model">Each selection starts with the chosen capital. A trade deploys 50% of current simulated equity as margin, multiplied by leverage and rounded down to whole 0.001-XAUT lots. Equity updates at each resolved exit. Uses 0.01% fee per fill + 18% GST, 1 bp adverse entry and stop slippage, and stop gaps. Funding and exchange liquidation are not modeled. Unscored exits do not change modeled equity.</p>
 </section>
+<details class="fa-structure-card" id="fa-structure-historical">
+  <summary>BOS / CHoCH entry backtests</summary>
+  <label>Structure study lookback <select id="fa-structure-lookback"><option value="200">200 days</option><option value="100">100 days</option><option value="55">55 days</option><option value="22">22 days</option></select></label>
+  <p>Ending equity and resolved trades from $300 with 1% planned stop risk at 20×, capped at 50% margin. Delta gold archive through Dec 10 UTC. Original entry is the benchmark for each event. Directional results are separate equity replays of the corresponding side.</p>
+  <div class="fa-structure-scroll"><table aria-label="BOS and CHoCH historical comparison"><thead><tr><th scope="col">Event</th><th scope="col">Original entry</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="fa-structure-hist-rows"></tbody></table></div>
+</details>
 <section class="fa-detail-panel" id="fa-paper-stats" aria-labelledby="fa-paper-stats-title" hidden>
   <h3 id="fa-paper-stats-title">Backtest results &amp; statistics</h3>
   <p><b id="fa-paper-summary"></b></p>
@@ -1325,6 +1331,16 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 
 <section id="fa-forward-journal" class="fa-detail-panel" aria-labelledby="fa-forward-title" hidden>
 <h3 id="fa-forward-title">Forward testing &amp; edge</h3>
+<details class="fa-structure-card" id="fa-structure-forward">
+  <summary>BOS / CHoCH forward paper testing</summary>
+  <p id="fa-structure-status" role="status"></p>
+  <p>Separate paper simulations only. $300 starts, 1% planned stop risk, 20× and up to 50% margin. Directional balances are separate replays; the journal below shows both sides together. Modeled fees and slippage included; no funding or liquidation, and unscored trades do not change equity. No alerts or orders for these variants.</p>
+  <div class="fa-structure-scroll"><table aria-label="BOS and CHoCH forward comparison"><thead><tr><th scope="col">Event</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="fa-structure-fw-rows"></tbody></table></div>
+  <label>Structure paper playbook <select id="fa-structure-track"><option value="base">Failed Auction to POC</option><option value="close">Return · close variant</option><option value="retest">Return · retest variant</option><option value="rotation">Full value rotation</option></select></label>
+  <label>Structure entry timeframe <select id="fa-structure-frame"><option value="1">1m</option><option value="2">2m</option><option value="3">3m</option><option value="5">5m</option><option value="15" selected>15m</option></select></label>
+  <p id="fa-structure-log-note"></p>
+  <div class="fa-structure-scroll"><table aria-label="Structure forward paper journal"><thead><tr><th>Entry</th><th>Side</th><th>Trigger</th><th>Outcome</th><th>Entry / stop / target</th><th>Net USD</th></tr></thead><tbody id="fa-structure-log-rows"></tbody></table></div>
+</details>
 <section id="fa-edge-board" aria-labelledby="fa-edge-title"><h4 id="fa-edge-title">Forward edge board</h4>
   <label for="fa-edge-mode">Compare by</label> <select id="fa-edge-mode"><option value="session">Current UTC session</option><option value="all">All sessions · review only</option></select>
   <p id="fa-edge-status" role="status">Waiting for verified forward data.</p>
@@ -3412,6 +3428,227 @@ setInterval(refreshPriceConditioned,15000);
 
 /* FA→POC v2 paper only. One position across both directions. */
 /* Separate, paper-only simulations for both return-entry variants. */
+const MMStructureStudy=(()=>{
+
+function run(days,anchor,cut,activation){
+ const minuteMap=new Map(),firsts=new Map(),rotation=new Map(),begin=anchor,until=cut;
+ for(const day of days)for(const bar of day.b)minuteMap.set(bar.t,bar);
+ for(let d=1;d<days.length;d++){
+   const p=days[d-1].p;let prior=days[d-1].b.at(-1)?.c;
+   if(!p||!Number.isFinite(prior)||![p.VAL,p.POC,p.VAH,p.PDH,p.PDL].every(Number.isFinite))throw Error("Missing prior session levels");
+   let lo=Infinity,hi=-Infinity;
+   for(let i=0;i<days[d].b.length;i++){
+     const x=days[d].b[i];lo=Math.min(lo,x.l);hi=Math.max(hi,x.h);
+     if((i+1)%60!==0)continue;
+     const t=x.t+60;
+     if(t>=activation&&x.c>p.VAL&&x.c<p.VAH){
+       const long=lo<p.VAL||prior<p.VAL,short=hi>p.VAH||prior>p.VAH;
+       const side=x.c<p.POC&&long?1:x.c>p.POC&&short?-1:0;
+       if(side)firsts.set(t,{p,side,entry:x.c,stop:side===1?p.VAL-.01:p.VAH+.01,target:p.POC});
+       if(long!==short)rotation.set(t,{p,side:long?1:-1,entry:x.c,stop:long?p.PDL:p.PDH,target:long?p.VAH:p.VAL});
+     }
+     prior=x.c;lo=Infinity;hi=-Infinity;
+   }
+ }
+const up=(p,m)=>p.side*(m-p.target)>=0, down=(p,m)=>p.side*(m-p.stop)<=0;
+const between=(p,m)=>!up(p,m)&&!down(p,m);
+const touchedTarget=(p,b)=>up(p,p.side===1?b.h:b.l);
+const touchedStop=(p,b)=>down(p,p.side===1?b.l:b.h);
+
+function structure(n){
+ const out=new Map(),step=n*60;
+ let last=-1,q=[],hi=null,lo=null,state=0,prev=null;
+ for(let t=begin;t+step<=until;t+=step){
+  let H=-Infinity,L=Infinity,C;
+  for(let u=t;u<t+step;u+=60){const b=minuteMap.get(u);if(!b){C=undefined;break;}C=b.c;H=Math.max(H,b.h);L=Math.min(L,b.l);}
+  if(C===undefined){q=[];hi=null;lo=null;state=0;prev=null;continue;}
+  const bar={h:H,l:L,c:C};q.push(bar);if(q.length>5)q.shift();
+  let side=0;
+  if(hi!=null&&C>hi&&prev<=hi){side=1;hi=null;}
+  else if(lo!=null&&C<lo&&prev>=lo){side=-1;lo=null;}
+  if(side){out.set(t+step,{side,kind:state&&state!==side?"CHoCH":"BOS"});state=side;}
+  if(q.length===5){
+   const p=q[2],others=[q[0],q[1],q[3],q[4]];
+   if(others.every(x=>p.h>x.h))hi=p.h;
+   if(others.every(x=>p.l<x.l))lo=p.l;
+  }
+  prev=C;
+ }
+ return out;
+}
+
+function simulate(mode,events){
+ let pos=null,pending=null;
+ const keep=[],flow={activated:0,stopBefore:0,targetBefore:0,bothBefore:0,replaced:0,gaps:0,atFill:0,ambiguous:0};
+ const starts=mode==="rotation"?rotation:firsts, isReturn=mode==="close"||mode==="retest";
+ function settle(key,t,intrabar){
+  const p=pos;pos=null;
+  if(p.scored)keep.push({...p,key,exitAt:t});
+  if(p.scored&&key==="ambiguous")flow.ambiguous++;
+  if(!p.scored&&key==="target"){
+   const side=-p.side;
+   pending={side,stage:"hour",poc:p.target,stop:side===1?p.p.VAL:p.p.VAH,target:side===1?p.p.VAH:p.p.VAL,earliest:t+(intrabar?60:1),isReturn:true};
+  }
+ }
+ function cancelWhy(p,b){
+  const s=touchedStop(p,b),g=touchedTarget(p,b);
+  return s&&g?"bothBefore":s?"stopBefore":g?"targetBefore":null;
+ }
+ function open(p,b,t,signal){
+  if(!between(p,b.o)){flow.atFill++;return;}
+  assert(t>p.armedAt);
+  pos={...p,t,entry:b.o,kind:signal.kind,scored:true};
+ }
+ for(let t=begin;t<=until;t+=60){
+  const b=minuteMap.get(t), prev=minuteMap.get(t-60),event=events.get(t);
+  if(!b){
+   if(t===until)break;
+   if(pos)settle("data_gap",t,false);
+   if(pending){pending=null;flow.gaps++;}continue;
+  }
+  if(pos){
+   const atOpen=down(pos,b.o)?"stop":up(pos,b.o)?"target":null;
+   if(atOpen)settle(atOpen,t,false);
+  }
+  if(!pos&&isReturn&&pending?.stage==="hour"&&t>=pending.earliest&&t%3600===0&&prev&&pending.side*(prev.c-pending.poc)>0){
+   if(!between(pending,prev.c)){pending=null;flow.targetBefore++;}
+   else{
+    pending={...pending,hourAt:t,stage:mode==="close"?"break":"retest",armedAt:t};
+    flow.activated++;
+   }
+  }
+  if(!pos&&pending?.stage==="break"&&event?.side===pending.side&&t>pending.armedAt){
+   const p=pending;pending=null;open(p,b,t,event);
+  }
+  if(!pos&&starts.has(t)){
+   const p=starts.get(t);
+   if(!isReturn||pending?.hourAt!==t){
+    if(pending)flow.replaced++;
+    pending=null;
+    if(isReturn)pos={...p,t,scored:false};
+    else{pending={...p,stage:"break",armedAt:t};flow.activated++;}
+   }
+  }
+  if(pos){
+   let result;
+   if(down(pos,b.o))result="stop";else if(up(pos,b.o))result="target";
+   else {const d=touchedStop(pos,b),u=touchedTarget(pos,b);result=d&&u?"ambiguous":d?"stop":u?"target":null;}
+   if(result)settle(result,t,!(down(pos,b.o)||up(pos,b.o)));
+  }else if(pending&&pending.stage!=="hour"){
+   const reason=cancelWhy(pending,b);
+   if(reason){flow[reason]++;pending=null;}
+   else if(pending.stage==="retest"&&(pending.side===1?b.l<=pending.poc:b.h>=pending.poc)){
+    pending={...pending,stage:"break",armedAt:t}; // Lower-TF candle needs to close after retest minute begins.
+   }
+  }
+ }
+ if(pos?.scored)keep.push({...pos,key:"open",exitAt:until});
+ return {keep,flow};
+}
+
+const slippage=.0001,feeRate=.000118;
+function score(rows){
+ let equity=300,peak=300,maxdd=0,grossR=0,netR=0,fees=0,n=0,w=0,netWins=0,unclear=0,open=0,bos=0,choch=0,skipped=0; const journal=new Map();
+ for(const x of rows){
+  if(x.key==="open"){open++;continue;}
+  if(x.key!=="target"&&x.key!=="stop"){unclear++;continue;}
+  const side=x.side, R=side*(x.entry-x.stop), fill=x.entry*(1+side*slippage), planned=x.stop*(1-side*slippage);
+  const b=minuteMap.get(x.exitAt);
+  if(!between(x,fill)){skipped++;continue;}
+  const out=x.key==="target"?x.target:(side===1?Math.min(x.stop,b.o):Math.max(x.stop,b.o))*(1-side*slippage);
+  const cost=feeRate*(fill+out), budget=side*(fill-planned)+feeRate*(fill+planned);
+  const q=Math.floor(Math.min(equity*.01/budget,equity*.5*20/fill)/.001)*.001;
+  if(!q){skipped++;continue;}
+  const pnl=side*(out-fill)-cost;
+  n++;if(x.kind==="BOS")bos++;else choch++;
+  fees+=q*cost;
+  grossR+=x.key==="target"?side*(x.target-x.entry)/R:-1;
+  netR+=pnl/R;
+  if(x.key==="target")w++;if(pnl>0)netWins++;
+  equity+=q*pnl;peak=Math.max(peak,equity);maxdd=Math.max(maxdd,1-equity/peak);journal.set(x.t+':'+side,{units:q,notional:q*fill,netR:pnl/R,netUSD:q*pnl,equity});
+ }
+ return {n,w,netWins,equity,dd:maxdd,grossR,netR,fees,unclear,open,bos,choch,skipped,journal};
+}
+
+
+ const tracks={};
+ for(const m of [1,2,3,5,15]){
+   const signals=structure(m);
+   for(const mode of ["base","close","retest","rotation"]){
+     const {keep,flow}=simulate(mode,signals);
+     const stats={all:score(keep),long:score(keep.filter(x=>x.side===1)),short:score(keep.filter(x=>x.side===-1))};
+     tracks[mode+":"+m]={stats,flow,rows:keep.slice(-120).map(x=>({armed:x.armedAt,entryAt:x.t,side:x.side,trigger:x.kind,entry:x.entry,stop:x.stop,target:x.target,outcome:x.key,exitAt:x.key==="open"?null:x.exitAt,...stats.all.journal.get(x.t+":"+x.side)}))};
+   }
+ }
+ return {version:1,activation,verifiedThrough:cut,tracks};
+}
+
+return {run};
+})();
+
+(()=>{
+const hist={"base:1":{"200:1":[239.58269308435897,97,36,0.2614029654321153,-56.6997293458552,41,56],"200:-1":[288.64558141243987,103,52,0.09918498454627989,-27.79385491465286,51,52],"200:0":[230.56244466110977,200,88,0.3052801326091552,-84.49358426050802,92,108],"100:1":[273.5201405632898,49,18,0.15847613505687086,-30.099932710798456,20,29],"100:-1":[303.2091970783696,62,30,0.08992075899119711,-2.704791908246047,31,31],"100:0":[276.5281547707781,111,48,0.20151546170308332,-32.804724619044514,51,60],"55:1":[276.5087971315459,28,8,0.12965982577211488,-28.018122982893985,11,17],"55:-1":[300.7279465107247,28,12,0.05808681431105278,-2.82361755844151,18,10],"55:0":[277.16681295256575,56,20,0.1473408295592834,-30.841740541335497,29,27],"22:1":[299.1561660712048,8,2,0.05843940769291878,0.8041576951277289,3,5],"22:-1":[300.0520251280388,14,6,0.03616884785541152,-2.2388430573632596,10,4],"22:0":[299.2240982946521,22,8,0.07948632198780614,-1.4346853622355313,13,9]},"close:1":{"200:1":[280.50465912532326,39,24,0.08818878630455695,-5.968995225000898,7,32],"200:-1":[291.65216123081973,26,16,0.05498579920959301,-2.626712816729232,12,14],"200:0":[272.7390025257889,65,40,0.12393590773495256,-8.595708041730127,19,46],"100:1":[291.1260292949487,26,16,0.05843127230411749,-1.5261736757457094,5,21],"100:-1":[302.8618243256518,13,9,0.029542780934170287,1.5273074420448425,8,5],"100:0":[293.88729763982707,39,25,0.06511394545340488,0.0011337662991321995,13,26],"55:1":[297.14448692674125,14,8,0.029561695331747018,0.6973265174205514,2,12],"55:-1":[305.4545542205003,6,5,0.010127717223490373,2.4247094170985917,4,2],"55:0":[302.5585813242775,20,13,0.02354977856407292,3.1220359345191433,6,14],"22:1":[298.74523927531516,7,5,0.011234044908182472,-0.5177381869296309,2,5],"22:-1":[300.02060288109044,1,1,0,0.007511060199489034,1,0],"22:0":[298.76557801690444,8,6,0.011166249102884884,-0.5102271267301419,3,5]},"retest:1":{"200:1":[277.53794016478037,30,15,0.09293188990225476,-7.429904164570149,2,28],"200:-1":[297.9587621847042,19,10,0.04788501980238058,-0.0024475636237619725,1,18],"200:0":[275.65806304956504,49,25,0.11845569169879955,-7.43235172819391,3,46],"100:1":[288.39391254893565,20,10,0.06508300568194703,-2.620495818579724,1,19],"100:-1":[304.3988733299262,7,4,0.0295033464307749,2.1568556984494576,1,6],"100:0":[292.4964829053856,27,14,0.07607337736932096,-0.4636401201302651,2,25],"55:1":[296.3063738693347,13,7,0.029561695331747018,0.38645878178465637,1,12],"55:-1":[308.56532158031877,2,2,0,3.7001903565676066,0,2],"55:0":[304.77906223683084,15,9,0.023411478697700883,4.0866491383522625,1,14],"22:1":[298.7521348986009,7,5,0.011211059497230003,-0.5324696533696334,1,6],"22:-1":[300,0,0,0,0,0,0],"22:0":[298.7521348986009,7,5,0.011211059497230003,-0.5324696533696334,1,6]},"rotation:1":{"200:1":[305.51490686021924,89,46,0.08041779506963165,3.138935253610375,31,58],"200:-1":[287.57282910840206,95,51,0.14990175230502978,-2.4684294423234148,45,50],"200:0":[292.87444302780324,184,97,0.15789061508280233,0.6705058112869645,76,108],"100:1":[307.39093858479407,49,26,0.0802777353257591,3.2969929757199004,17,32],"100:-1":[326.4360884980461,51,31,0.051150749855654376,13.093801414862558,27,24],"100:0":[334.4049673965674,100,57,0.09216676203198104,16.390794390582464,44,56],"55:1":[291.4124292471514,27,15,0.0629237435504787,-4.682424503529504,10,17],"55:-1":[320.90810534406455,30,18,0.05118502270818015,12.518506571837523,18,12],"55:0":[311.7375621226787,57,33,0.09191683314904464,7.836082068308026,28,29],"22:1":[297.45701976658404,12,6,0.033274026716260896,-1.3182229991106396,4,8],"22:-1":[290.24676948393096,15,8,0.05112965954977022,-3.7360939566925717,10,5],"22:0":[287.82712467289826,27,14,0.059924047725469554,-5.054316955803212,14,13]},"base:2":{"200:1":[240.01675783935147,81,33,0.2510140255881491,-41.55407764468265,35,46],"200:-1":[289.4349754995656,83,41,0.09964915171809996,-24.61986915679236,42,41],"200:0":[231.4688245594731,164,74,0.2896975113975634,-66.17394680147498,77,87],"100:1":[257.47324913903105,46,17,0.18948080001139866,-24.118387199623086,18,28],"100:-1":[310.7010956609319,46,23,0.051432026012456,4.287139935909924,22,24],"100:0":[266.6564483699278,92,40,0.18069599799335945,-19.831247263713166,40,52],"55:1":[270.8899615913757,25,7,0.1304010277069112,-15.58666523851691,11,14],"55:-1":[302.2220099793091,21,9,0.0393802855990486,0.6293966015716639,13,8],"55:0":[272.9427438104862,46,16,0.13843008103245436,-14.957268636945244,24,22],"22:1":[293.351646033943,8,2,0.05838912801047225,-2.4725158068659985,6,2],"22:-1":[300.3981936801756,11,4,0.0360329188395897,-0.19827955935057912,8,3],"22:0":[293.7068817656251,19,6,0.07290859921256732,-2.6707953662165766,14,5]},"close:2":{"200:1":[291.74558317447855,33,22,0.05967105164128306,-1.3599666191129207,8,25],"200:-1":[290.72845566554565,24,15,0.050241350383780414,-3.4105899522851204,11,13],"200:0":[282.78448827884745,57,37,0.10664895552854481,-4.770556571398041,19,38],"100:1":[300.50925119527017,21,15,0.03462122170092685,2.0775865318591373,4,17],"100:-1":[299.67228138874214,13,9,0.02965889247684539,0.0921717052701481,7,6],"100:0":[300.2033605232937,34,24,0.0581667475977552,2.1697582371292863,11,23],"55:1":[307.7924881150432,10,8,0.01979528119788898,4.7203963800388165,1,9],"55:-1":[302.09329368487596,6,5,0.010329439055679068,0.9921053403321953,4,2],"55:0":[309.93098892105644,16,13,0.019811385727824038,5.7125017203710104,5,11],"22:1":[300.3649526734468,6,5,0.009974151087038141,0.12867571227279467,1,5],"22:-1":[300.02060288109044,1,1,0,0.007511060199489034,1,0],"22:0":[300.3852914150361,7,6,0.009974151087038141,0.13618677247228367,2,5]},"retest:2":{"200:1":[291.5322124965842,24,14,0.05824002275246687,-1.5167153922485974,3,21],"200:-1":[297.6144014535811,14,8,0.03078978166514368,-0.3994121219991702,0,14],"200:0":[289.2862904545529,38,22,0.08139436378742149,-1.9161275142477672,3,35],"100:1":[297.9639885170167,16,10,0.03770171154192736,1.1570017603327294,2,14],"100:-1":[300.14124195570486,7,4,0.029629097840604635,0.3487191700340295,0,7],"100:0":[298.118265274066,23,14,0.061281034320455396,1.5057209303667587,2,21],"55:1":[306.97982726161473,9,7,0.01984592174335853,4.448399066123626,1,8],"55:-1":[305.1957573216359,2,2,0.00010118945858739181,2.2081308260267267,0,2],"55:0":[312.3028927927717,11,9,0.00997708423232646,6.656529892150353,1,10],"22:1":[300.3649526734468,6,5,0.009974151087038141,0.12867571227279467,1,5],"22:-1":[300,0,0,0,0,0,0],"22:0":[300.3649526734468,6,5,0.009974151087038141,0.12867571227279467,1,5]},"rotation:2":{"200:1":[302.7586519427474,84,44,0.07310740304523555,1.4292329829970436,34,50],"200:-1":[287.68913127530755,91,51,0.1300034739288609,-3.712933914906259,32,59],"200:0":[290.3120848613959,175,95,0.13737801836287777,-2.283700931909213,66,109],"100:1":[301.68878316086005,45,24,0.06842354736048128,0.1228345341345013,23,22],"100:-1":[320.97260384260284,50,31,0.04986061285071097,9.357273095693738,19,31],"100:0":[322.70207834864266,95,55,0.09147511398639674,9.480107629828234,42,53],"55:1":[296.9449441825511,24,14,0.06199128744186155,-2.29629647226237,11,13],"55:-1":[313.7092317262952,30,18,0.049890986072669286,7.714622664101561,13,17],"55:0":[310.5713869239471,54,32,0.09124878399787073,5.418326191839191,24,30],"22:1":[298.5168126383064,11,6,0.03327645481458885,-1.0070289695551233,7,4],"22:-1":[291.12879111469965,15,8,0.049913036654410714,-3.352386466911056,8,7],"22:0":[289.8065644175068,26,14,0.055189405739483055,-4.359415436466182,15,11]},"base:3":{"200:1":[244.38973553503405,69,28,0.22141978394858386,-34.65356045742951,34,35],"200:-1":[301.9376219099647,64,33,0.07539468836628105,-17.06819448426588,32,32],"200:0":[245.95831439979239,133,61,0.22954366226519773,-51.721754941695416,66,67],"100:1":[262.05076330276523,41,16,0.16659844191011608,-22.189395258379786,18,23],"100:-1":[313.6287167873063,39,20,0.045307412599822516,6.196986365265856,19,20],"100:0":[273.89914748986484,80,36,0.14361467579769316,-15.992408893113943,37,43],"55:1":[274.8886645862652,21,6,0.10819213723627041,-13.682488837847377,8,13],"55:-1":[303.75092018391433,16,7,0.03898795485083573,0.6414980107903512,9,7],"55:0":[278.3190953512692,37,13,0.11220744289485252,-13.040990827057023,17,20],"22:1":[299.0876891095607,5,2,0.029650840716975435,-0.34684239307075493,2,3],"22:-1":[303.0283939840684,6,2,0.019846248385591014,1.2234972827122408,3,3],"22:0":[302.138346949548,11,4,0.038428461672605274,0.8766548896414859,5,6]},"close:3":{"200:1":[288.7429843817965,30,19,0.06540410045597744,-2.7818680424530826,6,24],"200:-1":[299.929255798417,18,12,0.020833980131667484,0.43431198034214047,6,12],"200:0":[288.65371406039947,48,31,0.07427654456422317,-2.3475560621109435,12,36],"100:1":[295.4972569442219,21,14,0.04477709397140528,-0.14974445128631914,4,17],"100:-1":[302.99155805554403,10,7,0.019844222285633983,1.33495245841876,4,6],"100:0":[298.38183463126705,31,21,0.05615651108278319,1.1852080071324416,8,23],"55:1":[303.70667470385956,10,7,0.019760868190343173,3.206487871340286,2,8],"55:-1":[302.5474489308807,4,3,0.009970014341261324,1.1512869578303264,2,2],"55:0":[306.27147467349533,14,10,0.019813797578181802,4.357774829170613,4,10],"22:1":[300.34739458269627,5,4,0.009958095954338941,0.1270951825034325,0,5],"22:-1":[300,0,0,0,0,0,0],"22:0":[300.34739458269627,5,4,0.009958095954338941,0.1270951825034325,0,5]},"retest:3":{"200:1":[290.10865312580273,23,13,0.06802098674892265,-2.359984185099011,4,19],"200:-1":[300.71037598344253,13,8,0.020603145961629044,0.760322352860304,2,11],"200:0":[290.79660659392914,36,21,0.07624550752726789,-1.599661832238707,6,30],"100:1":[293.8946285511527,16,9,0.04754439956586831,-0.7274040408589965,3,13],"100:-1":[303.28785163374454,6,4,0.019844222285633983,1.530527511852374,0,6],"100:0":[297.04991661522064,22,13,0.062251982823105956,0.8031234709933769,3,19],"55:1":[302.91214431150985,9,6,0.019811561929020782,2.934490557425097,2,7],"55:-1":[305.2029301149387,2,2,0,2.203332696229275,0,2],"55:0":[308.18411169271775,11,8,0.009968140206540799,5.137823253654372,2,9],"22:1":[300.34739458269627,5,4,0.009958095954338941,0.1270951825034325,0,5],"22:-1":[300,0,0,0,0,0,0],"22:0":[300.34739458269627,5,4,0.009958095954338941,0.1270951825034325,0,5]},"rotation:3":{"200:1":[308.15572618759506,75,39,0.05585619763648331,3.1587625099610404,31,44],"200:-1":[297.16170872229463,88,49,0.11541168646328848,0.0924616779985416,39,49],"200:0":[305.19217378521284,163,88,0.08459748326257144,3.2512241879595853,70,93],"100:1":[302.32223392861323,41,22,0.05585004160566365,0.12510773380566947,19,22],"100:-1":[316.1201511543265,49,30,0.048773488660119435,6.774470209902313,23,26],"100:0":[318.4539885096662,90,52,0.0697636763060564,6.8995779437079845,42,48],"55:1":[300.30144139730504,20,12,0.04463520004574484,-1.0855979315090116,8,12],"55:-1":[311.5160878083214,29,17,0.04887619921693809,6.024885655845809,12,17],"55:0":[311.82268675823605,49,29,0.06940345050984198,4.939287724336798,20,29],"22:1":[302.5230394474408,8,5,0.014042481604998103,0.388431202814946,2,6],"22:-1":[290.59051822354473,14,7,0.04876722721765825,-3.5260590835777395,4,10],"22:0":[293.02331111432545,22,12,0.050344605775589746,-3.1376278807627935,6,16]},"base:5":{"200:1":[251.94918100646163,59,25,0.1821865688888007,-30.719805020589007,35,24],"200:-1":[303.77695258524994,49,25,0.09465964151937056,-4.5820065513223405,22,27],"200:0":[255.12487714048146,108,50,0.1765809036319893,-35.30181157191136,57,51],"100:1":[266.44738961241165,33,13,0.13091053838610378,-19.714439520027824,20,13],"100:-1":[310.7661469069925,29,15,0.03654299758241697,-0.29493230786536123,11,18],"100:0":[275.97505617104696,62,28,0.1049771852216469,-20.009371827893187,31,31],"55:1":[278.25617509098083,16,4,0.08453764869903813,-11.739912785882048,8,8],"55:-1":[305.7343399445207,14,8,0.019888727939216477,1.3737087224831828,4,10],"55:0":[283.57581600709557,30,12,0.07236733714130383,-10.366204063398865,12,18],"22:1":[294.9300121081317,5,2,0.029690046166096495,-2.14789147073527,3,2],"22:-1":[300.5557243766791,6,3,0.019883597037417267,-0.7745313632594215,0,6],"22:0":[295.46066958985136,11,5,0.033461078959776236,-2.9224228339946907,3,8]},"close:5":{"200:1":[294.67084672435084,25,17,0.04987760894479165,-1.9156969769611298,3,22],"200:-1":[294.0172439152678,15,9,0.027347230046234516,-2.332377528088569,4,11],"200:0":[288.74463921934927,40,26,0.05981627003185508,-4.248074505049702,7,33],"100:1":[299.31955154783225,18,13,0.026621469275333043,-0.010375371061645183,3,15],"100:-1":[296.84808022798904,8,5,0.023922353782768413,-1.2213647594640742,2,6],"100:0":[296.2107427965246,26,18,0.04584689285729204,-1.231740130525719,5,21],"55:1":[305.40149286445995,9,7,0.01979505967086681,2.1811984520215817,2,7],"55:-1":[298.38727408789714,3,2,0.010080206434760486,-0.6635899789626495,1,2],"55:0":[303.7510269970953,12,9,0.02493588261727664,1.5176084730589317,3,9],"22:1":[300.44498535459644,5,4,0.009958095954338941,0.1597580199410478,1,4],"22:-1":[300,0,0,0,0,0,0],"22:0":[300.44498535459644,5,4,0.009958095954338941,0.1597580199410478,1,4]},"retest:5":{"200:1":[296.64110925112186,19,12,0.04189494707432728,-1.1478178199905593,2,17],"200:-1":[298.0740113276316,11,7,0.019827187089239584,-0.424409252621478,3,8],"200:0":[294.7371265054805,30,19,0.05229018274689301,-1.5722270726120384,5,25],"100:1":[298.39702404651104,14,9,0.02813911481491127,-0.3520163136635881,2,12],"100:-1":[298.6816768449023,6,4,0.019787745957004277,-0.4524702083867769,2,4],"100:0":[297.07551806543563,20,13,0.047351096726331754,-0.804486522050365,4,16],"55:1":[305.25500468626717,8,6,0.01980447894308024,2.1313866103755044,2,6],"55:-1":[301.39488396910696,2,2,0.00010118945858739181,0.5279975131720155,1,1],"55:0":[306.6544650938177,10,8,0.01516490612991217,2.6593841235475195,3,7],"22:1":[300.44498535459644,5,4,0.009958095954338941,0.1597580199410478,1,4],"22:-1":[300,0,0,0,0,0,0],"22:0":[300.44498535459644,5,4,0.009958095954338941,0.1597580199410478,1,4]},"rotation:5":{"200:1":[319.35173328484706,66,37,0.04113547411114271,7.158596562421465,29,37],"200:-1":[299.89808713984814,80,46,0.1047867474232752,3.5111843647393117,31,49],"200:0":[318.937087292885,146,83,0.08937577952724018,10.66978092716078,60,86],"100:1":[307.7472817952645,38,21,0.040824059810654956,2.5836560535710333,18,20],"100:-1":[324.95875161758187,45,28,0.03491369419153423,12.412108936311371,17,28],"100:0":[333.1893624524819,83,49,0.05548175053648663,14.995764989882408,35,48],"55:1":[298.3956482495298,20,12,0.04029365038695232,-1.9770090925407904,8,12],"55:-1":[323.13626359917373,26,16,0.030328108515353946,12.586641630424472,7,19],"55:0":[321.4589572331554,46,28,0.054505467009050124,10.60963253788368,15,31],"22:1":[300.37924447174646,8,5,0.013246029651501345,-0.18271466140091497,4,4],"22:-1":[297.1585161007171,12,7,0.03026479158307982,-1.0769193256104486,2,10],"22:0":[297.5300588806634,20,12,0.03423412547069404,-1.2596339870113638,6,14]},"base:15":{"200:1":[314.62721141721204,21,13,0.027499969622703846,2.5267645629278332,11,10],"200:-1":[305.89656004566706,22,12,0.038048118739888226,1.98832388514479,11,11],"200:0":[320.79679169788943,43,25,0.04659032269155772,4.515088448072622,22,21],"100:1":[313.44741576810316,13,8,0.02339042306832939,1.9468217598571504,9,4],"100:-1":[300.10331947393206,14,6,0.029708034983172316,-0.5635111544151492,7,7],"100:0":[313.57943966484,27,14,0.037973644012498586,1.3833106054420012,16,11],"55:1":[312.7396341420782,5,2,0.01988315286203357,5.796064945880769,4,1],"55:-1":[300.8341916572812,7,3,0.02970678891296674,-0.846956064267939,2,5],"55:0":[313.59399287364573,12,5,0.037971856620083955,4.94910888161283,6,6],"22:1":[309.6512250020645,2,1,0.009942273852596717,4.587103558150034,2,0],"22:-1":[297.4053664020111,4,2,0.019878295195454698,-1.3082421498285899,0,4],"22:0":[306.9694468574816,6,3,0.021279697908102135,3.2788614083214442,2,4]},"close:15":{"200:1":[297.9608487641481,12,7,0.03765893646788043,-0.6215306863262167,2,10],"200:-1":[299.4112219561217,11,8,0.019164371737003916,0.008189269960803769,2,9],"200:0":[297.37462853895073,23,15,0.04082870607512412,-0.6133414163654125,4,19],"100:1":[296.60471879861086,7,4,0.019844484696628917,-1.1275765128391542,1,6],"100:-1":[300.87326220533515,6,5,0.009982169909142802,0.34092553734663544,1,5],"100:0":[297.4844844043264,13,9,0.029617321491163917,-0.7866509754925188,2,11],"55:1":[302.137101348819,4,3,0.00993482724885797,0.8754655169728609,0,4],"55:-1":[301.34945839937524,2,2,0,0.5083439778731658,1,1],"55:0":[303.49264776557396,6,5,0.009981042326553613,1.3838094948460269,1,5],"22:1":[298.03376307012354,2,1,0.009978763209658514,-0.6953315612798685,0,2],"22:-1":[300,0,0,0,0,0,0],"22:0":[298.03376307012354,2,1,0.009978763209658514,-0.6953315612798685,0,2]},"retest:15":{"200:1":[297.9608487641481,12,7,0.03765893646788043,-0.6215306863262167,2,10],"200:-1":[299.06011586024977,9,6,0.019164371737003916,-0.1185736128725382,1,8],"200:0":[297.0296204076364,21,13,0.04082870607512412,-0.7401042991987545,3,18],"100:1":[296.60471879861086,7,4,0.019844484696628917,-1.1275765128391542,1,6],"100:-1":[300.5218623024812,4,3,0.009982169909142802,0.21416265451329353,0,4],"100:0":[297.1671950597056,11,7,0.029617321491163917,-0.9134138583258606,1,10],"55:1":[302.137101348819,4,3,0.00993482724885797,0.8754655169728609,0,4],"55:-1":[301.2959855286563,1,1,0,0.4883940225542863,0,1],"55:0":[303.439174894855,5,4,0.009982789734955477,1.3638595395271473,0,5],"22:1":[298.03376307012354,2,1,0.009978763209658514,-0.6953315612798685,0,2],"22:-1":[300,0,0,0,0,0,0],"22:0":[298.03376307012354,2,1,0.009978763209658514,-0.6953315612798685,0,2]},"rotation:15":{"200:1":[325.81955686839973,46,33,0.021199521411601863,9.44480703984364,21,25],"200:-1":[278.4422249092195,64,38,0.08318772760306947,-8.563412099130868,22,42],"200:0":[302.32824618311025,110,71,0.04978971568851065,0.8813949407127717,43,67],"100:1":[312.0963484843602,26,19,0.020822138706197646,4.350137263216219,14,12],"100:-1":[295.9127534023605,39,24,0.0491050556201128,-2.0223432972331397,13,26],"100:0":[307.7697232621694,65,43,0.04818407020421411,2.327793965983078,27,38],"55:1":[311.248463165475,13,11,0.01966671266648201,4.009558038137053,7,6],"55:-1":[299.219889888304,21,13,0.024837689516825967,-0.2210106337080096,4,17],"55:0":[310.3848956735139,34,24,0.029498725768293266,3.7885474044290435,11,23],"22:1":[309.4604163226911,5,5,0,3.2726098916224178,5,0],"22:-1":[296.57512916092946,10,6,0.02484939502752681,-1.2232628669305594,0,10],"22:0":[305.86357754937796,15,11,0.019813657604641488,2.049347024691858,5,10]}},base={"base:0:200":[102.43,408,0.6907],"base:1:200":[151.26,202,0.5374],"base:-1:200":[203.11,206,0.3871],"base:0:100":[209.01,213,0.4086],"base:1:100":[222.81,106,0.3497],"base:-1:100":[281.51,107,0.1557],"base:0:55":[243.62,111,0.2647],"base:1:55":[239.27,62,0.256],"base:-1:55":[305.41,49,0.0786],"base:0:22":[310.43,39,0.06309999999999999],"base:1:22":[300.73,15,0.065],"base:-1:22":[309.66,24,0.043899999999999995],"close:0:200":[263.84,73,0.1368],"close:1:200":[276.71,44,0.1007],"close:-1:200":[286.06,29,0.057],"close:0:100":[284.49,43,0.0704],"close:1:100":[288.11,28,0.0682],"close:-1:100":[296.23,15,0.0296],"close:0:55":[293.8,22,0.031400000000000004],"close:1:55":[296.24,14,0.0297],"close:-1:55":[297.52,8,0.0216],"close:0:22":[300.08,8,0.01],"close:1:22":[299.99,7,0.01],"close:-1:22":[300.1,1,0],"retest:0:200":[279.54,53,0.1263],"retest:1:200":[282.12,32,0.10099999999999999],"retest:-1:200":[297.4,21,0.053399999999999996],"retest:0:100":[294.42,30,0.08259999999999999],"retest:1:100":[292.01,21,0.0731],"retest:-1:100":[302.41,9,0.037000000000000005],"retest:0:55":[309.67,17,0.0297],"retest:1:55":[302.54,13,0.0296],"retest:-1:55":[307.05,4,0.0199],"retest:0:22":[302.49,7,0.01],"retest:1:22":[302.49,7,0.01],"retest:-1:22":[300,0,0],"rotate:0:200":[286.77,201,0.1603],"rotate:1:200":[306.23,95,0.096],"rotate:-1:200":[280.98,106,0.1685],"rotate:0:100":[324.01,111,0.0895],"rotate:1:100":[304.11,54,0.09570000000000001],"rotate:-1:100":[319.75,57,0.0557],"rotate:0:55":[303.31,63,0.08960000000000001],"rotate:1:55":[284.29,30,0.081],"rotate:-1:55":[320.14,33,0.0557],"rotate:0:22":[287.76,28,0.0604],"rotate:1:22":[296.56,12,0.0327],"rotate:-1:22":[291.17,16,0.0556]}, get=id=>document.getElementById(id);
+const frames=[1,2,3,5,15], choices=[
+ ["base",1,"VAL → POC long"],["base",-1,"VAH → POC short"],
+ ["close",1,"POC → VAH · close variant"],["close",-1,"POC → VAL · close variant"],
+ ["retest",1,"POC → VAH · retest variant"],["retest",-1,"POC → VAL · retest variant"],
+ ["rotation",1,"VAL → VAH long"],["rotation",-1,"VAH → VAL short"]
+];
+const utcToIST=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hour12:false});
+const date=t=>utcToIST.format(t*1000)+" IST";
+const usd=v=>Number.isFinite(v)?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(v):"—";
+const pct=n=>Number.isFinite(n)?(100*n).toFixed(1)+"%":"—";
+const add=(host,tag,text)=>{const p=document.createElement(tag);p.textContent=text;host.append(p);return p;};
+let payload=null;
+const selectHistory=get("fa-structure-lookback"),historic=get("fa-structure-hist-rows"),forward=get("fa-structure-fw-rows"),log=get("fa-structure-log-rows"),status=get("fa-structure-status");
+const journalMode=get("fa-structure-track"),journalTF=get("fa-structure-frame");
+if(!selectHistory||!historic||!forward||!log)return;
+function numbers(cell,q){add(cell,"strong",usd(q[0]));add(cell,"small",q[1]+" closed");}
+function renderHistory(){
+ if(!get("fa-structure-historical").open)return;
+ const w=selectHistory.value;historic.replaceChildren();
+ for(const [mode,side,label] of choices){
+  const row=add(historic,"tr",""), h=add(row,"th",label);h.scope="row";
+  const ref=base[(mode==="rotation"?"rotate":mode)+":"+side+":"+w];
+  const b=add(row,"td","");numbers(b,ref);b.title="Original rules without a structure trigger · "+pct(ref[2])+" max drawdown";
+  for(const m of frames){
+   const v=hist[mode+":"+m][w+":"+side], td=add(row,"td","");numbers(td,v);
+   td.title=v[2]+"/"+v[1]+" targets · "+pct(v[3])+" max drawdown · "+(v[1]?(v[4]/v[1]).toFixed(3)+" net R/trade":"no net R/trade");
+  }
+ }
+}
+function renderForward(){
+ if(!get("fa-structure-forward").open)return;
+ forward.replaceChildren();log.replaceChildren();
+ if(!payload){status.textContent="Waiting for verified 1m history. No forward performance shown while unverified.";return;}
+ const {activation,verifiedThrough,tracks}=payload;
+ const began=verifiedThrough>activation;
+ status.textContent=(began?"Collecting paper observations since "+date(activation):"Scheduled to begin "+date(activation))+" · candles verified through "+date(verifiedThrough)+".";
+ for(const [mode,side,label] of choices){
+  const row=add(forward,"tr",""),h=add(row,"th",label);h.scope="row";
+  for(const m of frames){
+   const q=tracks[mode+":"+m].stats[side===1?"long":"short"],td=add(row,"td","");numbers(td,[q.equity,q.n]);
+   td.title=pct(q.dd)+" max drawdown · "+q.open+" open · "+q.unclear+" unscored";
+  }
+ }
+ const o=tracks[journalMode.value+":"+journalTF.value], all=o.stats.all;
+ const info=get("fa-structure-log-note");
+ info.textContent="Both directions: "+usd(all.equity)+" settled equity · "+all.n+" closed · "+all.open+" open · "+all.unclear+" unscored.";
+ for(const x of o.rows.slice(-20).reverse()){
+  const row=add(log,"tr","");
+  for(const v of [date(x.entryAt),x.side===1?"Long":"Short",x.trigger,x.outcome,
+  x.entry.toFixed(2)+" / "+x.stop.toFixed(2)+" / "+x.target.toFixed(2),usd(x.netUSD)])add(row,"td",v);
+ }
+ if(!o.rows.length){const tr=add(log,"tr",""),td=add(tr,"td","No paper entries yet.");td.colSpan=6;}
+}
+selectHistory.addEventListener("change",renderHistory);
+get("fa-structure-historical").addEventListener("toggle",renderHistory);
+get("fa-structure-forward").addEventListener("toggle",renderForward);
+journalMode.addEventListener("change",renderForward);journalTF.addEventListener("change",renderForward);
+window.addEventListener("miscmonk-structure-study",event=>{payload=event.detail;renderForward();});
+renderHistory();renderForward();
+})();
+
 const FAReturn=(()=>{
 const validEntry=(x,p)=>p.side*(p.target-x)>0&&p.side*(x-p.stop)>0;
 const openExit=(p,o)=>p.side*(o-p.stop)<=0?"stop":p.side*(o-p.target)>=0?"target":null;
@@ -3726,6 +3963,8 @@ const FAPaper=(()=>{
       table.append(tr);
     }
   }
+  const structureActivation=1796976000;
+  const showStructure=data=>window.dispatchEvent(new CustomEvent("miscmonk-structure-study",{detail:data}));
   function trackRefresh(rows,cut){
     try{
       const {minutes,firsts,rotations}=FAReturn.prepare(rows,returnStart);
@@ -3734,8 +3973,10 @@ const FAPaper=(()=>{
       const payload=JSON.parse(snapshot.textContent);
       payload.edge={version:1,screen:"forward-only",session:zone(cut),...latestBoard};
       payload.forward=Object.fromEntries(Object.entries(returnTracks).map(([track,o])=>[track,[...o.first,...o.follow,...o.skips].filter(x=>x.t>=returnStart).sort((a,b)=>b.t-a.t).slice(0,120).map(x=>({signal:x.t,side:x.side,leg:x.leg,outcome:x.key,entry:x.entry,stop:x.stop,target:x.target,grossR:x.rr,netR:FAEdge.net(x)}))]));
+      try{payload.structureStudy=MMStructureStudy.run(rows,anchor,cut,structureActivation);showStructure(payload.structureStudy);}
+      catch(e){showStructure(null);}
       snapshot.textContent=JSON.stringify(payload);
-    }catch(e){returnTracks=null;latestBoard=null;forwardCut=null;}
+    }catch(e){returnTracks=null;latestBoard=null;forwardCut=null;showStructure(null);}
     trackRender();edgeRender();
   }
   returnMode?.addEventListener("change",trackRender);
@@ -3773,11 +4014,11 @@ const FAPaper=(()=>{
       const state=create();
       for(let i=1;i<rows.length;i++)scan(state,rows[i].b,rows[i-1].p,rows[i-1].b.at(-1).c,rows[i+1]?.b[0]);
       draw(state,cut);journalState(state,cut,true);trackRefresh(rows,cut);seen=cut;
-    }catch(e){if(n===gen){show("WAIT · Paper state unverified","Minute history is incomplete. No new paper entry until continuity is verified.");journalState(null,null,false);returnTracks=null;trackRender();edgeRender();}}
+    }catch(e){if(n===gen){show("WAIT · Paper state unverified","Minute history is incomplete. No new paper entry until continuity is verified.");journalState(null,null,false);returnTracks=null;trackRender();edgeRender();showStructure(null);}}
     finally{if(active===n)active=null;}
   }
   function change(){
-    ++gen;active=null;seen=-1;panel.hidden=asset.value!=="XAUTUSD";selection();journalState(null,null,false);returnTracks=null;trackRender();edgeRender();
+    ++gen;active=null;seen=-1;panel.hidden=asset.value!=="XAUTUSD";selection();journalState(null,null,false);returnTracks=null;trackRender();edgeRender();showStructure(null);
     if(!panel.hidden)refresh();
   }
   get("fa-paper-link").addEventListener("click",()=>{
@@ -4265,4 +4506,13 @@ const FAPaper=(()=>{
 #panel-performance #fa-calendar{display:flex;gap:5px 8px;flex-wrap:wrap;align-items:end;margin:0}
 #panel-performance #fa-calendar input{display:block;max-width:100%;color-scheme:dark;border-radius:6px;border:1px solid #554871;background:#211b30;color:#eee4ff}
 #panel-performance #fa-date-note{flex:1 0 100%;margin:0;font-size:11px;color:#c5b5d4}
-</style><style>#fa-forward-journal{grid-column:1/-1;border:1px solid var(--terminal-violet,#785ba0);border-radius:7px;padding:5px 8px;margin:5px 0;background:#1c192a}#fa-forward-journal p{margin:4px 0}#fa-forward-journal .fa-forward-table{overflow-x:auto}#fa-forward-journal table{min-width:560px}#fa-forward-journal :is(td,th){font-size:11px;padding:5px 7px}#fa-paper-snapshot:not([hidden]){white-space:pre-wrap;overflow-wrap:anywhere;max-height:400px;overflow:auto}</style><style>#fa-return-tracks{background:transparent;border:0;border-top:1px solid #503e68;border-radius:0;margin:9px 0 2px;padding:8px 0 0}#fa-return-title{margin:0;color:#eee4ff;font-size:12px}#fa-return-tracks :is(label,select){font-size:11px}#fa-return-filter{display:inline-block;width:auto;max-width:100%;padding:3px 5px;min-height:27px}#fa-return-tracks .fa-track-summaries{display:flex;flex-wrap:wrap;gap:5px 12px;margin:4px 0 6px}.fa-track-summaries p{border:1px solid #4a3a61;border-radius:5px;padding:4px 6px}#fa-edge-board{background:transparent;border:0;border-top:1px solid #503e68;border-radius:0;margin:9px 0 2px;padding:8px 0 0}#fa-edge-title{margin:0;color:#eee4ff;font-size:12px}#fa-edge-mode{display:inline-block;width:auto;padding:3px 5px;min-height:27px;font-size:11px}#fa-edge-status{font-weight:650}</style><style>#panel-performance #fa-forward-journal{margin:8px 0;padding:9px 12px}#panel-performance #fa-forward-journal[hidden]{display:none}#panel-performance #fa-forward-journal>summary{font-size:13px}#fa-forward-journal h4{color:#eee4ff}#fa-forward-journal .fa-forward-table :is(td,th){padding:5px 7px}</style></html>
+</style><style>#fa-forward-journal{grid-column:1/-1;border:1px solid var(--terminal-violet,#785ba0);border-radius:7px;padding:5px 8px;margin:5px 0;background:#1c192a}#fa-forward-journal p{margin:4px 0}#fa-forward-journal .fa-forward-table{overflow-x:auto}#fa-forward-journal table{min-width:560px}#fa-forward-journal :is(td,th){font-size:11px;padding:5px 7px}#fa-paper-snapshot:not([hidden]){white-space:pre-wrap;overflow-wrap:anywhere;max-height:400px;overflow:auto}</style><style>#fa-return-tracks{background:transparent;border:0;border-top:1px solid #503e68;border-radius:0;margin:9px 0 2px;padding:8px 0 0}#fa-return-title{margin:0;color:#eee4ff;font-size:12px}#fa-return-tracks :is(label,select){font-size:11px}#fa-return-filter{display:inline-block;width:auto;max-width:100%;padding:3px 5px;min-height:27px}#fa-return-tracks .fa-track-summaries{display:flex;flex-wrap:wrap;gap:5px 12px;margin:4px 0 6px}.fa-track-summaries p{border:1px solid #4a3a61;border-radius:5px;padding:4px 6px}#fa-edge-board{background:transparent;border:0;border-top:1px solid #503e68;border-radius:0;margin:9px 0 2px;padding:8px 0 0}#fa-edge-title{margin:0;color:#eee4ff;font-size:12px}#fa-edge-mode{display:inline-block;width:auto;padding:3px 5px;min-height:27px;font-size:11px}#fa-edge-status{font-weight:650}</style><style>#panel-performance #fa-forward-journal{margin:8px 0;padding:9px 12px}#panel-performance #fa-forward-journal[hidden]{display:none}#panel-performance #fa-forward-journal>summary{font-size:13px}#fa-forward-journal h4{color:#eee4ff}#fa-forward-journal .fa-forward-table :is(td,th){padding:5px 7px}</style></html><style>
+#panel-performance .fa-structure-card{margin:8px 0;padding:8px 10px;border:1px solid var(--perf-line,#544469);border-radius:8px;background:#181625;color:#eee4ff}
+#panel-performance .fa-structure-card summary{cursor:pointer;font-weight:650}
+#panel-performance .fa-structure-card p{color:var(--perf-muted,#beb3cc);font-size:12px}
+#panel-performance .fa-structure-card label{display:inline-flex;gap:5px;margin:7px 12px 4px 0;align-items:center}
+#panel-performance .fa-structure-scroll{overflow:auto;margin:5px 0}
+#panel-performance .fa-structure-scroll table{min-width:570px;font-variant-numeric:tabular-nums}
+#panel-performance .fa-structure-scroll :is(th,td){text-align:left;padding:5px 8px}
+#panel-performance .fa-structure-scroll small{display:block;color:var(--perf-muted,#beb3cc);white-space:nowrap}
+</style>
