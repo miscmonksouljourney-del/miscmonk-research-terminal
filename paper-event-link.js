@@ -46,15 +46,16 @@
   }
   function archiveSummary(archive, fields, event, frame, days) {
     const track = archive?.tapes?.[event + ":" + frame];
-    if (!track || !Array.isArray(fields) || !Number.isFinite(archive.end)) return null;
+    const end = archive?.end ?? ((archive?.usable?.at(-1) ?? NaN) + DAY);
+    if (!track || !Array.isArray(fields) || !Number.isFinite(end)) return null;
     const signal = fields.indexOf("signal"), outcome = fields.indexOf("outcome"), net = fields.indexOf("netR");
     if (signal < 0 || outcome < 0 || net < 0) return null;
-    const start = archive.end - days * DAY;
-    const matches = t => t >= start && t < archive.end;
+    const start = end - days * DAY;
+    const matches = t => t >= start && t < end;
     const closed = track.rows.filter(r => matches(r[signal]) && Number.isFinite(r[net]) && r[outcome] !== "open");
     return {closed: closed.length, target: closed.filter(r => r[outcome] === "target").length,
       positive: closed.filter(r => r[net] > 0).length, usable: archive.usable?.filter(matches).length,
-      through: utcDay(archive.end - DAY)};
+      through: utcDay(end - DAY)};
   }
   function evidence(event, days) {
     const {symbol, family, id, frame} = event;
