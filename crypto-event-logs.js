@@ -16,6 +16,7 @@ async function ensure(sym,fam){
   const o=await new Response(new Blob([Uint8Array.from(atob((await r.text()).trim()),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
   if(o.version!==1||o.symbol!==sym||o.playbook!==fam||!Array.isArray(o.fields)||!Array.isArray(o.specs))throw Error("schema");
   cache.set(k,o);
+  document.dispatchEvent(new Event("miscmonk:crypto-history"));
  })();working.set(k,p);
  try{await p;}catch(_){if(k===key())fail="Historical event tape unavailable.";}
  finally{working.delete(k);paint();}
@@ -35,23 +36,25 @@ function paint(){
  }
  const fwd=view==="forward",d=Number(windowDays.value),start=a.end-d*86400,tag=picker.value+":"+timing.value;
  const raw=a.tapes[tag],included=t=>t>=start&&t<a.end;
- const forward=window.miscMonkCryptoForward?.get(sym,f),track=forward?.tapes?.[tag];
+ const cap=window.miscMonkCryptoForward,forward=cap?.get(sym,f),publication=cap?.status(sym,f)??"unverified";
+ const age=Date.now()/1000-forward?.verifiedThrough;
+ const verified=age>=0&&age<=300&&["ready","partial"].includes(publication);
+ const track=verified?forward?.tapes?.[tag]:null;
  $("delta-log-show-history").setAttribute("aria-pressed",String(!fwd));$("delta-log-show-forward").setAttribute("aria-pressed",String(fwd));
  if(fwd){
-  const cap=window.miscMonkCryptoForward,st=cap?.status(sym,f)??"unverified";
-  status.textContent=["ready","partial"].includes(st)&&forward?"Forward journal verified through "+show(forward.verifiedThrough)+" IST."+(st==="partial"?" Earlier data gaps excluded.":"")+" Price-only, no live orders or alerts.":cap&&Date.now()/1000<cap.activation?"Forward journal starts "+show(cap.activation)+" IST.":"Awaiting verified forward candles for this asset.";
+  status.textContent=verified?"Forward journal verified through "+show(forward.verifiedThrough)+" IST."+(publication==="partial"?" Earlier data gaps excluded.":"")+" Price-only, no live orders or alerts.":cap&&Date.now()/1000<cap.activation?"Forward journal starts "+show(cap.activation)+" IST.":"Awaiting verified forward candles for this asset.";
  }else status.textContent=usd(start)+" through "+usd(a.end-86400)+" UTC · "+a.usable.filter(included).length+"/"+d+" eligible sessions · "+(raw?.rows?.filter(x=>included(x[0])).length||0)+" closed paper trades. Net R uses this asset’s modeled fees and slippage. No USD sizing applied.";
  const fills=fwd?(track?.rows??[]):(raw?.rows??[]).filter(x=>included(x[0])).map(x=>Object.fromEntries(a.fields.map((k,i)=>[k,x[i]])));
  const skips=fwd?(track?.skip??[]):(raw?.skip??[]).filter(x=>included(x[0]));
  const rows=[...fills.map(r=>[r.signal,r]),...skips.map(r=>[r[0],r])];
- if(fwd&&track?.open&&window.miscMonkCryptoForward&&["ready","partial"].includes(window.miscMonkCryptoForward.status(sym,f)))rows.push([track.open.signal,{...track.open,outcome:"open"}]);
+ if(fwd&&track?.open)rows.push([track.open.signal,{...track.open,outcome:"open"}]);
  rows.sort((p,q)=>q[0]-p[0]);
  const label={target:"Target first",stop:"Stop first","session cutoff":"Session cutoff",open:"Paper open"};
  for(const [t,r] of rows.slice(0,limit)){
   if(Array.isArray(r))cell([show(t),"—","—",show(r[1]),"Skip · "+r[2],"—"]);
   else cell([show(t),r.trigger+" · "+show(r.entryAt),[r.entry,r.stop,r.target].map(number).join(" / "),r.exitAt?show(r.exitAt):"—",(label[r.outcome]??r.outcome)+(r.amb?" · same candle":""),number(r.netR)]);
  }
- if(!rows.length)cell(["—","—","—","—","No recorded decisions for this selection","—"]);
+ if(!rows.length&&(!fwd||verified))cell(["—","—","—","—","No recorded decisions for this selection","—"]);
  $("delta-log-more").hidden=rows.length<=limit;
 }
 function sync(){

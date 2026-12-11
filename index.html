@@ -1005,6 +1005,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
               <p id="live-trade-reason"></p>
               <p id="live-trade-condition"></p>
               <p id="live-trade-outlook"></p>
+              <p id="live-paper-event-narrative" class="comparison-note" aria-live="polite"></p>
             </div>
 <aside class="fa-paper-live" id="fa-paper-live" hidden aria-label="Failed Auction one-position paper monitor">
 <p><b id="fa-paper-state" role="status">WAIT · Failed Auction (paper)</b><button id="fa-paper-link" type="button">Backtest</button></p>
@@ -1074,6 +1075,16 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
         <div><dt>PDL broken</dt><dd id="today-pdl-break"></dd></div>
         <div><dt>Day low at the confirmed close</dt><dd id="today-day-low"></dd></div>
       </dl>
+    </section>
+    <section id="outlook-paper-events" aria-labelledby="outlook-paper-event-title" hidden>
+      <div class="seq-head"><h3 id="outlook-paper-event-title">Paper events and matched history</h3>
+        <label>Lookback <select id="outlook-paper-event-lookback"><option value="5">5D</option><option value="11">11D</option><option value="22" selected>22D</option><option value="55">55D</option><option value="100">100D</option><option value="200">200D</option></select></label>
+      </div>
+      <p id="outlook-paper-event-status" class="comparison-note"></p>
+      <div class="scroll"><table aria-label="Recent paper decisions with historical statistics">
+        <thead><tr><th scope="col">Playbook and event</th><th scope="col">Entry timeframe</th><th scope="col">Time · IST</th><th scope="col">Paper outcome</th><th scope="col">Matched backtest</th></tr></thead>
+        <tbody id="outlook-paper-event-rows"></tbody>
+      </table></div>
     </section>
           </div>
 <section id="panel-liquidity" aria-label="Live market chart">
@@ -3662,7 +3673,7 @@ function simulate(mode,events){
  }
  function open(p,b,t,signal){
   if(!between(p,b.o)){flow.atFill++;return;}
-  assert(t>p.armedAt);
+  if(t<=p.armedAt)throw Error("Structure entry must follow setup confirmation");
   pos={...p,t,entry:b.o,kind:signal.kind,scored:true};
  }
  for(let t=begin;t<=until;t+=60){
@@ -4479,7 +4490,8 @@ const FAPaper=(()=>{
       const t=x[0]-(frame||spec.mode==="retest"?0:1);
       return t>=start&&t<archiveEnd&&x[1]===(spec.side==="long"?1:-1)&&[1,2].includes(x[2]);
     });
-    return {closed:tape.length,target:tape.filter(x=>x[2]===1).length,positive:null};
+    return {closed:tape.length,target:tape.filter(x=>x[2]===1).length,positive:null,
+      usable:[...usable].filter(d=>d>=dateISO(start)&&d<dateISO(archiveEnd)).length,through:dateISO(archiveEnd-dayLength)};
   };
   function selectDates(start,finish,days){
     from=start;to=finish;preset=days;limit=20;
@@ -5185,9 +5197,10 @@ const FAPaper=(()=>{
 <pre id="reversal-paper-snapshot" data-status="unverified" hidden aria-label="Order Flow Reversal paper verification"></pre>
 <script src="reversal-study.js?v=1"></script><script src="reversal-forward.js?v=overview-1"></script>
 <pre id="extended-paper-snapshot" hidden aria-label="Additional paper track verification"></pre>
-<script src="extended-paper-study.js?v=1"></script><script src="extended-paper-forward.js?v=1"></script><script src="extended-paper-panel.js?v=1"></script>
+<script src="extended-paper-study.js?v=1"></script><script src="extended-paper-forward.js?v=overview-2"></script><script src="extended-paper-panel.js?v=1"></script>
 <pre id="crypto-paper-snapshot" hidden aria-label="Other Delta asset paper verification"></pre>
 <script src="crypto-BTCUSD-engine.js?v=1"></script><script src="crypto-ETHUSD-engine.js?v=1"></script><script src="crypto-SOLUSD-engine.js?v=1"></script>
 <style>#panel-performance:has(#delta-event-logs:not([hidden])) :is(#performance-chart-toggle,.performance-picker:has(#performance-event),.performance-picker[data-picker="timeframe"]){display:none}</style><script src="crypto-BTCUSD-failed-engine.js?v=1"></script><script src="crypto-ETHUSD-failed-engine.js?v=1"></script><script src="crypto-SOLUSD-failed-engine.js?v=1"></script>
-<script src="crypto-paper-runner.js?v=3"></script><script src="crypto-event-logs.js?v=3"></script>
-<script src="outlier-events.js?v=1"></script><script src="paper-event-link.js?v=crypto-2"></script>
+<script src="crypto-paper-runner.js?v=3"></script><script src="crypto-event-logs.js?v=verified-4"></script>
+<style>#outlook-paper-events{margin-top:8px}#outlook-paper-events .seq-head{align-items:center}#outlook-paper-events .scroll{max-height:250px;overflow:auto}#live-paper-event-narrative:empty{display:none}</style>
+<script src="outlier-events.js?v=vwap-2"></script><script src="paper-event-link.js?v=matched-3"></script>

@@ -89,14 +89,19 @@ async function refresh(){
 window.miscMonkExtendedPaper={activation,playbooks,get,refresh,stats:M.stats,status:()=>status,error:()=>lastError};
 function enabled(){
  if(readers)return true;
- if(document.getElementById("asset")?.value!=="XAUTUSD"||document.getElementById("panel-performance")?.hidden||document.getElementById("fa-forward-journal")?.hidden)return false;
+ if(document.getElementById("asset")?.value!=="XAUTUSD")return false;
+ if(!document.getElementById("panel-overview")?.hidden)return true;
+ if(document.getElementById("panel-performance")?.hidden||document.getElementById("fa-forward-journal")?.hidden)return false;
  const play=document.getElementById("performance-playbook")?.value, frame=document.getElementById("performance-entry-timeframe")?.value;
  return play==="Trend Continuation"||(frame==="original"&&["Order Flow Reversal","VWAP"].includes(play));
 }
 function init(){
  publish();
- if(readers)refresh();
- setInterval(()=>{if(enabled())refresh();},20000);
+ if(enabled())refresh();
+ const request=()=>{if(enabled())refresh();};
+ document.getElementById("asset")?.addEventListener("change",request);
+ document.getElementById("tab-overview")?.addEventListener("click",request);
+ setInterval(request,20000);
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
