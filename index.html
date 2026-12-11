@@ -1358,68 +1358,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
       <button type="button" id="fa-monte-carlo-toggle" aria-controls="fa-monte-carlo" aria-expanded="false"><span aria-hidden="true">≈</span> Monte Carlo</button>
     </div>
   </header>
-<section class="fa-detail-panel" data-research-playbook="research-liquidity" aria-labelledby="research-liquidity-title" hidden>
-  <h3 id="research-liquidity-title">Liquidity Trading</h3>
-  <h4>Results &amp; stats · XAUTUSD</h4>
-<p class="comparison-note">Exploratory price-only backtest. Both variants use the opposite untouched prior-day high or low as target, a stop beyond the observed sweep extreme, and the UTC day close for unresolved trades. Fees and slippage are modeled. No footprint confirmation. Win means net R above zero; a time exit can win without reaching the target.</p>
-<details class="fa-guide-assumptions" open><summary>Full sample · 195 eligible sessions</summary><p class="comparison-note">May 21–Dec 10, 2026 UTC</p><div class="fa-structure-scroll"><table aria-label="Full sample · 195 eligible sessions"><thead><tr><th>Entry variant</th><th>Trades</th><th>Net wins</th><th>Targets</th><th>Stops</th><th>Time exits</th><th>Avg net R</th></tr></thead><tbody><tr><th scope="row">First 2m reclaim</th><td>144</td><td>30/144 (20.8%)</td><td>17</td><td>111</td><td>16</td><td>−0.90R</td></tr><tr><th scope="row">Second sweep + 2m structure break</th><td>85</td><td>32/85 (37.6%)</td><td>16</td><td>41</td><td>28</td><td>−0.23R</td></tr></tbody></table></div></details>
-<details class="fa-guide-assumptions"><summary>Latest 50 eligible sessions</summary><p class="comparison-note">Oct 22–Dec 10, 2026 UTC</p><div class="fa-structure-scroll"><table aria-label="Latest 50 eligible sessions"><thead><tr><th>Entry variant</th><th>Trades</th><th>Net wins</th><th>Targets</th><th>Stops</th><th>Time exits</th><th>Avg net R</th></tr></thead><tbody><tr><th scope="row">First 2m reclaim</th><td>38</td><td>5/38 (13.2%)</td><td>3</td><td>33</td><td>2</td><td>−1.02R</td></tr><tr><th scope="row">Second sweep + 2m structure break</th><td>19</td><td>5/19 (26.3%)</td><td>3</td><td>12</td><td>4</td><td>−0.53R</td></tr></tbody></table></div></details>
-<p class="comparison-note">On the same 85 cases, first reclaim stopped out 68 times and the delayed entry 41 times. Waiting missed 10 first-entry targets. Neither variant was profitable on average.</p>
-  <h4>Events</h4>
-  <ul><li><strong>First sweep and reclaim</strong> <span class="comparison-note">· Exploratory XAUTUSD results above</span><br>Price trades through a mapped high or low, then closes back through it. Track whether the next untouched opposing reference is reached.</li>
-<li><strong>Early entry gets swept</strong> <span class="comparison-note">· Exploratory XAUTUSD results above</span><br>First reclaim → first confirmed pullback swing → sweep of that swing → reclaim → structure break. Keep this separate from the first-reclaim baseline.</li>
-<li><strong>Sweep → reclaim → retest hold</strong> <span class="comparison-note">· Not backtested</span><br>Retest the reclaimed reference from inside and hold before moving away.</li>
-<li><strong>Sweep without reclaim</strong> <span class="comparison-note">· Not backtested</span><br>Price stays accepted beyond the level. Track as a continuation candidate, not a reversal.</li>
-<li><strong>Internal to external liquidity</strong> <span class="comparison-note">· Not backtested</span><br>Internal range swing is swept and reclaimed; track the move toward the external range edge.</li>
-<li><strong>Liquidity Block retest</strong> <span class="comparison-note">· Not backtested</span><br>After a confirmed structure shift, retest a predefined Liquidity Block toward a premarked objective. Keep as a translation of the discretionary concept.</li>
-<li><strong>Sweep of both range edges</strong> <span class="comparison-note">· Not backtested</span><br>Both sides trade through before directional acceptance. Log the order and the first accepted breakout.</li></ul>
-</section>
-<section class="fa-detail-panel" data-research-playbook="research-smc" aria-labelledby="research-smc-title" hidden>
-  <h3 id="research-smc-title">SMC · Market Structure</h3>
-  <h4>Results &amp; stats</h4><p class="comparison-note">Not backtested. No trade count, win rate or net R is available for these candidate definitions.</p>
-  <h4>Events</h4>
-  <ul><li><strong>BOS continuation</strong> <span class="comparison-note">· Not backtested</span><br>A completed candle breaks a confirmed swing in the existing trend direction.</li>
-<li><strong>CHoCH reversal</strong> <span class="comparison-note">· Not backtested</span><br>A completed candle breaks the swing that maintained the old trend; track a separate retest or follow-through variant.</li>
-<li><strong>CHoCH → retest → BOS</strong> <span class="comparison-note">· Not backtested</span><br>A structure shift is followed by a higher low or lower high and then a fresh directional break.</li>
-<li><strong>Inducement sweep → structure shift</strong> <span class="comparison-note">· Not backtested</span><br>A nearby swing is taken before a break of the more important opposing swing; define both levels before the event.</li>
-<li><strong>Order block mitigation</strong> <span class="comparison-note">· Not backtested</span><br>A return to a qualifying origin candle after displacement and a structure break; record first touch and held retest separately.</li>
-<li><strong>Failed order block → breaker retest</strong> <span class="comparison-note">· Not backtested</span><br>An order block is invalidated by a close through it, then retested from the opposite side.</li>
-<li><strong>Premium or discount reaction</strong> <span class="comparison-note">· Not backtested</span><br>Use the midpoint of a fixed dealing range as context, then require a separate structure trigger.</li>
-<li><strong>Nested structure alignment</strong> <span class="comparison-note">· Not backtested</span><br>Track whether the entry-timeframe break agrees with higher-timeframe structure; compare with the unfiltered trigger.</li></ul>
-</section>
-<section class="fa-detail-panel" data-research-playbook="research-ict" aria-labelledby="research-ict-title" hidden>
-  <h3 id="research-ict-title">ICT · Time and Execution</h3>
-  <h4>Results &amp; stats</h4><p class="comparison-note">Not backtested. No trade count, win rate or net R is available for these candidate definitions.</p>
-  <h4>Events</h4>
-  <ul><li><strong>Liquidity raid → Market Structure Shift → FVG</strong> <span class="comparison-note">· Not backtested</span><br>External level swept, directional displacement breaks structure, then the first eligible Fair Value Gap retest is logged.</li>
-<li><strong>FVG continuation or fill-through</strong> <span class="comparison-note">· Not backtested</span><br>First retest of a three-candle gap after impulse; distinguish rejection from a close through the gap.</li>
-<li><strong>Inverse FVG retest</strong> <span class="comparison-note">· Not backtested</span><br>A completed candle closes through an FVG, then price retests it from the opposite side.</li>
-<li><strong>Balanced Price Range retest</strong> <span class="comparison-note">· Not backtested</span><br>Opposing fair value gaps overlap; log the first return and departure or failure.</li>
-<li><strong>Optimal Trade Entry (OTE) retracement</strong> <span class="comparison-note">· Not backtested</span><br>After a qualifying impulse, track the first retracement into the predeclared 62–79% zone; require its own confirmation.</li>
-<li><strong>Judas Swing / Power of Three</strong> <span class="comparison-note">· Not backtested</span><br>After a declared opening range, one side is raided and reclaimed; track whether price expands toward the opposite side.</li>
-<li><strong>Silver Bullet window</strong> <span class="comparison-note">· Not backtested</span><br>Track sweep, displacement and FVG retest within a declared New York time window; do not pool different windows.</li>
-<li><strong>SMT divergence</strong> <span class="comparison-note">· Not backtested</span><br>One preselected related market takes its comparable high or low while the other does not; log paired data and treat divergence as context, not entry.</li></ul>
-</section>
-<section class="fa-detail-panel" data-research-playbook="research-session" aria-labelledby="research-session-title" hidden>
-  <h3 id="research-session-title">Session / Opening Range</h3>
-  <h4>Results &amp; stats</h4><p class="comparison-note">Not backtested. No trade count, win rate or net R is available for these candidate definitions.</p>
-  <h4>Events</h4>
-  <ul><li><strong>Opening-range breakout and retest</strong> <span class="comparison-note">· Not backtested</span><br>Close beyond a fixed opening range, then retest from outside and hold.</li>
-<li><strong>Opening-range failed break</strong> <span class="comparison-note">· Not backtested</span><br>Sweep an opening-range edge and close back inside; track midpoint and opposite edge separately.</li>
-<li><strong>Asia range sweep in London</strong> <span class="comparison-note">· Not backtested</span><br>Track which Asia edge London sweeps first, whether it reclaims, and which objective comes next.</li>
-<li><strong>London range sweep in New York</strong> <span class="comparison-note">· Not backtested</span><br>Mirror the session-range test using fixed London references and a separate New York cohort.</li>
-<li><strong>Initial Balance extension or failure</strong> <span class="comparison-note">· Not backtested</span><br>Track first extension beyond the first hour of a declared session and whether price holds or returns inside.</li></ul>
-</section>
-<section class="fa-detail-panel" data-research-playbook="research-profile" aria-labelledby="research-profile-title" hidden>
-  <h3 id="research-profile-title">Volume Profile / Value Migration</h3>
-  <h4>Results &amp; stats</h4><p class="comparison-note">Not backtested. No trade count, win rate or net R is available for these candidate definitions.</p>
-  <h4>Events</h4>
-  <ul><li><strong>Developing value migrates</strong> <span class="comparison-note">· Not backtested</span><br>Developing POC and the supporting value edge move in the same direction after a break.</li>
-<li><strong>Price breaks without value following</strong> <span class="comparison-note">· Not backtested</span><br>Price makes progress beyond prior value but the developing profile does not migrate; log whether price returns or accepts.</li>
-<li><strong>LVN rejection or traversal</strong> <span class="comparison-note">· Not backtested</span><br>First return to a fixed prior-session low-volume node; distinguish edge rejection from crossing the entire zone.</li>
-<li><strong>HVN acceptance or rotation</strong> <span class="comparison-note">· Not backtested</span><br>Price holds inside a mapped high-volume zone; track rotation to its opposing edge separately.</li>
-<li><strong>Untouched prior POC retest</strong> <span class="comparison-note">· Not backtested</span><br>First return to a frozen, previously untouched POC; keep touch frequency separate from trade outcomes.</li></ul>
-</section>
   <div id="performance-chart" class="performance-chart" hidden>
   <section class="fa-guide-intro" aria-labelledby="fa-guide-title">
     <h3 id="fa-guide-title">What is a Failed Auction?</h3>
@@ -1435,6 +1373,15 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
     <canvas id="performance-chart-canvas" role="img" aria-labelledby="fa-guide-chart-label"></canvas>
   </figure>
   <details class="fa-guide-assumptions"><summary>Exact rules and fill assumptions</summary>
+    <div id="catalog-guide-rules" hidden>
+      <p>Price-only research on verified minute candles. Closed study bars confirm rules. Trade entries use the next minute’s open. Stops use one instrument tick beyond the stated extreme. Same-minute stop and target touches are scored stop first. Open trades close at the UTC cutoff. Net R includes modeled fees and slippage.</p>
+      <details id="catalog-liquidity-reference" hidden><summary>Earlier XAUTUSD liquidity study</summary>
+<p class="comparison-note">Earlier standalone XAUTUSD study. The linked journal uses the standardized replay rules and its own sample. Both variants use the opposite untouched prior-day high or low as target, a stop beyond the observed sweep extreme, and the UTC day close for unresolved trades. Fees and slippage are modeled. No footprint confirmation. Win means net R above zero; a time exit can win without reaching the target.</p>
+<details class="fa-guide-assumptions" open><summary>Full sample · 195 eligible sessions</summary><p class="comparison-note">May 21–Dec 10, 2026 UTC</p><div class="fa-structure-scroll"><table aria-label="Full sample · 195 eligible sessions"><thead><tr><th>Entry variant</th><th>Trades</th><th>Net wins</th><th>Targets</th><th>Stops</th><th>Time exits</th><th>Avg net R</th></tr></thead><tbody><tr><th scope="row">First 2m reclaim</th><td>144</td><td>30/144 (20.8%)</td><td>17</td><td>111</td><td>16</td><td>−0.90R</td></tr><tr><th scope="row">Second sweep + 2m structure break</th><td>85</td><td>32/85 (37.6%)</td><td>16</td><td>41</td><td>28</td><td>−0.23R</td></tr></tbody></table></div></details>
+<details class="fa-guide-assumptions"><summary>Latest 50 eligible sessions</summary><p class="comparison-note">Oct 22–Dec 10, 2026 UTC</p><div class="fa-structure-scroll"><table aria-label="Latest 50 eligible sessions"><thead><tr><th>Entry variant</th><th>Trades</th><th>Net wins</th><th>Targets</th><th>Stops</th><th>Time exits</th><th>Avg net R</th></tr></thead><tbody><tr><th scope="row">First 2m reclaim</th><td>38</td><td>5/38 (13.2%)</td><td>3</td><td>33</td><td>2</td><td>−1.02R</td></tr><tr><th scope="row">Second sweep + 2m structure break</th><td>19</td><td>5/19 (26.3%)</td><td>3</td><td>12</td><td>4</td><td>−0.53R</td></tr></tbody></table></div></details>
+<p class="comparison-note">On the same 85 cases, first reclaim stopped out 68 times and the delayed entry 41 times. Waiting missed 10 first-entry targets. Neither variant was profitable on average.</p>
+  </details>
+    </div>
     <div id="trend-guide-rules" hidden><p>Fixed prior UTC session’s high, low and estimated value-area edges. Only closed hourly breakouts and later retests count. Closed BOS/CHoCH uses confirmed swings; enter at the next minute open. A same-minute stop and target counts as stop first. An unresolved trade exits at the UTC session cutoff.</p><p>Fixed 2R gross target. The simulation includes modeled fees and slippage. Funding and liquidation are excluded. These are price-only historical results, not forward signals.</p></div>
     <div id="reversal-guide-rules" hidden><p>Fixed prior UTC session PDH, PDL and estimated POC. The wick and hourly-close cohorts are distinct; the retest is a separate execution variant and may overlap. Entry uses a completed lower-timeframe BOS/CHoCH and the next minute open. A same-minute stop and target is scored stop first. Exit at UTC cutoff when still open.</p><p>Price-only results. Absorption and exhaustion require verified footprint and delta and are not backtested here.</p></div>
     <div id="vwap-guide-rules" hidden>
@@ -1468,6 +1415,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <p id="outlier-event-coverage" role="status"></p>
   <div class="fa-structure-scroll"><table aria-label="Unscored historical events"><thead><tr><th>Playbook</th><th>Event</th><th>Sessions observed</th></tr></thead><tbody id="outlier-event-rows"></tbody></table></div>
 </details>
+<script src="catalog-study.js?v=1"></script>
 <script src="vwap-study.js?v=1"></script>
 <script src="reversal-data.js?v=1"></script>
 <script src="trend-data.js?v=hourly-1"></script>
@@ -1526,6 +1474,9 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <div class="fa-table"><table><thead><tr><th scope="col">Signal · IST</th><th scope="col">Event</th><th scope="col">Outcome</th><th scope="col">Modeled exit · IST</th><th scope="col">Gross R</th><th scope="col">Modeled margin / notional</th><th scope="col">Net USD</th><th scope="col">Equity after</th></tr></thead><tbody id="fa-paper-log-rows"></tbody></table></div>
   <button type="button" id="fa-trend-export" hidden>Download all Trend Continuation logs (CSV)</button>
   <button type="button" id="fa-paper-log-more">Show 20 more</button>
+  <details id="journal-outliers" class="fa-structure-card"><summary>Outlier observations</summary><p id="journal-outlier-status" class="comparison-note"></p>
+    <div class="fa-structure-scroll"><table aria-label="Outlier event observations by playbook"><thead><tr><th scope="col">Playbook</th><th scope="col">Event</th><th scope="col">Observed / eligible</th></tr></thead><tbody id="journal-outlier-rows"></tbody></table></div>
+  </details>
 </section>
 </section>
 
@@ -1543,6 +1494,10 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 <section id="fa-forward-journal" class="fa-detail-panel" aria-labelledby="fa-forward-title" hidden>
 <h3 id="fa-forward-title">Forward testing &amp; edge</h3>
 <div id="delta-forward-content" hidden><p>Price-only paper tracks. Net R reflects modeled fees and slippage for this asset. USD sizing is not applied.</p><p id="delta-forward-status" role="status"></p><div class="fa-structure-scroll"><table aria-label="Delta asset paper event journal"><thead><tr><th>Setup · IST</th><th>Entry · IST</th><th>Entry / stop / target</th><th>Exit / decision · IST</th><th>Outcome</th><th>Net R</th></tr></thead><tbody id="delta-forward-rows"></tbody></table></div><button id="delta-forward-more" hidden type="button">Show more decisions</button></div>
+<div id="catalog-forward-content" hidden>
+  <p id="catalog-forward-status" role="status"></p>
+  <div class="fa-structure-scroll"><table aria-label="Catalog forward paper decisions"><thead><tr><th scope="col">Time · IST</th><th scope="col">Trigger</th><th scope="col">Decision</th><th scope="col">Entry / stop / target</th><th scope="col">Exit</th><th scope="col">Net R</th></tr></thead><tbody id="catalog-forward-rows"></tbody></table></div>
+</div>
 <div id="extended-forward-content" hidden>
   <p>Price-only paper tracks. $300 per event and timeframe, 1% planned stop risk, 20× capped at 50% margin. No orders or alerts.</p>
   <p id="extended-forward-status" role="status"></p>
@@ -4271,7 +4226,11 @@ const FAPaper=(()=>{
 (()=>{
   const byId=id=>document.getElementById(id),panel=byId("panel-performance"),asset=byId("asset");
   const playbook=byId("performance-playbook"),scope=byId("performance-scope");
-  const researchPlaybooks=[...panel.querySelectorAll("[data-research-playbook]")];
+  const catalogBook=()=>MMCatalog.assets[asset.value]?MMCatalog.books[playbook.value]:null;
+  const catalogKeys={};
+  const catalogCurrent=()=>{
+    const book=catalogBook();return book?.specs.find(e=>e.id===catalogKeys[book.id])??book?.specs[0];
+  };
   const chartButton=byId("performance-chart-toggle"),chartPanel=byId("performance-chart"),canvas=byId("performance-chart-canvas"),stages=byId("performance-chart-stages");
   const result=byId("fa-paper-results"),statRows=byId("fa-paper-stat-rows"),summary=byId("fa-paper-summary"),logRows=byId("fa-paper-log-rows"),logCount=byId("fa-paper-log-count"),more=byId("fa-paper-log-more");
   if(!panel||!asset||!result||!statRows||!logRows)return;
@@ -4331,7 +4290,7 @@ const FAPaper=(()=>{
   const reversalSelected=()=>playbook.value==="Order Flow Reversal"&&asset.value==="XAUTUSD";
   const trendSelected=()=>playbook.value==="Trend Continuation"&&asset.value==="XAUTUSD";
   const cryptoFamily=()=>["BTCUSD","ETHUSD","SOLUSD"].includes(asset.value)?({"Failed Auction":"failed","VWAP":"vwap","Order Flow Reversal":"reversal","Trend Continuation":"trend"})[playbook.value]??null:null;
-  const isNetResearch=()=>vwapSelected()||reversalSelected()||trendSelected()||!!cryptoFamily();
+  const isNetResearch=()=>vwapSelected()||reversalSelected()||trendSelected()||!!cryptoFamily()||!!catalogBook();
   const faCryptoSpecs=registry.filter(([id])=>id!=="all"&&!id.endsWith("-all")).map(([id,label])=>{
     const side=id.endsWith("short")?-1:1,part=id.split("-"),mode=part.length===1?"base":part[0]==="rotate"?"rotation":part[0];
     return {id:"fa-"+mode+"-"+(side>0?"long":"short"),label,side,mode};
@@ -4344,7 +4303,10 @@ const FAPaper=(()=>{
   const structureDefaults={failed:"original",vwap:"original",reversal:"original",trend:"original"};
   const specificFrame=()=>timing.value==="original"?60:Number(timing.value);
   const frameLabel=f=>f===60?"1H":f+"m";
+  window.miscMonkCatalogSelection=()=>catalogBook()?{id:catalogCurrent().id,frame:specificFrame()}:null;
   function currentResearch(){
+    const book=catalogBook();
+    if(book)return {name:book.name,list:book.specs,key:catalogCurrent().id,archive:window.miscMonkCatalog?.archive(asset.value),catalog:true};
     const f=cryptoFamily();
     if(f){const list=publicSpecs(f);return {name:playbook.value,list,key:cryptoKey[f]??list[0]?.id,archive:window.miscMonkCryptoHistory?.adapter(asset.value,f),crypto:true};}
     if(trendSelected())return {name:"Trend Continuation",list:trendSpecs,key:trendKey,archive:window.miscMonkTrend};
@@ -4410,6 +4372,14 @@ const FAPaper=(()=>{
     ]};
   }
   function chartModel(){
+    if(catalogBook()){
+      const e=catalogCurrent(),frame=frameLabel(specificFrame());
+      return {down:false,levels:[[.74,"Reference"],[.30,e.kind==="trade"?"Target":"Follow-on"]],points:[1,3,5],path:[.61,.76,.63,.51,.57,.30],rules:[
+        e.rule,
+        "Evaluate on completed "+frame+" study candles unless the event specifies a fixed reference window.",
+        e.kind==="trade"?"Model the next minute open. Score the declared stop, objective or UTC session close.":"Log the observed sequence and its eligible-session frequency."
+      ]};
+    }
     const f=cryptoFamily();
     if(trendSelected()||f==="trend")return trendChartModel();
     if(reversalSelected()||f==="reversal")return reversalChartModel();
@@ -4483,6 +4453,13 @@ const FAPaper=(()=>{
     stages.replaceChildren();
     const eventContext=byId("performance-guide-event");
     eventContext.hidden=true;
+    if(catalogBook()){
+      const e=catalogCurrent();
+      byId("fa-guide-title").textContent=catalogBook().name;
+      byId("fa-guide-intro-text").textContent=e.label;
+      for(const rule of model.rules)add(stages,"li",rule);
+      drawChart();return;
+    }
     if(cryptoFamily()){
       const q=currentResearch(),e=q.list.find(x=>x.id===q.key),f=specificFrame();
       byId("fa-guide-title").textContent=q.name;
@@ -4671,7 +4648,7 @@ const FAPaper=(()=>{
     return {n,skip,gross,fees,net:equity-start,equity,drawdown,trades,first};
   }
   function renderCash(spec){
-    if(cryptoFamily()){cashDetails=null;return;}
+    if(cryptoFamily()||catalogBook()){cashDetails=null;return;}
     const start=paperAmount(),lev=+leverageInput.value,c=cashStats(visibleRows,spec,start,lev),box=byId("fa-usd-kpis");
     cashDetails=c;
     const riskSized=spec.frame||spec.mode==="vwap";
@@ -4908,7 +4885,7 @@ const FAPaper=(()=>{
       const eventLabel=vwap?study.label+(record?" · "+trigger+" · "+format.format(record.entryAt*1000)+" · "+
         [record.entry,record.stop,record.target].map(x=>x.toFixed(cryptoFamily()&&asset.value==="SOLUSD"?4:2)).join(" / "):""):
         eventName(selection().mode,side)+(trigger?" · "+selection().frame+"m "+trigger:"");
-      const state=vwap?(record?record.outcome==="session cutoff"?"Session cutoff":outcomes[code]+(record.amb?" · both touched":""):"Skip · "+trigger):outcomes[code];
+      const state=code===8?"Observation · "+trigger:vwap?(record?record.outcome==="session cutoff"?"Session cutoff":outcomes[code]+(record.amb?" · both touched":""):"Skip · "+trigger):outcomes[code];
       for(const value of [format.format(time*1000),eventLabel,state,exitText,rText(r),costed?usd(costed.margin)+" / "+usd(costed.notional):"—",usd(costed?.net),usd(costed?.equity)])add(tr,"td",value);
     }
     logCount.textContent="Showing "+Math.min(limit,rows.length)+" of "+rows.length+" recorded entries and ignored signals · newest first · IST.";
@@ -4916,7 +4893,7 @@ const FAPaper=(()=>{
   }
 
   function researchArchive(q,frame){
-    if(q.crypto)return q.archive;
+    if(q.crypto||q.catalog)return q.archive;
     if(frame===60){
       const p=window.miscMonkHourlyClose;
       p?.ensure();
@@ -4926,10 +4903,11 @@ const FAPaper=(()=>{
   }
   function vwapRows(study,frame){
     if(!frame)return [];
-    const {rows=[],skip=[]}=researchArchive(currentResearch(),frame)?.read(study.id,frame,from,to)??{};
+    const {rows=[],skip=[],observations=[]}=researchArchive(currentResearch(),frame)?.read(study.id,frame,from,to)??{};
     return [
-      ...rows.map(trade=>[trade.signal,study.side,trade.outcome==="target"?1:2,trade.netR,trade.exitAt,trade,trade.trigger]),
-      ...skip.map(([signal,exit,reason])=>[signal,study.side,4,null,exit,null,reason])
+      ...rows.map(trade=>[trade.signal,trade.side??study.side,trade.outcome==="target"?1:2,trade.netR,trade.exitAt,trade,trade.trigger]),
+      ...skip.map(([signal,exit,reason])=>[signal,study.side,4,null,exit,null,reason]),
+      ...observations.map(([signal,exit,label,side])=>[signal,side,8,null,exit,null,label])
     ].sort((a,b)=>b[0]-a[0]);
   }
   function renderVwap(){
@@ -4940,10 +4918,14 @@ const FAPaper=(()=>{
     result.setAttribute("aria-label","Historical "+q.name+": "+study.label);
     const note=coverage==null?(archive?.failed()?q.name+" historical archive unavailable.":"Loading "+q.name+" history…"):
       dateISO(from)+" to "+dateISO(to-dayLength)+" UTC sessions · "+coverage+" of "+((to-from)/dayLength)+" usable · net of modeled fees and slippage.";
-    const caveat=q.crypto?" Asset-specific net R; USD sizing is not applied.":reversalSelected()?" Price-only. Absorption and exhaustion await verified footprint data.":trendSelected()?" Price-only. Fixed 2R before costs; no new alerts.":"";
-    const entryNote=frame===60?(cryptoFamily()==="failed"?" Original event fill applies, including the separate POC-retest rule.":" Entry at the qualifying 1H close; required retests still apply."):"";
-    scope.textContent=note+entryNote+caveat;
-    summary.textContent=note+entryNote+caveat;
+    const caveat=q.catalog?" Price-only catalog replay. Full archive spans 22 UTC sessions.":q.crypto?" Asset-specific net R; USD sizing is not applied.":reversalSelected()?" Price-only. Absorption and exhaustion await verified footprint data.":trendSelected()?" Price-only. Fixed 2R before costs; no new alerts.":"";
+    const entryNote=q.catalog?" "+frameLabel(frame)+" study candles.":frame===60?(cryptoFamily()==="failed"?" Original event fill applies, including the separate POC-retest rule.":" Entry at the qualifying 1H close; required retests still apply."):"";
+    const observation=q.catalog&&study.kind==="observation", missingPeer=q.catalog&&study.id==="ict-smt"&&!MMCatalog.peers[asset.value];
+    const hits=new Set(visibleRows.filter(row=>row[2]===8).map(row=>Math.floor((row[0]-1)/dayLength))).size;
+    const observationNote=missingPeer?" A synchronized gold peer is unconfigured.":observation&&coverage!=null?
+      " Observation frequency: "+hits+"/"+coverage+" eligible UTC sessions"+(coverage?" ("+(100*hits/coverage).toFixed(1)+"%).":"."):"";
+    scope.textContent=note+entryNote+caveat+observationNote;
+    summary.textContent=note+entryNote+caveat+observationNote;
     const resolved=visibleRows.filter(row=>Number.isFinite(row[3]));
     const wins=resolved.filter(row=>row[2]===1).length,stops=resolved.filter(row=>row[5].outcome==="stop").length;
     const net=resolved.reduce((sum,row)=>sum+row[3],0);
@@ -4954,7 +4936,7 @@ const FAPaper=(()=>{
     const matrix=byId("fa-event-comparison");matrix.replaceChildren();
     if(frame&&coverage!=null)for(const event of q.list){
       const rows=vwapRows(event,frame).filter(row=>Number.isFinite(row[3]));
-      const total=rows.reduce((sum,row)=>sum+row[3],0),cash=cashStats(rows,cashSpec,paperAmount(),+leverageInput.value);
+      const total=rows.reduce((sum,row)=>sum+row[3],0),cash=q.catalog?null:cashStats(rows,cashSpec,paperAmount(),+leverageInput.value);
       const tr=add(matrix,"tr","");add(tr,"th",event.label).scope="row";
       for(const value of [rows.length?rows.filter(row=>row[2]===1).length+"/"+rows.length:"—",rText(rows.length?total:null),rText(rows.length?total/rows.length:null),usd(cash?.n?cash.net:null)])add(tr,"td",value);
     }
@@ -5085,8 +5067,10 @@ const FAPaper=(()=>{
   const syncPlaybook=mountPerformancePicker("performance-playbook-choice",playbookGroups,value=>selectOption(playbook,value));
   const entryOptions=optionsOf(timing);
   const syncTiming=mountPerformancePicker("performance-entry-choice",[
-    {id:"frames",title:"Entry timeframe",events:entryOptions}
+    {id:"frames",title:"Entry timeframe",events:entryOptions},
+    {id:"catalog-frames",title:"Study timeframe",events:entryOptions.map(([value])=>[value,value==="original"?"1H study candles":value+"m study candles"])}
   ],value=>selectOption(timing,value));
+  const syncEntry=()=>syncTiming(timing.value,timing.disabled,"",[catalogBook()?"catalog-frames":"frames"]);
   const vwapGroups=[
     ["vwap-core","VWAP hold / cross / failure",["hold","cross","fail"]],
     ["vwap-rotation","Full band → VWAP rotations",["rotate1","rotate2","rotate3"]],
@@ -5104,7 +5088,13 @@ const FAPaper=(()=>{
   ].map(([mode,title])=>({id:"trend-"+mode,title,events:trendSpecs.filter(x=>x.mode===mode).map(x=>[x.id,x.label])}));
   const cryptoFaGroup=[{id:"crypto-failed",title:"Failed Auction",events:faCryptoSpecs.map(x=>[x.id,x.label])}];
   const cryptoGroups=f=>f==="failed"?cryptoFaGroup:f==="vwap"?vwapGroups:f==="reversal"?reversalGroups:trendGroups;
-  const syncEvent=mountPerformancePicker("performance-event",[...eventGroups,...vwapGroups,...reversalGroups,...trendGroups,...cryptoFaGroup],value=>{
+  const catalogGroups=Object.values(MMCatalog.books).map(book=>({id:book.id,title:book.name,events:book.specs.map(e=>[e.id,e.label])}));
+  const syncEvent=mountPerformancePicker("performance-event",[...eventGroups,...vwapGroups,...reversalGroups,...trendGroups,...cryptoFaGroup,...catalogGroups],value=>{
+    if(catalogBook()){
+      catalogKeys[catalogBook().id]=value;
+      syncEvent(value,false,"",[catalogBook().id]);limit=20;render();
+      document.dispatchEvent(new Event("miscmonk:catalog-selection"));return;
+    }
     const f=cryptoFamily();
     if(f){cryptoKey[f]=value;syncEvent(value,false,"",eventTracks(cryptoGroups(f)));limit=20;render();document.dispatchEvent(new Event("miscmonk:crypto-selection"));return;}
     if(trendSelected()){
@@ -5132,39 +5122,37 @@ const FAPaper=(()=>{
   function refresh(){
     const eligible=asset.value==="XAUTUSD"&&playbook.value==="Failed Auction";
     const vwap=vwapSelected()&&vwapSpecs.length>0,reversal=reversalSelected()&&reversalSpecs.length>0,trend=trendSelected()&&trendSpecs.length>0,study=vwap||reversal||trend;
-    const f=cryptoFamily(),unsupported=!eligible&&!study&&!f;
+    const f=cryptoFamily(), catalog=catalogBook(),unsupported=!eligible&&!study&&!f&&!catalog;
     timing.disabled=unsupported;
-    const owner=f?"crypto:"+f:trend?"trend":reversal?"reversal":vwap?"vwap":eligible?"failed":null;
+    const owner=catalog?catalog.id:f?"crypto:"+f:trend?"trend":reversal?"reversal":vwap?"vwap":eligible?"failed":null;
     if(owner!==studyOwner){
       if(owner){if(studyOwner===null)baseFrame=timing.value;timing.value=(f?cryptoFrame[f]:structureDefaults[owner])??"original";}
       else {timing.value=baseFrame;baseFrame=null;}
       studyOwner=owner;
     }
-    const research=researchPlaybooks.find(view=>view.dataset.researchPlaybook===playbook.value);
-    for(const view of researchPlaybooks)view.hidden=view!==research;
-    panel.toggleAttribute("data-research-selection",!!research);
     syncPlaybook(playbook.value);
-    syncTiming(timing.value,timing.disabled);
-    syncEvent(f?currentResearch().key:trend?trendKey:reversal?reversalKey:vwap?vwapKey:key,unsupported,unsupported?"No backtested events":"",eventTracks(f?cryptoGroups(f):trend?trendGroups:reversal?reversalGroups:vwap?vwapGroups:eventGroups));
+    syncEntry();
+    syncEvent(catalog?catalogCurrent().id:f?currentResearch().key:trend?trendKey:reversal?reversalKey:vwap?vwapKey:key,unsupported,unsupported?"No backtested events":"",catalog?[catalog.id]:eventTracks(f?cryptoGroups(f):trend?trendGroups:reversal?reversalGroups:vwap?vwapGroups:eventGroups));
     chartButton.disabled=unsupported;
     byId("vwap-guide-rules").hidden=!vwap;
     byId("reversal-guide-rules").hidden=!reversal;
     byId("reversal-forward-content").hidden=!reversal;
     byId("trend-guide-rules").hidden=!trend;
+    byId("catalog-guide-rules").hidden=!catalog;
+    byId("catalog-liquidity-reference").hidden=catalog?.id!=="research-liquidity"||asset.value!=="XAUTUSD";
     byId("fa-forward-toggle").hidden=false;
     dateControls.hidden=unsupported;result.hidden=unsupported;panelControls.hidden=unsupported;
-    panel.toggleAttribute("data-crypto-paper",!!f);byId("delta-forward-content").hidden=!f;
-    for(const id of ["fa-structure-historical","fa-matched-evidence","fa-emerging-events","fa-forward-content"])byId(id).hidden=!!study||!!f;
+    panel.toggleAttribute("data-crypto-paper",!!f||!!catalog);byId("delta-forward-content").hidden=!f;
+    for(const id of ["fa-structure-historical","fa-matched-evidence","fa-emerging-events","fa-forward-content"])byId(id).hidden=!!study||!!f||!!catalog;
     byId("vwap-forward-content").hidden=!vwap;
     byId("extended-forward-content").hidden=true;
-    if(study||f){
+    if(study||f||catalog){
       for(const id of ["fa-structure-guide-rules","fa-baseline-rules","fa-return-rules","fa-rotate-rules"])byId(id).hidden=true;
       showPerformancePanel(null);
       limit=20;render();
       return;
     }
     if(!eligible){
-      if(research){scope.textContent="";showChart(false);showPerformancePanel(null);return;}
       const isSwing=playbook.selectedOptions[0]?.parentElement.dataset.track==="swing";
       scope.textContent=isSwing?"Research playbook · Backtest results pending.":"No approved trade backtests for this asset and playbook yet.";
       showChart(false);showPerformancePanel(null);return;
@@ -5175,15 +5163,16 @@ const FAPaper=(()=>{
   timing.addEventListener("change",()=>{
     if(cryptoFamily())cryptoFrame[cryptoFamily()]=timing.value;else if(studyOwner)structureDefaults[studyOwner]=timing.value;
     if(vwapSelected()){
-      syncTiming(timing.value,timing.disabled);
+      syncEntry();
       render();
       document.dispatchEvent(new Event("miscmonk:vwap-selection"));
       return;
     }
-    syncTiming(timing.value,timing.disabled);
+    syncEntry();
     limit=20;render();
     if(reversalSelected())document.dispatchEvent(new Event("miscmonk:reversal-selection"));
     if(cryptoFamily())document.dispatchEvent(new Event("miscmonk:crypto-selection"));
+    if(catalogBook())document.dispatchEvent(new Event("miscmonk:catalog-selection"));
   });
   more.addEventListener("click",()=>{limit+=20;renderLog();});
   chartButton.addEventListener("click",()=>showChart(chartPanel.hidden));
@@ -5191,6 +5180,7 @@ const FAPaper=(()=>{
   document.addEventListener("miscmonk:vwap-history",()=>{if(vwapSelected()&&vwapSpecs.length)render();});
   document.addEventListener("miscmonk:reversal-history",()=>{if(reversalSelected()&&reversalSpecs.length)render();});
   document.addEventListener("miscmonk:trend-history",()=>{if(trendSelected()&&trendSpecs.length)render();});
+  document.addEventListener("miscmonk:catalog-history",()=>{if(catalogBook())render();});
   document.addEventListener("miscmonk:crypto-history",()=>{if(cryptoFamily())render();});
   document.addEventListener("miscmonk:hourly-history",()=>{if(isNetResearch()&&specificFrame()===60)render();});
   new ResizeObserver(drawChart).observe(canvas);
@@ -5300,4 +5290,6 @@ const FAPaper=(()=>{
 <style>#panel-performance[data-crypto-paper] :is(.fa-usd-control,#fa-sizing-indicator,#fa-usd-results){display:none!important} #panel-performance[data-crypto-paper] #fa-paper-log :is(th,td):nth-child(n+6){display:none} #panel-performance[data-crypto-paper] #fa-event-comparison td:last-child,#panel-performance[data-crypto-paper] #fa-paper-stats .fa-table:nth-of-type(2) th:last-child{display:none}</style>
 <script src="crypto-paper-runner.js?v=3"></script><script src="crypto-event-logs.js?v=shared-1"></script>
 <style>#outlook-paper-events{margin-top:8px}#outlook-paper-events .seq-head{align-items:center}#outlook-paper-events .scroll{max-height:250px;overflow:auto}#live-paper-event-narrative:empty{display:none}</style>
-<script src="outlier-events.js?v=vwap-2"></script><script src="paper-event-link.js?v=matched-4"></script>
+<pre id="catalog-paper-snapshot" hidden aria-label="Catalog paper verification"></pre>
+<script src="catalog-journal.js?v=1"></script>
+<script src="outlier-events.js?v=catalog-1"></script><script src="paper-event-link.js?v=catalog-1"></script>

@@ -59,6 +59,10 @@
   }
   function evidence(event, days) {
     const {symbol, family, id, frame} = event;
+    if (family === "catalog") {
+      const r=window.miscMonkCatalog?.summary(symbol,id,frame,days);
+      return r?{...r,closed:r.n,usable:r.days,observation:MMCatalog.specs[id].kind==="observation"}:null;
+    }
     if (symbol !== "XAUTUSD") {
       const history = window.miscMonkCryptoHistory;
       const archive = history?.read(symbol, family);
@@ -74,6 +78,11 @@
   function evidenceText(e, days) {
     const s = evidence(e, days);
     if (!s) return "Matching backtest unavailable";
+    if (s.unavailable)return s.unavailable;
+    if (s.observation) {
+      if (!s.usable)return "No eligible observation sessions";
+      return s.hits+"/"+s.usable+" eligible UTC sessions ("+(100*s.hits/s.usable).toFixed(1)+"%) · "+s.observed+" occurrences through "+s.through+" UTC";
+    }
     const period = days + "D backtest" + (s.through ? " through " + s.through + " UTC" : "");
     const coverage = s.usable == null ? "" : " · " + s.usable + "/" + days + " eligible sessions";
     if (!s.closed) return "No resolved trades in " + period + coverage;
@@ -185,6 +194,16 @@
         }
       }
     }
+    const catalog = window.miscMonkCatalog?.get(symbol);
+    if(catalog){
+      verified=Math.max(verified,catalog.verifiedThrough);
+      for(const [key,track] of Object.entries(catalog.tracks)){
+        const [id,frame]=key.split(":"),spec=MMCatalog.specs[id];
+        if(id==="ict-smt"&&!catalog.paired)continue;
+        tape("catalog",key,spec.label,track,catalog.verifiedThrough);
+        for(const [t,,what] of track.observations.slice(-20))add("catalog",id,+frame,spec.label,t,"Observed · "+what,catalog.verifiedThrough,true);
+      }
+    }
     const rows = [...found.values()].sort((a, b) => b.t - a.t || Number(a.skip) - Number(b.skip) ||
       Math.abs(a.frame - 2) - Math.abs(b.frame - 2) || a.id.localeCompare(b.id));
     return {verified, rows};
@@ -198,15 +217,16 @@
     const oldest = context.verified ? "Verified paper feed through " + time(context.verified) + "." : "Waiting for a fresh paper event feed.";
     const cutoff = Date.now() / 1000 - recent;
     const headline = context.rows.find(x => !x.skip && x.t >= cutoff) ?? context.rows[0];
-    const makeName = e => families[e.family] + " → " + e.name;
-    const describing = headline ? makeName(headline) + " · " + frameLabel(headline.frame) + " at " + time(headline.t) +
+    const makeName = e => (e.family==="catalog"?MMCatalog.books[MMCatalog.specs[e.id].group].name:families[e.family]) + " → " + e.name;
+    const studyFrame=e=>e.family==="catalog"?(e.frame===60?"1H study":e.frame+"m study"):frameLabel(e.frame);
+    const describing = headline ? makeName(headline) + " · " + studyFrame(headline) + " at " + time(headline.t) +
       " (" + headline.outcome + "). " + evidenceText(headline, days) + "." : "";
     write(note, describing);
     write(coach, describing ? (headline.t < cutoff ? "Earlier this UTC session · " : "Paper journal · ") + describing : "");
     write(stats, describing || (isDelta ? oldest : ""));
     write(outlookStatus, oldest + (context.rows.length ? " Latest decisions in this UTC session." :
       context.verified ? " No paper decisions in this UTC session." : ""));
-    const rows = context.rows.slice(0, 6).map(event => [makeName(event), frameLabel(event.frame),
+    const rows = context.rows.slice(0, 6).map(event => [makeName(event), studyFrame(event),
       time(event.t), event.outcome, evidenceText(event, days)]);
     const signature = JSON.stringify(rows);
     if (outlookRows.dataset.signature === signature) return;
@@ -228,7 +248,7 @@
     if (x) new MutationObserver(paint).observe(x, {childList: true, attributes: true, attributeFilter: ["data-status"]});
   }
   asset.addEventListener("change", paint);
-  for (const event of ["miscmonk:extended-paper", "miscmonk:crypto-forward", "miscmonk:crypto-history"]) document.addEventListener(event, paint);
+  for (const event of ["miscmonk:extended-paper", "miscmonk:crypto-forward", "miscmonk:crypto-history", "miscmonk:catalog-history", "miscmonk:catalog-forward"]) document.addEventListener(event, paint);
   paint();
   setInterval(paint, 30000);
 })();
