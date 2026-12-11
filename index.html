@@ -1304,14 +1304,15 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <p class="comparison-note">Forward trades only, trailing 90 days. A setup needs at least 30 resolved trades across 20 separate UTC entry days in the same direction and session, with both average net R and its conservative lower estimate above zero. The lower estimate is the 10th percentile of resamples in three-session blocks. Costs model 1 bp fees per side plus GST, 1 bp adverse entry/stop slippage, and stop gaps. Funding and live fills are not verified. No orders.</p>
 </section>
 <section id="fa-return-tracks" aria-labelledby="fa-return-title">
-  <h4 id="fa-return-title">Active return-leg paper tracks</h4>
-  <p class="comparison-note">Two independent simulations. Each holds one position across its first and return legs. The original FA → POC journal and alerts are unchanged.</p>
+  <h4 id="fa-return-title">Active paper tracks</h4>
+  <p class="comparison-note">The return variants and full rotation run independently. Each track holds at most one position. The original FA → POC journal remains below.</p>
   <div class="fa-track-summaries">
     <p id="fa-return-status-close">Checking 1H-close track…</p>
     <p id="fa-return-status-retest">Checking POC-retest track…</p>
+    <p id="fa-return-status-rotation">Checking full-rotation track…</p>
   </div>
   <label for="fa-return-filter">Show track</label>
-  <select id="fa-return-filter"><option value="close">Return at confirming 1H close</option><option value="retest">Return at POC after confirmation</option></select>
+  <select id="fa-return-filter"><option value="close">Return at confirming 1H close</option><option value="retest">Return at POC after confirmation</option><option value="rotation">Full rotation · VAL ↔ VAH</option></select>
   <p id="fa-return-scope" role="status"></p>
   <div class="fa-forward-table"><table><thead><tr><th scope="col">Time · IST</th><th scope="col">Event</th><th scope="col">Paper decision</th><th scope="col">Entry / stop / target</th></tr></thead><tbody id="fa-return-rows"></tbody></table></div>
 </section><h4>Original FA → POC journal</h4><p id="fa-forward-status">Checking completed candles…</p>
@@ -3386,7 +3387,7 @@ function run(mode,minuteMap,firsts,start,until,activation){
   const risk=p.side*(p.entry-p.stop),rr=key==="target"?p.side*(p.target-p.entry)/risk:key==="stop"?-1:null;
   (p.leg===1?out.first:out.follow).push({...p,key,exitAt:t,exitOpen:minuteMap.get(t)?.o,rr});
   pos=null;
-  if(mode==="none"||p.leg!==1||key!=="target"||t<activation)return;
+  if(mode==="none"||mode==="rotation"||p.leg!==1||key!=="target"||t<activation)return;
   const nextSide=-p.side;
   idea={side:nextSide,poc:p.target,stop:nextSide===1?p.p.VAL:p.p.VAH,target:nextSide===1?p.p.VAH:p.p.VAL,parent:p.t,firstConfirmAfter:intrabar?t+60:t+1};
  }
@@ -3410,7 +3411,12 @@ function run(mode,minuteMap,firsts,start,until,activation){
   if(!pos&&!armNow&&firsts.has(t)){
    if(idea){out.flow.overwritten++;expire("replaced_by_new_first_leg",t);}
    const a=firsts.get(t);
-   pos={leg:1,t,side:a.side,entry:a.entry,target:a.target,stop:a.stop,p:a.p};
+   if(a.side)pos={leg:1,t,side:a.side,entry:a.entry,target:a.target,stop:a.stop,p:a.p};
+  }
+  if(mode==="rotation"&&firsts.has(t)){
+    const a=firsts.get(t);
+    if(!a.side)out.skips.push({t,side:0,leg:1,key:"two_sided_reclaim"});
+    else if(pos&&pos.t<t)out.skips.push({t,side:a.side,leg:1,key:"position_open"});
   }
   if(!b)break;
   if(pos){
@@ -3433,8 +3439,8 @@ function run(mode,minuteMap,firsts,start,until,activation){
  return out;
 }
 
-function prepare(rows){
- const minutes=new Map(),firsts=new Map();
+function prepare(rows,rotationStart=Infinity){
+ const minutes=new Map(),firsts=new Map(),rotations=new Map();
  for(let i=1;i<rows.length;i++){
    const current=rows[i].b,previous=rows[i-1],p=previous.p;
    if(!p||!previous.b.length)throw Error("Return-track prior profile missing");
@@ -3447,11 +3453,17 @@ function prepare(rows){
        const long=lo<VAL||last<VAL,short=hi>VAH||last>VAH;
        const side=x.c<POC?(long?1:0):x.c>POC?(short?-1:0):0;
        if(side)firsts.set(x.t+60,{p,side,entry:x.c,target:POC,stop:side===1?VAL-0.01:VAH+0.01});
+       if(x.t+60>=rotationStart&&(long||short)){
+         const {PDL,PDH}=p;
+         if(!Number.isFinite(PDL)||!Number.isFinite(PDH)||PDL>VAL||PDH<VAH)throw Error("Full rotation prior range missing");
+         if(long&&short)rotations.set(x.t+60,{side:0});
+         else rotations.set(x.t+60,{p,side:long?1:-1,entry:x.c,target:long?VAH:VAL,stop:long?PDL:PDH});
+       }
      }
      last=x.c;lo=Infinity;hi=-Infinity;
    }
  }
- return {minutes,firsts};
+ return {minutes,firsts,rotations};
 }
 
 return {run,prepare};
@@ -3503,7 +3515,7 @@ const FAEdge=(()=>{
     return {n,d,avg,sum,wins,lower,status:avg>0&&lower>0?"qualified":"no_edge"};
   }
   function board(tracks,cut,activation,context){
-    const cfg=[["base",tracks.base.first],["close",tracks.close.follow],["retest",tracks.retest.follow]];
+    const cfg=[["base",tracks.base.first],["close",tracks.close.follow],["retest",tracks.retest.follow],["rotation",tracks.rotation.first]];
     const cells=[],eligible=[],open=[];
     for(const [track,h] of cfg)for(const side of [1,-1]){
       cells.push({track,side,...evaluate(h,side,cut,activation,context)});
@@ -3631,7 +3643,7 @@ const FAPaper=(()=>{
   let returnTracks=null,forwardCut=null,latestBoard=null;
   const edgeMode=get("fa-edge-mode"),edgeRows=get("fa-edge-rows"),edgeStatus=get("fa-edge-status");
   const zone=FAEdge.session;
-  const eventLabel=(track,side)=>track==="base"?(side===1?"VAL → POC":"VAH → POC"):(side===1?"VAH → POC → VAH":"VAL → POC → VAL")+(track==="close"?" · 1H close":" · POC retest");
+  const eventLabel=(track,side)=>track==="rotation"?(side===1?"VAL → VAH · PDL stop":"VAH → VAL · PDH stop"):track==="base"?(side===1?"VAL → POC":"VAH → POC"):(side===1?"VAH → POC → VAH":"VAL → POC → VAL")+(track==="close"?" · 1H close":" · POC retest");
   const showR=r=>Number.isFinite(r)?(r>=0?"+":"")+r.toFixed(2)+"R":"—";
   function edgeRender(){
     edgeRows.replaceChildren();
@@ -3649,26 +3661,26 @@ const FAPaper=(()=>{
   }
   edgeMode.addEventListener("change",edgeRender);
   const returnMode=get("fa-return-filter");
-  const modeLabel={close:"1H-close track",retest:"POC-retest track"};
-  const verdict={target:"Target first",stop:"Stop first",ambiguous:"Exit order unknown",touch_order_unknown:"Retest/target order unknown",open:"Paper open",data_gap:"Unscored · data gap",confirmation_past_target:"Skip · close at or past target",target_before_retest:"Skip · target before retest",replaced_by_new_first_leg:"Skip · new first-leg setup"};
-  function trackStatus(o){
-    if(o.open){const p=o.open;return "paper "+(p.side===1?"long":"short")+" open ("+(p.leg===1?"first leg":"return leg")+")";}
+  const modeLabel={close:"1H-close track",retest:"POC-retest track",rotation:"Full-rotation track"};
+  const verdict={target:"Target first",stop:"Stop first",ambiguous:"Exit order unknown",touch_order_unknown:"Retest/target order unknown",open:"Paper open",data_gap:"Unscored · data gap",confirmation_past_target:"Skip · close at or past target",target_before_retest:"Skip · target before retest",replaced_by_new_first_leg:"Skip · new first-leg setup",two_sided_reclaim:"Skip · both value edges qualified",position_open:"Skip · position already open"};
+  function trackStatus(o,mode){
+    if(o.open){const p=o.open;return "paper "+(p.side===1?"long":"short")+" open ("+(mode==="rotation"?"full rotation":p.leg===1?"first leg":"return leg")+")";}
     if(o.pending)return o.pending.confirm?"confirmed; waiting for POC retest":"waiting for a 1H return confirmation";
     return "flat; watching for a Failed Auction";
   }
   function trackRender(){
     const table=get("fa-return-rows"),scope=get("fa-return-scope");table.replaceChildren();
     if(!returnTracks){
-      for(const k of ["close","retest"])get("fa-return-status-"+k).textContent=modeLabel[k]+" · waiting for verified candles";
+      for(const k of Object.keys(modeLabel))get("fa-return-status-"+k).textContent=modeLabel[k]+" · waiting for verified candles";
       scope.textContent="No new paper event recorded while minute history is unverified.";return;
     }
-    for(const k of ["close","retest"])get("fa-return-status-"+k).textContent=modeLabel[k]+" · "+trackStatus(returnTracks[k]);
+    for(const k of Object.keys(modeLabel))get("fa-return-status-"+k).textContent=modeLabel[k]+" · "+trackStatus(returnTracks[k],k);
     const o=returnTracks[returnMode.value]??returnTracks.close;
     const rows=[...o.first,...o.follow,...o.skips].filter(x=>x.t>=returnStart).sort((a,b)=>b.t-a.t);
     scope.textContent=rows.length?"Showing "+Math.min(rows.length,20)+" of "+rows.length+" paper decisions since "+stamp(returnStart)+" IST. Gross R excludes costs.":"No paper decisions in this track since "+stamp(returnStart)+" IST.";
     for(const row of rows.slice(0,20)){
       const tr=document.createElement("tr");
-      const event=row.leg===1?(row.side===1?"VAL → POC":"VAH → POC"):(row.side===1?"VAH → POC → VAH":"VAL → POC → VAL");
+      const event=returnMode.value==="rotation"?(row.side?eventLabel("rotation",row.side):"Full rotation") : row.leg===1?(row.side===1?"VAL → POC":"VAH → POC"):(row.side===1?"VAH → POC → VAH":"VAL → POC → VAL");
       const label=(verdict[row.key]??row.key)+(Number.isFinite(row.rr)?" · "+(row.rr>=0?"+":"")+row.rr.toFixed(2)+"R":"");
       for(const val of [stamp(row.t),event,label,row.entry==null?"—":[row.entry,row.stop,row.target].map(fmt).join(" / ")]){
         const cell=document.createElement("td");cell.textContent=val;tr.append(cell);
@@ -3678,8 +3690,8 @@ const FAPaper=(()=>{
   }
   function trackRefresh(rows,cut){
     try{
-      const {minutes,firsts}=FAReturn.prepare(rows);
-      returnTracks={base:FAReturn.run("none",minutes,firsts,anchor,cut,returnStart),close:FAReturn.run("close",minutes,firsts,anchor,cut,returnStart),retest:FAReturn.run("retest",minutes,firsts,anchor,cut,returnStart)};
+      const {minutes,firsts,rotations}=FAReturn.prepare(rows,returnStart);
+      returnTracks={base:FAReturn.run("none",minutes,firsts,anchor,cut,returnStart),close:FAReturn.run("close",minutes,firsts,anchor,cut,returnStart),retest:FAReturn.run("retest",minutes,firsts,anchor,cut,returnStart),rotation:FAReturn.run("rotation",minutes,rotations,anchor,cut,returnStart)};
       forwardCut=cut;latestBoard=FAEdge.board(returnTracks,cut,returnStart,zone(cut));
       const payload=JSON.parse(snapshot.textContent);
       payload.edge={version:1,screen:"forward-only",session:zone(cut),...latestBoard};
