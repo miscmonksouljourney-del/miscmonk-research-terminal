@@ -1356,6 +1356,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
     <canvas id="performance-chart-canvas" role="img" aria-labelledby="fa-guide-chart-label"></canvas>
   </figure>
   <details class="fa-guide-assumptions"><summary>Exact rules and fill assumptions</summary>
+    <div id="trend-guide-rules" hidden><p>Fixed prior UTC session’s high, low and estimated value-area edges. Only closed hourly breakouts and later retests count. Closed BOS/CHoCH uses confirmed swings; enter at the next minute open. A same-minute stop and target counts as stop first. An unresolved trade exits at the UTC session cutoff.</p><p>Fixed 2R gross target. The simulation includes modeled fees and slippage. Funding and liquidation are excluded. These are price-only historical results, not forward signals.</p></div>
     <div id="reversal-guide-rules" hidden><p>Fixed prior UTC session PDH, PDL and estimated POC. The wick and hourly-close cohorts are distinct; the retest is a separate execution variant and may overlap. Entry uses a completed lower-timeframe BOS/CHoCH and the next minute open. A same-minute stop and target is scored stop first. Exit at UTC cutoff when still open.</p><p>Price-only results. Absorption and exhaustion require verified footprint and delta and are not backtested here.</p></div>
     <div id="vwap-guide-rules" hidden>
       <p>VWAP and its bands reset every UTC session. The study uses completed 1H setups and closed lower-timeframe structure, with entry modeled at the next minute open. Stop and target are fixed at entry. Open paper trades exit at the UTC session cutoff.</p>
@@ -1383,6 +1384,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 <p id="performance-scope" class="comparison-note" role="status"></p>
 <script src="vwap-study.js?v=1"></script>
 <script src="reversal-data.js?v=1"></script>
+<script src="trend-data.js?v=1"></script>
 <script src="structure-backtest-data.js?v=20261211-1"></script>
 <section id="fa-paper-results" aria-label="Historical Failed Auction backtests" hidden>
 <section class="fa-scoreboard" id="fa-scoreboard" aria-labelledby="fa-score-title">
@@ -1435,6 +1437,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <h3 id="fa-paper-log-title">Backtest logs &amp; modeled fills</h3>
   <p id="fa-paper-log-count" aria-live="polite"></p>
   <div class="fa-table"><table><thead><tr><th scope="col">Signal · IST</th><th scope="col">Event</th><th scope="col">Outcome</th><th scope="col">Modeled exit · IST</th><th scope="col">Gross R</th><th scope="col">Modeled margin / notional</th><th scope="col">Net USD</th><th scope="col">Equity after</th></tr></thead><tbody id="fa-paper-log-rows"></tbody></table></div>
+  <button type="button" id="fa-trend-export" hidden>Download all Trend Continuation logs (CSV)</button>
   <button type="button" id="fa-paper-log-more">Show 20 more</button>
 </section>
 </section>
@@ -4230,11 +4233,15 @@ const FAPaper=(()=>{
 
   function vwapSelected(){return playbook.value==="VWAP"&&asset.value==="XAUTUSD";}
   const reversalSelected=()=>playbook.value==="Order Flow Reversal"&&asset.value==="XAUTUSD";
-  const isNetResearch=()=>vwapSelected()||reversalSelected();
+  const trendSelected=()=>playbook.value==="Trend Continuation"&&asset.value==="XAUTUSD";
+  const isNetResearch=()=>vwapSelected()||reversalSelected()||trendSelected();
   const reversalSpecs=window.miscMonkReversal?.specs??[];
-  let reversalKey=reversalSpecs[0]?.id,reversalFrame="2",nonReversalFrame=null;
+  const trendSpecs=window.miscMonkTrend?.specs??[];
+  let reversalKey=reversalSpecs[0]?.id,trendKey=trendSpecs[0]?.id,studyOwner=null,baseFrame=null;
+  const structureDefaults={reversal:"2",trend:"2"};
   const specificFrame=()=>timing.value==="original"?0:Number(timing.value);
   function currentResearch(){
+    if(trendSelected())return {name:"Trend Continuation",list:trendSpecs,key:trendKey,archive:window.miscMonkTrend};
     return reversalSelected()
       ?{name:"Order Flow Reversal",list:reversalSpecs,key:reversalKey,archive:window.miscMonkReversal}
       :{name:"VWAP",list:vwapSpecs,key:vwapKey,archive:window.miscMonkVwapHistory};
@@ -4285,7 +4292,17 @@ const FAPaper=(()=>{
     rules.push("Stop $0.01 beyond the "+(spec.mode==="retest"?"retest":"excursion")+" extreme. Target the prior UTC session’s POC. Skip if the stop or POC trades before entry.");
     return {down:spec.side<0,levels:[[.30,"POC"],[.58,edge]],points:[1,2,5,6],path:spec.mode==="retest"?[.51,.77,.51,.57,.52,.46,.30]:[.53,.77,.51,.46,.54,.43,.30],rules};
   }
+  function trendChartModel(){
+    const spec=trendSpecs.find(x=>x.id===trendKey),f=specificFrame(),level=spec.mode==="prior"?(spec.side===1?"PDH":"PDL"):(spec.side===1?"VAH":"VAL");
+    return {down:spec.side<0,levels:[[.28,"2R"],[.57,level],[.70,"Stop"]],points:[1,3,5,6],path:[.76,.48,.46,.57,.54,.44,.28],rules:[
+      "Require a completed 1H close across prior "+level+" in the breakout direction.",
+      "A later "+(f?f+"m":"lower-timeframe")+" retest touches the level from the accepted side and closes back on that side.",
+      "Enter at the next minute open after a fresh directional BOS or CHoCH, provided the stop is still intact.",
+      "Stop $0.01 beyond the retest extreme. Target 2× the distance between modeled entry and stop. Exit at UTC session cutoff if neither level is hit."
+    ]};
+  }
   function chartModel(){
+    if(trendSelected())return trendChartModel();
     if(reversalSelected())return reversalChartModel();
     if(vwapSelected())return vwapChartModel();
     const {mode,side}=selection();
@@ -4354,6 +4371,12 @@ const FAPaper=(()=>{
     if (chartPanel.hidden) return;
     const model = chartModel();
     stages.replaceChildren();
+    if(trendSelected()){
+      byId("fa-guide-title").textContent=trendSpecs.find(x=>x.id===trendKey).label;
+      byId("fa-guide-intro-text").textContent="Trend Continuation in this test means an hourly breakout that holds on a later retest. This chart illustrates the rules, not historical prices.";
+      for(const rule of model.rules)add(stages,"li",rule);
+      drawChart();return;
+    }
     if(reversalSelected()){
       const spec=reversalSpecs.find(item=>item.id===reversalKey);
       byId("fa-guide-title").textContent=spec.label;
@@ -4770,7 +4793,7 @@ const FAPaper=(()=>{
     const note=!frame?"No Original rule backtest for "+q.name+". Choose a structure timeframe.":
       coverage==null?(archive?.failed()?q.name+" historical archive unavailable.":"Loading "+q.name+" history…"):
       dateISO(from)+" to "+dateISO(to-dayLength)+" UTC sessions · "+coverage+" of "+((to-from)/dayLength)+" usable · net of modeled fees and slippage.";
-    const caveat=reversalSelected()?" Price-only. Absorption and exhaustion await verified footprint data.":"";
+    const caveat=reversalSelected()?" Price-only. Absorption and exhaustion await verified footprint data.":trendSelected()?" Price-only. Fixed 2R before costs; no paper forward test or alerts.":"";
     scope.textContent=note+caveat;
     summary.textContent=note+caveat;
     const resolved=visibleRows.filter(row=>Number.isFinite(row[3]));
@@ -4929,7 +4952,14 @@ const FAPaper=(()=>{
   const reversalGroups=[
     ["wick","Wick-only sweep"],["close","Hourly close outside → reclaim"],["retest","Failed breakout → retest"]
   ].map(([mode,title])=>({id:"reversal-"+mode,title,events:reversalSpecs.filter(x=>x.mode===mode).map(x=>[x.id,x.label])}));
-  const syncEvent=mountPerformancePicker("performance-event",[...eventGroups,...vwapGroups,...reversalGroups],value=>{
+  const trendGroups=[
+    ["prior","Prior-day extreme breakout → retest"],["value","Value boundary acceptance → retest"]
+  ].map(([mode,title])=>({id:"trend-"+mode,title,events:trendSpecs.filter(x=>x.mode===mode).map(x=>[x.id,x.label])}));
+  const syncEvent=mountPerformancePicker("performance-event",[...eventGroups,...vwapGroups,...reversalGroups,...trendGroups],value=>{
+    if(trendSelected()){
+      trendKey=value;syncEvent(trendKey,false,"",eventTracks(trendGroups));
+      limit=20;render();return;
+    }
     if(reversalSelected()){
       reversalKey=value;
       syncEvent(reversalKey,false,"",eventTracks(reversalGroups));
@@ -4950,17 +4980,23 @@ const FAPaper=(()=>{
 
   function refresh(){
     const eligible=asset.value==="XAUTUSD"&&playbook.value==="Failed Auction";
-    const vwap=vwapSelected()&&vwapSpecs.length>0,reversal=reversalSelected()&&reversalSpecs.length>0,study=vwap||reversal;
+    const vwap=vwapSelected()&&vwapSpecs.length>0,reversal=reversalSelected()&&reversalSpecs.length>0,trend=trendSelected()&&trendSpecs.length>0,study=vwap||reversal||trend;
     timing.disabled=!eligible&&!study;
-    if(reversal&&nonReversalFrame===null){nonReversalFrame=timing.value;timing.value=reversalFrame;}
-    else if(!reversal&&nonReversalFrame!==null){timing.value=nonReversalFrame;nonReversalFrame=null;}
+    const owner=trend?"trend":reversal?"reversal":null;
+    if(owner!==studyOwner){
+      if(owner){if(studyOwner===null)baseFrame=timing.value;timing.value=structureDefaults[owner];}
+      else {timing.value=baseFrame;baseFrame=null;}
+      studyOwner=owner;
+    }
     syncPlaybook(playbook.value);
     syncTiming(timing.value,timing.disabled);
-    syncEvent(reversal?reversalKey:vwap?vwapKey:key,!eligible&&!study,eligible||study?"":"No backtested events",eventTracks(reversal?reversalGroups:vwap?vwapGroups:eventGroups));
+    syncEvent(trend?trendKey:reversal?reversalKey:vwap?vwapKey:key,!eligible&&!study,eligible||study?"":"No backtested events",eventTracks(trend?trendGroups:reversal?reversalGroups:vwap?vwapGroups:eventGroups));
     chartButton.disabled=!eligible&&!study;
     byId("vwap-guide-rules").hidden=!vwap;
     byId("reversal-guide-rules").hidden=!reversal;
     byId("reversal-forward-content").hidden=!reversal;
+    byId("trend-guide-rules").hidden=!trend;
+    byId("fa-forward-toggle").hidden=!!trend;
     dateControls.hidden=!eligible&&!study;
     result.hidden=!eligible&&!study;
     panelControls.hidden=!eligible&&!study;
@@ -4981,7 +5017,7 @@ const FAPaper=(()=>{
     limit=20;render();
   }
   timing.addEventListener("change",()=>{
-    if(reversalSelected())reversalFrame=timing.value;
+    if(studyOwner)structureDefaults[studyOwner]=timing.value;
     if(vwapSelected()){
       syncTiming(timing.value,timing.disabled);
       render();
@@ -4997,6 +5033,7 @@ const FAPaper=(()=>{
   playbook.addEventListener("change",refresh);asset.addEventListener("change",refresh);
   document.addEventListener("miscmonk:vwap-history",()=>{if(vwapSelected()&&vwapSpecs.length)render();});
   document.addEventListener("miscmonk:reversal-history",()=>{if(reversalSelected()&&reversalSpecs.length)render();});
+  document.addEventListener("miscmonk:trend-history",()=>{if(trendSelected()&&trendSpecs.length)render();});
   new ResizeObserver(drawChart).observe(canvas);
   new MutationObserver(refresh).observe(panel,{attributes:true,attributeFilter:["hidden"]});
   if(paperFeed)new MutationObserver(renderMatched).observe(paperFeed,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["data-status"]});
@@ -5005,7 +5042,7 @@ const FAPaper=(()=>{
   document.addEventListener("miscmonk:auction",renderEmerging);
   refresh();
 })();</script>
-<style>#panel-performance #fa-forward-toggle[hidden]{display:none}</style>
+<style>#panel-performance :is(#fa-forward-toggle,#fa-trend-export)[hidden]{display:none}</style>
 <style>
 #panel-performance #fa-panel-controls{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
 #panel-performance #fa-panel-controls button{min-height:28px;padding-block:3px}
@@ -5089,4 +5126,4 @@ const FAPaper=(()=>{
 #vwap-forward-content .scroll{max-height:400px;overflow:auto}
 </style><script src="vwap-panel.js?v=shared-results-1"></script>
 <pre id="reversal-paper-snapshot" data-status="unverified" hidden aria-label="Order Flow Reversal paper verification"></pre>
-<script src="reversal-study.js?v=1"></script><script src="reversal-forward.js?v=1"></script>
+<script src="reversal-study.js?v=1"></script><script src="reversal-forward.js?v=2"></script>
