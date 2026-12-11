@@ -22,7 +22,9 @@ for(const [title,prefix] of groups){
 }
 for(const f of M.frames)frame.add(new Option(f+"m",f));
 frame.value="2";
-let historical=null,inFlight=false,backFailed=false,view="backtest",limit=25,lastAttempt=0;
+let historical=null,inFlight=false,backFailed=false,view=null,limit=25,lastAttempt=0;
+const viewButtons={stats:$("vwap-stats-btn"),backtest:$("vwap-historical"),forward:$("vwap-forward-btn")};
+const statsPanel=$("vwap-stats-panel"),logPanel=$("vwap-log-panel");
 let forward=null,fetching=false,failure="";
 const dayCache=new Map();
 async function history(){
@@ -42,19 +44,61 @@ function range(){
  if(windowSelect.value==="Dates")return [Math.max(historical.start,Date.parse(from.value+"T00:00:00Z")/1000),Math.min(historical.end,Date.parse(to.value+"T00:00:00Z")/1000+DAY)];
  return [historical.end-parseInt(windowSelect.value,10)*DAY,historical.end];
 }
-function inSelected(t){const [a,b]=range();return t>=a&&t<b;}
-function selected(k){
- if(view==="forward")return forward?.tapes[k]??{rows:[],skip:[],open:null};
- const t=historical?.tapes[k];return !t?{rows:[],skip:[],open:null}:{rows:unpack(t.rows.filter(r=>inSelected(r[0]))),skip:t.skip.filter(x=>inSelected(x[0])),open:null};
+function selected(k,isForward=false){
+ if(isForward)return forward?.tapes[k]??{rows:[],skip:[],open:null};
+ const t=historical?.tapes[k];
+ const [start,end]=range(),inRange=t=>t>=start&&t<end;
+ return !t?{rows:[],skip:[],open:null}:{rows:unpack(t.rows.filter(r=>inRange(r[0]))),skip:t.skip.filter(x=>inRange(x[0])),open:null};
 }
 function row(tb,cells){
  const tr=document.createElement("tr");cells.forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});tb.append(tr);
 }
 function metrics(a){const s=M.stats(a.rows);return [s.n,s.targets+"/"+s.n,s.wins+"/"+s.n,s.n?signed(s.net/s.n,3):"—",usd(s.equity)];}
+function renderMetrics(id,s,ready){
+ const cards=$(id);cards.replaceChildren();
+ for(const [label,value] of [["Closed",s.n],["Target first",s.targets+"/"+s.n],["Net positive",s.wins+"/"+s.n],["Net R / trade",s.n?signed(s.net/s.n,3):"—"],["Paper equity",usd(s.equity)],["Max drawdown",(100*s.dd).toFixed(1)+"%"]]){
+  const card=document.createElement("div");card.className="fa-kpi";
+  const title=document.createElement("dt"),number=document.createElement("dd");
+  title.textContent=label;number.textContent=ready?value:"—";card.append(title,number);cards.append(card);
+ }
+}
+function renderOverview(trades,start,end,ready){
+ const s=M.stats(trades), loss=trades.filter(r=>r.netR<0).length, even=s.n-s.wins-loss;
+ renderMetrics("vwap-summary",s,ready);
+ $("vwap-donut-count").textContent=ready?s.n:"—";
+ const pct=n=>s.n?100*n/s.n:0;
+ const winEnd=pct(s.wins)+"%",lossEnd=pct(s.wins+loss)+"%";
+ const colors=["var(--fa-good)","var(--fa-bad)","var(--fa-even)"];
+ $("vwap-donut").style.background=s.n?"conic-gradient("+colors[0]+" 0 "+winEnd+", "+colors[1]+" "+winEnd+" "+lossEnd+", "+colors[2]+" "+lossEnd+" 100%)":"";
+ const legend=$("vwap-distribution");legend.replaceChildren();
+ [["Winners",s.wins],["Losers",loss],["Breakevens",even]].forEach(([label,n],i)=>{
+  const line=document.createElement("div"),title=document.createElement("dt"),count=document.createElement("dd"),share=document.createElement("dd");
+  line.style.setProperty("--dot",colors[i]);title.textContent=label;count.textContent=ready?n:"—";share.textContent=s.n?pct(n).toFixed(1)+"%":"—";
+  line.append(title,count,share);legend.append(line);
+ });
+ const chart=$("vwap-equity-svg"),total=$("vwap-equity-end"),empty=$("vwap-equity-empty");
+ chart.hidden=!s.n;
+ empty.hidden=!!s.n;
+ empty.textContent=ready?"No closed trades for this selection.":backFailed?"VWAP historical archive unavailable.":historical?"Choose a valid UTC date range.":"Loading VWAP history…";
+ total.textContent=s.n?signed(s.net)+"R":"—";total.toggleAttribute("data-negative",s.net<0);
+ if(!s.n)return;
+ const ordered=[...trades].sort((a,b)=>a.exitAt-b.exitAt);
+ let cumulative=0;
+ const points=[[start,0],...ordered.map(r=>[r.exitAt,cumulative+=r.netR])];
+ end=Math.max(end,ordered.at(-1).exitAt);
+ points.push([end,cumulative]);
+ const values=points.map(([,v])=>v),lo=Math.min(...values),hi=Math.max(...values);
+ const span=Math.max(hi-lo,1),floor=lo-.07*span,ceiling=Math.max(hi,lo+span)+.07*span;
+ const x=t=>4+592*(t-start)/(end-start),y=v=>6+128*(ceiling-v)/(ceiling-floor);
+ let path="M4 "+y(0);
+ for(const [time,value] of points.slice(1))path+=" H"+x(time).toFixed(2)+" V"+y(value).toFixed(2);
+ $("vwap-equity-path").setAttribute("d",path);
+ $("vwap-zero").setAttribute("y1",y(0));$("vwap-zero").setAttribute("y2",y(0));
+ chart.setAttribute("aria-label","Cumulative net P&L of "+signed(s.net)+"R across "+s.n+" closed trades.");
+}
 function render(){
  if(root.hidden)return;
- const ff=view==="forward",key=event.value+":"+frame.value,spec=M.specs.find(x=>x.id===event.value),ar=selected(key);
- const s=M.stats(ar.rows);
+ const key=event.value+":"+frame.value,spec=M.specs.find(x=>x.id===event.value);
  $("vwap-rule").textContent=({
  hold:"1H trend-side close and slope → VWAP pullback holds → BOS/CHoCH. Stop beyond the pullback; target the pre-pullback extreme.",
  cross:"1H cross → later VWAP retest holds → BOS/CHoCH. Stop beyond retest; target the first band.",
@@ -63,13 +107,18 @@ function render(){
  extend:"1H closes outside the named band → later retest holds → BOS/CHoCH. Stop beyond retest; target next outer band."
  })[spec?.mode]||"";
  const [a,b]=range(), good=Number.isFinite(a)&&Number.isFinite(b)&&a<b;
- $("vwap-cov").textContent=historical?(good?utc(a)+" to "+utc(b-DAY)+" UTC · "+historical.usable.filter(inSelected).length+"/"+Math.round((b-a)/DAY)+" complete days.":"Choose a valid UTC date range."):(backFailed?"Historical archive unavailable. Switch playbooks to retry.":"Loading VWAP history…");
+ $("vwap-cov").textContent=historical?(good?utc(a)+" to "+utc(b-DAY)+" UTC · "+historical.usable.filter(t=>t>=a&&t<b).length+"/"+Math.round((b-a)/DAY)+" complete days.":"Choose a valid UTC date range."):(backFailed?"Historical archive unavailable. Switch playbooks to retry.":"Loading VWAP history…");
  $("vwap-from-wrap").hidden=$("vwap-to-wrap").hidden=windowSelect.value!=="Dates";
- const cards=$("vwap-summary");cards.replaceChildren();
- for(const [label,value] of [["Closed",s.n],["Target first",s.targets+"/"+s.n],["Net positive",s.wins+"/"+s.n],["Net R / trade",s.n?signed(s.net/s.n,3):"—"],["Paper equity",usd(s.equity)],["Max drawdown",(100*s.dd).toFixed(1)+"%"]]){
-  const card=document.createElement("article"),strong=document.createElement("strong");strong.textContent=value;card.append(strong,document.createTextNode(label));cards.append(card);
+ renderOverview(selected(key).rows,a,b,!!historical&&good);
+ if(view==="stats"){
+  const matrix=$("vwap-matrix");matrix.replaceChildren();
+  if(historical&&good)for(const x of M.specs)row(matrix,[x.label,...metrics(selected(x.id+":"+frame.value))]);
  }
- $("vwap-historical").setAttribute("aria-pressed",String(!ff));$("vwap-forward-btn").setAttribute("aria-pressed",String(ff));
+ if(logPanel.hidden)return;
+ const ff=view==="forward",ar=selected(key,ff);
+ $("vwap-log-title").textContent=ff?"Forward paper log":"Backtest logs & modeled fills";
+ $("vwap-forward-summary").hidden=!ff;
+ if(ff)renderMetrics("vwap-forward-summary",M.stats(ar.rows),!!forward);
  fresh.textContent=ff?(forward?(failure?failure+" · Last verified ":"Verified through ")+date(forward.cut)+" IST"+(forward.gaps.length?" · Missing sessions: "+forward.gaps.map(utc).join(", "):"")+" · "+(ar.open?"Paper position open":ar.pending?"Waiting for "+ar.pending:"Flat"):(failure||"Waiting for verified forward candles")+" · starts "+date(ACTIVATION)+" IST. No alerts or live orders."):"Next-minute fills. Same-minute stop and target count as stop-first; the log flags these cases.";
  const decorated=[...ar.rows.map(q=>[q.signal,q]),...ar.skip.map(q=>[q[0],q])];if(ar.open)decorated.push([ar.open.signal,{...ar.open,outcome:"Paper open",trigger:ar.open.kind}]);
  decorated.sort((a,b)=>b[0]-a[0]);journal.replaceChildren();
@@ -79,8 +128,6 @@ function render(){
  }
  if(!decorated.length)row(journal,["—","—","—","—","No "+(ff?"forward":"historical")+" decisions for this selection","—"]);
  $("vwap-more").hidden=decorated.length<=limit;
- const matrix=$("vwap-matrix");matrix.replaceChildren();
- for(const x of M.specs)row(matrix,[x.label,...metrics(selected(x.id+":"+frame.value))]);
 }
 async function fetchDay(d,end){
  if(end===d+DAY&&dayCache.has(d))return dayCache.get(d);
@@ -119,22 +166,32 @@ async function refresh(){
  }catch(_){failure="Forward feed unverified";snap.dataset.status="unverified";}
  finally{fetching=false;render();}
 }
+function showView(next){
+ view=next;
+ limit=25;
+ for(const [name,button] of Object.entries(viewButtons))button.setAttribute("aria-expanded",String(view===name));
+ statsPanel.hidden=view!=="stats";
+ logPanel.hidden=view!=="backtest"&&view!=="forward";
+ if(view==="forward")refresh();
+ render();
+}
 function sync(){
  const on=selector.value==="VWAP"&&asset.value==="XAUTUSD";
  root.hidden=!on;
+ $("vwap-panel-controls").hidden=!on;
  if(on){history();refresh();render();}
+ else showView(null);
 }
 for(const el of [event,frame,windowSelect,from,to])el.addEventListener("change",()=>{limit=25;render();});
-$("vwap-historical").addEventListener("click",()=>{view="backtest";limit=25;render();});
-$("vwap-forward-btn").addEventListener("click",()=>{view="forward";limit=25;refresh();render();});
+for(const [name,button] of Object.entries(viewButtons))button.addEventListener("click",()=>showView(view===name?null:name));
 $("vwap-more").addEventListener("click",()=>{limit+=25;render();});
 selector.addEventListener("change",sync);asset.addEventListener("change",sync);
 setInterval(()=>{if(selector.value==="VWAP"&&asset.value==="XAUTUSD")refresh();},20000);
 const params=new URLSearchParams(location.search),study=params.get("study"),reader=params.get("paper")==="forward-reader";
 if(reader){snap.hidden=false;refresh();setInterval(refresh,20000);}
 if(study==="vwap"||study==="vwap-forward"){
- if(study==="vwap-forward")view="forward";
  $("tab-performance")?.click();selector.value="VWAP";selector.dispatchEvent(new Event("change",{bubbles:true}));
+ if(study==="vwap-forward"&&!root.hidden)showView("forward");
 }
 sync();
 })();

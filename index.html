@@ -283,11 +283,11 @@ main>#panel-performance{
   .performance-picker[data-picker="playbook"] .performance-picker-options{grid-template-columns:minmax(0,1fr)}
   .performance-picker-compact .performance-picker-options{max-width:100%}
 }
-#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button){
+#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button,#vwap-panel-controls button){
   background:linear-gradient(110deg,#2a233b,#222b40);border-color:#5c5078;color:#eee6fa;font-weight:600;
 }
-#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button):hover:not(:disabled):not([aria-expanded="true"]){border-color:#9782ba;background:#33334e}
-#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button)[aria-expanded="true"]{color:#e2f6ff;background:#263c54;border-color:#86cce8}
+#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button,#vwap-panel-controls button):hover:not(:disabled):not([aria-expanded="true"]){border-color:#9782ba;background:#33334e}
+#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button,#vwap-panel-controls button)[aria-expanded="true"]{color:#e2f6ff;background:#263c54;border-color:#86cce8}
 #panel-performance #performance-chart-toggle:disabled{opacity:.68}
 #panel-performance :is(select,button,summary):focus-visible{outline:2px solid #d2b4ff;outline-offset:2px}
 .performance-chart{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:8px 14px;align-items:center;padding:8px;margin:8px 0 0;border:1px solid var(--perf-line);border-radius:8px;background:#181b2b}
@@ -1338,11 +1338,14 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
       <button type="button" id="fa-forward-toggle" aria-controls="fa-forward-journal" aria-expanded="false"><span aria-hidden="true">▸</span> Forward testing</button>
       <button type="button" id="fa-monte-carlo-toggle" aria-controls="fa-monte-carlo" aria-expanded="false"><span aria-hidden="true">≈</span> Monte Carlo</button>
     </div>
+    <div id="vwap-panel-controls" role="group" aria-label="VWAP performance details" hidden>
+      <button type="button" id="vwap-stats-btn" aria-controls="vwap-stats-panel" aria-expanded="false"><span aria-hidden="true">▥</span> Results &amp; stats</button>
+      <button type="button" id="vwap-historical" aria-controls="vwap-log-panel" aria-expanded="false"><span aria-hidden="true">☷</span> Logs &amp; fills</button>
+      <button type="button" id="vwap-forward-btn" aria-controls="vwap-log-panel" aria-expanded="false"><span aria-hidden="true">▸</span> Forward testing</button>
+    </div>
   </header>
   <section id="vwap-study-panel" hidden aria-labelledby="vwap-study-title">
     <h3 id="vwap-study-title">VWAP paper research · Delta XAUTUSD</h3>
-    <p>UTC session reset · 1H setup + closed BOS/CHoCH · one paper position per event/timeframe. Prices use a 1-minute, volume-weighted HLC3 approximation. Illustrative $300 per track, 1% planned risk, 20× / 50% margin ceiling. Net results include modeled fees and slippage, not funding or liquidation.</p>
-    <p><b>Price-only baseline.</b> Footprint and delta are not tested: the minute archive does not contain verified aggressor trades.</p>
     <div class="filters">
       <label>Backtested event <select id="vwap-event"></select></label>
       <label>Entry timeframe <select id="vwap-frame"></select></label>
@@ -1352,15 +1355,37 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
     </div>
     <p id="vwap-rule"></p>
     <p id="vwap-cov" aria-live="polite">Loading VWAP history…</p>
-    <div class="cards" id="vwap-summary"></div>
-    <div class="filters">
-      <button type="button" id="vwap-historical" aria-pressed="true">Backtest event log</button>
-      <button type="button" id="vwap-forward-btn" aria-pressed="false">Forward paper log</button>
+    <div class="fa-scoreboard">
+      <div class="fa-equity">
+        <div class="fa-equity-head"><div><h3>Cumulative net P&amp;L</h3><p>Closed backtest trades · net R by exit time</p></div><strong id="vwap-equity-end"></strong></div>
+        <p id="vwap-equity-empty"></p>
+        <svg id="vwap-equity-svg" viewBox="0 0 600 140" preserveAspectRatio="none" role="img" aria-label="Cumulative VWAP net P&amp;L" hidden>
+          <line id="vwap-zero" x1="4" x2="596" stroke="#7d7693" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"></line>
+          <path id="vwap-equity-path" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+        </svg>
+      </div>
+      <div class="fa-analysis">
+        <h3>Trade distribution</h3>
+        <div class="fa-dist">
+          <div class="fa-donut" id="vwap-donut" aria-hidden="true"><div><b id="vwap-donut-count">0</b><span>Closed trades</span></div></div>
+          <dl class="fa-dist-legend" id="vwap-distribution" aria-label="Winners, losers and breakevens"></dl>
+        </div>
+      </div>
     </div>
-    <p id="vwap-fresh"></p>
+    <dl class="fa-kpis" id="vwap-summary" aria-label="VWAP backtest statistics"></dl>
+    <section id="vwap-stats-panel" class="fa-detail-panel" aria-labelledby="vwap-stats-title" hidden>
+      <h3 id="vwap-stats-title">All VWAP events · selected timeframe</h3>
+      <div class="scroll"><table><thead><tr><th>Event</th><th>Closed</th><th>Target first</th><th>Net positive</th><th>Net R / trade</th><th>Ending paper equity</th></tr></thead><tbody id="vwap-matrix"></tbody></table></div>
+    <p>UTC session reset · 1H setup + closed BOS/CHoCH · one paper position per event/timeframe. Prices use a 1-minute, volume-weighted HLC3 approximation. Illustrative $300 per track, 1% planned risk, 20× / 50% margin ceiling. Net results include modeled fees and slippage, not funding or liquidation.</p>
+    <p><b>Price-only baseline.</b> Footprint and delta are not tested: the minute archive does not contain verified aggressor trades.</p>
+    </section>
+    <section id="vwap-log-panel" class="fa-detail-panel" aria-labelledby="vwap-log-title" hidden>
+      <h3 id="vwap-log-title">Backtest logs &amp; modeled fills</h3>
+      <p id="vwap-fresh"></p>
+      <dl class="fa-kpis" id="vwap-forward-summary" aria-label="Forward paper statistics" hidden></dl>
     <div class="scroll"><table><thead><tr><th>Setup · IST</th><th>Entry trigger · IST</th><th>Entry / stop / target</th><th>Exit · IST</th><th>Outcome</th><th>Net R</th></tr></thead><tbody id="vwap-journal"></tbody></table></div>
-    <button type="button" id="vwap-more" hidden>Show more decisions</button>
-    <details><summary>All VWAP events · selected timeframe</summary><div class="scroll"><table><thead><tr><th>Event</th><th>Closed</th><th>Target first</th><th>Net positive</th><th>Net R / trade</th><th>Ending paper equity</th></tr></thead><tbody id="vwap-matrix"></tbody></table></div></details>
+      <button type="button" id="vwap-more" hidden>Show more decisions</button>
+    </section>
     <pre id="vwap-paper-snapshot" data-status="unverified" hidden></pre>
   </section>
   <div id="performance-chart" class="performance-chart" hidden>
@@ -4804,10 +4829,10 @@ const FAPaper=(()=>{
   refresh();
 })();</script>
 <style>
-#panel-performance #fa-panel-controls{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
-#panel-performance #fa-panel-controls button{min-height:28px;padding-block:3px}
-#panel-performance :is(#fa-panel-controls,.fa-detail-panel,#fa-paper-log-more)[hidden]{display:none}
-#panel-performance #fa-panel-controls span{margin-inline-end:3px;color:#afdcfa}
+#panel-performance :is(#fa-panel-controls,#vwap-panel-controls){grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
+#panel-performance :is(#fa-panel-controls,#vwap-panel-controls) button{min-height:28px;padding-block:3px}
+#panel-performance :is(#fa-panel-controls,#vwap-panel-controls,.fa-detail-panel,#fa-paper-log-more)[hidden]{display:none}
+#panel-performance :is(#fa-panel-controls,#vwap-panel-controls) span{margin-inline-end:3px;color:#afdcfa}
 #panel-performance #fa-paper-results{padding:0;border:0;background:transparent;margin:6px 0 0}
 #panel-performance .fa-scoreboard{
   display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:8px;
@@ -4887,11 +4912,14 @@ const FAPaper=(()=>{
 #vwap-study-panel p{color:var(--perf-muted,#beb3cc)}
 #vwap-study-panel .filters{align-items:end;margin:8px 0}
 #vwap-study-panel .filters input,#vwap-study-panel select{width:100%;min-height:30px;background:#181625;color:#eee4ff;border:1px solid #544469;border-radius:5px}
-#vwap-study-panel .cards{margin:8px 0}
-#vwap-study-panel .cards article{background:#181625;color:#eee4ff}
-#vwap-study-panel .cards strong{color:#eee4ff}
+#vwap-study-panel .fa-kpis[hidden]{display:none}
 #vwap-study-panel :is(th,td){text-align:left}
-#vwap-study-panel :is(#vwap-historical,#vwap-forward-btn){width:auto}
-#vwap-study-panel button[aria-pressed="true"]{outline:1px solid #c7b4fc}
-#vwap-study-panel details{margin-top:8px}
-</style><script src="vwap-study.js?v=1"></script><script src="vwap-panel.js?v=1"></script>
+#vwap-study-panel .fa-equity-head p,#vwap-study-panel #vwap-equity-empty{margin:3px 0;font-size:11px}
+#vwap-equity-svg{display:block;width:100%;height:154px;margin-top:4px;color:#57d7b6}
+#vwap-equity-end{color:#57d7b6;font-size:18px;font-variant-numeric:tabular-nums}
+#vwap-equity-end[data-negative]{color:#ff879b}
+#vwap-summary,#vwap-forward-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+#vwap-log-panel .scroll{max-height:400px}
+#panel-performance #vwap-more{margin-top:6px}
+@media(max-width:560px){#vwap-summary,#vwap-forward-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style><script src="vwap-study.js?v=1"></script><script src="vwap-panel.js?v=performance-layout-1"></script>
