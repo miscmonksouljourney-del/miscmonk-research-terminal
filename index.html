@@ -225,7 +225,7 @@ main>#panel-performance{
 .performance-controls label{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;color:var(--perf-muted);font-size:12px;min-width:0;max-width:100%}
 #panel-performance :is(select,button){width:auto;max-width:100%;min-height:32px;margin:0;padding:4px 8px;font-size:12px;border:1px solid #54476f;border-radius:6px;background:#211e32;color:var(--perf-text)}
 #panel-performance select:disabled{opacity:.68}
-#panel-performance #performance-event{width:min(29ch,100%);text-overflow:ellipsis}
+#panel-performance #performance-event{width:max-content;max-width:min(100%,44ch);text-overflow:ellipsis}
 #panel-performance #performance-chart-toggle{background:#34294a;color:#eee3ff}
 #panel-performance #performance-chart-toggle:hover,#panel-performance #performance-chart-toggle[aria-expanded=true]{background:#473460}
 #panel-performance :is(select,button,summary):focus-visible{outline:2px solid #d2b4ff;outline-offset:2px}
