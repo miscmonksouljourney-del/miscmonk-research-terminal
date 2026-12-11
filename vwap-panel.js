@@ -2,26 +2,15 @@
 "use strict";
 const $=id=>document.getElementById(id), root=$("vwap-study-panel"), selector=$("performance-playbook"),asset=$("asset");
 if(!root||!selector||!asset)return;
-const event=$("vwap-event"),frame=$("vwap-frame"),windowSelect=$("vwap-window"),from=$("vwap-from"),to=$("vwap-to");
+const windowSelect=$("vwap-window"),from=$("vwap-from"),to=$("vwap-to");
+const chartButton=$("performance-chart-toggle");
+const selection=window.miscMonkVwapSelection;
 const M=MMVwap,DAY=86400,ACTIVATION=Date.parse("2026-12-11T09:00:00Z")/1000;
 const fresh=$("vwap-fresh"), journal=$("vwap-journal"),snap=$("vwap-paper-snapshot");
 const date=t=>new Date(t*1000).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
 const utc=t=>new Date(t*1000).toISOString().slice(0,10), usd=v=>"$"+v.toFixed(2);
 const signed=(v,n=2)=>(v>=0?"+":"")+v.toFixed(n);
 const status={target:"Target first",stop:"Stop first","session cutoff":"Session cutoff"};
-const groups=[
- ["VWAP hold / cross / failure",["hold","cross","fail"]],
- ["Full band → VWAP rotations",["rotate1","rotate2","rotate3"]],
- ["Next-inner-band exits",["inner2","inner3"]],
- ["Band continuation",["extend1","extend2"]]
-];
-for(const [title,prefix] of groups){
- const g=document.createElement("optgroup");g.label=title;
- for(const name of prefix)for(const spec of M.specs.filter(s=>s.id.startsWith(name+"-")))g.append(new Option(spec.label,spec.id));
- event.append(g);
-}
-for(const f of M.frames)frame.add(new Option(f+"m",f));
-frame.value="2";
 let historical=null,inFlight=false,backFailed=false,view=null,limit=25,lastAttempt=0;
 const viewButtons={stats:$("vwap-stats-btn"),backtest:$("vwap-historical"),forward:$("vwap-forward-btn")};
 const statsPanel=$("vwap-stats-panel"),logPanel=$("vwap-log-panel");
@@ -98,7 +87,8 @@ function renderOverview(trades,start,end,ready){
 }
 function render(){
  if(root.hidden)return;
- const key=event.value+":"+frame.value,spec=M.specs.find(x=>x.id===event.value);
+ const {key:eventKey,frame}=selection();
+ const key=eventKey+":"+frame,spec=M.specs.find(x=>x.id===eventKey);
  $("vwap-rule").textContent=({
  hold:"1H trend-side close and slope → VWAP pullback holds → BOS/CHoCH. Stop beyond the pullback; target the pre-pullback extreme.",
  cross:"1H cross → later VWAP retest holds → BOS/CHoCH. Stop beyond retest; target the first band.",
@@ -112,7 +102,7 @@ function render(){
  renderOverview(selected(key).rows,a,b,!!historical&&good);
  if(view==="stats"){
   const matrix=$("vwap-matrix");matrix.replaceChildren();
-  if(historical&&good)for(const x of M.specs)row(matrix,[x.label,...metrics(selected(x.id+":"+frame.value))]);
+  if(historical&&good)for(const x of M.specs)row(matrix,[x.label,...metrics(selected(x.id+":"+frame))]);
  }
  if(logPanel.hidden)return;
  const ff=view==="forward",ar=selected(key,ff);
@@ -168,6 +158,7 @@ async function refresh(){
 }
 function showView(next){
  view=next;
+ if(next&&chartButton.getAttribute("aria-expanded")==="true")chartButton.click();
  limit=25;
  for(const [name,button] of Object.entries(viewButtons))button.setAttribute("aria-expanded",String(view===name));
  statsPanel.hidden=view!=="stats";
@@ -182,7 +173,12 @@ function sync(){
  if(on){history();refresh();render();}
  else showView(null);
 }
-for(const el of [event,frame,windowSelect,from,to])el.addEventListener("change",()=>{limit=25;render();});
+function updateSelection(){limit=25;render();}
+for(const el of [windowSelect,from,to])el.addEventListener("change",updateSelection);
+document.addEventListener("miscmonk:vwap-selection",updateSelection);
+chartButton.addEventListener("click",()=>{
+ if(!root.hidden&&chartButton.getAttribute("aria-expanded")==="true")showView(null);
+});
 for(const [name,button] of Object.entries(viewButtons))button.addEventListener("click",()=>showView(view===name?null:name));
 $("vwap-more").addEventListener("click",()=>{limit+=25;render();});
 selector.addEventListener("change",sync);asset.addEventListener("change",sync);

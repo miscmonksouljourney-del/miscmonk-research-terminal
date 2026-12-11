@@ -276,6 +276,9 @@ main>#panel-performance{
 .performance-picker-group[data-track="day"]{--event-accent:#c8abf5}
 .performance-picker-group[data-track="swing"]{--event-accent:#8ee5c3}
 .performance-picker-group[data-track="structure"]{--event-accent:#8ee5c3}
+.performance-picker-group[data-track="vwap-rotation"]{--event-accent:#c8abf5}
+.performance-picker-group[data-track="vwap-inner"]{--event-accent:#8ee5c3}
+.performance-picker-group[data-track="vwap-extension"]{--event-accent:#f5c68d}
 @media(max-width:1300px){.performance-picker[data-picker="playbook"]{position:static}}
 @media(max-width:1100px){.performance-picker-compact{position:static}}
 @media(max-width:480px){
@@ -1344,11 +1347,34 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
       <button type="button" id="vwap-forward-btn" aria-controls="vwap-log-panel" aria-expanded="false"><span aria-hidden="true">▸</span> Forward testing</button>
     </div>
   </header>
+  <div id="performance-chart" class="performance-chart" hidden>
+  <section class="fa-guide-intro" aria-labelledby="fa-guide-title">
+    <h3 id="fa-guide-title">What is a Failed Auction?</h3>
+    <p id="fa-guide-intro-text">Price tests beyond a prior value-area edge but cannot hold outside it. A completed hourly close back inside is the reclaim. This playbook tests the rotation from that edge back to the prior point of control (POC), the highest-volume area of the prior session.</p>
+  </section>
+  <section class="fa-guide-steps" aria-labelledby="fa-guide-steps-title">
+    <h3 id="fa-guide-steps-title">Event steps</h3>
+    <ol id="performance-chart-stages" aria-labelledby="fa-guide-steps-title"></ol>
+  </section>
+  <figure class="fa-guide-figure">
+    <figcaption id="fa-guide-chart-label">Illustrated event chart · Not historical prices</figcaption>
+    <canvas id="performance-chart-canvas" role="img" aria-labelledby="fa-guide-chart-label"></canvas>
+  </figure>
+  <details class="fa-guide-assumptions"><summary>Exact rules and fill assumptions</summary>
+    <div id="vwap-guide-rules" hidden>
+      <p>VWAP and its bands reset every UTC session. The study uses completed 1H setups and closed lower-timeframe structure, with entry modeled at the next minute open. Stop and target are fixed at entry. Open paper trades exit at the UTC session cutoff.</p>
+      <p>The 1-minute archive tests price only. Net results include modeled fees and slippage. Funding, liquidation and footprint confirmation are outside this model.</p>
+    </div>
+    <div id="fa-structure-guide-rules" hidden><p>Directional structure must break on a completed candle using a swing confirmed by two bars on each side. Enter at the next minute open. Cancel if the original target or stop trades before entry. Multiple entries cannot overlap within the same backtest portfolio. Unknown fills are not scored.</p></div>
+    <div id="fa-baseline-rules"><p>The fixed levels use the prior completed UTC session's 70% volume profile estimated from one-minute candles. A wick outside value or a previous completed hourly close outside can qualify the reclaim. Skip entries already at or beyond POC.</p>
+    <p>One position across both directions, even overnight. No 2m trigger, footprint filter, minimum R:R, prior-touch filter or time exit. Stops and targets are modeled at their stated levels before fees and slippage. A same-minute stop/target tie is not scored. No orders are submitted.</p>
+    <p>Full 200-day reference: 193 usable sessions, 86 closes at or past POC excluded, one unresolved exit order, and 30 exits opened at or beyond a modeled level.</p>
+  <p>For both sides with overlapping entries allowed, the 200-day reference returned +38.86R gross. Of the 12 skipped signals, four would have reached POC first and eight would have stopped out.</p></div><div id="fa-return-rules" hidden><p>The original leg follows the 1H-reclaim rule. The completed original leg anchors the prior-session profile for the return. Each entry variant runs separately and holds at most one position at a time, including overnight. Results shown here are for the return leg only.</p><p>Gross modeled fills: no fees, slippage or funding. Unordered intraminute fills/exits and gaps are not scored. A move to target without the retest is not counted as a trade.</p></div>
+    <div id="fa-rotate-rules" hidden><p>Use the prior completed UTC session’s estimated 70% volume profile and its fixed PDH and PDL. A wick or the previous hourly close beyond one value edge can qualify the 1H reclaim. If both qualify on the same close, skip.</p><p>One open position across both directions, including overnight; no 2m trigger, partial at POC, breakeven move, or time exit. Unverified exits due to missing data or unknown intraminute order are not scored. Gross results assume fills at the stated levels; the fee-only sensitivity is not a slippage or gap model.</p></div></details>
+</div>
   <section id="vwap-study-panel" hidden aria-labelledby="vwap-study-title">
     <h3 id="vwap-study-title">VWAP paper research · Delta XAUTUSD</h3>
     <div class="filters">
-      <label>Backtested event <select id="vwap-event"></select></label>
-      <label>Entry timeframe <select id="vwap-frame"></select></label>
       <label>Lookback <select id="vwap-window"><option>5D</option><option>11D</option><option selected>22D</option><option>55D</option><option>100D</option><option>200D</option><option>Dates</option></select></label>
       <label id="vwap-from-wrap" hidden>From (UTC) <input type="date" id="vwap-from"></label>
       <label id="vwap-to-wrap" hidden>Through (UTC) <input type="date" id="vwap-to"></label>
@@ -1388,27 +1414,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
     </section>
     <pre id="vwap-paper-snapshot" data-status="unverified" hidden></pre>
   </section>
-  <div id="performance-chart" class="performance-chart" hidden>
-  <section class="fa-guide-intro" aria-labelledby="fa-guide-title">
-    <h3 id="fa-guide-title">What is a Failed Auction?</h3>
-    <p id="fa-guide-intro-text">Price tests beyond a prior value-area edge but cannot hold outside it. A completed hourly close back inside is the reclaim. This playbook tests the rotation from that edge back to the prior point of control (POC), the highest-volume area of the prior session.</p>
-  </section>
-  <section class="fa-guide-steps" aria-labelledby="fa-guide-steps-title">
-    <h3 id="fa-guide-steps-title">Event steps</h3>
-    <ol id="performance-chart-stages" aria-labelledby="fa-guide-steps-title"></ol>
-  </section>
-  <figure class="fa-guide-figure">
-    <figcaption id="fa-guide-chart-label">Illustrated event chart · Not historical prices</figcaption>
-    <canvas id="performance-chart-canvas" role="img" aria-labelledby="fa-guide-chart-label"></canvas>
-  </figure>
-  <details class="fa-guide-assumptions"><summary>Exact rules and fill assumptions</summary>
-    <div id="fa-structure-guide-rules" hidden><p>Directional structure must break on a completed candle using a swing confirmed by two bars on each side. Enter at the next minute open. Cancel if the original target or stop trades before entry. Multiple entries cannot overlap within the same backtest portfolio. Unknown fills are not scored.</p></div>
-    <div id="fa-baseline-rules"><p>The fixed levels use the prior completed UTC session's 70% volume profile estimated from one-minute candles. A wick outside value or a previous completed hourly close outside can qualify the reclaim. Skip entries already at or beyond POC.</p>
-    <p>One position across both directions, even overnight. No 2m trigger, footprint filter, minimum R:R, prior-touch filter or time exit. Stops and targets are modeled at their stated levels before fees and slippage. A same-minute stop/target tie is not scored. No orders are submitted.</p>
-    <p>Full 200-day reference: 193 usable sessions, 86 closes at or past POC excluded, one unresolved exit order, and 30 exits opened at or beyond a modeled level.</p>
-  <p>For both sides with overlapping entries allowed, the 200-day reference returned +38.86R gross. Of the 12 skipped signals, four would have reached POC first and eight would have stopped out.</p></div><div id="fa-return-rules" hidden><p>The original leg follows the 1H-reclaim rule. The completed original leg anchors the prior-session profile for the return. Each entry variant runs separately and holds at most one position at a time, including overnight. Results shown here are for the return leg only.</p><p>Gross modeled fills: no fees, slippage or funding. Unordered intraminute fills/exits and gaps are not scored. A move to target without the retest is not counted as a trade.</p></div>
-    <div id="fa-rotate-rules" hidden><p>Use the prior completed UTC session’s estimated 70% volume profile and its fixed PDH and PDL. A wick or the previous hourly close beyond one value edge can qualify the 1H reclaim. If both qualify on the same close, skip.</p><p>One open position across both directions, including overnight; no 2m trigger, partial at POC, breakeven move, or time exit. Unverified exits due to missing data or unknown intraminute order are not scored. Gross results assume fills at the stated levels; the fee-only sensitivity is not a slippage or gap model.</p></div></details>
-</div>
 <div id="fa-date-controls" class="fa-date-controls" hidden>
   <fieldset id="fa-lookbacks" class="lookback-options"><legend>Lookback</legend><button type="button" data-days="5" aria-pressed="false">5D</button><button type="button" data-days="11" aria-pressed="false">11D</button><button type="button" data-days="22" aria-pressed="true">22D</button><button type="button" data-days="55" aria-pressed="false">55D</button><button type="button" data-days="100" aria-pressed="false">100D</button><button type="button" data-days="200" aria-pressed="false">200D</button></fieldset>
   <form id="fa-calendar" aria-label="Custom UTC session dates">
@@ -1422,6 +1427,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <p id="fa-date-note" aria-live="polite"></p>
 </div>
 <p id="performance-scope" class="comparison-note" role="status"></p>
+<script src="vwap-study.js?v=1"></script>
 <script src="structure-backtest-data.js?v=20261211-1"></script>
 <section id="fa-paper-results" aria-label="Historical Failed Auction backtests" hidden>
 <section class="fa-scoreboard" id="fa-scoreboard" aria-labelledby="fa-score-title">
@@ -4252,7 +4258,43 @@ const FAPaper=(()=>{
   let key="all",limit=20;
   function add(host,tag,value){const el=document.createElement(tag);el.textContent=value;host.append(el);return el;}
 
+  function vwapSelected(){return playbook.value==="VWAP"&&asset.value==="XAUTUSD";}
+  const vwapSpecs=typeof MMVwap==="undefined"?[]:MMVwap.specs;
+  let vwapKey=vwapSpecs[0]?.id;
+  function vwapSelection(){
+    return {key:vwapKey,frame:timing.value==="original"?2:Number(timing.value)};
+  }
+  window.miscMonkVwapSelection=vwapSelection;
+
+  function vwapChartModel(){
+    const spec=vwapSpecs.find(item=>item.id===vwapKey);
+    const {mode,side,band,goal}=spec;
+    const frame=vwapSelection().frame;
+    const label=n=>n===0?"VWAP":n===9?"Prior extreme":(n>0?"+":"−")+Math.abs(n)+"σ";
+    const ref=band*side,target=goal===9?1.55:goal*side;
+    const y=n=>.52-.105*n;
+    const setup={
+      hold:["A completed 1H close stays on the trend side of a rising or falling VWAP.","A subsequent "+frame+"m pullback touches VWAP and closes back on the trend side."],
+      cross:["A completed 1H close crosses VWAP.","A later "+frame+"m retest touches VWAP and closes on the new side."],
+      fail:["A completed 1H close crosses against the original side of VWAP.","A later completed 1H close reclaims VWAP in the trade direction."],
+      reject:["A completed 1H close moves outside "+label(band)+".","A later 1H close returns inside "+label(band)+" while VWAP is still ahead."],
+      extend:["A completed 1H close breaks beyond "+label(band)+".","A later "+frame+"m retest touches "+label(band)+" and closes back outside."]
+    };
+    const paths={
+      hold:[ref+.8,ref,ref+.24,ref+.45,ref+.24,ref+.58,target],
+      cross:[ref-.55,ref+.38,ref,ref+.32,ref+.23,ref+.65,target],
+      fail:[ref+.65,ref-.4,ref+.16,ref+.35,ref+.23,ref+.65,target],
+      reject:[ref+.52,ref-.49,ref+.17,ref+.35,ref+.25,ref+.56,target],
+      extend:[ref-.48,ref+.42,ref,ref+.30,ref+.20,ref+.61,target]
+    };
+    return {down:side<0,levels:[[y(ref),label(band)],[y(target),label(goal)]],points:[1,2,5,6],path:paths[mode].map(y),rules:[
+      ...setup[mode],
+      "Wait for a directional "+frame+"m BOS or CHoCH. Model entry at the next minute open while the stop and target bracket the fill.",
+      "Target "+label(goal)+". Place the stop beyond the "+(mode==="reject"||mode==="fail"?"excursion":"retest or pullback")+" extreme. Exit at session cutoff if still open."
+    ]};
+  }
   function chartModel(){
+    if(vwapSelected())return vwapChartModel();
     const {mode,side}=selection();
     const down=side==="short";
     if(mode==="rotate"){
@@ -4319,6 +4361,14 @@ const FAPaper=(()=>{
     if (chartPanel.hidden) return;
     const model = chartModel();
     stages.replaceChildren();
+    if(vwapSelected()){
+      const spec=vwapSpecs.find(item=>item.id===vwapKey);
+      byId("fa-guide-title").textContent=spec.label;
+      byId("fa-guide-intro-text").textContent="VWAP backtest · "+vwapSelection().frame+"m structure confirmation. This chart illustrates the selected event.";
+      for(const rule of model.rules)add(stages,"li",rule);
+      drawChart();
+      return;
+    }
     const spec=selection(),frame=spec.frame;
     if(frame){
       const trigger="Wait for the first directional "+frame+"m BOS or CHoCH after the 1H close. Enter on the next minute’s open only if the original stop and target are still ahead of the fill on their respective sides.";
@@ -4716,11 +4766,13 @@ const FAPaper=(()=>{
     const toggle=byId(id),picker=toggle.parentElement;
     const options=byId(id+"-options"),valueLabel=byId(id+"-value");
     const choices=[];
+    const groupNodes=new Map();
     let selected;
     for(const {id:track,title,events} of groups){
       const group=add(options,"div","");
       group.className="performance-picker-group";
       group.dataset.track=track;
+      groupNodes.set(track,group);
       group.setAttribute("role","group");
       const heading=add(group,"h3",title);
       heading.id=id+"-group-"+track;
@@ -4752,11 +4804,12 @@ const FAPaper=(()=>{
         show(true);
         (selected??choices[0]).button.focus();
       }else if(options.contains(event.target)){
-        const index=choices.findIndex(choice=>choice.button===event.target);
-        const next={ArrowUp:index-1,ArrowDown:index+1,Home:0,End:choices.length-1}[event.key];
-        if(next!==undefined){
+        const visible=choices.filter(choice=>!choice.button.parentElement.hidden);
+        const index=visible.findIndex(choice=>choice.button===event.target);
+        const next={ArrowUp:index-1,ArrowDown:index+1,Home:0,End:visible.length-1}[event.key];
+        if(next!==undefined&&visible.length){
           event.preventDefault();
-          choices[(next+choices.length)%choices.length].button.focus();
+          visible[(next+visible.length)%visible.length].button.focus();
         }
       }
     });
@@ -4766,9 +4819,10 @@ const FAPaper=(()=>{
     document.addEventListener("pointerdown",event=>{
       if(!options.hidden&&!picker.contains(event.target))show(false);
     });
-    return (value,disabled=false,message="")=>{
+    return (value,disabled=false,message="",tracks)=>{
       show(false);
-      selected=choices.find(choice=>choice.value===value);
+      for(const [track,group] of groupNodes)group.hidden=!!tracks&&!tracks.includes(track);
+      selected=choices.find(choice=>choice.value===value&&!choice.button.parentElement.hidden);
       toggle.disabled=disabled;
       valueLabel.textContent=message||selected?.label||"";
       for(const choice of choices)choice.button.setAttribute("aria-pressed",String(choice===selected));
@@ -4792,31 +4846,66 @@ const FAPaper=(()=>{
     {id:"base",title:"Original entry",events:entryOptions.slice(0,1)},
     {id:"structure",title:"Structure confirmation",events:entryOptions.slice(1)}
   ],value=>selectOption(timing,value));
-  const syncEvent=mountPerformancePicker("performance-event",eventGroups,value=>{
+  const vwapGroups=[
+    ["vwap-core","VWAP hold / cross / failure",["hold","cross","fail"]],
+    ["vwap-rotation","Full band → VWAP rotations",["rotate1","rotate2","rotate3"]],
+    ["vwap-inner","Next-inner-band exits",["inner2","inner3"]],
+    ["vwap-extension","Band continuation",["extend1","extend2"]]
+  ].map(([id,title,prefixes])=>({
+    id,title,events:prefixes.flatMap(prefix=>vwapSpecs.filter(spec=>spec.id.startsWith(prefix+"-")).map(spec=>[spec.id,spec.label]))
+  }));
+  const eventTracks=groups=>groups.map(group=>group.id);
+  const syncEvent=mountPerformancePicker("performance-event",[...eventGroups,...vwapGroups],value=>{
+    if(vwapSelected()){
+      vwapKey=value;
+      syncEvent(vwapKey,false,"",eventTracks(vwapGroups));
+      updateChart();
+      document.dispatchEvent(new Event("miscmonk:vwap-selection"));
+      return;
+    }
     key=value;
-    syncEvent(key);
+    syncEvent(key,false,"",eventTracks(eventGroups));
     limit=20;
     render();
   });
 
   function refresh(){
     const eligible=asset.value==="XAUTUSD"&&playbook.value==="Failed Auction";
-    timing.disabled=!eligible;
+    const vwap=vwapSelected()&&vwapSpecs.length>0;
+    timing.disabled=!eligible&&!vwap;
     syncPlaybook(playbook.value);
-    syncTiming(timing.value,timing.disabled);
-    syncEvent(key,!eligible,eligible?"":"No backtested events");
-    chartButton.disabled=!eligible;
+    syncTiming(vwap?String(vwapSelection().frame):timing.value,timing.disabled,"",vwap?["structure"]:undefined);
+    syncEvent(vwap?vwapKey:key,!eligible&&!vwap,eligible||vwap?"":"No backtested events",eventTracks(vwap?vwapGroups:eventGroups));
+    chartButton.disabled=!eligible&&!vwap;
+    byId("vwap-guide-rules").hidden=!vwap;
     dateControls.hidden=!eligible;
     result.hidden=!eligible;
     panelControls.hidden=!eligible;
+    if(vwap){
+      scope.textContent="";
+      for(const id of ["fa-structure-guide-rules","fa-baseline-rules","fa-return-rules","fa-rotate-rules"])byId(id).hidden=true;
+      showPerformancePanel(null);
+      updateChart();
+      return;
+    }
     if(!eligible){
       const isSwing=playbook.selectedOptions[0]?.parentElement.dataset.track==="swing";
       scope.textContent=isSwing?"Research playbook · Backtest results pending.":"No approved trade backtests for this asset and playbook yet.";
       showChart(false);showPerformancePanel(null);return;
     }
+    byId("fa-guide-title").textContent="What is a Failed Auction?";
     limit=20;render();
   }
-  timing.addEventListener("change",()=>{syncTiming(timing.value,timing.disabled);limit=20;render();});
+  timing.addEventListener("change",()=>{
+    if(vwapSelected()){
+      syncTiming(String(vwapSelection().frame),false,"",["structure"]);
+      updateChart();
+      document.dispatchEvent(new Event("miscmonk:vwap-selection"));
+      return;
+    }
+    syncTiming(timing.value,timing.disabled);
+    limit=20;render();
+  });
   more.addEventListener("click",()=>{limit+=20;renderLog();});
   chartButton.addEventListener("click",()=>showChart(chartPanel.hidden));
   playbook.addEventListener("change",refresh);asset.addEventListener("change",refresh);
@@ -4907,7 +4996,11 @@ const FAPaper=(()=>{
 #panel-performance .fa-structure-scroll :is(th,td){text-align:left;padding:5px 8px}
 #panel-performance .fa-structure-scroll small{display:block;color:var(--perf-muted,#beb3cc);white-space:nowrap}
 </style><style>
-#panel-performance:has(#vwap-study-panel:not([hidden])) :is(#performance-chart-toggle,.performance-picker:has(#performance-event),.performance-picker[data-picker="timeframe"],#performance-scope){display:none}
+#panel-performance:has(#vwap-study-panel:not([hidden])) #performance-scope{display:none}
+#panel-performance:has(#vwap-study-panel:not([hidden])) #performance-chart{margin-bottom:6px}
+#panel-performance #vwap-study-title{margin:6px 0 4px;font-size:14px}
+#panel-performance .performance-picker-group[hidden]{display:none}
+#panel-performance .performance-picker[data-picker="timeframe"] .performance-picker-options:has([data-track="base"][hidden]){grid-template-columns:minmax(0,1fr);width:min(260px,100%)}
 #panel-performance #vwap-study-panel[hidden],#vwap-study-panel [hidden]{display:none}
 #vwap-study-panel p{color:var(--perf-muted,#beb3cc)}
 #vwap-study-panel .filters{align-items:end;margin:8px 0}
@@ -4922,4 +5015,4 @@ const FAPaper=(()=>{
 #vwap-log-panel .scroll{max-height:400px}
 #panel-performance #vwap-more{margin-top:6px}
 @media(max-width:560px){#vwap-summary,#vwap-forward-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
-</style><script src="vwap-study.js?v=1"></script><script src="vwap-panel.js?v=performance-layout-1"></script>
+</style><script src="vwap-panel.js?v=shared-performance-1"></script>
