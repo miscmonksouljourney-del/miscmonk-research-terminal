@@ -1320,6 +1320,7 @@ async function getReferenceProfile(symbol, day) {
 }
 window.miscMonkDeltaPriorLevels=symbol=>getReferenceProfile(symbol,utcDay());
 window.miscMonkDeltaGoldPriorLevels=()=>window.miscMonkDeltaPriorLevels("XAUTUSD");
+window.miscMonkProfileFromCandles=calculateProfile;
 
 const av=document.getElementById("auction-value"),ac=document.getElementById("auction-close"),an=document.getElementById("auction-note");const playbookName=document.getElementById("playbook-name"),playbookNote=document.getElementById("playbook-note");
 function playbookWatch(state,close,previous,levels){
@@ -3356,7 +3357,7 @@ const FAPaper=(()=>{
     if(!j.success||!Array.isArray(j.result))throw Error("Candle feed unavailable");
     const b=j.result.map(x=>({t:number(x.time),o:number(x.open),h:number(x.high),l:number(x.low),c:number(x.close),volume:number(x.volume)})).filter(x=>x.t>=d&&x.t<end).sort((a,b)=>a.t-b.t);
     if(!valid(b,d,n))throw Error("Incomplete minute history");
-    const p=n===1440?calculateProfile(b.map(x=>({time:x.t,low:x.l,high:x.h,close:x.c,volume:x.volume})),d):null;
+    const p=n===1440?window.miscMonkProfileFromCandles(b.map(x=>({time:x.t,low:x.l,high:x.h,close:x.c,volume:x.volume})),d):null;
     const row={b,p};
     if(p)archive.set(d,row);
     return row;
