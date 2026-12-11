@@ -1,13 +1,21 @@
 /* Live, read-only decision support. Paper comparisons never contact an order endpoint. */
 const MMLiveGate=(()=>{
 "use strict";
-const DAY=86400, MIN_N=30, MIN_D=20, ENTRY=.75, EARLY=.50, CHECK=900;
+const DAY=86400, MIN_N=30, MIN_D=20, ENTRY=.51, EARLY=.50, CHECK=900;
+const ENTRY_Z=1.150349380376008, ENTRY_RULE='wilson75-lower51-v1';
 const inSession=t=>{const h=Math.floor((t%DAY)/60);return h<390?"Asia":h<780?"London":"New York";};
 const finite=Number.isFinite;
 const track=r=>[r.symbol,r.family,r.id,r.frame,r.side].join("|");
 const tradeKey=r=>track(r)+"|"+r.entryAt;
 const bracket=r=>[1,-1].includes(r.side)&&[r.entry,r.stop,r.target].every(v=>finite(v)&&v>0)&&
  r.side*(r.entry-r.stop)>0&&r.side*(r.target-r.entry)>0;
+function interval(hits,n){
+ if(!Number.isInteger(n)||!Number.isInteger(hits)||n<=0||hits<0||hits>n)return null;
+ const p=hits/n, z2=ENTRY_Z*ENTRY_Z, denominator=1+z2/n;
+ const center=(p+z2/(2*n))/denominator;
+ const half=ENTRY_Z*Math.sqrt(p*(1-p)/n+z2/(4*n*n))/denominator;
+ return {lower:hits===0?0:Math.max(0,center-half),upper:hits===n?1:Math.min(1,center+half)};
+}
 function sample(rows,c,age=0){
  const session=inSession(c.entryAt), unique=new Map();
  for(const r of rows??[]){
@@ -19,7 +27,7 @@ function sample(rows,c,age=0){
  }
  const n=unique.size, days=new Set([...unique.values()].map(r=>Math.floor(r.entryAt/DAY))).size;
  const hits=[...unique.values()].filter(r=>r.outcome==="target").length;
- return {n,days,hits,p:n?hits/n:null,eligible:n>=MIN_N&&days>=MIN_D,session};
+ return {n,days,hits,p:n?hits/n:null,interval:interval(hits,n),eligible:n>=MIN_N&&days>=MIN_D,session};
 }
 function rank(candidates,history,now,confirmation){
  const rows=[];
@@ -28,11 +36,11 @@ function rank(candidates,history,now,confirmation){
   const past=history(c),s=past==null?null:sample(past,c);
   const flow=confirmation(c);
   const reason=!s?"Matching history unavailable":!s.eligible?"Too few matched trades or days":
-   !(s.p>ENTRY)?"Not above 75%":!flow?"Verified 2m footprint unavailable":
+   !(s.interval?.lower>=ENTRY)?"75% CI lower bound below 51%":!flow?"Verified 2m footprint unavailable":
    !flow.directional?flow.reason??"2m delta did not support the direction":"Qualified";
   rows.push({c,s,reason});
  }
- return rows.sort((a,b)=>(b.s?.p??-1)-(a.s?.p??-1)||(b.s?.days??0)-(a.s?.days??0)||
+ return rows.sort((a,b)=>(b.s?.interval?.lower??-1)-(a.s?.interval?.lower??-1)||(b.s?.days??0)-(a.s?.days??0)||
   Math.abs(a.c.frame-2)-Math.abs(b.c.frame-2)||b.c.entryAt-a.c.entryAt||tradeKey(a.c).localeCompare(tradeKey(b.c)));
 }
 function exitCheck(rows,c,age){
@@ -40,7 +48,7 @@ function exitCheck(rows,c,age){
  const r=sample(rows,c,age);
  return r.eligible?{...r,exit:r.p<EARLY}:null;
 }
-return {DAY,MIN_N,MIN_D,ENTRY,EARLY,CHECK,tradeKey,bracket,sample,rank,exitCheck};
+return {DAY,MIN_N,MIN_D,ENTRY,ENTRY_RULE,EARLY,CHECK,interval,tradeKey,bracket,sample,rank,exitCheck};
 })();
 if(typeof module!=="undefined")module.exports=MMLiveGate;
 if(typeof document!=="undefined")(()=>{
@@ -53,6 +61,8 @@ const display=new Intl.NumberFormat("en-IN",{maximumFractionDigits:5});
 const time=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const stamp=t=>time.format(t*1000)+" IST";
 const rate=s=>s&&s.n?(100*s.p).toFixed(1)+"% ("+s.hits+"/"+s.n+", "+s.days+" days · "+s.session+")":"No matched trades";
+const ci=s=>s?.interval?" · 75% CI "+(100*s.interval.lower).toFixed(2)+"–"+(100*s.interval.upper).toFixed(2)+"%":"";
+const evidence=s=>rate(s)+ci(s);
 const price=n=>display.format(n);
 let source=null, minute=null, refreshID=0;
 const storeKey="miscmonk-live-paper-v1";
@@ -136,24 +146,24 @@ function render(){
  let open=all.findLast(x=>!x.fixed)??null;
  const lead=ranked.find(x=>x.reason==="Qualified");
  if(!open&&lead&&!all.some(x=>M.tradeKey(x.c)===M.tradeKey(lead.c))){
-  open={c:lead.c,qualifiedAt:now,evidence:lead.s};all.push(open);changed=true;
+  open={c:lead.c,qualifiedAt:now,evidence:lead.s,entryRule:M.ENTRY_RULE};all.push(open);changed=true;
  }
  if(changed)putLedger(symbol,all);
  const bracket=c=>"Entry "+price(c.entry)+" · Stop "+price(c.stop)+" · Target "+price(c.target);
  if(open){
   write(meta,healthy?"PAPER OPEN · "+open.c.name:"PAPER OPEN · awaiting verified update");
-  write(exec,bracket(open.c)+". At entry: "+rate(open.evidence)+". "+
+  write(exec,bracket(open.c)+". At entry: "+(open.entryRule===M.ENTRY_RULE?evidence(open.evidence):rate(open.evidence)+" (prior rule)")+". "+
    (open.early?"Early-exit comparison: "+open.early.label+".":open.remaining?"Still-open cohort: "+rate(open.remaining)+".":"Fixed bracket active; early-exit test waits for a matched time checkpoint."));
  }else{
   const first=ranked[0], recent=all.at(-1);
   const wait=!current?"hourly context not verified":!freshMinute?"waiting for closed-minute data":
    !feed?.verified?"paper feed not verified":!first?"no fresh bracketed setup":first.reason.toLowerCase();
   write(meta,"WAIT · "+wait);
-  write(exec,first?first.c.name+" · "+bracket(first.c)+". "+rate(first.s)+". No qualified paper entry.":
+  write(exec,first?first.c.name+" · "+bracket(first.c)+". "+evidence(first.s)+". No qualified paper entry.":
    recent?.fixed?"Last qualified paper trade: "+recent.fixed.label+".":"No qualified entry. Entry, stop and target appear after a matching trigger.");
  }
- table(body,ranked.slice(0,12).map(x=>[x.c.book+" · "+x.c.name,(x.c.frame===60||x.c.frame===0?"1H":x.c.frame+"m"),rate(x.s),bracket(x.c),x.reason]));
- table(journal,all.slice(-12).reverse().map(x=>[stamp(x.c.entryAt),x.c.book+" · "+x.c.name,rate(x.evidence),x.fixed?.label??"Open",x.early?(x.early.label+(Number.isFinite(x.early.price)?" at "+price(x.early.price)+" ("+x.early.r.toFixed(2)+"R)":"")):"Open"]));
+ table(body,ranked.slice(0,12).map(x=>[x.c.book+" · "+x.c.name,(x.c.frame===60||x.c.frame===0?"1H":x.c.frame+"m"),evidence(x.s),bracket(x.c),x.reason]));
+ table(journal,all.slice(-12).reverse().map(x=>[stamp(x.c.entryAt),x.c.book+" · "+x.c.name,x.entryRule===M.ENTRY_RULE?evidence(x.evidence):rate(x.evidence)+" · prior rule",x.fixed?.label??"Open",x.early?(x.early.label+(Number.isFinite(x.early.price)?" at "+price(x.early.price)+" ("+x.early.r.toFixed(2)+"R)":"")):"Open"]));
 }
 function queue(){clearTimeout(refreshID);refreshID=setTimeout(render,40);}
 window.miscMonkGateInput=(symbol,now,verified,candidates,history)=>{source={symbol,now,verified,candidates,history};queue();};

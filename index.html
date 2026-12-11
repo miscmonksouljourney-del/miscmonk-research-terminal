@@ -1018,8 +1018,8 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 <aside class="fa-paper-live" id="fa-paper-live" hidden aria-label="Failed Auction one-position paper monitor">
 <p><b id="fa-paper-state" role="status">WAIT · Failed Auction (paper)</b><button id="fa-paper-link" type="button">Backtest</button></p>
 <p id="fa-paper-why">Checking completed candles.</p></aside>
-    <p class="comparison-note">Target before stop, same asset, exact setup, side, timeframe and UTC session. At least 30 resolved trades over 20 distinct days; rate must exceed 75%. This is an observed hit rate, not a confidence interval. Closed 2m footprint must support the direction. No cost-based criteria. Other conditions are not pooled.</p>
-    <div class="live-gate-scroll"><table aria-label="Live paper candidates"><thead><tr><th>Setup</th><th>Frame</th><th>Matched target-first</th><th>Paper bracket</th><th>Decision</th></tr></thead><tbody id="live-gate-candidates"></tbody></table></div>
+    <p class="comparison-note">Target before stop, same asset, exact setup, side, timeframe and UTC session. At least 30 resolved trades over 20 distinct days; the lower end of the 75% Wilson confidence interval must be at least 51%. This paper trial uses historical target-before-stop outcomes, not a 75% hit-rate cutoff. Closed 2m footprint must support the direction. No cost-based criteria. Other conditions are not pooled.</p>
+    <div class="live-gate-scroll"><table aria-label="Live paper candidates"><thead><tr><th>Setup</th><th>Frame</th><th>Matched target-first · 75% CI</th><th>Paper bracket</th><th>Decision</th></tr></thead><tbody id="live-gate-candidates"></tbody></table></div>
     <p class="comparison-note">Fixed-bracket comparison vs. an early exit if the still-open historical cohort falls below 50% at a 15m elapsed checkpoint with sufficient evidence. This measures time in trade, not a fresh price-condition model. No catch-up exits. Journal stays in this browser; not a live order.</p>
     <div class="live-gate-scroll"><table aria-label="Live decision paper comparisons"><thead><tr><th>Entry · IST</th><th>Setup</th><th>Entry evidence</th><th>Fixed bracket</th><th>Early-exit variant</th></tr></thead><tbody id="live-gate-journal"></tbody></table></div>
 </details>
@@ -5399,7 +5399,7 @@ const FAPaper=(()=>{
 #live-chart-details .chart-decision-heading{margin-top:5px}
 #live-chart-details .chart-panel-buttons{margin:5px 0}
 </style>
-<script src="live-paper-gate.js?v=1"></script><script src="paper-event-link.js?v=live-gate-1"></script>
+<script src="live-paper-gate.js?v=ci51-1"></script><script src="paper-event-link.js?v=live-gate-1"></script>
 <style>#combined-paper-log .fa-structure-scroll{max-height:390px;overflow:auto}#combined-paper-log th{position:sticky;top:0;background:#201a2e;z-index:1}#combined-paper-log :is(td,th){vertical-align:top}#combined-paper-log td:is(:nth-child(1),:nth-child(4),:nth-child(5),:nth-child(8),:nth-child(9)){white-space:nowrap}</style>
 <script>
 (()=>{
