@@ -993,16 +993,9 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
           </div>
           </header>
           <div class="chart-decision" aria-label="Current trade decision">
-<section id="live-gate" aria-label="Live decision and paper execution">
-  <div class="live-gate-head"><h3>Paper decision</h3><strong id="live-gate-status" role="status">WAIT · checking live evidence</strong><span id="live-decision-price" class="chart-decision-price"></span></div>
-  <p><b>Now</b> <span id="live-gate-now">Waiting for the verified market state.</span></p>
-  <p><b>Entry / exit</b> <span id="live-gate-execution">No qualified entry.</span></p>
-</section>
-<details id="live-chart-details" class="live-gate-details"><summary>Why, stats &amp; paper journal</summary>
-  <p><b>Next</b> <span id="live-gate-next">Waiting for a comparable sequence.</span></p>
             <div class="chart-decision-heading">
               <p id="live-trade-status" class="live-trade-status" role="status">WAIT · confirming the hourly close</p>
-              
+              <span id="live-decision-price" class="chart-decision-price"></span>
             </div>
             <div class="chart-panel-buttons" role="group" aria-label="Chart information panels">
               <button type="button" aria-expanded="false" aria-controls="chart-conditions-panel">Live charts &amp; trade conditions</button>
@@ -1013,16 +1006,23 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
               <p id="live-trade-reason"></p>
               <p id="live-trade-condition"></p>
               <p id="live-trade-outlook"></p>
-              <p id="live-paper-event-narrative" class="comparison-note"></p>
+              <details class="live-gate-details"><summary>Latest research paper activity</summary><p id="live-paper-event-narrative" class="comparison-note"></p></details>
             </div>
-<aside class="fa-paper-live" id="fa-paper-live" hidden aria-label="Failed Auction one-position paper monitor">
-<p><b id="fa-paper-state" role="status">WAIT · Failed Auction (paper)</b><button id="fa-paper-link" type="button">Backtest</button></p>
-<p id="fa-paper-why">Checking completed candles.</p></aside>
+<section id="live-gate" aria-label="Live decision and paper execution">
+  <div class="live-gate-head"><h3>Live decision · paper only</h3><strong id="live-gate-status" role="status">WAIT · checking live evidence</strong></div>
+  <p><b>Now</b> <span id="live-gate-now">Waiting for the verified market state.</span></p>
+  <p><b>Next</b> <span id="live-gate-next">Waiting for a comparable sequence.</span></p>
+  <p><b>Entry / exit</b> <span id="live-gate-execution">No qualified entry.</span></p>
+  <details class="live-gate-details"><summary>Compare candidates and paper exits</summary>
     <p class="comparison-note">Target before stop, same asset, exact setup, side, timeframe and UTC session. At least 30 resolved trades over 20 distinct days; the lower end of the 75% Wilson confidence interval must be at least 51%. This paper trial uses historical target-before-stop outcomes, not a 75% hit-rate cutoff. Closed 2m footprint must support the direction. No cost-based criteria. Other conditions are not pooled.</p>
     <div class="live-gate-scroll"><table aria-label="Live paper candidates"><thead><tr><th>Setup</th><th>Frame</th><th>Matched target-first · 75% CI</th><th>Paper bracket</th><th>Decision</th></tr></thead><tbody id="live-gate-candidates"></tbody></table></div>
     <p class="comparison-note">Fixed-bracket comparison vs. an early exit if the still-open historical cohort falls below 50% at a 15m elapsed checkpoint with sufficient evidence. This measures time in trade, not a fresh price-condition model. No catch-up exits. Journal stays in this browser; not a live order.</p>
     <div class="live-gate-scroll"><table aria-label="Live decision paper comparisons"><thead><tr><th>Entry · IST</th><th>Setup</th><th>Entry evidence</th><th>Fixed bracket</th><th>Early-exit variant</th></tr></thead><tbody id="live-gate-journal"></tbody></table></div>
-</details>
+  </details>
+</section>
+<aside class="fa-paper-live" id="fa-paper-live" hidden aria-label="Failed Auction one-position paper monitor">
+<p><b id="fa-paper-state" role="status">WAIT · Failed Auction (paper)</b><button id="fa-paper-link" type="button">Backtest</button></p>
+<p id="fa-paper-why">Checking completed candles.</p></aside>
 <pre id="fa-paper-snapshot" data-status="unverified" hidden aria-label="Forward paper verification"></pre>
           </div>
           <div id="chart-conditions-panel" class="chart-detail-panel" hidden>
@@ -2585,7 +2585,6 @@ setInterval(refreshPriceConditioned,15000);
   }));
   function showChartPanel(activeDetail){
     if(activeDetail!==overlays)overlays.open=false;
-    if(activeDetail&&activeDetail!==overlays)document.getElementById("live-chart-details").open=true;
     for(const {button,detail} of chartPanels){
       const expanded=detail===activeDetail;
       detail.hidden=!expanded;
@@ -5391,13 +5390,8 @@ const FAPaper=(()=>{
 #live-gate #live-gate-status{color:#edd18a;font-size:11px;letter-spacing:.025em}
 #live-gate p{margin:4px 0;font-size:11px}#live-gate p b{color:#c7dafa;margin-right:5px}
 .live-gate-details summary{font-size:11px;cursor:pointer;color:#c7dafa}
-#live-chart-details{grid-column:1/-1;min-width:0}
-#live-chart-details[open] > summary{margin-bottom:6px}
-#live-chart-details .live-gate-scroll{max-height:235px;overflow:auto}
-#live-chart-details table{min-width:580px}#live-chart-details table :is(th,td){padding:4px 6px}
-#live-chart-workspace:has(#live-chart-details:not([open])) > .chart-detail-panel{display:none}
-#live-chart-details .chart-decision-heading{margin-top:5px}
-#live-chart-details .chart-panel-buttons{margin:5px 0}
+#live-gate .live-gate-scroll{max-height:235px;overflow:auto}
+#live-gate table{min-width:580px}#live-gate table :is(th,td){padding:4px 6px}
 </style>
 <script src="live-paper-gate.js?v=ci51-1"></script><script src="paper-event-link.js?v=live-gate-1"></script>
 <style>#combined-paper-log .fa-structure-scroll{max-height:390px;overflow:auto}#combined-paper-log th{position:sticky;top:0;background:#201a2e;z-index:1}#combined-paper-log :is(td,th){vertical-align:top}#combined-paper-log td:is(:nth-child(1),:nth-child(4),:nth-child(5),:nth-child(8),:nth-child(9)){white-space:nowrap}</style>
