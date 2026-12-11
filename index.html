@@ -799,7 +799,44 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #live-chart-workspace .chart-panel-buttons button[aria-expanded="true"]{border-color:#a388d8;background:#372b4b}
 #live-chart-workspace .chart-panel-buttons button[aria-expanded="true"]::before{content:"▾"}
 #live-chart-workspace .chart-detail-panel{padding:7px 9px;border-bottom:1px solid var(--liq-border)}
-#live-chart-workspace #market-statistics{margin:0;padding:10px 12px;min-width:0}
+#live-chart-workspace #market-statistics{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:6px 14px;
+  min-width:0;margin:0;padding:9px 11px;border:1px solid #463c5d;border-radius:9px;
+  background:radial-gradient(ellipse at top left,#27203a,transparent 56%),#151825
+}
+#market-statistics>.seq-head,#market-statistics #seq-overview-path{margin:0}
+#market-statistics #market-statistics-heading{font-size:clamp(14px,1.25vw,18px);font-weight:730;letter-spacing:-.02em}
+#market-statistics #seq-overview-path{color:#c4bdd7;font-size:11px;font-variant-numeric:tabular-nums}
+#market-statistics :is(#seq-overview-metrics,#seq-overview-results,#seq-overview-note){grid-column:1/-1}
+#market-statistics #seq-overview-metrics:empty,#market-statistics #seq-overview-results:empty{display:none}
+#market-statistics #seq-overview-note{margin:0;color:#bab3ce;font-size:11px}
+#market-statistics #seq-overview-results .outlook-scenarios{margin:0}
+#market-statistics .outlook-scenario-heading{margin-bottom:5px;gap:3px 9px}
+#market-statistics :is(.outlook-scenario-heading h3,.research-heading){font-size:12px;line-height:1.25;letter-spacing:0}
+#market-statistics .outlook-scenario-heading span{font-size:11px;color:#c3bdd3}
+#market-statistics .outlook-card-grid{gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr))}
+#market-statistics .outlook-card-grid li{
+  grid-template-rows:auto auto auto 1fr;gap:4px;padding:7px 8px;border:1px solid #3e394f;
+  border-top:2px solid var(--outlook-accent);border-radius:7px;background:linear-gradient(155deg,#222132,#161925 70%)
+}
+#market-statistics .outlook-card-grid li.is-live-stat{border-color:var(--terminal-green);background:linear-gradient(145deg,#213831,#181e2a)}
+#market-statistics .outlook-card-grid h4{margin:0;font-size:12px;line-height:1.3;letter-spacing:0}
+#market-statistics .outlook-card-grid p{margin:0;color:#d0c9de;font-size:11px;line-height:1.4}
+#market-statistics .outlook-card-rate{margin:0;gap:2px 7px}
+#market-statistics .outlook-card-rate strong{font-size:clamp(17px,1.55vw,23px);line-height:1.1;font-weight:730}
+#market-statistics .outlook-card-rate span{font-size:10px}
+#market-statistics .outlook-probability-track,#market-statistics .research-probability-track{height:3px}
+#market-statistics .outlook-follow-through{
+  margin:7px 0 0;padding:6px 7px 7px;border:1px solid #3e3753;border-radius:7px;background:#1c1b2c
+}
+#market-statistics .outlook-follow-through>.research-heading{margin:0 0 3px}
+#market-statistics .outlook-follow-through>p{margin:0;color:#c4bdd4;font-size:11px;line-height:1.4}
+#market-statistics .outlook-follow-through>.outlook-card-grid{margin-top:5px}
+#market-statistics .follow-through-grid li{grid-template-rows:auto auto 1fr}
+#market-statistics .outlook-follow-through .follow-outcome{margin:0 0 2px;color:#e6def0}
+#market-statistics .outlook-follow-through .follow-cohort{margin:0;color:#c1b9d0}
+#market-statistics .outlook-follow-through .follow-use{margin:4px 0 0;padding-top:4px;color:#e1d9ed}
+@media(max-width:640px){#live-chart-workspace #market-statistics{grid-template-columns:minmax(0,1fr)}}
 #live-chart-workspace #footprint-combined-read{grid-template-columns:minmax(0,1fr)}
 #live-chart-workspace #live-trade-reason{margin:0;color:#dce8fa;font-size:12px}
 #live-chart-workspace .workspace-context{margin:0}
