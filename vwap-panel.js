@@ -98,6 +98,7 @@ async function refresh(){
  finally{fetching=false;render();}
 }
 
+window.miscMonkGoldVwapRefresh=refresh;
 function sync(){
  if(active()){history();refresh();render();}
 }

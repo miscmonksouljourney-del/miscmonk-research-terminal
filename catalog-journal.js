@@ -152,7 +152,7 @@ function sync(){
  else if(M.assets[selectedAsset]&&(!byId("panel-overview").hidden||selected()&&!byId("fa-forward-journal").hidden))refresh(selectedAsset);
  render();
 }
-window.miscMonkCatalog={ensure,archive,get,summary,activation,history:s=>history.get(s)};
+window.miscMonkCatalog={ensure,archive,get,refresh,summary,activation,history:s=>history.get(s)};
 for(const tab of ["tab-overview","tab-performance"])byId(tab).addEventListener("click",sync);
 byId("fa-forward-toggle").addEventListener("click",sync);
 asset.addEventListener("change",sync);picker.addEventListener("change",sync);

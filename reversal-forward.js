@@ -87,6 +87,7 @@ async function refresh(){
  }catch(_){error="Forward data unverified";snap.dataset.status="unverified";}
  finally{busy=false;render();}
 }
+window.miscMonkGoldReversalRefresh=refresh;
 function sync(){if(active()){limit=25;refresh();render();}}
 document.addEventListener("miscmonk:reversal-selection",sync);
 $("fa-forward-toggle").addEventListener("click",sync);

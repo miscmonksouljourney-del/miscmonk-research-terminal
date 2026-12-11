@@ -1421,7 +1421,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <h3 id="outlier-events-title">Outlier Events · Pending log</h3>
   <div class="outlier-filters"><label>Playbook <select id="outlier-playbook"></select></label><label>Event <select id="outlier-event"></select></label><label>Lookback <select id="outlier-window"></select></label></div>
   <p id="outlier-event-coverage" class="comparison-note" role="status"></p>
-  <div class="fa-structure-scroll"><table aria-label="Historical outlier events by occurrence"><thead><tr><th scope="col">Playbook</th><th scope="col">Event</th><th scope="col">Detected · IST</th><th scope="col">Sessions observed / eligible</th><th scope="col" aria-sort="descending">Occurrence %</th></tr></thead><tbody id="outlier-event-rows"></tbody></table></div>
+  <div class="fa-structure-scroll"><table aria-label="Historical outlier events by occurrence"><thead><tr><th scope="col">Asset</th><th scope="col">Playbook</th><th scope="col">Event</th><th scope="col">Detected · IST</th><th scope="col">Sessions observed / eligible</th><th scope="col" aria-sort="descending">Occurrence %</th></tr></thead><tbody id="outlier-event-rows"></tbody></table></div>
 </section>
 <script src="catalog-study.js?v=1"></script>
 <script src="vwap-study.js?v=1"></script>
@@ -1485,10 +1485,10 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <details id="journal-outliers" class="fa-structure-card">
     <summary>Daily outlier event log</summary><p id="journal-outlier-status" class="comparison-note" role="status"></p>
     <div class="fa-structure-scroll"><table aria-label="Outlier study statistics">
-      <thead><tr><th scope="col">Event</th><th scope="col">Original backtest</th><th scope="col">Rolling completed sessions</th><th scope="col">Forward paper</th></tr></thead><tbody id="journal-outlier-stats"></tbody>
+      <thead><tr><th scope="col">Asset</th><th scope="col">Event</th><th scope="col">Original backtest</th><th scope="col">Rolling completed sessions</th><th scope="col">Forward paper</th></tr></thead><tbody id="journal-outlier-stats"></tbody>
     </table></div>
     <div class="fa-structure-scroll"><table aria-label="Latest daily outlier occurrences">
-      <thead><tr><th scope="col">Time · IST</th><th scope="col">Event</th><th scope="col">Study frame</th><th scope="col">Phase</th><th scope="col">Occurrence</th><th scope="col">Outcome</th></tr></thead><tbody id="journal-outlier-rows"></tbody>
+      <thead><tr><th scope="col">Asset</th><th scope="col">Time · IST</th><th scope="col">Event</th><th scope="col">Study frame</th><th scope="col">Phase</th><th scope="col">Occurrence</th><th scope="col">Outcome</th></tr></thead><tbody id="journal-outlier-rows"></tbody>
     </table></div>
   </details>
 </section>
@@ -1507,13 +1507,26 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 
 <section id="fa-forward-journal" class="fa-detail-panel" aria-labelledby="fa-forward-title" hidden>
 <h3 id="fa-forward-title">Forward testing &amp; edge</h3>
+<section id="combined-paper-log" aria-labelledby="combined-paper-title">
+  <h4 id="combined-paper-title">All forward-testing records</h4>
+  <div class="outlier-filters">
+    <label>Asset <select id="combined-paper-asset"></select></label>
+    <label>Playbook <select id="combined-paper-playbook"></select></label>
+    <label>Event <select id="combined-paper-event"></select></label>
+  </div>
+  <p id="combined-paper-status" class="comparison-note" role="status">Waiting for verified paper feeds.</p>
+  <div class="fa-structure-scroll"><table aria-label="Combined forward paper event log"><thead><tr><th scope="col">Asset</th><th scope="col">Playbook</th><th scope="col">Event</th><th scope="col">Frame</th><th scope="col">Time · IST</th><th scope="col">Outcome / decision</th><th scope="col">Entry / stop / target</th><th scope="col">Exit · IST</th><th scope="col">Net R</th></tr></thead><tbody id="combined-paper-rows"></tbody></table></div>
+  <button type="button" id="combined-paper-more" hidden>Show more</button>
+  <p class="comparison-note">Paper only. Open positions, exits, skips and observations are distinct. Net R is only shown when the source provides it. CME assets have no forward feed.</p>
+</section>
+<details class="fa-structure-card"><summary>Selected playbook details and edge board</summary>
 <details id="forward-outliers" class="fa-structure-card">
     <summary>Daily outlier paper journal</summary><p id="forward-outlier-status" class="comparison-note" role="status"></p>
     <div class="fa-structure-scroll"><table aria-label="Outlier study statistics">
-      <thead><tr><th scope="col">Event</th><th scope="col">Original backtest</th><th scope="col">Rolling completed sessions</th><th scope="col">Forward paper</th></tr></thead><tbody id="forward-outlier-stats"></tbody>
+      <thead><tr><th scope="col">Asset</th><th scope="col">Event</th><th scope="col">Original backtest</th><th scope="col">Rolling completed sessions</th><th scope="col">Forward paper</th></tr></thead><tbody id="forward-outlier-stats"></tbody>
     </table></div>
     <div class="fa-structure-scroll"><table aria-label="Latest daily outlier occurrences">
-      <thead><tr><th scope="col">Time · IST</th><th scope="col">Event</th><th scope="col">Study frame</th><th scope="col">Phase</th><th scope="col">Occurrence</th><th scope="col">Outcome</th></tr></thead><tbody id="forward-outlier-rows"></tbody>
+      <thead><tr><th scope="col">Asset</th><th scope="col">Time · IST</th><th scope="col">Event</th><th scope="col">Study frame</th><th scope="col">Phase</th><th scope="col">Occurrence</th><th scope="col">Outcome</th></tr></thead><tbody id="forward-outlier-rows"></tbody>
     </table></div>
   </details>
 <div id="delta-forward-content" hidden><p>Price-only paper tracks. Net R reflects modeled fees and slippage for this asset. USD sizing is not applied.</p><p id="delta-forward-status" role="status"></p><div class="fa-structure-scroll"><table aria-label="Delta asset paper event journal"><thead><tr><th>Setup · IST</th><th>Entry · IST</th><th>Entry / stop / target</th><th>Exit / decision · IST</th><th>Outcome</th><th>Net R</th></tr></thead><tbody id="delta-forward-rows"></tbody></table></div><button id="delta-forward-more" hidden type="button">Show more decisions</button></div>
@@ -1571,6 +1584,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 <p class="comparison-note">Delta gold · 1H Failed Auction · gross paper results, newest first. The 200-day comparison is frozen as of Dec 10 UTC.</p>
 <div class="fa-forward-table"><table><thead><tr><th>Signal · IST</th><th>1H context</th><th>Paper decision</th><th>Entry / stop / POC</th><th>200D reference</th></tr></thead><tbody id="fa-forward-rows"></tbody></table></div>
 </div>
+</details>
 </section>
 <pre id="vwap-paper-snapshot" data-status="unverified" hidden></pre>
 
@@ -4127,7 +4141,8 @@ const FAPaper=(()=>{
 
 
   const returnStart=1796972400;
-  let returnTracks=null,forwardCut=null,latestBoard=null;
+  let returnTracks=null,forwardCut=null,latestBoard=null,combinedStructure=null;
+  window.miscMonkGoldFaJournal=()=>returnTracks?{symbol:"XAUTUSD",verifiedThrough:forwardCut,activation:returnStart,tracks:returnTracks,structure:combinedStructure?.verifiedThrough===forwardCut?combinedStructure:null}:null;
   const edgeMode=get("fa-edge-mode"),edgeRows=get("fa-edge-rows"),edgeStatus=get("fa-edge-status");
   const zone=FAEdge.session;
   const eventLabel=(track,side)=>track==="rotation"?(side===1?"VAL → VAH · PDL stop":"VAH → VAL · PDH stop"):track==="base"?(side===1?"VAL → POC":"VAH → POC"):(side===1?"VAH → POC → VAH":"VAL → POC → VAL")+(track==="close"?" · 1H close":" · POC retest");
@@ -4185,7 +4200,7 @@ const FAPaper=(()=>{
       const payload=JSON.parse(snapshot.textContent);
       payload.edge={version:1,screen:"forward-only",session:zone(cut),...latestBoard};
       payload.forward=Object.fromEntries(Object.entries(returnTracks).map(([track,o])=>[track,[...o.first,...o.follow,...o.skips].filter(x=>x.t>=returnStart).sort((a,b)=>b.t-a.t).slice(0,120).map(x=>({signal:x.t,side:x.side,leg:x.leg,outcome:x.key,entry:x.entry,stop:x.stop,target:x.target,grossR:x.rr,netR:FAEdge.net(x)}))]));
-      try{payload.structureStudy=MMStructureStudy.run(rows,anchor,cut,structureActivation);showStructure(payload.structureStudy);}
+      try{payload.structureStudy=MMStructureStudy.run(rows,anchor,cut,structureActivation);combinedStructure=payload.structureStudy;showStructure(payload.structureStudy);}
       catch(e){showStructure(null);}
       snapshot.textContent=JSON.stringify(payload);
     }catch(e){returnTracks=null;latestBoard=null;forwardCut=null;showStructure(null);}
@@ -4208,9 +4223,11 @@ const FAPaper=(()=>{
     if(p)archive.set(d,row);
     return row;
   }
+  function combinedVisible(){return !get("fa-forward-journal").hidden&&!get("panel-performance").hidden;}
+  const needsGold=()=>asset.value==="XAUTUSD"||combinedVisible();
   function selection(){result.hidden=asset.value!=="XAUTUSD"||!!(play&&play.value!=="Failed Auction");}
   async function refresh(){
-    if(asset.value!=="XAUTUSD"||active!==null)return;
+    if(!needsGold()||active!==null)return;
     const cut=Math.floor((Date.now()/1000-6)/60)*60;
     if(cut<=anchor||seen===cut)return;
     const n=gen;active=n;
@@ -4221,7 +4238,7 @@ const FAPaper=(()=>{
       const rows=[];
       for(let i=0;i<dates.length;i+=3){
         rows.push(...await Promise.all(dates.slice(i,i+3).map(d=>load(d,Math.min(d+day,cut)))));
-        if(n!==gen||asset.value!=="XAUTUSD")return;
+        if(n!==gen||!needsGold())return;
       }
       const state=create();
       for(let i=1;i<rows.length;i++)scan(state,rows[i].b,rows[i-1].p,rows[i-1].b.at(-1).c,rows[i+1]?.b[0]);
@@ -4229,6 +4246,7 @@ const FAPaper=(()=>{
     }catch(e){if(n===gen){show("WAIT · Paper state unverified","Minute history is incomplete. No new paper entry until continuity is verified.");journalState(null,null,false);returnTracks=null;trackRender();edgeRender();showStructure(null);}}
     finally{if(active===n)active=null;}
   }
+  window.miscMonkGoldFaRefresh=refresh;
   function change(){
     ++gen;active=null;seen=-1;panel.hidden=asset.value!=="XAUTUSD";selection();journalState(null,null,false);returnTracks=null;trackRender();edgeRender();showStructure(null);
     if(!panel.hidden)refresh();
@@ -5168,22 +5186,23 @@ const FAPaper=(()=>{
     byId("trend-guide-rules").hidden=!trend;
     byId("catalog-guide-rules").hidden=!catalog;
     byId("catalog-liquidity-reference").hidden=catalog?.id!=="research-liquidity"||asset.value!=="XAUTUSD";
-    for(const button of detailButtons)button.hidden=button!==outlierButton&&unsupported;
+    for(const button of detailButtons)button.hidden=button!==outlierButton&&button.id!=="fa-forward-toggle"&&unsupported;
     dateControls.hidden=unsupported;result.hidden=unsupported;panelControls.hidden=false;
     panel.toggleAttribute("data-crypto-paper",!!f||!!catalog);byId("delta-forward-content").hidden=!f;
     for(const id of ["fa-structure-historical","fa-matched-evidence","fa-emerging-events","fa-forward-content"])byId(id).hidden=!!study||!!f||!!catalog;
     byId("vwap-forward-content").hidden=!vwap;
     byId("extended-forward-content").hidden=true;
+    const keepForward=!byId("fa-forward-journal").hidden;
     if(study||f||catalog){
       for(const id of ["fa-structure-guide-rules","fa-baseline-rules","fa-return-rules","fa-rotate-rules"])byId(id).hidden=true;
-      showPerformancePanel(null);
+      if(!keepForward)showPerformancePanel(null);
       limit=20;render();
       return;
     }
     if(!eligible){
       const isSwing=playbook.selectedOptions[0]?.parentElement.dataset.track==="swing";
       scope.textContent=isSwing?"Research playbook · Backtest results pending.":"No approved trade backtests for this asset and playbook yet.";
-      showChart(false);showPerformancePanel(null);return;
+      showChart(false);if(!keepForward)showPerformancePanel(null);return;
     }
     limit=20;render();
   }
@@ -5221,7 +5240,7 @@ const FAPaper=(()=>{
 <style>#panel-performance :is(#fa-forward-toggle,#fa-trend-export)[hidden]{display:none}</style>
 <style>
 #panel-performance [data-research-playbook] li{margin-block:.45em}
-#panel-performance[data-research-selection] :is(#outlier-events,#performance-scope,#performance-chart-toggle,.performance-picker:not([data-picker="playbook"])){display:none}
+#panel-performance[data-research-selection] :is(#performance-scope,#performance-chart-toggle,.performance-picker:not([data-picker="playbook"])){display:none}
 </style>
 <style>
 #panel-performance #fa-panel-controls{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
@@ -5306,9 +5325,9 @@ const FAPaper=(()=>{
 </style><style>
 #panel-performance .performance-picker-group[hidden],#panel-performance :is(#vwap-forward-content,#fa-forward-content,#vwap-more)[hidden]{display:none}
 #vwap-forward-content .scroll{max-height:400px;overflow:auto}
-</style><script src="vwap-panel.js?v=overview-1"></script>
+</style><script src="vwap-panel.js?v=combined-1"></script>
 <pre id="reversal-paper-snapshot" data-status="unverified" hidden aria-label="Order Flow Reversal paper verification"></pre>
-<script src="reversal-study.js?v=1"></script><script src="reversal-forward.js?v=overview-1"></script>
+<script src="reversal-study.js?v=1"></script><script src="reversal-forward.js?v=combined-1"></script>
 <pre id="extended-paper-snapshot" hidden aria-label="Additional paper track verification"></pre>
 <script src="extended-paper-study.js?v=1"></script><script src="extended-paper-forward.js?v=overview-2"></script><script src="extended-paper-panel.js?v=shared-1"></script>
 <pre id="crypto-paper-snapshot" hidden aria-label="Other Delta asset paper verification"></pre>
@@ -5318,14 +5337,195 @@ const FAPaper=(()=>{
 <script src="crypto-paper-runner.js?v=3"></script><script src="crypto-event-logs.js?v=shared-1"></script>
 <style>#outlook-paper-events{margin-top:8px}#outlook-paper-events .seq-head{align-items:center}#outlook-paper-events .scroll{max-height:250px;overflow:auto}#live-paper-event-narrative:empty{display:none}#playbook-journal-evidence .fa-structure-scroll{max-height:270px;overflow:auto}#playbook-journal-evidence th,#playbook-journal-evidence td{padding:4px 6px;vertical-align:top}</style>
 <pre id="catalog-paper-snapshot" hidden aria-label="Catalog paper verification"></pre>
-<script src="catalog-journal.js?v=1"></script>
+<script src="catalog-journal.js?v=combined-1"></script>
 <style>
-#outlier-events .outlier-filters{display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center;margin-top:5px}
-#outlier-events .outlier-filters label{display:flex;align-items:center;gap:5px;max-width:100%;font-size:12px}
-#outlier-events .outlier-filters select{min-width:0;max-width:min(100%,360px);min-height:28px;padding:3px 7px}
+:is(#outlier-events,#combined-paper-log) .outlier-filters{display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center;margin-top:5px}
+:is(#outlier-events,#combined-paper-log) .outlier-filters label{display:flex;align-items:center;gap:5px;max-width:100%;font-size:12px}
+:is(#outlier-events,#combined-paper-log) .outlier-filters select{min-width:0;max-width:min(100%,360px);min-height:28px;padding:3px 7px}
 #outlier-events th:last-child,#outlier-events td:last-child,#journal-outliers th:last-child,#journal-outliers td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 #outlier-events th[aria-sort="descending"]::after,#journal-outliers th[aria-sort="descending"]::after{content:" ↓"}
 #fa-panel-controls button[hidden]{display:none}
 </style>
 <script src="outlier-discovery.js?v=1"></script>
-<script src="outlier-events.js?v=live-queue-1"></script><script src="paper-event-link.js?v=journal-evidence-2"></script>
+<script src="outlier-events.js?v=combined-1"></script><script src="paper-event-link.js?v=journal-evidence-2"></script>
+<style>#combined-paper-log .fa-structure-scroll{max-height:390px;overflow:auto}#combined-paper-log th{position:sticky;top:0;background:#201a2e;z-index:1}#combined-paper-log :is(td,th){vertical-align:top}#combined-paper-log td:is(:nth-child(1),:nth-child(4),:nth-child(5),:nth-child(8),:nth-child(9)){white-space:nowrap}</style>
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id), panel=$("fa-forward-journal");
+const a=$("combined-paper-asset"), b=$("combined-paper-playbook"), e=$("combined-paper-event"), more=$("combined-paper-more");
+const symbols=Object.keys(MMCatalog.assets), assets=Object.fromEntries([...$("asset").options].map(x=>[x.value,x.textContent]));
+const families={failed:"Failed Auction",vwap:"VWAP",reversal:"Order Flow Reversal",trend:"Trend Continuation"};
+const names={long:"VAL → POC",short:"VAH → POC","rotate-long":"VAL → VAH","rotate-short":"VAH → VAL",
+ "close-long":"VAH → POC → VAH · 1H close","close-short":"VAL → POC → VAL · 1H close",
+ "retest-long":"VAH → POC → VAH · POC retest","retest-short":"VAL → POC → VAL · POC retest"};
+const verdict={target:"Target first",stop:"Stop first",open:"Paper open","session cutoff":"Session cutoff",ambiguous:"Unscored · both touched",touch_order_unknown:"Unscored · touch order unknown",data_gap:"Unscored · data gap"};
+const clock=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false});
+const stamp=t=>Number.isFinite(t)?clock.format(t*1000)+" IST":"—";
+const number=n=>Number.isFinite(n)?n.toLocaleString("en-IN",{maximumFractionDigits:5}):"—";
+const frame=f=>f===0||f===60?"1H / event rule":f+"m";
+const visible=()=>!panel.hidden&&!$("panel-performance").hidden;
+const opts=(el,all,choices)=>{
+ const old=el.value, next=[[ "",all],...choices], sig=JSON.stringify(next);
+ if(el.dataset.options!==sig){
+  el.replaceChildren(...next.map(([key,label])=>new Option(label,key)));
+  if(next.some(([key])=>key===old))el.value=old;
+  el.dataset.options=sig;
+ }
+};
+opts(a,"All assets",Object.entries(assets));
+let limit=30;
+function snapshot(id){
+ const el=$(id);
+ if(!["ready","partial"].includes(el.dataset.status))return null;
+ try{return JSON.parse(el.textContent);}catch{return null;}
+}
+function collect(now){
+ const records=new Map(), eligible=new Map(), coverage=new Map();
+ const fresh=p=>Number.isFinite(p?.verifiedThrough)&&p.verifiedThrough<=now&&now-p.verifiedThrough<=300;
+ const register=(symbol,book,id,label)=>{eligible.set([symbol,book,id].join("|"),{symbol,book,id,label});};
+ for(const symbol of symbols){
+  for(const [id,label] of Object.entries(names))register(symbol,families.failed,id,label);
+  for(const [family,sets] of Object.entries({vwap:[typeof MMVwap==="undefined"?[]:MMVwap.specs],reversal:[window.miscMonkReversal?.specs],trend:[window.miscMonkTrend?.specs]}))
+   for(const specs of sets)for(const {id,label} of specs??[])register(symbol,families[family],id,label);
+  for(const spec of Object.values(MMCatalog.specs))
+   register(symbol,MMCatalog.books[spec.group].name,spec.id,spec.label);
+ }
+ function add(symbol,book,id,label,f,t,kind,decision,x){
+  if(!Number.isFinite(t)||t>now)return;
+  register(symbol,book,id,label);
+  const key=[symbol,book,id,f,t,kind,kind==="fill"?"":decision].join("|");
+  const previous=records.get(key);
+  if(previous&&previous.decision!=="Paper open"&&decision==="Paper open")return;
+  records.set(key,{symbol,book,id,label,f,t,kind,decision,x});
+ }
+ function tape(symbol,family,key,track,through,historySpecs){
+  if(!track)return;
+  const [id,raw]=key.split(":"),f=+raw,spec=family==="catalog"?MMCatalog.specs[id]:null;
+  const book=spec?MMCatalog.books[spec.group]?.name:families[family];
+  if(!book)return;
+  const label=spec?.label??eligible.get([symbol,book,id].join("|"))?.label??historySpecs?.find(s=>s.id===id)?.label??id;
+  const put=(t,k,d,x)=>{if(t<=through)add(symbol,book,id,label,f,t,k,d,x);};
+  const fill=(x,outcome)=>put(x.entryAt??x.signal,"fill",(verdict[outcome]??outcome??"Unscored")+(x.amb?" · same candle":""),x);
+  if(track.open)fill(track.open,"open");
+  for(const x of track.rows??[])fill(x,x.outcome);
+  for(const [t,d,why] of track.skip??[])put(d??t,"skip","Skip · "+why);
+  for(const [t,,what] of track.observations??[])put(t,"observation","Observed · "+what);
+ }
+ const cover=(symbol,family,p)=>{
+  if(!fresh(p)||p.symbol!==symbol)return false;
+  coverage.set(symbol+":"+family,{t:p.verifiedThrough,partial:!!p.gaps?.length||(family==="catalog"&&!!MMCatalog.peers[symbol]&&!p.paired)});
+  return true;
+ };
+ for(const symbol of symbols){
+  const cat=window.miscMonkCatalog?.get(symbol);
+  if(cover(symbol,"catalog",cat)){
+   for(const [key,tr] of Object.entries(cat.tracks))if(!key.startsWith("ict-smt:")||cat.paired)tape(symbol,"catalog",key,tr,cat.verifiedThrough);
+  }
+  if(symbol==="XAUTUSD")continue;
+  for(const family of Object.keys(families)){
+   const api=window.miscMonkCryptoForward,p=api?.get(symbol,family);
+   if(!["ready","partial"].includes(api?.status(symbol,family))||!cover(symbol,family,p))continue;
+   const specs=window.miscMonkCryptoEngine?.[symbol]?.[family]?.flatMap(m=>m.specs)??[];
+   for(const [key,tr] of Object.entries(p.tapes))tape(symbol,family,key,tr,p.verifiedThrough,specs);
+  }
+ }
+ const gold="XAUTUSD", fa=window.miscMonkGoldFaJournal?.();
+ if(cover(gold,"failed",fa)){
+  const put=(mode,f,x,leg)=>{
+   if(!["base","rotation","close","retest"].includes(mode))return;
+   const side=x.side===1?"long":x.side===-1?"short":"both";
+   const id=(mode==="base"?"":(mode==="rotation"?"rotate":mode)+"-")+side;
+   const label=names[id]??(mode==="rotation"?"Full rotation · both sides":"Both value edges");
+   const filled=Number.isFinite(x.entry),outcome=x.outcome??x.key;
+   const t=x.entryAt??x.t;
+   if(t<=fa.verifiedThrough)add(gold,families.failed,id,label,f,t,filled?"fill":"skip",filled?
+    verdict[outcome]??outcome:"Skip · "+String(outcome).replaceAll("_"," "),filled?{...x,netR:x.netR??(f===0?FAEdge.net(x):null)}:null);
+  };
+  for(const [mode,tr] of Object.entries(fa.tracks))
+   for(const x of (mode==="close"||mode==="retest"?[...tr.follow,...tr.skips.filter(x=>x.leg===2)]:[...tr.first,...tr.skips]))
+    if(x.t>=fa.activation)put(mode,0,x);
+  for(const [key,tr] of Object.entries(fa.structure?.tracks??{})){
+   const [mode,f]=key.split(":");for(const x of tr.rows??[])put(mode,+f,x);
+  }
+ }
+ for(const [id,family,k] of [["vwap-paper-snapshot","vwap","tapes"],["reversal-paper-snapshot","reversal","tracks"]]){
+  const p=snapshot(id);
+  if(cover(gold,family,p))for(const [key,tr] of Object.entries(p[k]??{}))tape(gold,family,key,tr,p.verifiedThrough);
+ }
+ const ext=snapshot("extended-paper-snapshot");
+ if(fresh(ext)&&ext.symbol===gold){
+  for(const [family,keys] of Object.entries(ext.playbooks??{})){
+   if(!ext.available?.[family]||ext.playbookThrough?.[family]!==ext.verifiedThrough)continue;
+   const current=coverage.get(gold+":"+family);
+   coverage.set(gold+":"+family,{t:Math.min(current?.t??ext.verifiedThrough,ext.verifiedThrough),
+    partial:(family!=="trend"&&!current)||current?.partial||ext.gaps?.some(x=>x.playbooks.includes(family))});
+   for(const key of keys)tape(gold,family,key,ext.tracks[key],ext.verifiedThrough);
+  }
+ }
+ for(const symbol of symbols)for(const {spec,record} of window.miscMonkOutlierJournal?.forwardRecords(symbol)??[]){
+  const [,f,t,detail,fill]=record;
+  if(fill?.entryAt)add(symbol,spec.playbook,spec.id,spec.label,f,fill.entryAt,"fill",
+    fill.outcome+(fill.ambiguous?" · both touched":""),{...fill,netR:fill.r});
+  else add(symbol,spec.playbook,spec.id,spec.label,f,t,"observation","Observed · "+detail);
+ }
+ return {records:[...records.values()],eligible:[...eligible.values()],coverage};
+}
+function render(){
+ if(!visible())return;
+ const {records,eligible,coverage}=collect(Date.now()/1000);
+ const pool=eligible.filter(x=>!a.value||x.symbol===a.value);
+ const books=[...new Set(pool.map(x=>x.book))].sort();
+ opts(b,"All playbooks",books.map(x=>[x,x]));
+ const choices=new Map();
+ for(const x of pool)if(!b.value||x.book===b.value)choices.set(x.book+"|"+x.id,b.value?x.label:x.book+" · "+x.label);
+ opts(e,"All events",[...choices].sort((x,y)=>x[1].localeCompare(y[1])));
+ const rows=records.filter(x=>(!a.value||x.symbol===a.value)&&(!b.value||x.book===b.value)&&(!e.value||x.book+"|"+x.id===e.value))
+  .sort((x,y)=>y.t-x.t||x.symbol.localeCompare(y.symbol)||x.label.localeCompare(y.label)||x.f-y.f);
+ const selected=a.value?[a.value]:symbols, supported=selected.filter(s=>symbols.includes(s));
+ const scope=supported.flatMap(s=>[...Object.keys(families),"catalog"].map(f=>coverage.get(s+":"+f)));
+ const verified=scope.filter(Boolean), partial=verified.filter(x=>x.partial).length;
+ $("combined-paper-status").textContent=(!supported.length?"No paper forward-test feed for "+(assets[a.value]??a.value)+".":
+  verified.length?rows.length+" records match · "+verified.length+"/"+scope.length+" source groups current"+
+   (partial?" ("+partial+" partial)":"")+" · oldest verified through "+stamp(Math.min(...verified.map(x=>x.t)))+".":"Waiting for verified paper feeds.")+
+  (!rows.length&&verified.length?" No records match these filters.":"");
+ const body=$("combined-paper-rows"), fragments=document.createDocumentFragment();
+ for(const x of rows.slice(0,limit)){
+  const tr=document.createElement("tr");
+  const v=x.x;
+  for(const value of [assets[x.symbol]??x.symbol,x.book,x.label,frame(x.f),stamp(x.t),x.decision,
+    v&&Number.isFinite(v.entry)?[v.entry,v.stop,v.target].map(number).join(" / "):"—",stamp(v?.exitAt),Number.isFinite(v?.netR)?v.netR.toFixed(3)+"R":"—"]){
+   const td=document.createElement("td");td.textContent=value;tr.append(td);
+  }
+  fragments.append(tr);
+ }
+ body.replaceChildren(fragments);more.hidden=rows.length<=limit;
+ more.textContent="Show more ("+Math.min(limit,rows.length)+" of "+rows.length+")";
+}
+function refresh(){
+ if(!visible())return;
+ const crypto=window.miscMonkCryptoForward;
+ for(const symbol of symbols){
+  if(symbol!=="XAUTUSD")for(const family of Object.keys(families))crypto?.refresh(symbol,family);
+  window.miscMonkCatalog?.refresh?.(symbol);
+ }
+ window.miscMonkExtendedPaper?.refresh();
+ window.miscMonkGoldFaRefresh?.();
+ window.miscMonkGoldVwapRefresh?.();
+ window.miscMonkGoldReversalRefresh?.();
+ render();
+}
+for(const el of [a,b,e])el.addEventListener("change",()=>{limit=30;render();});
+more.addEventListener("click",()=>{limit+=30;render();});
+const defer=()=>{clearTimeout(defer.id);defer.id=setTimeout(render,50);};
+for(const event of ["miscmonk:crypto-forward","miscmonk:catalog-forward","miscmonk:extended-paper","miscmonk:outlier-journal"])document.addEventListener(event,defer);
+const observed=new MutationObserver(defer);
+for(const id of ["fa-paper-snapshot","vwap-paper-snapshot","reversal-paper-snapshot"])observed.observe($(id),{childList:true,attributes:true,attributeFilter:["data-status"]});
+const visibility=new MutationObserver(refresh);
+for(const el of [panel,$("panel-performance")])visibility.observe(el,{attributes:true,attributeFilter:["hidden"]});
+if(new URLSearchParams(location.search).get("study")==="forward-log"){
+ $("tab-performance").click();if(panel.hidden)$("fa-forward-toggle").click();
+}
+refresh();setInterval(refresh,20000);
+})();
+</script>

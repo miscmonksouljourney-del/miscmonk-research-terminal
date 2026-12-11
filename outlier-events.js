@@ -4,6 +4,7 @@ const byId=id=>document.getElementById(id);
 const panel=byId("outlier-events"), mirror=byId("journal-outliers"), forwardPanel=byId("forward-outliers");
 const playbook=byId("performance-playbook"), asset=byId("asset");
 const pick=byId("outlier-playbook"), name=byId("outlier-event"), windowPick=byId("outlier-window");
+const assetLabel=()=>asset.selectedOptions[0]?.textContent??asset.value;
 const DAY=86400, lookbacks=[5,11,22,55,100,200];
 const clock=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false});
 const stamp=t=>clock.format(t*1000)+" IST";
@@ -132,7 +133,7 @@ function log(sessions,specs,frame,forwardOnly,lookback){
   const fresh=provisional.filter(x=>x.spec.id===spec.id);
   if(!past.events.length&&!next.events.length&&!fresh.length)return null;
   for(const x of fresh)all.push({spec,r:x.row,live:true});
-  return [spec.label,resultText(spec,past),resultText(spec,rowsFor(rolling,spec,frame)),
+  return [assetLabel(),spec.label,resultText(spec,past),resultText(spec,rowsFor(rolling,spec,frame)),
     resultText(spec,next)+(fresh.length?" · "+fresh.length+" live observation pending daily close":"")];
  }).filter(Boolean);
  byId(prefix+"-status").textContent=message(sessions,"Backtest through "+history.at(-1)?.[0]+" UTC. Paper forward from "+
@@ -142,7 +143,7 @@ function log(sessions,specs,frame,forwardOnly,lookback){
  all.sort((a,b)=>b.r[2]-a.r[2]||a.spec.label.localeCompare(b.spec.label));
  appendRows(byId(prefix+"-rows"),all.slice(0,40).map(({spec,day,live,r:record})=>{
   const [,frame,time,detail,fill]=record;
-  return [stamp(time),spec.label,frame===60?"1H":frame+"m",live?"Live observation":day<journal.pilotFrom?"Backtest":"Forward paper",
+  return [assetLabel(),stamp(time),spec.label,frame===60?"1H":frame+"m",live?"Live observation":day<journal.pilotFrom?"Backtest":"Forward paper",
    detail,fill?fill.outcome+(fill.ambiguous?" · both touched":"")+(Number.isFinite(fill.r)?" · "+r(fill.r):""):"Observation"];
  }));
 }
@@ -163,7 +164,7 @@ function render(){
   const pendingRows=liveMatches(asset.value,true).filter(({spec})=>(pick.value==="All playbooks"||spec.playbook===pick.value)&&(!name.value||spec.id===name.value))
    .map(({spec,row})=>({spec,row,eligible:1+recent.filter(([,x])=>x.anchors?.includes(spec.anchor)).length}))
    .sort((a,b)=>a.eligible-b.eligible||b.row[2]-a.row[2]);
-  appendRows(byId("outlier-event-rows"),pendingRows.map(({spec,row,eligible})=>[spec.playbook,spec.label,stamp(row[2]),"1/"+eligible,pct(1,eligible)]));
+  appendRows(byId("outlier-event-rows"),pendingRows.map(({spec,row,eligible})=>[assetLabel(),spec.playbook,spec.label,stamp(row[2]),"1/"+eligible,pct(1,eligible)]));
   let note="Waiting for verified closed minute candles.";
   if(!Object.hasOwn(MMCatalog.assets,asset.value))note="No discovery feed for this asset.";
   else if(now?.error)note="Minute history could not be verified. The preview will retry on the next candle.";
@@ -187,6 +188,12 @@ for(const el of [panel,byId("chart-statistics-panel"),byId("fa-paper-log"),byId(
 setInterval(refreshPreview,25000);
 document.addEventListener("miscmonk:catalog-selection",render);
 window.miscMonkOutlierJournal={
+ forwardRecords(symbol){
+  if(!journal)return [];
+  const specs=new Map(journal.specs.filter(spec=>!spec.catalog).map(spec=>[spec.id,spec]));
+  return Object.entries(journal.assets[symbol]??{}).filter(([day])=>day>=journal.pilotFrom)
+   .flatMap(([,session])=>session.rows.flatMap(record=>specs.has(record[0])?[{spec:specs.get(record[0]),record}]:[]));
+ },
  latest(symbol){
   if(!journal)return [];
   const [day,session]=Object.entries(journal.assets[symbol]??{}).at(-1)??[];
