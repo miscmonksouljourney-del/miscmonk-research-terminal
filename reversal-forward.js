@@ -45,7 +45,7 @@ function render(){
  if(!active()||$("fa-forward-journal").hidden)return;
  const {key,frame}=window.miscMonkReversalSelection();
  const status=$("reversal-forward-status"),body=$("reversal-forward-rows"),more=$("reversal-forward-more");
- if(!frame){status.textContent="Select a BOS/CHoCH timeframe. There is no original-rule forward test.";body.replaceChildren();more.hidden=true;return;}
+ if(!frame){status.textContent="The 1H candle-close baseline is historical only. Choose 1m–15m for active Reversal forward tracks.";body.replaceChildren();more.hidden=true;return;}
  const book=data?.tracks[key+":"+frame]??{rows:[],skip:[],open:null};
  const stats=M.stats(book.rows),state=book.open?"Paper position open":book.pending?"Waiting for "+book.pending:"Flat";
  status.textContent=data?(error?"Feed unverified · last verified ":"Verified through ")+fmt(data.verifiedThrough)+" IST · "+state+

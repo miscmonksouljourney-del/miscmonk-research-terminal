@@ -42,7 +42,7 @@ function render(){
  if(!active()||$("fa-forward-journal").hidden)return;
  const {key,frame}=window.miscMonkVwapSelection();
  if(!frame){
-  fresh.textContent="No forward results for VWAP Original rule.";
+  fresh.textContent="The 1H candle-close baseline is historical only. Choose 1m–15m for active VWAP forward tracks.";
   journal.replaceChildren();
   $("vwap-more").hidden=true;
   return;
