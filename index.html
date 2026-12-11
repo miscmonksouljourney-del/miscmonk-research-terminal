@@ -929,8 +929,8 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
               <button type="button" aria-expanded="false" aria-controls="chart-outlook-panel">Market Outlook &amp; Historical Statistics</button>
             </div>
             <p id="live-trade-condition"></p>
-<aside class="fa-paper-live" id="fa-paper-live" hidden aria-label="Failed Auction paper monitor">
-<p><b id="fa-paper-state" role="status">WAIT · Failed Auction paper only</b><button id="fa-paper-link" type="button">Backtest</button></p>
+<aside class="fa-paper-live" id="fa-paper-live" hidden aria-label="Failed Auction one-position paper monitor">
+<p><b id="fa-paper-state" role="status">WAIT · Failed Auction (paper)</b><button id="fa-paper-link" type="button">Backtest</button></p>
 <p id="fa-paper-why">Checking completed candles.</p></aside>
           </div>
           <div id="chart-conditions-panel" class="chart-detail-panel" hidden>
@@ -1215,18 +1215,20 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <label class="performance-event-control">Event <select id="performance-event" disabled><option>Loading events…</option></select></label>
   </div>
   </header>
+  <details id="fa-paper-results" hidden open><summary>Failed Auction → prior POC · One-position backtest</summary>
+<p><b>+25.20R gross · 134/422 POC first · one open position.</b> +0.06R per resolved trade before fees and slippage. 193 usable sessions · 2026-05-25 to 2026-12-10 UTC.</p>
+<div class="fa-table"><table><thead><tr><th scope="col">Lookback</th><th scope="col">POC first</th><th scope="col">Stop first</th><th scope="col">POC hit rate</th><th scope="col">Gross R</th><th scope="col">Overlaps ignored</th></tr></thead><tbody><tr><th scope="row">200 days</th><td>134</td><td>288</td><td>31.8%</td><td>+25.20R</td><td>12</td></tr><tr><th scope="row">100 days</th><td>70</td><td>152</td><td>31.5%</td><td>+44.25R</td><td>6</td></tr><tr><th scope="row">55 days</th><td>34</td><td>81</td><td>29.6%</td><td>+23.99R</td><td>2</td></tr><tr><th scope="row">22 days</th><td>14</td><td>25</td><td>35.9%</td><td>+44.26R</td><td>2</td></tr><tr><th scope="row">VAL → POC long · 200D</th><td>60</td><td>147</td><td>29.0%</td><td>−22.02R</td><td>—</td></tr><tr><th scope="row">VAH → POC short · 200D</th><td>74</td><td>141</td><td>34.4%</td><td>+47.22R</td><td>—</td></tr></tbody></table></div>
+<p>With overlapping entries allowed, the same 200-day test returned +38.86R gross. Of the 12 skipped signals, 4 would have hit POC and 8 would have stopped out. Lookbacks overlap; the direction rows split the combined 200-day run.</p>
+<details><summary>Exact rules and fill assumptions</summary>
+<p>At any hour, take a long at the completed 1H close inside prior value after trading below VAL; mirror it for shorts after trading above VAH. A previous completed close outside the relevant edge also qualifies the return. Use prior POC as the target and a stop $0.01 beyond VAL for longs or VAH for shorts. Prior value comes from a 70% profile estimated from the previous completed UTC day's one-minute bars.</p>
+<p>Only one position across both sides. Ignore new setups until that position exits, including overnight. The original entry, stop and target stay fixed. No 2m or footprint filter, minimum R:R, prior-touch filter or time exit.</p>
+<p>86 closes already at or past POC, one same-minute stop/target tie and seven incomplete sessions are not scored. Level fills are modeled before costs, including 30 exits that opened at or beyond a level. No orders are submitted.</p></details></details>
   <div id="performance-chart" class="performance-chart" hidden>
     <canvas id="performance-chart-canvas" aria-hidden="true"></canvas>
     <ol id="performance-chart-stages" aria-label="Illustrated playbook rules"></ol>
   </div>
   <p id="performance-scope" class="comparison-note" role="status"></p>
-  <dl id="performance-cards" class="performance-metrics"></dl><details id="fa-paper-results" hidden><summary>Failed Auction → prior POC · Paper backtest</summary>
-<p><b>No positive edge demonstrated.</b> 3 of 11 paper entries hit POC before the stop; -0.83R per trade net. 193 of 200 archived sessions had complete current and prior 1m data (7 excluded). 2026-05-25 to 2026-12-10 UTC.</p>
-<div class="fa-table"><table><thead><tr><th scope="col">Sample</th><th scope="col">Paper entries</th><th scope="col">POC first</th><th scope="col">Stop first</th><th scope="col">Net R / trade</th><th scope="col">Profit factor</th></tr></thead><tbody><tr><th scope="row">200 days</th><td>11</td><td>3/11</td><td>8/11</td><td>-0.83R</td><td>0.31</td></tr><tr><th scope="row">100 days</th><td>6</td><td>1/6</td><td>5/6</td><td>-1.06R</td><td>0.19</td></tr><tr><th scope="row">55 days</th><td>5</td><td>1/5</td><td>4/5</td><td>-1.01R</td><td>0.23</td></tr><tr><th scope="row">22 days</th><td>2</td><td>0/2</td><td>2/2</td><td>-2.01R</td><td>0.00</td></tr><tr><th scope="row">Wick-only · 200D</th><td>5</td><td>1/5</td><td>4/5</td><td>-1.07R</td><td>0.20</td></tr><tr><th scope="row">Outside close → reclaim · 200D</th><td>6</td><td>2/6</td><td>4/6</td><td>-0.63R</td><td>0.42</td></tr><tr><th scope="row">Earlier 145 days</th><td>6</td><td>2/6</td><td>4/6</td><td>-0.68R</td><td>0.38</td></tr><tr><th scope="row">Latest 55 days</th><td>5</td><td>1/5</td><td>4/5</td><td>-1.01R</td><td>0.23</td></tr><tr><th scope="row">No 2m filter · 200D</th><td>15</td><td>3/15</td><td>12/15</td><td>-0.99R</td><td>0.33</td></tr><tr><th scope="row">Double costs · 200D</th><td>6</td><td>0/6</td><td>6/6</td><td>-1.67R</td><td>0.00</td></tr></tbody></table></div>
-<p>Lookbacks overlap. The earlier and latest slices do not. POC-first is an exit outcome, not a forecast. Cutoff exits: 0; unresolved same-minute stop/target bars counted as stop: 0.</p>
-<details><summary>Frozen rules and cost assumptions</summary>
-<p>One first candidate per UTC day. Prior 70% value is estimated from 1m volume. Study wick-only 1H sweeps separately from reclaims after a completed outside 1H close. Require a closed 2m break of a confirmed swing within 30 minutes. Simulate the next 1m open, with the stop $0.01 past the excursion extreme. Skip if POC already traded today, price invalidates the setup or projected net reward is under 1:1. Require $0.01 beyond POC for a modeled limit fill; otherwise close remaining paper trades at UTC day end.</p>
-<p>Assumptions: 5 bps fee per side plus 1 bp adverse slippage on market fills, not actual account pricing. R is initial entry-to-stop price risk. Candle replay cannot verify bid/ask delta or footprint, so neither can qualify a setup here. This monitor is paper-only and submits no orders.</p></details></details>
+  <dl id="performance-cards" class="performance-metrics"></dl>
 </section><script src="daily-research.js?v=target-study-20261209"></script><div id="dashboard-content" hidden aria-hidden="true" style="display:none!important"><p id="status" role="status">Loading research data…</p><section class="filters" hidden aria-hidden="true" style="display:none!important"><label>Research<select><option>MM-R001 · Previous Day Range Behaviour</option></select></label><label>Playbook<select id="play"><option value="all">All playbooks</option><option value="fa">Failed Auction</option><option value="tc">Trend Continuation</option><option value="or">Order Flow Reversal</option></select></label><label>Summary period<select id="period"><option>5</option><option>11</option><option>22</option><option>55</option><option>100</option><option selected>200</option></select></label><label>Data<button id="refresh">Refresh results</button></label></section><section class="newlive" id="event-live" hidden aria-hidden="true" style="display:none!important"><h2>Live Intelligence · Registered market events</h2><p id="evstatus" role="status">Loading published watcher snapshot…</p><div class="cards"><article>Last completed close<strong id="evclose">—</strong></article><article>Opening regime<strong id="evopen">—</strong></article><article>Current value location<strong id="evstate">—</strong></article></div><h3>Previous day key levels · experimental profile</h3><div class="five" id="evlevels"></div><div class="split"><div><h3>Observed event log · IST</h3><ol id="evlog" class="eventlist"></ol><small>First occurrence only; early families have hourly observation timestamps. Exact order within an hour may be unknown.</small></div><div><h3>Historical possibilities · same-hour matching</h3><p id="evsample"></p><div id="evoutcomes"></div><small>Matching event set and current value location, not exact ordered sequence. Outcomes may overlap.</small></div></div><div class="narrative-block"><div><h3>Narrative</h3><p id="evnarrative">Await data.</p></div><div><h3>Execution</h3><strong class="warn">WAIT</strong><p>Profile validation and execution confirmation pending.</p></div></div></section><section class="newlive" id="event-research"><h2>Event Navigator · 23 event families</h2><p>Explore registered parent-to-child statistics. This is not an arbitrary sequence backtest.</p><div class="controls"><label>Session<select id="evsession"><option>Asia</option><option>London</option><option>New York</option></select></label><label>Assessment<select id="evmode"><option value="cumulative">Cumulative through session close</option><option value="inherited">Inherited from previous session</option></select></label><label>Parent event<select id="evparent"></select></label><button id="evundo">Undo</button><button id="evreset">Reset</button></div><p id="evpath"></p><p id="evresearchstatus"></p><div class="scroll"><table><thead><tr><th>Next registered event</th><th>Hits / sample</th><th>Frequency</th><th>Explore</th></tr></thead><tbody id="evrows"></tbody></table></div><details><summary>Full event registry</summary><ol id="evregistry"></ol></details></section><section id="assessment"><h2>Legacy PDH/PDL monitor · 1H</h2><p id="live" role="status">Checking latest completed hourly candle…</p><div class="cards"><article>Last confirmed close<strong id="liveprice">—</strong><small id="livetime">Awaiting verification</small></article><article>Auction state<strong id="state" style="font-size:19px">Unverified</strong><small id="momentum">—</small></article><article>Execution<strong id="execution" style="color:#92651e">WAIT</strong><small id="playbook">No confirmed setup</small></article></div><h3>Key levels</h3><div class="cards"><article>PDH<strong id="pdh">—</strong></article><article>PDL<strong id="pdl">—</strong></article><article>VAH / POC / VAL<strong style="font-size:17px">Unavailable</strong><small>Validated volume profile pending</small></article></div><div class="split"><div><h3>Market event sequence · IST</h3><p id="timeline">Await verified market data.</p><p class="source-note">Current feed: confirmed PDH/PDL events. Full event navigator pending integration.</p></div><div><h3>Historical possibilities</h3><p id="evidence">Await confirmed market event.</p><h3>Scenario assessment</h3><div class="scroll"><table><thead><tr><th>Scenario</th><th>Confirmation to monitor</th><th>Objective</th></tr></thead><tbody><tr><td>Bullish</td><td id="bull">—</td><td id="bulltarget">—</td></tr><tr><td>Bearish</td><td id="bear">—</td><td id="beartarget">—</td></tr><tr><td>Consolidation</td><td>Inside prior range without fresh confirmation</td><td>Wait</td></tr></tbody></table></div></div></div><div class="narrative-block"><div><h3>Narrative</h3><p id="concierge">Await verified market data.</p></div><div><h3>Execution</h3><p id="trigger">Wait for verified setup.</p></div><small>2m structure, footprint and delta are not connected. Public Delta Exchange India candles; completed UTC hours only.</small></div></section><section id="historical"><h2>Historical intelligence · Breakout outcomes</h2><div id="cards" class="cards"></div><p id="sample"></p></section><section><details open><summary>Historical statistical matrix · all windows</summary><div class="scroll"><table id="matrix"></table></div></details></section><section id="methodology"><details><summary>Historical interpretation and methodology</summary><p id="narrative"></p><p>PDH/PDL breaches are intraday excursions. Re-entry means a subsequent hourly close inside the previous day's range after a confirmed hourly breakout. No re-entry does not establish continuation or profitability; late-day events have shorter observation periods and may cross the opposite boundary. Session and playbook profitability tests are pending. Research uses completed UTC days and excludes incomplete current or prior days.</p><p><a href="latest.json">Aggregate source JSON</a> · Delta Exchange India · Preliminary research</p></details></section></div></main><script>const $=id=>document.getElementById(id),W=[5,11,22,55,100,200],L={pdh:'PDH breached',pdl:'PDL breached',both:'Both breached',neither:'Neither breached',up_confirm:'1H above PDH',down_confirm:'1H below PDL',up_reentry:'PDH re-entry',down_reentry:'PDL re-entry',up_hold:'PDH: no later inside close',down_hold:'PDL: no later inside close'};let D;function fmt(m){return m.pct===null?'—':m.pct.toFixed(1)+'%'}function render(){if(!D)return;let a=D[$('delta-asset').value],p=$('period').value,w=a.windows[p],play=$('play').value,keys=Object.keys(L).filter((k,i)=>i<6||play==='all'||(play==='tc'?i>=8:i<8));$('cards').innerHTML=keys.slice(6).map(k=>'<article>'+L[k]+'<strong>'+fmt(w.metrics[k])+'</strong><small>'+w.metrics[k].count+' / '+w.metrics[k].denominator+' confirmed events</small></article>').join('');$('sample').textContent=w.eligible_days+' eligible days · '+w.excluded_days+' excluded · through '+a.last_day+' UTC';$('matrix').innerHTML='<thead><tr><th>Event</th>'+W.map(n=>'<th>'+n+'D</th>').join('')+'</tr></thead><tbody>'+keys.map(k=>'<tr><td>'+L[k]+'</td>'+W.map(n=>{let m=a.windows[n].metrics[k];return '<td>'+fmt(m)+'<small>'+m.count+'/'+m.denominator+'</small></td>'}).join('')+'</tr>').join('')+'</tbody>';$('narrative').textContent=$('delta-asset').value+'.P: '+fmt(w.metrics.up_reentry)+' PDH re-entry and '+fmt(w.metrics.down_reentry)+' PDL re-entry. These are historical event probabilities, not trade win rates.'}async function load(){try{let r=await fetch('latest.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error(r.status);D=await r.json();render();$('status').textContent='Data through '+D[$('delta-asset').value].last_day+' UTC · fetched '+new Date().toLocaleString()}catch(e){$('status').textContent='Refresh failed; '+(D?'showing previously loaded data':'no data loaded')}}['delta-asset','period','play'].forEach(k=>$(k).onchange=render);$('refresh').onclick=load;load();function clearAssessment(){for(let k of ['liveprice','pdh','pdl','momentum','bull','bear','bulltarget','beartarget'])$(k).textContent='—';$('livetime').textContent='Awaiting verification';$('state').textContent='Unverified';$('playbook').textContent='No confirmed setup';$('evidence').textContent='Await confirmed market event.';$('timeline').textContent='Await verified market data.';$('concierge').textContent='Await verified market data.';$('trigger').textContent='WAIT — no verified setup.'}let liveSeq=0;async function live(){let seq=++liveSeq,a=$('delta-asset').value,p=$('period').value,el=$('live');clearAssessment();el.textContent='Checking '+a+'.P…';try{let now=Math.floor(Date.now()/1000),day=Math.floor(now/86400)*86400,cut=Math.floor(now/3600)*3600;let url='https://api.india.delta.exchange/v2/history/candles?resolution=1h&symbol='+encodeURIComponent(a)+'&start='+(day-86400)+'&end='+now;let res=await fetch(url,{cache:'no-store'});if(!res.ok)throw Error('HTTP '+res.status);let j=await res.json();if(!j.success||!Array.isArray(j.result))throw Error('Invalid candle response');let rows=j.result.map(x=>({t:Number(x.time),h:Number(x.high),l:Number(x.low),c:Number(x.close)})).filter(x=>Object.values(x).every(Number.isFinite)).sort((x,y)=>x.t-y.t);let prev=rows.filter(x=>x.t>=day-86400&&x.t<day),cur=rows.filter(x=>x.t>=day&&x.t<cut);if(prev.length!==24||prev.some((x,i)=>x.t!==day-86400+i*3600)||!cur.length||cur.length!==(cut-day)/3600||cur.some((x,i)=>x.t!==day+i*3600))throw Error('Incomplete or stale hourly candles');let hi=Math.max(...prev.map(x=>x.h)),lo=Math.min(...prev.map(x=>x.l)),last=cur.at(-1),m=D?.[a]?.windows?.[p]?.metrics;if(!m)throw Error('Research unavailable');let up=cur.findIndex(x=>x.c>hi),dn=cur.findIndex(x=>x.c<lo),inside=x=>x.c>=lo&&x.c<=hi,ur=up>=0&&cur.slice(up+1).some(inside),dr=dn>=0&&cur.slice(dn+1).some(inside);let rate=k=>fmt(m[k])+' ('+m[k].count+'/'+m[k].denominator+')';let ist=x=>new Date((x.t+3600)*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true})+' IST';let events=[],outside=null;for(let x of cur){let side=x.c>hi?'PDH':x.c<lo?'PDL':null;if(side){if(side!==outside)events.push({type:side+' breakout',bar:x});outside=side}else if(outside){events.push({type:outside+' re-entry',bar:x});outside=null}}let timeline=events.map(e=>e.type+' at '+ist(e.bar)+' (close '+e.bar.c.toFixed(2)+')').join('\n');let firstUr=ur?cur.slice(up+1).find(inside):null,firstDr=dr?cur.slice(dn+1).find(inside):null;let msg=last.c>hi?'Latest 1H close above PDH. '+(ur?'An earlier upside re-entry occurred at '+ist(firstUr)+' (close '+firstUr.c.toFixed(2)+'); repeat breakout odds are not measured.':'Historical same-day re-entry: '+rate('up_reentry')+'. Monitor failed auction; wait for 1H re-entry.') :last.c<lo?'Latest 1H close below PDL. '+(dr?'An earlier downside re-entry occurred at '+ist(firstDr)+' (close '+firstDr.c.toFixed(2)+'); repeat breakout odds are not measured.':'Historical same-day re-entry: '+rate('down_reentry')+'. Monitor failed auction; wait for 1H re-entry.') :ur||dr?'Latest 1H close inside prior range; confirmed '+(ur&&dr?'both-side':ur?'upside':'downside')+' re-entry observed today. Monitor structural confirmation; post-re-entry target odds are not measured.':'Latest 1H close inside prior range; no confirmed re-entry event yet. Wait for a confirmed setup.';if(seq===liveSeq){let above=last.c>hi,below=last.c<lo,back=!above&&!below&&(ur||dr),prevClose=cur.length>1?cur.at(-2).c:prev.at(-1).c;let put=(k,v)=>$(k).textContent=v;put('liveprice',last.c.toFixed(2));put('livetime',new Date((last.t+3600)*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST · completed 1H');put('state',above?'Above PDH':below?'Below PDL':back?'Range re-entry observed':'Inside prior range');put('momentum',last.c>prevClose?'Latest close higher':last.c<prevClose?'Latest close lower':'Latest close unchanged');put('pdh',hi.toFixed(2));put('pdl',lo.toFixed(2));put('playbook',back?'Failed Auction candidate':above||below?'Failed Auction / Trend Continuation watch':'No confirmed setup');put('evidence',above&&!ur?'PDH re-entry: '+rate('up_reentry')+'; no later inside close: '+rate('up_hold'):below&&!dr?'PDL re-entry: '+rate('down_reentry')+'; no later inside close: '+rate('down_hold'):back?'Re-entry already observed. Post-re-entry target probability not yet researched.':'No matching fresh confirmed event. Historical matrix remains available below.');put('bull',below?'1H re-entry above PDL, then bullish structure':above?'Hold above PDH, then retest and bullish structure':'Fresh bullish structural confirmation');put('bear',above?'1H re-entry below PDH, then bearish structure':below?'Hold below PDL, then retest and bearish structure':'Fresh bearish structural confirmation');put('bulltarget','Not validated');put('beartarget','Not validated');put('timeline',timeline||'No confirmed range breakout or re-entry today.');put('concierge',msg+' '+(back?'Earlier confirmed re-entry: '+[firstUr?'PDH '+ist(firstUr):'',firstDr?'PDL '+ist(firstDr):''].filter(Boolean).join('; ')+'.':''));put('trigger','WAIT — '+(back?'verify 2m CHoCH/BOS, footprint/delta and structural risk before considering entry.':'wait for the relevant 1H event and 2m structural confirmation.'));}if(seq===liveSeq)el.textContent=ist(last)+' close: '+last.c+' | PDH '+hi+' | PDL '+lo+' | '+p+'D research. '+msg+' Historical rates are unconditional by time of day, not remaining-time forecasts.'}catch(e){if(seq===liveSeq){el.textContent='Live state unavailable: '+e.message+'. No current market interpretation issued.';clearAssessment()}}}['delta-asset','period'].forEach(k=>$(k).addEventListener('change',live));$('refresh').addEventListener('click',()=>setTimeout(live,1500));setTimeout(live,1500);setInterval(live,60000);</script><script>(()=>{const el=id=>document.getElementById(id),put=(id,v)=>el(id).textContent=v;let A,L,path=[];const fmt=n=>Number.isFinite(n)?n.toLocaleString("en-US",{maximumFractionDigits:5}):"—";const ist=t=>new Date(t).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST";const roots=["inside","above","below"];const names={inside:"Opened inside value",above:"Opened above VAH",below:"Opened below VAL"};function name(k){if(names[k])return names[k];const parts=k.split("."),id="MM-"+parts[0],r=A?.registry?.find(x=>x.id===id);return (r?r.id+" · "+r.name:k)+(parts.length>1?" ["+parts.slice(1).join(" / ")+"]":"")}function cell(tr,v){const td=document.createElement("td");td.textContent=v;tr.append(td);return td}function renderLive(){const a=L?.symbols?.[el("delta-asset").value];for(const k of ["evclose","evopen","evstate"])put(k,"—");el("evlevels").replaceChildren();el("evlog").replaceChildren();el("evoutcomes").replaceChildren();put("evsample","");if(!a||a.status!=="ok"){put("evstatus","Watcher snapshot unavailable.");put("evnarrative","No verified live observation.");return}const age=Date.now()-Date.parse(L.cutoff_utc),stale=age>75*60000||age<0;put("evstatus",(stale?"STALE · ":"Published snapshot · ")+ist(L.cutoff_utc)+" · Experimental / not automatically synchronized");put("evclose",fmt(a.close));put("evopen",a.open>a.levels.VAH?"Imbalanced above":a.open<a.levels.VAL?"Imbalanced below":a.open>a.levels.VAL&&a.open<a.levels.VAH?"Balanced":"Boundary");put("evstate",a.current_value_location);for(const k of ["PDH","VAH","POC","VAL","PDL"]){const art=document.createElement("article"),v=document.createElement("strong");art.textContent=k;v.textContent=fmt(a.levels[k]);art.append(v);el("evlevels").append(art)}for(const e of a.event_log){const li=document.createElement("li");li.textContent=name(e.event)+" · "+ist((e.event_minute_utc!=null?e.event_minute_utc+60:e.first_observed_close_utc)*1000)+(e.event_minute_utc!=null?" minute close":" observed by hour");el("evlog").append(li)}const s=a.statistics[el("period").value];put("evsample",s.matched+" matching days / "+s.eligible+" eligible · "+(s.matched<20?"Small sample; exploratory only.":"Experimental frequencies."));if(stale){put("evnarrative","Snapshot is stale. Do not use it as a current market assessment.");return}put("evnarrative","Last completed close is "+a.current_value_location+" relative to previous value. "+(s.matched?"Historical matches available; execution remains unconfirmed.":"No matching historical observations."));if(!s.outcomes.length){el("evoutcomes").textContent=s.matched?"No additional registered outcome observed in matched days by cutoff.":"No matching sample; probabilities unavailable.";return}const t=document.createElement("table");for(const o of s.outcomes){const tr=t.insertRow();cell(tr,name(o.event));cell(tr,o.count+"/"+o.denominator);cell(tr,o.pct+"%")}el("evoutcomes").append(t)}function research(reset=false){const w=A?.symbols?.[el("delta-asset").value]?.windows?.[el("period").value],ss=w?.sessions?.[el("evsession").value];if(!ss)return;const events=ss.events,select=el("evparent");if(reset||!path.length){path=["inside"];select.replaceChildren();for(const k of [...roots,...Object.keys(events)]){const o=document.createElement("option");o.value=k;o.textContent=name(k);select.append(o)}}let parent=path.at(-1);select.value=parent;put("evpath",path.map(name).join(" → "));put("evresearchstatus","Through "+A.end_utc+" UTC · "+w.excluded+" excluded days · experimental. Parent-level statistics, not conditional on arbitrary added history.");el("evrows").replaceChildren();for(const [k,v] of Object.entries(events).filter(([k,v])=>v.parent===parent)){const m=el("evmode").value==="inherited"?v.inherited:v;const tr=document.createElement("tr");cell(tr,name(k));cell(tr,m?m.count+"/"+(m.at_risk??m.parent_count):"—");cell(tr,m&&(m.pct??m.conditional_pct)!=null?(m.pct??m.conditional_pct)+"%":"Unavailable");const td=cell(tr,""),b=document.createElement("button");b.textContent="Explore";b.onclick=()=>{path.push(k);research()};td.append(b);el("evrows").append(tr)}if(!el("evrows").children.length){const tr=document.createElement("tr");const td=cell(tr,"No registered child for this event.");td.colSpan=4;el("evrows").append(tr)}}async function load(){try{const responses=await Promise.all(["event-statistics.json","live-events.json"].map(x=>fetch(x+"?t="+Date.now(),{cache:"no-store"})));if(responses.some(r=>!r.ok))throw Error("Feed unavailable");[A,L]=await Promise.all(responses.map(r=>r.json()));el("evregistry").replaceChildren();for(const e of A.registry){const li=document.createElement("li");li.textContent=e.id+" · "+e.name;el("evregistry").append(li)}renderLive();research(true)}catch(e){put("evstatus","Published event feed unavailable: "+e.message)}}for(const k of ["delta-asset","period"])el(k).addEventListener("change",()=>{renderLive();research(true)});el("evsession").onchange=()=>research(true);el("evmode").onchange=()=>research();el("evparent").onchange=()=>{path=[el("evparent").value];research()};el("evundo").onclick=()=>{if(path.length>1)path.pop();research()};el("evreset").onclick=()=>research(true);el("refresh").addEventListener("click",load);load();setInterval(()=>{if(L)renderLive()},60000)})();</script><script>(()=>{const data={"reference_day_utc":"2026-12-06","profile_status":"experimental_unvalidated","symbols":{"BTCUSD":{"PDH":47289,"VAH":47249.724,"POC":46684.586,"VAL":44574.592,"PDL":42925},"ETHUSD":{"PDH":1464,"VAH":1456.5669,"POC":1443.146025,"VAL":1398.2033,"PDL":1326.35},"SOLUSD":{"PDH":63,"VAH":61.725608,"POC":58.965509,"VAL":58.396584,"PDL":56.498},"XAUTUSD":{"PDH":3789.93,"VAH":3776.57029,"POC":3762.652425,"VAL":3759.14145,"PDL":3753.92}}};const asset=document.getElementById("delta-asset");
 const referenceProfiles = new Map();
 const pendingProfiles = new Map();
@@ -1331,6 +1333,7 @@ function playbookWatch(state,close,previous,levels){
   }
   if(state==="inside"&&(previous<levels.VAL||previous>levels.VAH)){
     const fromBelow=previous<levels.VAL;
+    if(asset.value==="XAUTUSD")return ["Failed Auction · "+(fromBelow?"Long":"Short")+" context","See the one-position paper monitor for the exact 1H rules and status.",fromBelow?"VAL":"VAH"];
     return ["Failed Auction · "+(fromBelow?"Long":"Short")+" watch","1H back inside value. Require "+(fromBelow?"bullish":"bearish")+" 2m CHoCH/BOS and supportive footprint delta. Skip if POC already traded or room is too small.",fromBelow?"VAL":"VAH"];
   }
   return ["Wait",state?"Watch for a confirmed break outside value or a return after an excursion.":"Awaiting a verified 1H close and prior-day levels."];
@@ -1490,7 +1493,7 @@ function renderDownsidePaths(target,note,m,windowDays,time,add){
       outcome:"1H close back inside value by day end",
       hits:count("inside"),sample:total,color:"inside",
       context:"Measured from the original 1H close below PDL and VAL, across all comparable days.",
-      use:"After the reclaim, look for bullish 2m CHoCH/BOS. Skip if POC was already reached or there is too little room to it."
+      use:asset.value==="XAUTUSD"?"Historical event study only. For the 1H close entry and one-position rule, see the Failed Auction paper monitor.":"After the reclaim, look for bullish 2m CHoCH/BOS. Skip if POC was already reached or there is too little room to it."
     }
   ];
   for(const item of followups){
@@ -3263,127 +3266,131 @@ setInterval(refreshPriceConditioned,15000);
 #fa-paper-results .fa-table{overflow:auto}#fa-paper-results table{min-width:460px}
 #fa-paper-results th,#fa-paper-results td{padding:5px 8px}
 </style><style>.fa-paper-live{grid-column:1/-1}</style><script>
-/* MiscMonk FA→POC paper v1. Pure, causal state machine shared by archive and chart. */
+
+/* FA→POC v2 paper only. One position across both directions. */
 const FAPaper=(()=>{
-  const fee=0.0005, slip=0.0001, tick=0.01, wait=30;
-  const valid=(bars,start,n=bars.length)=>bars.length===n&&bars.every((b,i)=>b.t===start+i*60&&[b.o,b.h,b.l,b.c].every(Number.isFinite)&&b.l>0&&b.l<=Math.min(b.o,b.c)&&b.h>=Math.max(b.o,b.c));
-  function replay(b,p,{structure=true,closedDay=false,extraCost=1}={}){
-    const {VAL,POC,VAH}=p;
-    if(![VAL,POC,VAH].every(Number.isFinite)||!(VAL<POC&&POC<VAH))return {state:"WAIT",why:"Prior value profile unavailable."};
-    let excursion=null, pocTouched=false, setup=null, trigger=null, trade=null;
-    const touch=x=>x.l<=POC&&x.h>=POC;
-    const skip=(why,key)=>({...setup,state:"SKIP",why,key});
-    const status=(state,why)=>({...setup,state,why});
-    const pnl=(x,e)=>setup.side*(x-e)-fee*extraCost*(x+e);
-    const market=(x,side)=>x*(1+side*slip*extraCost);
-    function close(raw,key,idx){
-      const exit=key==="target"?raw:market(raw,-setup.side);
-      return {...trade,state:"CLOSED",key,exit,exitIndex:idx,netR:pnl(exit,trade.entry)/trade.risk};
-    }
-    for(let i=0;i<b.length;i++){
-      const x=b[i];
-      if(trigger===i){
-        const entry=market(x.o,setup.side), risk=setup.side*(entry-setup.stop);
-        if(risk<=0||setup.side*(x.o-setup.stop)<=0)return skip("Next 1m open crossed the stop.","gap_stop");
-        if(setup.side*(POC-entry)<=0)return skip("Next 1m open reached or passed POC.","gap_poc");
-        const loss=-pnl(market(setup.stop,-setup.side),entry);
-        if(!(loss>0&&pnl(POC,entry)/loss>=1))return skip("Untouched POC offers less than 1:1 after modeled costs.","room");
-        trade={...setup,state:"PAPER ENTRY",entry,entryIndex:i,target:POC,risk};
-      }
-      if(trade){
-        const {stop,side}=setup;
-        const stopHit=side===1?x.l<=stop:x.h>=stop;
-        const tpHit=side===1?x.h>=POC+tick:x.l<=POC-tick;
-        if(stopHit)return close(side===1?Math.min(stop,x.o):Math.max(stop,x.o),tpHit?"ambiguous_stop":"stop",i);
-        if(tpHit)return close(POC,"target",i);
-        continue;
-      }
-      pocTouched ||= touch(x);
-      if(setup){
-        if(pocTouched)return skip("Prior POC traded before a fill.","poc_first");
-        if(setup.side===1?x.l<=setup.stop:x.h>=setup.stop)return skip("Sweep extreme invalidated before entry.","pre_stop");
-        if((i+1)%2===0&&i+1-setup.confirm<=wait){
-          const k=i-1;let pivot=null;
-          for(let j=k-4;j>=Math.max(2,setup.start);j-=2){
-            const level=(j,s)=>s===1?Math.max(b[j].h,b[j+1].h):Math.min(b[j].l,b[j+1].l);
-            const v=level(j,setup.side);
-            if(setup.side*(v-level(j-2,setup.side))>0&&setup.side*(v-level(j+2,setup.side))>0){pivot=v;break;}
-          }
-          if(pivot!==null&&setup.side*(x.c-pivot)>0&&setup.side*(b[k-1].c-pivot)<=0){trigger=i+1;setup.pivot=pivot;continue;}
-          setup.pivot=pivot;
-        }
-        if(i+1-setup.confirm>=wait)return skip("No confirmed 2m break within 30 minutes.","timeout");
-        continue;
-      }
-      if((i+1)%60!==0)continue;
-      const start=i-59, h=b.slice(start,i+1), lo=Math.min(...h.map(z=>z.l)), hi=Math.max(...h.map(z=>z.h));
-      const inside=VAL<x.c&&x.c<VAH;
-      if(inside){
-        const side=excursion?.side??(lo<VAL&&hi<=VAH?1:hi>VAH&&lo>=VAL?-1:0);
-        if(side){
-          const extreme=side===1?Math.min(lo,excursion?.extreme??lo):Math.max(hi,excursion?.extreme??hi);
-          setup={side,variant:excursion?"outside-close":"wick-only",confirm:i+1,start:excursion?.start??start,stop:extreme-side*tick,boundary:side===1?VAL:VAH};
-          if(pocTouched||side*(POC-x.c)<=0)return skip("Prior POC is no longer an untouched target on this side.","poc_first");
-          if(!structure)trigger=i+1;
-        }
-        excursion=null;
-      }else{
-        const side=x.c<VAL?1:x.c>VAH?-1:0;
-        if(!side){excursion=null;continue;}
-        const e=side===1?lo:hi;
-        excursion=excursion?.side===side?{...excursion,extreme:side===1?Math.min(e,excursion.extreme):Math.max(e,excursion.extreme)}:{side,extreme:e,start};
-      }
-    }
-    if(trade)return closedDay?close(b.at(-1).c,"cutoff",b.length-1):trade;
-    if(closedDay&&setup)return skip("No entry before UTC close.","cutoff_no_entry");
-    if(trigger!==null)return status("WAIT","2m confirmed. Waiting for the next 1m fill and room check.");
-    if(setup)return status("WAIT",setup.pivot==null?"1H reclaimed value. Waiting for a confirmed 2m swing break.":"1H reclaimed value. Waiting for the 2m close to break structure.");
-    return {state:"WAIT",why:pocTouched?"Prior POC already traded this UTC day.":"Waiting for a completed 1H sweep and close back inside prior value."};
+  const day=86400, tick=0.01;
+  const valid=(bars,start,n)=>bars.length===n&&bars.every((x,i)=>x.t===start+i*60&&[x.o,x.h,x.l,x.c,x.volume].every(Number.isFinite)&&x.l>0&&x.l<=Math.min(x.o,x.c)&&x.h>=Math.max(x.o,x.c)&&x.volume>=0);
+  const openExit=(p,x)=>p.side*(x.o-p.stop)<=0?"stop":p.side*(x.o-p.target)>=0?"target":null;
+  function barExit(p,x){
+    const open=openExit(p,x);
+    if(open)return open;
+    const s=p.side===1?x.l<=p.stop:x.h>=p.stop;
+    const t=p.side===1?x.h>=p.target:x.l<=p.target;
+    return s&&t?"ambiguous":s?"stop":t?"target":null;
   }
-  return {replay,valid};
+  const create=()=>({pos:null,last:null,note:null});
+  function scan(s,b,p,prevClose,nextFirst){
+    const {VAL,POC,VAH}=p;
+    if(!Number.isFinite(prevClose)||![VAL,POC,VAH].every(Number.isFinite)||!(VAL<POC&&POC<VAH))throw Error("Prior-day profile unavailable");
+    const settled=(key,t)=>{
+      const a=s.pos;s.last={...a,key,t,rr:key==="target"?a.side*(a.target-a.entry)/(a.side*(a.entry-a.stop)):key==="stop"?-1:null};s.pos=null;
+      if(s.closed)s.closed.push(s.last);
+    };
+    let low=Infinity,high=-Infinity;
+    for(let i=0;i<b.length;i++){
+      const x=b[i];low=Math.min(low,x.l);high=Math.max(high,x.h);
+      if(s.pos){const key=barExit(s.pos,x);if(key)settled(key,x.t);}
+      if((i+1)%60!==0)continue;
+      const t=x.t+60;
+      if(x.c>VAL&&x.c<VAH){
+        const long=low<VAL||prevClose<VAL,short=high>VAH||prevClose>VAH;
+        if(long||short){
+          const side=x.c<POC?(long?1:0):x.c>POC?(short?-1:0):0;
+          if(side){
+            const next=b[i+1]??nextFirst;
+            if(s.pos&&next&&next.t===t){const gap=openExit(s.pos,next);if(gap)settled(gap,t);}
+            if(s.pos){
+              s.note={why:"New 1H reclaim ignored while the original position was open.",t};
+              if(s.ignored)s.ignored.push({t,side});
+            }else{
+              s.pos={side,entry:x.c,stop:side===1?VAL-tick:VAH+tick,target:POC,t};
+              s.note=null;
+            }
+          }else s.note={why:"Reclaim close is already at or beyond its POC target.",t};
+        }
+      }
+      prevClose=x.c;low=Infinity;high=-Infinity;
+    }
+    return s;
+  }
+  return {day,valid,create,scan};
 })();
 
-
 (()=>{
-  const get=id=>document.getElementById(id),asset=get("asset"),panel=get("fa-paper-live"),result=get("fa-paper-results");
+  const get=id=>document.getElementById(id),asset=get("asset"),panel=get("fa-paper-live"),result=get("fa-paper-results"),play=get("performance-playbook");
   if(!asset||!panel||!result)return;
-  let stamp=-1,pending=null,gen=0;
-  const fmt=p=>p.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const {day,valid,create,scan}=FAPaper,anchor=Date.parse("2026-12-11T00:00:00Z")/1000;
+  const archive=new Map();
+  let seen=-1,active=null,gen=0;
+  const fmt=x=>x.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:3});
   const clock=t=>new Date(t*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:false});
-  function draw(s,cut){
-    const direction=s.side===1?" long":s.side===-1?" short":"";
-    const variant=s.variant?" · "+(s.variant==="wick-only"?"wick-only":"outside-close reclaim"):"";
-    const title=s.state==="CLOSED"?"PAPER CLOSED":s.state;
-    get("fa-paper-state").textContent=title+" · Failed Auction"+direction+variant;
-    const line=s.state==="PAPER ENTRY"||s.state==="CLOSED"
-      ? "Sim "+fmt(s.entry)+" · stop "+fmt(s.stop)+" · POC "+fmt(s.target)+(s.state==="CLOSED"?" · "+(s.netR>=0?"+":"")+s.netR.toFixed(2)+"R net":" · no live signal")
-      : s.why+(s.pivot!=null&&s.state==="WAIT"?" Swing "+fmt(s.pivot)+".":"");
-    get("fa-paper-why").textContent=line+(cut?" · "+clock(cut)+" IST":"");
+  const stamp=t=>new Date(t*1000).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hour12:false});
+  function show(label,line,cut){
+    const title=get("fa-paper-state"),text=get("fa-paper-why");
+    if(title.textContent!==label)title.textContent=label;
+    const content=line+(cut?" · as of "+clock(cut)+" IST":"");
+    if(text.textContent!==content)text.textContent=content;
   }
-  function current(){return Math.floor((Date.now()/1000-6)/60)*60;}
+  function draw(s,cut){
+    if(s.pos){
+      const p=s.pos, ignored=s.note?.t>=p.t&&s.note.why.includes("ignored");
+      show("PAPER OPEN · "+(p.side===1?"Long":"Short"),"Entry "+fmt(p.entry)+" ("+stamp(p.t)+" IST) · stop "+fmt(p.stop)+" · POC "+fmt(p.target)+(ignored?" · re-entry ignored":" · no new entry until flat"),cut);
+    }else if(s.note&&s.note.t>(s.last?.t??-1)){
+      show("SKIP · Failed Auction (paper)",s.note.why,cut);
+    }else if(s.last&&s.last.t>=cut-day){
+      const p=s.last;
+      const outcome=p.key==="ambiguous"?"stop and target touched in the same minute; order unknown":p.key==="target"?"POC first":"stop first";
+      show("PAPER CLOSED · "+(p.side===1?"Long":"Short"),outcome+(p.rr===null?"":" · "+(p.rr>0?"+":"")+p.rr.toFixed(2)+"R gross")+" · waiting for next 1H reclaim",cut);
+    }else{
+      show("WAIT · Failed Auction (paper)","Flat. Waiting for a 1H close back inside prior VAL or VAH with POC still ahead.",cut);
+    }
+  }
+  const number=x=>x===null||x===undefined||x===""?NaN:Number(x);
+  async function load(d,end){
+    if(end===d+day&&archive.has(d))return archive.get(d);
+    const n=(end-d)/60;
+    const res=await fetch("https://api.india.delta.exchange/v2/history/candles?resolution=1m&symbol=XAUTUSD&start="+d+"&end="+(end-1),{cache:"no-store",signal:AbortSignal.timeout(15000)});
+    if(!res.ok)throw Error("Candle feed unavailable");
+    const j=await res.json();
+    if(!j.success||!Array.isArray(j.result))throw Error("Candle feed unavailable");
+    const b=j.result.map(x=>({t:number(x.time),o:number(x.open),h:number(x.high),l:number(x.low),c:number(x.close),volume:number(x.volume)})).filter(x=>x.t>=d&&x.t<end).sort((a,b)=>a.t-b.t);
+    if(!valid(b,d,n))throw Error("Incomplete minute history");
+    const p=n===1440?calculateProfile(b.map(x=>({time:x.t,low:x.l,high:x.h,close:x.c,volume:x.volume})),d):null;
+    const row={b,p};
+    if(p)archive.set(d,row);
+    return row;
+  }
+  function selection(){result.hidden=asset.value!=="XAUTUSD"||!!(play&&play.value!=="Failed Auction");}
   async function refresh(){
-    if(asset.value!=="XAUTUSD")return;
-    const cut=current(),day=Math.floor(cut/86400)*86400;
-    if(stamp===cut||pending===cut)return;
-    const n=++gen;pending=cut;
-    draw({state:"WAIT",why:"Checking closed minute bars; no live signal."});
+    if(asset.value!=="XAUTUSD"||active!==null)return;
+    const cut=Math.floor((Date.now()/1000-6)/60)*60;
+    if(cut<=anchor||seen===cut)return;
+    const n=gen;active=n;
     try{
-      if(cut===day){draw({state:"WAIT",why:"Waiting for the first completed 1m candle of the UTC day."});stamp=cut;return;}
-      const pair=await Promise.all([window.miscMonkDeltaGoldPriorLevels(),
-        fetch("https://api.india.delta.exchange/v2/history/candles?resolution=1m&symbol=XAUTUSD&start="+day+"&end="+(cut-1),{cache:"no-store",signal:AbortSignal.timeout(12000)}).then(async r=>{if(!r.ok)throw Error("minute feed");const j=await r.json();if(!j.success||!Array.isArray(j.result))throw Error("minute feed");return j.result;})]);
-      if(n!==gen||asset.value!=="XAUTUSD")return;
-      const bars=pair[1].map(x=>({t:Number(x.time),o:Number(x.open),h:Number(x.high),l:Number(x.low),c:Number(x.close)})).filter(x=>x.t>=day&&x.t<cut).sort((a,b)=>a.t-b.t);
-      if(!FAPaper.valid(bars,day,(cut-day)/60))throw Error("minute gap");
-      draw(FAPaper.replay(bars,pair[0]),cut);stamp=cut;
-    }catch(e){if(n===gen)draw({state:"WAIT",why:"Complete candle data unavailable. No paper entry confirmed."});}
-    finally{if(n===gen)pending=null;}
+      if(seen<0)show("WAIT · Failed Auction (paper)","Checking closed candles and carrying forward any open paper position.");
+      const dates=[];
+      for(let t=anchor-day;t<cut;t+=day)dates.push(t);
+      const rows=[];
+      for(let i=0;i<dates.length;i+=3){
+        rows.push(...await Promise.all(dates.slice(i,i+3).map(d=>load(d,Math.min(d+day,cut)))));
+        if(n!==gen||asset.value!=="XAUTUSD")return;
+      }
+      const state=create();
+      for(let i=1;i<rows.length;i++)scan(state,rows[i].b,rows[i-1].p,rows[i-1].b.at(-1).c,rows[i+1]?.b[0]);
+      draw(state,cut);seen=cut;
+    }catch(e){if(n===gen)show("WAIT · Paper state unverified","Minute history is incomplete. No new paper entry until continuity is verified.");}
+    finally{if(active===n)active=null;}
   }
   function change(){
-    ++gen;pending=null;stamp=-1;
-    panel.hidden=result.hidden=asset.value!=="XAUTUSD";
+    ++gen;active=null;seen=-1;panel.hidden=asset.value!=="XAUTUSD";selection();
     if(!panel.hidden)refresh();
   }
-  get("fa-paper-link").addEventListener("click",()=>{get("tab-performance")?.click();result.open=true;result.scrollIntoView({block:"nearest"});});
+  get("fa-paper-link").addEventListener("click",()=>{
+    if(play&&play.value!=="Failed Auction"){play.value="Failed Auction";play.dispatchEvent(new Event("change",{bubbles:true}));}
+    selection();get("tab-performance")?.click();result.open=true;result.scrollIntoView({block:"nearest"});
+  });
+  play?.addEventListener("change",selection);
   asset.addEventListener("change",change);
   setInterval(refresh,15000);
   change();
