@@ -1356,6 +1356,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
     <canvas id="performance-chart-canvas" role="img" aria-labelledby="fa-guide-chart-label"></canvas>
   </figure>
   <details class="fa-guide-assumptions"><summary>Exact rules and fill assumptions</summary>
+    <div id="reversal-guide-rules" hidden><p>Fixed prior UTC session PDH, PDL and estimated POC. The wick and hourly-close cohorts are distinct; the retest is a separate execution variant and may overlap. Entry uses a completed lower-timeframe BOS/CHoCH and the next minute open. A same-minute stop and target is scored stop first. Exit at UTC cutoff when still open.</p><p>Price-only results. Absorption and exhaustion require verified footprint and delta and are not backtested here.</p></div>
     <div id="vwap-guide-rules" hidden>
       <p>VWAP and its bands reset every UTC session. The study uses completed 1H setups and closed lower-timeframe structure, with entry modeled at the next minute open. Stop and target are fixed at entry. Open paper trades exit at the UTC session cutoff.</p>
       <p>The 1-minute archive tests price only. Net results include modeled fees and slippage. Funding, liquidation and footprint confirmation are outside this model.</p>
@@ -1381,6 +1382,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 </div>
 <p id="performance-scope" class="comparison-note" role="status"></p>
 <script src="vwap-study.js?v=1"></script>
+<script src="reversal-data.js?v=1"></script>
 <script src="structure-backtest-data.js?v=20261211-1"></script>
 <section id="fa-paper-results" aria-label="Historical Failed Auction backtests" hidden>
 <section class="fa-scoreboard" id="fa-scoreboard" aria-labelledby="fa-score-title">
@@ -4221,6 +4223,16 @@ const FAPaper=(()=>{
   function add(host,tag,value){const el=document.createElement(tag);el.textContent=value;host.append(el);return el;}
 
   function vwapSelected(){return playbook.value==="VWAP"&&asset.value==="XAUTUSD";}
+  const reversalSelected=()=>playbook.value==="Order Flow Reversal"&&asset.value==="XAUTUSD";
+  const isNetResearch=()=>vwapSelected()||reversalSelected();
+  const reversalSpecs=window.miscMonkReversal?.specs??[];
+  let reversalKey=reversalSpecs[0]?.id,reversalFrame="2",nonReversalFrame=null;
+  const specificFrame=()=>timing.value==="original"?0:Number(timing.value);
+  function currentResearch(){
+    return reversalSelected()
+      ?{name:"Order Flow Reversal",list:reversalSpecs,key:reversalKey,archive:window.miscMonkReversal}
+      :{name:"VWAP",list:vwapSpecs,key:vwapKey,archive:window.miscMonkVwapHistory};
+  }
   const vwapSpecs=typeof MMVwap==="undefined"?[]:MMVwap.specs;
   let vwapKey=vwapSpecs[0]?.id;
   function vwapSelection(){
@@ -4255,7 +4267,19 @@ const FAPaper=(()=>{
       "Target "+label(goal)+". Place the stop beyond the "+(mode==="reject"||mode==="fail"?"excursion":"retest or pullback")+" extreme. Exit at session cutoff if still open."
     ]};
   }
+  function reversalChartModel(){
+    const spec=reversalSpecs.find(x=>x.id===reversalKey), frame=specificFrame(), edge=spec.side===1?"PDL":"PDH";
+    const setup=spec.mode==="wick"
+      ? "An hourly candle wicks beyond "+edge+" then closes back inside the previous range, without a prior hourly close outside during the excursion."
+      : "A completed 1H candle closes outside "+edge+". A later 1H candle closes back inside the previous range.";
+    const rules=[setup];
+    if(spec.mode==="retest")rules.push("After the reclaim, wait for a later "+(frame?frame+"m":"lower-timeframe")+" retest from inside that closes back inside. Skip if prior POC trades first.");
+    rules.push("Require a fresh "+(frame?frame+"m":"lower-timeframe")+" directional BOS or CHoCH, then use the next minute open.");
+    rules.push("Stop $0.01 beyond the "+(spec.mode==="retest"?"retest":"excursion")+" extreme. Target the prior UTC session’s POC. Skip if the stop or POC trades before entry.");
+    return {down:spec.side<0,levels:[[.30,"POC"],[.58,edge]],points:[1,2,5,6],path:spec.mode==="retest"?[.51,.77,.51,.57,.52,.46,.30]:[.53,.77,.51,.46,.54,.43,.30],rules};
+  }
   function chartModel(){
+    if(reversalSelected())return reversalChartModel();
     if(vwapSelected())return vwapChartModel();
     const {mode,side}=selection();
     const down=side==="short";
@@ -4323,6 +4347,13 @@ const FAPaper=(()=>{
     if (chartPanel.hidden) return;
     const model = chartModel();
     stages.replaceChildren();
+    if(reversalSelected()){
+      const spec=reversalSpecs.find(item=>item.id===reversalKey);
+      byId("fa-guide-title").textContent=spec.label;
+      byId("fa-guide-intro-text").textContent="Order Flow Reversal · price-only illustration. Footprint-confirmed absorption and exhaustion are not scored.";
+      for(const rule of model.rules)add(stages,"li",rule);
+      drawChart();return;
+    }
     if(vwapSelected()){
       const spec=vwapSpecs.find(item=>item.id===vwapKey);
       byId("fa-guide-title").textContent=spec.label;
@@ -4412,7 +4443,7 @@ const FAPaper=(()=>{
       svg("text",{x:width/2,y:height/2,"text-anchor":"middle"},chart,"No backtest results for this selection");
       return;
     }
-    svg("title",{id:"fa-equity-title"},chart,"Cumulative "+(vwapSelected()?"net":"gross")+" P&L, ending at "+rText(curve.at(-1)[1])+".");
+    svg("title",{id:"fa-equity-title"},chart,"Cumulative "+(isNetResearch()?"net":"gross")+" P&L, ending at "+rText(curve.at(-1)[1])+".");
     const lo=Math.min(0,...curve.map(x=>x[1])),hi=Math.max(0,...curve.map(x=>x[1])),range=Math.max(hi-lo,1);
     const min=lo-.08*range,max=hi+.08*range;
     const px=t=>left+(right-left)*(t-chartStart)/(chartEnd-chartStart),py=v=>top+(bottom-top)*(max-v)/(max-min);
@@ -4556,9 +4587,9 @@ const FAPaper=(()=>{
     const sum=xs=>xs.reduce((a,x)=>a+x,0);
     let gross=0,peak=0,dd=0;curve=[[chartStart,0]];
     for(const [,,,r,t] of rows){gross+=r;peak=Math.max(peak,gross);dd=Math.max(dd,peak-gross);curve.push([t,gross]);}
-    if(vals.length||!vwapSelected())curve.push([chartEnd,gross]);
+    if(vals.length||!isNetResearch())curve.push([chartEnd,gross]);
     else curve=[];
-    const basis=vwapSelected()?"Net":"Gross";
+    const basis=isNetResearch()?"Net":"Gross";
     byId("fa-score-title").textContent="Cumulative "+basis.toLowerCase()+" P&L";
     byId("fa-equity-caption").textContent="Completed paper trades · "+basis.toLowerCase()+" R · plotted by exit time";
     byId("fa-monte-carlo-title").textContent="Monte Carlo · "+basis+" R";
@@ -4700,7 +4731,7 @@ const FAPaper=(()=>{
   function renderLog(){
     const rows=visibleRows;
     logRows.replaceChildren();
-    const vwap=vwapSelected(),study=vwap?vwapSpecs.find(item=>item.id===vwapKey):null;
+    const vwap=isNetResearch(),q=vwap?currentResearch():null,study=q?.list.find(item=>item.id===q.key);
     for(const [time,side,code,r,exit,record,trigger] of rows.slice(0,limit)){
       const tr=add(logRows,"tr","");
       const exitText=r!=null&&Number.isFinite(exit)?format.format(exit*1000):"—";
@@ -4717,23 +4748,24 @@ const FAPaper=(()=>{
 
   function vwapRows(study,frame){
     if(!frame)return [];
-    const {rows=[],skip=[]}=window.miscMonkVwapHistory?.read(study.id,frame,from,to)??{};
+    const {rows=[],skip=[]}=currentResearch().archive?.read(study.id,frame,from,to)??{};
     return [
       ...rows.map(trade=>[trade.signal,study.side,trade.outcome==="target"?1:2,trade.netR,trade.exitAt,trade,trade.trigger]),
       ...skip.map(([signal,exit,reason])=>[signal,study.side,4,null,exit,null,reason])
     ].sort((a,b)=>b[0]-a[0]);
   }
   function renderVwap(){
-    const study=vwapSpecs.find(item=>item.id===vwapKey),{frame}=vwapSelection();
-    const archive=window.miscMonkVwapHistory,coverage=archive?.coverage(from,to);
+    const q=currentResearch(),study=q.list.find(item=>item.id===q.key),frame=specificFrame();
+    const archive=q.archive,coverage=archive?.coverage(from,to);
     const cashSpec={mode:"vwap",frame};
     visibleRows=vwapRows(study,frame);
-    result.setAttribute("aria-label","Historical VWAP: "+study.label);
-    const note=!frame?"No backtest results for VWAP Original rule. Choose a structure timeframe to display results.":
-      coverage==null?(archive?.failed()?"VWAP historical archive unavailable.":"Loading VWAP history…"):
+    result.setAttribute("aria-label","Historical "+q.name+": "+study.label);
+    const note=!frame?"No Original rule backtest for "+q.name+". Choose a structure timeframe.":
+      coverage==null?(archive?.failed()?q.name+" historical archive unavailable.":"Loading "+q.name+" history…"):
       dateISO(from)+" to "+dateISO(to-dayLength)+" UTC sessions · "+coverage+" of "+((to-from)/dayLength)+" usable · net of modeled fees and slippage.";
-    scope.textContent=note;
-    summary.textContent=note;
+    const caveat=reversalSelected()?" Price-only. Absorption and exhaustion await verified footprint data.":"";
+    scope.textContent=note+caveat;
+    summary.textContent=note+caveat;
     const resolved=visibleRows.filter(row=>Number.isFinite(row[3]));
     const wins=resolved.filter(row=>row[2]===1).length,stops=resolved.filter(row=>row[5].outcome==="stop").length;
     const net=resolved.reduce((sum,row)=>sum+row[3],0);
@@ -4742,7 +4774,7 @@ const FAPaper=(()=>{
     for(const value of [wins,stops,resolved.length?(100*wins/resolved.length).toFixed(1)+"%":"—",rText(resolved.length?net:null)])add(tr,"td",value);
     byId("fa-overlap-col").hidden=true;
     const matrix=byId("fa-event-comparison");matrix.replaceChildren();
-    if(frame&&coverage!=null)for(const event of vwapSpecs){
+    if(frame&&coverage!=null)for(const event of q.list){
       const rows=vwapRows(event,frame).filter(row=>Number.isFinite(row[3]));
       const total=rows.reduce((sum,row)=>sum+row[3],0),cash=cashStats(rows,cashSpec,paperAmount(),+leverageInput.value);
       const tr=add(matrix,"tr","");add(tr,"th",event.label).scope="row";
@@ -4751,7 +4783,7 @@ const FAPaper=(()=>{
     renderScore();renderCash(cashSpec);renderLog();updateChart();renderMonteCarlo();
   }
   function render(){
-    if(vwapSelected()&&vwapSpecs.length){renderVwap();return;}
+    if(isNetResearch()&&currentResearch().list.length){renderVwap();return;}
     const spec=selection();
     visibleRows=spec.rows.filter(x=>matches(x,spec));
     byId("fa-paper-results").setAttribute("aria-label","Historical Failed Auction: "+registry.find(x=>x[0]===key)[1]);
@@ -4887,7 +4919,15 @@ const FAPaper=(()=>{
     id,title,events:prefixes.flatMap(prefix=>vwapSpecs.filter(spec=>spec.id.startsWith(prefix+"-")).map(spec=>[spec.id,spec.label]))
   }));
   const eventTracks=groups=>groups.map(group=>group.id);
-  const syncEvent=mountPerformancePicker("performance-event",[...eventGroups,...vwapGroups],value=>{
+  const reversalGroups=[
+    ["wick","Wick-only sweep"],["close","Hourly close outside → reclaim"],["retest","Failed breakout → retest"]
+  ].map(([mode,title])=>({id:"reversal-"+mode,title,events:reversalSpecs.filter(x=>x.mode===mode).map(x=>[x.id,x.label])}));
+  const syncEvent=mountPerformancePicker("performance-event",[...eventGroups,...vwapGroups,...reversalGroups],value=>{
+    if(reversalSelected()){
+      reversalKey=value;
+      syncEvent(reversalKey,false,"",eventTracks(reversalGroups));
+      limit=20;render();return;
+    }
     if(vwapSelected()){
       vwapKey=value;
       syncEvent(vwapKey,false,"",eventTracks(vwapGroups));
@@ -4903,19 +4943,23 @@ const FAPaper=(()=>{
 
   function refresh(){
     const eligible=asset.value==="XAUTUSD"&&playbook.value==="Failed Auction";
-    const vwap=vwapSelected()&&vwapSpecs.length>0;
-    timing.disabled=!eligible&&!vwap;
+    const vwap=vwapSelected()&&vwapSpecs.length>0,reversal=reversalSelected()&&reversalSpecs.length>0,study=vwap||reversal;
+    timing.disabled=!eligible&&!study;
+    if(reversal&&nonReversalFrame===null){nonReversalFrame=timing.value;timing.value=reversalFrame;}
+    else if(!reversal&&nonReversalFrame!==null){timing.value=nonReversalFrame;nonReversalFrame=null;}
     syncPlaybook(playbook.value);
     syncTiming(timing.value,timing.disabled);
-    syncEvent(vwap?vwapKey:key,!eligible&&!vwap,eligible||vwap?"":"No backtested events",eventTracks(vwap?vwapGroups:eventGroups));
-    chartButton.disabled=!eligible&&!vwap;
+    syncEvent(reversal?reversalKey:vwap?vwapKey:key,!eligible&&!study,eligible||study?"":"No backtested events",eventTracks(reversal?reversalGroups:vwap?vwapGroups:eventGroups));
+    chartButton.disabled=!eligible&&!study;
     byId("vwap-guide-rules").hidden=!vwap;
-    dateControls.hidden=!eligible&&!vwap;
-    result.hidden=!eligible&&!vwap;
-    panelControls.hidden=!eligible&&!vwap;
-    for(const id of ["fa-structure-historical","fa-matched-evidence","fa-emerging-events","fa-forward-content"])byId(id).hidden=vwap;
+    byId("reversal-guide-rules").hidden=!reversal;
+    byId("fa-forward-toggle").hidden=!!reversal;
+    dateControls.hidden=!eligible&&!study;
+    result.hidden=!eligible&&!study;
+    panelControls.hidden=!eligible&&!study;
+    for(const id of ["fa-structure-historical","fa-matched-evidence","fa-emerging-events","fa-forward-content"])byId(id).hidden=!!study;
     byId("vwap-forward-content").hidden=!vwap;
-    if(vwap){
+    if(study){
       for(const id of ["fa-structure-guide-rules","fa-baseline-rules","fa-return-rules","fa-rotate-rules"])byId(id).hidden=true;
       showPerformancePanel(null);
       limit=20;render();
@@ -4930,6 +4974,7 @@ const FAPaper=(()=>{
     limit=20;render();
   }
   timing.addEventListener("change",()=>{
+    if(reversalSelected())reversalFrame=timing.value;
     if(vwapSelected()){
       syncTiming(timing.value,timing.disabled);
       render();
@@ -4943,6 +4988,7 @@ const FAPaper=(()=>{
   chartButton.addEventListener("click",()=>showChart(chartPanel.hidden));
   playbook.addEventListener("change",refresh);asset.addEventListener("change",refresh);
   document.addEventListener("miscmonk:vwap-history",()=>{if(vwapSelected()&&vwapSpecs.length)render();});
+  document.addEventListener("miscmonk:reversal-history",()=>{if(reversalSelected()&&reversalSpecs.length)render();});
   new ResizeObserver(drawChart).observe(canvas);
   new MutationObserver(refresh).observe(panel,{attributes:true,attributeFilter:["hidden"]});
   if(paperFeed)new MutationObserver(renderMatched).observe(paperFeed,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:["data-status"]});
@@ -4951,6 +4997,7 @@ const FAPaper=(()=>{
   document.addEventListener("miscmonk:auction",renderEmerging);
   refresh();
 })();</script>
+<style>#panel-performance #fa-forward-toggle[hidden]{display:none}</style>
 <style>
 #panel-performance #fa-panel-controls{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
 #panel-performance #fa-panel-controls button{min-height:28px;padding-block:3px}
