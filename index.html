@@ -1346,6 +1346,7 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
   <section class="fa-guide-intro" aria-labelledby="fa-guide-title">
     <h3 id="fa-guide-title">What is a Failed Auction?</h3>
     <p id="fa-guide-intro-text">Price tests beyond a prior value-area edge but cannot hold outside it. A completed hourly close back inside is the reclaim. This playbook tests the rotation from that edge back to the prior point of control (POC), the highest-volume area of the prior session.</p>
+    <p id="performance-guide-event" hidden></p>
   </section>
   <section class="fa-guide-steps" aria-labelledby="fa-guide-steps-title">
     <h3 id="fa-guide-steps-title">Event steps</h3>
@@ -4371,6 +4372,8 @@ const FAPaper=(()=>{
     if (chartPanel.hidden) return;
     const model = chartModel();
     stages.replaceChildren();
+    const eventContext=byId("performance-guide-event");
+    eventContext.hidden=true;
     if(trendSelected()){
       byId("fa-guide-title").textContent=trendSpecs.find(x=>x.id===trendKey).label;
       byId("fa-guide-intro-text").textContent="Trend Continuation in this test means an hourly breakout that holds on a later retest. This chart illustrates the rules, not historical prices.";
@@ -4379,17 +4382,20 @@ const FAPaper=(()=>{
     }
     if(reversalSelected()){
       const spec=reversalSpecs.find(item=>item.id===reversalKey);
-      byId("fa-guide-title").textContent=spec.label;
-      byId("fa-guide-intro-text").textContent="Order Flow Reversal · price-only illustration. Footprint-confirmed absorption and exhaustion are not scored.";
+      byId("fa-guide-title").textContent="What is an Order Flow Reversal?";
+      byId("fa-guide-intro-text").textContent="An Order Flow Reversal starts when aggressive buying or selling loses its ability to move price at a key level. Absorption is heavy aggressive volume with little price progress. Exhaustion is fading aggressive participation at an extreme. A directional break of structure can help confirm the turn.";
+      eventContext.textContent="Selected event · "+spec.label+". This price-only backtest uses a prior-day range reclaim and targets prior POC. Footprint and delta confirmation are outside this test.";
+      eventContext.hidden=false;
       for(const rule of model.rules)add(stages,"li",rule);
       drawChart();return;
     }
     if(vwapSelected()){
       const spec=vwapSpecs.find(item=>item.id===vwapKey);
-      byId("fa-guide-title").textContent=spec.label;
+      byId("fa-guide-title").textContent="What is VWAP?";
+      byId("fa-guide-intro-text").textContent="Volume-weighted average price (VWAP) measures the average price since the session reset, giving more weight to prices with higher volume. This playbook studies holds, crosses, and reclaims around VWAP, plus reversals and continuations at its standard-deviation bands.";
       const frame=vwapSelection().frame;
-      byId("fa-guide-intro-text").textContent=frame?"VWAP backtest · "+frame+"m structure confirmation. This chart illustrates the selected event.":
-        "This chart illustrates the selected VWAP event. Original rule has no backtest results.";
+      eventContext.textContent="Selected event · "+spec.label+" · "+(frame?frame+"m structure confirmation.":"No backtest results for Original rule.");
+      eventContext.hidden=false;
       for(const rule of model.rules)add(stages,"li",rule);
       drawChart();
       return;
@@ -5099,6 +5105,8 @@ const FAPaper=(()=>{
 #panel-performance #performance-chart .fa-guide-intro,#panel-performance #performance-chart .fa-guide-steps{margin:0 0 8px;padding:0;border:0;background:none}
 #panel-performance #performance-chart .fa-guide-intro p,#panel-performance #performance-chart .fa-guide-assumptions p{margin:4px 0;color:#cdbddd;font-size:12px}
 #panel-performance #performance-chart :is(h3,figcaption){color:#eee4ff;font:650 13px/1.35 system-ui;margin:0 0 4px}
+#panel-performance #performance-guide-event{font-size:11px;color:var(--perf-muted);margin-top:5px}
+#panel-performance #performance-guide-event[hidden]{display:none}
 #panel-performance #performance-chart .fa-guide-figure{margin:4px 0 8px}
 #panel-performance #performance-chart-canvas{display:block;width:100%;height:145px}
 #panel-performance #performance-chart-stages{margin:4px 0 0;padding-left:20px}
