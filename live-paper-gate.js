@@ -64,6 +64,62 @@ const rate=s=>s&&s.n?(100*s.p).toFixed(1)+"% ("+s.hits+"/"+s.n+", "+s.days+" day
 const ci=s=>s?.interval?" · 75% CI "+(100*s.interval.lower).toFixed(2)+"–"+(100*s.interval.upper).toFixed(2)+"%":"";
 const evidence=s=>rate(s)+ci(s);
 const price=n=>display.format(n);
+const watchlist=[...panel.querySelectorAll("[data-quant-asset]")];
+const states={inside:"Inside prior value",above:"Above VAH",below:"Below VAL",boundary:"At a value edge"};
+const quotes=new Map();
+let quotesPending=false;
+function renderQuotes(){
+ for(const button of watchlist){
+  const symbol=button.dataset.quantAsset, quote=quotes.get(symbol);
+  const fresh=quote?.t&&Date.now()-quote.t<=75000;
+  button.setAttribute("aria-pressed",String(asset.value===symbol));
+  write(button.querySelector("strong"),fresh?"$"+price(quote.value):"—");
+  write(button.querySelector("small"),fresh?"Fetched "+stamp(quote.t/1000):quote?"Quote unavailable":"Checking quote");
+ }
+}
+async function refreshQuotes(){
+ if(quotesPending||$("panel-overview").hidden||!enabled.has(asset.value)||document.hidden)return;
+ quotesPending=true;
+ try{
+  await Promise.all(watchlist.map(async button=>{
+   const symbol=button.dataset.quantAsset;
+   try{
+    const response=await fetch("https://api.india.delta.exchange/v2/tickers/"+encodeURIComponent(symbol),
+     {cache:"no-store",signal:AbortSignal.timeout(12000)});
+    if(!response.ok)throw Error("Ticker unavailable");
+    const data=await response.json(), value=Number(data.result?.close);
+    if(!data.success||data.result?.symbol!==symbol||!Number.isFinite(value)||value<=0)throw Error("Invalid quote");
+    quotes.set(symbol,{value,t:Date.now()});
+   }catch{
+    if(!quotes.get(symbol)?.t)quotes.set(symbol,{});
+   }
+   renderQuotes();
+  }));
+ }finally{quotesPending=false;}
+}
+function metric(id,value,note){
+ write($("quant-"+id),value);
+ write($("quant-"+id+"-note"),note);
+}
+function renderQuant(ctx,current,freshMinute,healthy,open,lead,all){
+ renderQuotes();
+ metric("regime",current?states[ctx.state]??"Verified close":"Verifying",
+  current?price(ctx.close)+" · "+stamp(ctx.cut):"Awaiting completed 1H candle");
+ const s=open?open.evidence:lead?.s, c=open?.c??lead?.c;
+ const frame=c&&(c.frame===0||c.frame===60?"1H":c.frame+"m");
+ metric("backtest",s?.n?(100*s.p).toFixed(1)+"% target first":"—",
+  s?.n?s.hits+"/"+s.n+" · "+s.days+" days · "+s.session+" · "+frame:"No matched sample for a current setup");
+ if(c){
+  const risk=Math.abs(c.entry-c.stop), reward=Math.abs(c.target-c.entry);
+  const mode=open?(healthy?"Open paper trade":"Open · awaiting data"):"Candidate · no paper fill";
+  metric("risk",(100*risk/c.entry).toFixed(2)+"% to stop · "+(reward/risk).toFixed(2)+"R",
+   mode+" · stop "+price(c.stop));
+ }else metric("risk","—",freshMinute?"No current paper bracket":"Awaiting verified minute data");
+ const targets=all.filter(x=>x.fixed?.label==="Target").length, stops=all.filter(x=>x.fixed?.label==="Stop").length;
+ const closed=all.filter(x=>x.fixed).length, active=all.length-closed;
+ metric("paper",active+" open · "+closed+" closed",
+  all.length?targets+" target · "+stops+" stop · "+(closed-targets-stops)+" other · this browser":"No qualified records in this browser");
+}
 let source=null, minute=null, refreshID=0;
 const storeKey="miscmonk-live-paper-v1";
 let ledger={};
@@ -149,6 +205,7 @@ function render(){
   open={c:lead.c,qualifiedAt:now,evidence:lead.s,entryRule:M.ENTRY_RULE};all.push(open);changed=true;
  }
  if(changed)putLedger(symbol,all);
+ renderQuant(ctx,current,freshMinute,healthy,open,ranked[0],all);
  const bracket=c=>"Entry "+price(c.entry)+" · Stop "+price(c.stop)+" · Target "+price(c.target);
  if(open){
   write(meta,healthy?"PAPER OPEN · "+open.c.name:"PAPER OPEN · awaiting verified update");
@@ -170,7 +227,25 @@ window.miscMonkGateInput=(symbol,now,verified,candidates,history)=>{source={symb
 document.addEventListener("miscmonk:minute-feed",e=>{minute=e.detail;queue();});
 document.addEventListener("miscmonk:auction",queue);
 document.addEventListener("miscmonk:forming-minute",queue);
+for(const button of watchlist)button.addEventListener("click",()=>{
+ const symbol=button.dataset.quantAsset;
+ if(asset.value===symbol)return;
+ asset.value=symbol;
+ asset.dispatchEvent(new Event("change",{bubbles:true}));
+});
+$("quant-journal-link").addEventListener("click",()=>{
+ $("tab-performance")?.click();
+ if($("fa-forward-journal")?.hidden)$("fa-forward-toggle")?.click();
+ const title=$("combined-paper-title");
+ title.focus();
+ title.scrollIntoView({block:"nearest"});
+});
 asset.addEventListener("change",queue);
-new MutationObserver(queue).observe($("panel-overview"),{attributes:true,attributeFilter:["hidden"]});
-setInterval(queue,15000);queue();
+new MutationObserver(()=>{
+ queue();
+ if(!quotes.size)refreshQuotes();
+}).observe($("panel-overview"),{attributes:true,attributeFilter:["hidden"]});
+setInterval(queue,15000);
+setInterval(refreshQuotes,30000);
+queue();refreshQuotes();
 })();
