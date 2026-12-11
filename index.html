@@ -280,7 +280,7 @@ main>#panel-performance{
 #panel-performance :is(#performance-chart-toggle,#fa-panel-controls button){
   background:linear-gradient(110deg,#2a233b,#222b40);border-color:#5c5078;color:#eee6fa;font-weight:600;
 }
-#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button):hover:not(:disabled){border-color:#9782ba;background:#33334e}
+#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button):hover:not(:disabled):not([aria-expanded="true"]){border-color:#9782ba;background:#33334e}
 #panel-performance :is(#performance-chart-toggle,#fa-panel-controls button)[aria-expanded="true"]{color:#e2f6ff;background:#263c54;border-color:#86cce8}
 #panel-performance #performance-chart-toggle:disabled{opacity:.68}
 #panel-performance :is(select,button,summary):focus-visible{outline:2px solid #d2b4ff;outline-offset:2px}
