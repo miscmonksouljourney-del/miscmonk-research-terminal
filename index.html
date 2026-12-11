@@ -804,8 +804,10 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #live-chart-workspace .chart-decision-heading,#live-chart-workspace .chart-panel-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;min-width:0}
 #live-chart-workspace #live-trade-status{margin:0}
 #live-chart-workspace .chart-decision-price{color:#c4d3ea;font-size:12px;font-variant-numeric:tabular-nums}
-#live-chart-workspace .chart-decision-price:empty,#live-chart-workspace #live-trade-condition:empty,#live-chart-workspace #live-trade-reason:empty{display:none}
-#live-chart-workspace #live-trade-condition{grid-column:1/-1;margin:0;color:#e2eafa;font-size:12px;line-height:1.35}
+#live-chart-workspace .chart-decision-price:empty,#live-chart-workspace .chart-narrative p:empty{display:none}
+#live-chart-workspace .chart-narrative{grid-column:1/-1;display:grid;gap:2px;margin:1px 0}
+#live-chart-workspace .chart-narrative p{margin:0;color:#e2eafa;font-size:12px;line-height:1.4}
+#live-chart-workspace #live-trade-outlook{color:#c4cdea}
 #live-chart-workspace .chart-panel-buttons button{width:auto;margin:0;padding:4px 7px;min-height:27px;border:1px solid #566581;border-radius:6px;
   background:#222e45;color:#edf3ff;font-size:12px}
 #live-chart-workspace .chart-panel-buttons button::before{content:"▸";margin-right:5px;color:#c4cdeb}
@@ -851,11 +853,9 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #market-statistics .outlook-follow-through .follow-use{margin:4px 0 0;padding-top:4px;color:#e1d9ed}
 @media(max-width:640px){#live-chart-workspace #market-statistics{grid-template-columns:minmax(0,1fr)}}
 #live-chart-workspace #footprint-combined-read{grid-template-columns:minmax(0,1fr)}
-#live-chart-workspace #live-trade-reason{margin:0;color:#dce8fa;font-size:12px}
 #live-chart-workspace .workspace-context{margin:0}
 #live-chart-workspace .footprint-confirmation-note{margin:4px 0;color:#b4c5df;font-size:11px}
-@media(max-width:760px){#live-chart-workspace .chart-decision{grid-template-columns:minmax(0,1fr)}
-  #live-chart-workspace #live-trade-condition{grid-row:2}}
+@media(max-width:760px){#live-chart-workspace .chart-decision{grid-template-columns:minmax(0,1fr)}}
 </style><main><header class="masthead terminal-header">
   <div class="terminal-brand"><h1>MiscMonk</h1><div><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div></div>
   <nav class="header-controls" aria-label="Research controls">
@@ -937,7 +937,11 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
               <button type="button" aria-expanded="false" aria-controls="chart-statistics-panel">Statistical performance</button>
               <button type="button" aria-expanded="false" aria-controls="chart-outlook-panel">Market Outlook &amp; Historical Statistics</button>
             </div>
-            <p id="live-trade-condition"></p>
+            <div class="chart-narrative">
+              <p id="live-trade-reason"></p>
+              <p id="live-trade-condition"></p>
+              <p id="live-trade-outlook"></p>
+            </div>
 <aside class="fa-paper-live" id="fa-paper-live" hidden aria-label="Failed Auction one-position paper monitor">
 <p><b id="fa-paper-state" role="status">WAIT · Failed Auction (paper)</b><button id="fa-paper-link" type="button">Backtest</button></p>
 <p id="fa-paper-why">Checking completed candles.</p></aside>
@@ -954,7 +958,6 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
       <p id="footprint-status" class="comparison-note" role="status"></p>
     </div>
         <section id="footprint-combined-read" class="footprint-time-read footprint-live-strip" aria-label="Live trade decision">
-          <p id="live-trade-reason"></p>
           <div class="live-strip-metrics event-strip">
             <dl class="decision-summary">
               <div><dt>Decision</dt><dd id="live-direction">Wait</dd><dd><small>2m structure and footprint</small></dd></div>
@@ -1982,13 +1985,17 @@ function renderEventWatch(force=false){
   const root=document.getElementById("live-event-rates"), scope=document.getElementById("live-event-scope");
   const upcoming=document.getElementById("live-next-event"),nextDetail=document.getElementById("live-next-detail");
   const otherRates=document.getElementById("live-next-lookback-rates");
+  const liveOutlook=document.getElementById("live-trade-outlook");
+  function showOutlook(text){
+    if(liveOutlook.textContent!==text)liveOutlook.textContent=text;
+  }
   const actual=document.getElementById("live-observed-event"), actualDetail=document.getElementById("live-observed-detail");
   root.replaceChildren();
   upcoming.textContent="Awaiting a verified 1H close";nextDetail.textContent="";
   otherRates.replaceChildren();
   actual.textContent="—";actualDetail.textContent="";
   const at=time=>new Date(time).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})+" IST";
-  if(!current){scope.textContent="Awaiting a verified 1H state.";highlightLiveEvents(null,new Set());return;}
+  if(!current){showOutlook("");scope.textContent="Awaiting a verified 1H state.";highlightLiveEvents(null,new Set());return;}
   const records=touchesInHour(m,feed);
   const observedKeys=new Set(records.flatMap(record=>record.levels.map(level=>"touch:"+level)));
   const latest=records.at(-1);
@@ -2048,6 +2055,7 @@ function renderEventWatch(force=false){
     Number(b[3].startsWith("touch:"))-Number(a[3].startsWith("touch:"))):[];
   const leader=ranked[0];
   if(!leader){
+    showOutlook("");
     upcoming.textContent="No matched outcomes";
     nextDetail.textContent=primaryDays+"D lookback";
     scope.textContent=upcoming.textContent+" · "+nextDetail.textContent;
@@ -2057,6 +2065,11 @@ function renderEventWatch(force=false){
   const [label,i,,eventKey]=leader;
   const rateFor=({hits,total})=>(100*hits[i]/total).toFixed(1)+"%";
   const rate=rateFor(primary);
+  const comparison=follow?"After a "+latest.levels.join(" / ")+" touch in this 1H state":
+    hourlyFallback?"In comparable hours with this 1H state":"At comparable 5m checkpoints";
+  showOutlook(comparison+", the most frequent next event was “"+label+"” "+
+    timing.toLowerCase().replace(/\b(?:utc|ist)\b/g,zone=>zone.toUpperCase())+
+    " ("+rate+", "+primary.hits[i]+"/"+primary.total+" cases over "+primaryDays+" days).");
   const after=latest?.end??(hourlyFallback?m.cut*1000:checkpoint?.checkpoint*1000);
   if(Number.isFinite(after)&&!observedKeys.has(eventKey)&&!eventForecasts.has(eventKey)){
     eventForecasts.set(eventKey,{rate,after});
@@ -2385,7 +2398,7 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=footprint-key-levels-1"></script><script>(()=>{
+})();</script><script src="footprint.js?v=live-coach-1"></script><script>(()=>{
   "use strict";
   const $=id=>document.getElementById(id);
   const panel=$("panel-overview"), asset=$("asset"), gold=$("liq-gold");

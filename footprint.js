@@ -417,10 +417,10 @@
       history:{name,direction,level:key,evidence,wickOnly:name==="Failed Auction"&&!(context.previousHourly<VAL||context.previousHourly>VAH)}};
   }
 
-  function liveGoldWatch(auction,trade,forming,now,plan){
+  function livePlaybookWatch(symbol,auction,trade,forming,now,plan){
     const cut=Math.floor(now/3600000)*3600;
     const wait=(title,because,next)=>({title,tone:"wait",because,next});
-    if(auction?.symbol!=="XAUTUSD"||auction.cut!==cut)
+    if(auction?.symbol!==symbol||auction.cut!==cut)
       return wait("Wait · confirming the hourly close","The last completed hour is not verified yet.","Don't read the new candle as confirmation.");
     const {VAL,VAH,POC}=auction.levels||{};
     if(![VAL,VAH,POC].every(Number.isFinite))
@@ -430,7 +430,10 @@
     const price=trade.price, below=forming?.low<VAL||price<VAL, above=forming?.high>VAH||price>VAH;
     const inside=price>VAL&&price<VAH;
     const [name,rule,edge]=auction.watch;
-    const level=n=>overlayPrice.format(n);
+    const level=n=>(symbol==="SOLUSD"?decimal:overlayPrice).format(n);
+    const closeNote="The last 1H closed "+(auction.state==="inside"?"inside prior value":
+      auction.state==="boundary"?"at a value edge":auction.state==="below"?"below VAL":"above VAH")+
+      " at "+level(auction.close)+".";
     if(auction.state==="inside"&&below&&above)
       return wait("Wait · both value edges swept","This hour traded beyond both VAL and VAH. That's not a clean Failed Auction.","Let the 1H close establish which side held.");
     if(auction.state==="inside"&&(below||above)){
@@ -450,25 +453,36 @@
     }
     if((auction.state==="below"&&price>=VAL)||(auction.state==="above"&&price<=VAH)){
       const e=auction.state==="below"?"VAL":"VAH";
-      return {...wait("Wait · reclaim attempt", "The last 1H closed outside value. Live price is now at or through "+e+".",
-        "If the 1H closes back inside, reassess as Failed Auction. Don't treat the intrabar move as a confirmed reversal."),edge:e};
+      const liveLocation=inside?"back inside value":price===auction.levels[e]?"testing "+e:"at or through the opposite value edge";
+      return {...wait("Wait · reclaim attempt", closeNote+" Price is now "+liveLocation+".",
+        "Watch the next 1H close. A close back inside value puts Failed Auction on watch."),edge:e};
     }
     if(name.startsWith("Trend Continuation")){
       const short=auction.state==="below";
-      const level=short?(price<auction.levels.PDL?"PDL":"VAL"):(price>auction.levels.PDH?"PDH":"VAH");
-      return {title:"WAIT · "+(short?"short watch below ":"long watch above ")+level,
-        because:"The last 1H closed outside prior value.",next:plan.history?.name==="Trend Continuation"?plan.next:rule};
+      const reference=plan.history?.name==="Trend Continuation"?plan.history.level:edge;
+      const boundary=auction.levels[reference];
+      const beyond=short?price<boundary:price>boundary;
+      const side=short?"below":"above";
+      const location=price===boundary?"at "+reference:beyond?side+" "+reference:(short?"back above ":"back below ")+reference;
+      const crossed=short?forming?.high>=boundary:forming?.low<=boundary;
+      const retest=beyond&&crossed?" This forming hour has already reached that level.":"";
+      const because=closeNote+" Price is now "+location+" ("+level(boundary)+")."+retest;
+      if(plan.history?.name==="Order Flow Reversal")return wait("Wait · "+plan.name,because,plan.next);
+      return {title:"WAIT · "+(short?"short watch":"long watch")+(beyond?" "+side+" "+reference:" · "+reference+" test"),
+        because,
+        next:plan.history?.name==="Trend Continuation"?plan.next:rule};
     }
-    return wait("Wait · no confirmed setup","No clean reclaim or acceptance outside value is confirmed.",
+    const liveLocation=inside?"inside prior value":below&&price<VAL?"below VAL":above&&price>VAH?"above VAH":"at a value edge";
+    return wait("Wait · no confirmed setup",closeNote+" Price is now "+liveLocation+".",
       "Watch the next 1H close at VAL or VAH.");
   }
 
   function renderPlaybookNarrative(symbol,context,state,now,plan){
     const status=byId("live-trade-status"), condition=byId("live-trade-condition");
-    const triggered=plan.side||plan.status==="Setup invalidated"||plan.status?.includes("price trigger");
+    const triggered=plan.side||["Setup invalidated","POC already traded"].includes(plan.status)||plan.status?.includes("price trigger");
     const auctionRead=window.miscMonkAuctionRead?.();
     let watch=null;
-    if(symbol==="XAUTUSD"&&!triggered){
+    if(symbols.includes(symbol)&&!triggered){
       const start=Math.floor(now/3600000)*3600000;
       const hour=state?.windows.get("1H");
       const sample=hour?.start===start?hour.sample:null;
@@ -476,7 +490,7 @@
       const verified=cut>start?aggregate(prices.rows,start,cut):null;
       const range={low:Math.min(verified?.low??Infinity,sample?.low??Infinity),
         high:Math.max(verified?.high??-Infinity,sample?.high??-Infinity)};
-      watch=liveGoldWatch(auctionRead,state?.latestFill,range,now,plan);
+      watch=livePlaybookWatch(symbol,auctionRead,state?.latestFill,range,now,plan);
     }
     let title;
     if(plan.side)title=plan.side.toUpperCase()+" · 2m trigger confirmed";
@@ -484,15 +498,15 @@
       const action=watch.title.match(/^(Wait|Skip) · /i);
       title=action?watch.title.replace(action[1],action[1].toUpperCase()):"WAIT · "+watch.title;
     }else title="WAIT · "+(plan.status|| (context?"watching for a setup":"confirming the hourly close"));
-    const explanation=watch?.because||"";
+    const explanation=watch?.because??(context?
+      "The last verified 1H closed at "+(symbol==="SOLUSD"?decimal:overlayPrice).format(context.close)+".":"");
     const next=watch?.next??plan.next;
     if(status.textContent!==title)status.textContent=title;
     const side=plan.side||"wait";
     if(status.dataset.side!==side)status.dataset.side=side;
     const reason=byId("live-trade-reason");
-    if(reason&&reason.textContent!==explanation)reason.textContent=explanation;
-    const instructions=reason?next:[explanation,next].filter(Boolean).join(" ");
-    if(condition.textContent!==instructions)condition.textContent=instructions;
+    if(reason.textContent!==explanation)reason.textContent=explanation;
+    if(condition.textContent!==next)condition.textContent=next;
     const priceLabel=byId("live-decision-price");
     const fill=state?.latestFill;
     if(priceLabel){
