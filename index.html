@@ -931,10 +931,26 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 #panel-liquidity canvas[data-chart-gesture="pan"]{cursor:grabbing}
 #panel-liquidity canvas:is([data-chart-cursor="time"],[data-chart-gesture="time"]){cursor:ew-resize}
 #panel-liquidity canvas:is([data-chart-cursor="price"],[data-chart-gesture="price"]){cursor:ns-resize}
-#chart-context-reset{position:fixed;z-index:1000;width:auto;min-height:36px;padding:6px 14px;border:1px solid #566581;border-radius:7px;background:#202b43;color:#edf4ff;box-shadow:0 5px 18px #0008}
-#chart-context-reset[hidden]{display:none}
-#chart-level-narrative{margin:4px 0 0;color:#b8d4ee;font-size:12px}
-#chart-level-narrative:empty{display:none}
+#chart-context-menu{position:fixed;z-index:1000;min-width:152px;padding:4px;border:1px solid #566581;border-radius:8px;background:#202b43;color:#edf4ff;box-shadow:0 5px 18px #0008}
+#chart-context-menu[hidden]{display:none}
+#chart-context-menu button{border:0;background:transparent;color:inherit;text-align:left;padding:6px 10px}
+#chart-context-menu button:is(:hover,:focus-visible){background:#33435e}
+#chart-context-message{max-width:215px;margin:4px 9px;color:#ffd98d;font-size:11px}
+#chart-context-message:empty{display:none}
+#live-chart-workspace .chart-narrative-panel{order:2;flex:0 1 auto;max-width:100%;min-width:0;margin:2px auto 0 0;
+  background:transparent;border:1px solid #ad8a4c70;border-radius:7px;color:#f6d394;font-size:12px;font-variant-numeric:tabular-nums}
+.chart-narrative-panel summary{display:flex;align-items:center;gap:6px;padding:3px 8px;font:inherit;line-height:1.4;list-style:none}
+.chart-narrative-panel summary::-webkit-details-marker{display:none}
+.chart-narrative-panel summary::after{content:"⌄";flex:none;color:#e4b76c}
+.chart-narrative-panel[open] summary{margin:0;border-bottom:1px solid #ad8a4c45}
+.chart-narrative-panel[open] summary::after{content:"⌃"}
+.chart-narrative-panel summary span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chart-narrative-panel summary span+span{border-inline-start:1px solid #ad8a4c55;padding-inline-start:6px}
+.chart-narrative-panel dl{margin:0;padding:5px 8px}
+.chart-narrative-panel dl>div{display:grid;grid-template-columns:6rem minmax(0,1fr);gap:2px 8px;padding:1px 0}
+.chart-narrative-panel dt{font-weight:650;color:#ffe3a8}
+.chart-narrative-panel dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:500px){.chart-narrative-panel dl>div{grid-template-columns:1fr}}
 .chart-viewport-controls{display:flex;align-items:center;gap:8px;margin:4px 0}
 .chart-viewport-controls button{width:auto;min-height:28px;padding:3px 8px}
 .chart-viewport-controls [role=separator]{flex:1;min-height:26px;display:grid;place-items:center;cursor:ns-resize;touch-action:none}
@@ -963,8 +979,19 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
               <small id="liq-heat-count"></small>
               <small id="footprint-candle-status" hidden></small>
               <span id="liq-status">Loading order book…</span>
-            </div>
-            <p id="chart-level-narrative" aria-live="polite"></p></div>
+            </div></div>
+          <details class="chart-narrative-panel">
+            <summary title="Show chart narrative details">
+              <span id="chart-level-brief">Key levels</span>
+              <span id="chart-trade-brief">Large trades</span>
+              <span id="chart-pattern-brief">Footprint</span>
+            </summary>
+            <dl aria-label="Live chart narrative">
+              <div><dt>Key levels</dt><dd id="chart-level-narrative"></dd></div>
+              <div><dt>Large trades</dt><dd id="chart-large-trade-narrative"></dd></div>
+              <div><dt>Footprint</dt><dd id="chart-pattern-narrative"></dd></div>
+            </dl>
+          </details>
           <div class="liq-modebar">
           <label id="heatmap-mode-wrap" hidden>View <select id="heatmap-mode"><option value="heat">Heatmap</option><option value="heat-candles">Heatmap + Candlestick</option></select></label>
           <label id="chart-mode-wrap">View <select id="liq-chart-mode"><option value="standard">Candlestick</option><option value="footprint">Candlestick + Footprint</option></select></label>
@@ -2779,20 +2806,69 @@ setInterval(refreshPriceConditioned,15000);
   asset.addEventListener("change",renderResults);
   renderSequence();
 })();</script>
-<button type="button" id="chart-context-reset" hidden>Reset chart</button>
+<div id="chart-context-menu" role="group" aria-label="Chart actions" hidden>
+  <button type="button" data-chart-action="reset">Reset chart</button>
+  <button type="button" data-chart-action="save">Save image</button>
+  <button type="button" data-chart-action="copy">Copy image</button>
+  <p id="chart-context-message" role="status"></p>
+</div>
 <script>
-const chartContextReset=(()=>{
-  const menu=document.getElementById("chart-context-reset");
+const chartContextMenu=(()=>{
+  const menu=document.getElementById("chart-context-menu");
+  const buttons=[...menu.querySelectorAll("button")];
+  const message=document.getElementById("chart-context-message");
   let chart,action;
   function close(restoreFocus=false){
     if(menu.hidden)return;
     menu.hidden=true;
     if(restoreFocus)chart.focus({preventScroll:true});
   }
-  menu.addEventListener("click",()=>{action();close(true);});
+  function imageBlob(canvas){
+    return new Promise((resolve,reject)=>{
+      const image=document.createElement("canvas");
+      image.width=canvas.width;
+      image.height=canvas.height;
+      const ctx=image.getContext("2d");
+      ctx.fillStyle="#101622";
+      ctx.fillRect(0,0,image.width,image.height);
+      ctx.drawImage(canvas,0,0);
+      image.toBlob(blob=>{
+        if(blob)resolve(blob);else reject(new Error("Chart image unavailable"));
+      },"image/png");
+    });
+  }
+  menu.addEventListener("click",async event=>{
+    const selected=event.target.dataset.chartAction;
+    if(!selected)return;
+    const canvas=chart;
+    if(selected==="reset"){action();close(true);return;}
+    try{
+      if(selected==="copy"){
+        if(!navigator.clipboard?.write||typeof ClipboardItem!=="function")throw new Error("Clipboard unavailable");
+        await navigator.clipboard.write([new ClipboardItem({"image/png":imageBlob(canvas)})]);
+      }else{
+        const url=URL.createObjectURL(await imageBlob(canvas));
+        const link=document.createElement("a");
+        const asset=document.getElementById("asset").value;
+        const view=canvas.id==="liq-heat-canvas"?"heatmap":"candlestick";
+        link.href=url;
+        link.download="MiscMonk-"+asset+"-"+view+".png";
+        link.click();
+        setTimeout(()=>URL.revokeObjectURL(url),10000);
+      }
+      if(chart===canvas)close(true);
+    }catch{
+      if(chart===canvas&&!menu.hidden)message.textContent=selected==="copy"?
+        "Could not copy here. Use Save image to download the chart.":"Could not save the chart image.";
+    }
+  });
   menu.addEventListener("keydown",event=>{
     if(event.key==="Escape"){event.preventDefault();close(true);}
-    else if(event.key==="Tab")close();
+    else if(event.key==="ArrowDown"||event.key==="ArrowUp"){
+      event.preventDefault();
+      const i=buttons.indexOf(document.activeElement),step=event.key==="ArrowDown"?1:-1;
+      buttons[(i+step+buttons.length)%buttons.length].focus({preventScroll:true});
+    }
   });
   document.addEventListener("pointerdown",event=>{if(!menu.contains(event.target))close();});
   window.addEventListener("scroll",()=>close(),{capture:true,passive:true});
@@ -2800,10 +2876,11 @@ const chartContextReset=(()=>{
   return (canvas,reset,x,y)=>{
     chart=canvas;
     action=reset;
+    message.textContent="";
     menu.hidden=false;
     menu.style.left=Math.max(0,Math.min(x,document.documentElement.clientWidth-menu.offsetWidth-4))+"px";
     menu.style.top=Math.max(0,Math.min(y,window.innerHeight-menu.offsetHeight-4))+"px";
-    menu.focus({preventScroll:true});
+    buttons[0].focus({preventScroll:true});
   };
 })();
 window.miscMonkChartViewport=(canvas,redraw)=>{
@@ -2897,7 +2974,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   canvas.addEventListener("contextmenu",event=>{
     event.preventDefault();
     const box=canvas.getBoundingClientRect();
-    chartContextReset(canvas,resetView,event.clientX||box.left,event.clientY||box.top);
+    chartContextMenu(canvas,resetView,event.clientX||box.left,event.clientY||box.top);
   });
   canvas.addEventListener("keydown",event=>{
     const g=geometry;
@@ -2954,7 +3031,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     layout(left,right,top,bottom,axis=right){Object.assign(geometry,{left,right,top,bottom,axis});}
   };
 };
-</script><script src="footprint.js?v=chart-level-events-1"></script><script>(()=>{
+</script><script src="footprint.js?v=chart-flow-narrative-1"></script><script>(()=>{
   "use strict";
   const $=id=>document.getElementById(id);
   const asset=$("asset"), gold=$("liq-gold");

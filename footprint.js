@@ -812,6 +812,13 @@
   };
   window.miscMonkPriorGoldNodes=now=>window.miscMonkPriorNodes("XAUTUSD",now);
   const chartLevelNarrative=byId("chart-level-narrative");
+  const chartTradeNarrative=byId("chart-large-trade-narrative");
+  const chartPatternNarrative=byId("chart-pattern-narrative");
+  const levelBrief=byId("chart-level-brief"),tradeBrief=byId("chart-trade-brief"),patternBrief=byId("chart-pattern-brief");
+  const narrativePrice=new Intl.NumberFormat("en-US",{maximumFractionDigits:4});
+  function setNarrative(node,text){
+    if(node.textContent!==text)node.textContent=text;
+  }
   const keyLevelNames=["PDH","VAH","POC","VAL","PDL"];
   let monitoredSymbol,previousPrint;
   const monitoredLevels=new Map();
@@ -821,7 +828,7 @@
       monitoredLevels.clear();
       previousPrint=null;
     }
-    if(!symbols.includes(symbol)){chartLevelNarrative.textContent="";return;}
+    if(!symbols.includes(symbol))return;
     const levels=auction?.symbol===symbol&&auction.cut*1000===Math.floor(now/3600000)*3600000?auction.levels:null;
     const nodes=window.miscMonkPriorNodes(symbol,now)?.nodes??[];
     const current=[
@@ -836,13 +843,15 @@
       if(!monitoredLevels.has(id))monitoredLevels.set(id,{name,price,near:false,touched:false});
     }
     for(const id of monitoredLevels.keys())if(!active.has(id))monitoredLevels.delete(id);
-    const text=[...monitoredLevels.values()]
+    const recent=[...monitoredLevels.values()]
       .filter(level=>level.event&&now-level.event.time<=30*minute)
-      .sort((a,b)=>b.event.time-a.event.time).slice(0,3)
-      .map(({name,price,event})=>event.touched
-        ? name+" touched · "+decimal.format(price)+" · "+clock(event.time)
-        : "Approaching "+name+" · "+decimal.format(price)+" · "+clock(event.time)).join("  |  ");
-    if(chartLevelNarrative.textContent!==text)chartLevelNarrative.textContent=text;
+      .sort((a,b)=>b.event.time-a.event.time).slice(0,3);
+    const latest=recent[0];
+    setNarrative(levelBrief,latest?(latest.event.touched?latest.name+" touched":"Near "+latest.name):"Key levels");
+    const text=recent.map(({name,price,event})=>event.touched
+      ? name+" touched · "+narrativePrice.format(price)+" · "+clock(event.time)
+      : "Approaching "+name+" · "+narrativePrice.format(price)+" · "+clock(event.time)).join("  |  ");
+    setNarrative(chartLevelNarrative,text||"No recent approaches or touches observed.");
   }
   function observeChartLevels(symbol,fill){
     if((chartTabPanel.hidden&&heatmapTabPanel.hidden)||symbol!==monitoredSymbol||fill.time<(previousPrint?.time??0))return;
@@ -1111,7 +1120,11 @@
     state.patternMarkers??=new Map();
     if(!state.patternMarkers.has(frame))state.patternMarkers.set(frame,new Map());
     const slots=state.patternMarkers.get(frame);
-    const marks=signal?patternTypes.flatMap(type=>signal[type].map(event=>({...event,type,time:sample.lastTime,frame}))):[];
+    const previous=slots.get(start)||[];
+    const marks=signal?patternTypes.flatMap(type=>signal[type].map(event=>{
+      const match=previous.find(mark=>mark.type===type&&mark.side===event.side&&mark.price===event.price);
+      return {...event,type,time:match?.time??sample.lastTime,frame};
+    })):[];
     if(marks.length)slots.set(start,marks);
     else slots.delete(start);
     if(slots.size>120)slots.delete(slots.keys().next().value);
@@ -1136,10 +1149,42 @@
     }
   }
 
-  function renderBoard(state,symbol,now){
+  function readFootprint(state,symbol,now){
+    const frame=boardFrames.find(item=>item[0]===orderFrame.value);
+    const start=boardStart(frame[0],frame[1],now);
+    const window=state?.windows.get(frame[0]);
+    const sample=window?.start===start?window.sample:null;
+    const signal=sample?footprintPatterns(sample,priceSteps[symbol]*frame[2]):null;
+    rememberFootprintMarkers(state,frame[0],start,sample,signal);
+    return {frame,start,sample,signal};
+  }
+
+  function renderFlowNarrative(symbol,now,big,footprint){
+    const recent=[...big.fills].sort((a,b)=>b.time-a.time).slice(0,2);
+    const lastFill=recent[0];
+    setNarrative(tradeBrief,lastFill?(lastFill.buy?"Buy ":"Sell ")+decimal.format(lastFill.size)+" ct":"Large trades");
+    const trades=recent.map(fill=>(fill.buy?"Buy":"Sell")+" · "+decimal.format(fill.size)+
+      (fill.size===1?" contract":" contracts")+" @ "+narrativePrice.format(fill.price)+" · "+clock(fill.time));
+    setNarrative(chartTradeNarrative,trades.join("  |  ")||
+      (big.waiting?"Sampling live executions…":"No large executions in the captured sample."));
+    const frame=footprint.frame[0];
+    const patterns=window.miscMonkFootprintMarkers(symbol)
+      .filter(event=>event.time>=now-30*minute)
+      .sort((a,b)=>b.time-a.time);
+    const latest=patternTypes.map(type=>patterns.find(event=>event.type===type)).filter(Boolean)
+      .sort((a,b)=>b.time-a.time);
+    const lastPattern=latest[0];
+    setNarrative(patternBrief,lastPattern?"Possible "+lastPattern.type:"Footprint");
+    const text=latest.map(event=>"Possible "+event.type+" of "+event.side+" aggression @ "+
+      narrativePrice.format(event.price)+" · "+event.frame+" footprint · "+clock(event.time));
+    setNarrative(chartPatternNarrative,text.join("  |  ")||(footprint.signal?
+      "No clear absorption or exhaustion · "+frame:"Sampling the "+frame+" footprint…"));
+  }
+
+  function renderBoard(state,symbol,now,footprint,big){
     const root=byId("footprint-board"), patterns=byId("footprint-pattern-details");
     const candle=boardFrames.find(frame=>frame[0]===chartFrame.value);
-    const footprint=boardFrames.find(frame=>frame[0]===orderFrame.value);
+    const {frame,start,sample,signal}=footprint;
     const supported=symbols.includes(symbol);
     if(supported)refreshComparison(symbol,candle,now);
     const intraday=candle[1]>0&&candle[1]<day;
@@ -1147,12 +1192,11 @@
     showVwap.disabled=!intraday;
     const overlay=supported&&!chartPanel.hidden&&(showNodes.checked||showVwap.checked&&intraday)?
       refreshOverlays(symbol,now,showVwap.checked&&intraday,showNodes.checked):null;
-    const candleStart=boardStart(candle[0],candle[1],now), start=boardStart(footprint[0],footprint[1],now);
+    const candleStart=boardStart(candle[0],candle[1],now);
     updateCountdown(candle,candleStart,now);
-    const window=state?.windows?.get(footprint[0]), liveCandle=state?.windows?.get(candle[0]);
-    const sample=window?.start===start?window.sample:null;
+    const liveCandle=state?.windows?.get(candle[0]);
     const levels=auction?.symbol===symbol&&auction.cut*1000===Math.floor(now/3600000)*3600000?auction.levels:null;
-    const key=[symbol,candle[0],footprint[0],chartVersion,overlayVersion,overlay?.anchor,showVwap.checked,showNodes.checked,fitLevels.checked,showBubbles.checked,chart.clientWidth,chart.clientHeight,streamStart,start,
+    const key=[symbol,candle[0],frame[0],chartVersion,overlayVersion,overlay?.anchor,showVwap.checked,showNodes.checked,fitLevels.checked,showBubbles.checked,chart.clientWidth,chart.clientHeight,streamStart,start,
       showBubbles.checked?Math.floor(now/minute):0,state?.fillSequence,
       sample?.count,candleStart,liveCandle?.sample.count,...Object.keys(levelColors).map(name=>levels?.[name])].join("|");
     if(key===boardKey)return;
@@ -1169,7 +1213,7 @@
     }
     const data=chartData?.key===symbol+":"+candle[0]?chartData:null;
     const rows=displayedCandles(data,liveCandle,candleStart);
-    const big=showBubbles.checked?largeTrades(state?.tradeTape,now):null;
+    if(!showBubbles.checked)big=null;
     const displayed=overlay?{
       anchor:overlay.anchor,cut:overlay.cut,
       vwap:showVwap.checked&&intraday?overlay.vwap:null,
@@ -1191,9 +1235,7 @@
     bubbleStatus.textContent=!big?"":big.waiting?"Large-trade overlay is sampling live executions.":
       bubbleHits.length+" large executions shown · Green buy · Red sell · Size by contracts. Top 5% of up to 1,024 captured trades in the last hour.";
     const flow=boardFlow(sample);
-    const signal=sample?footprintPatterns(sample,priceSteps[symbol]*footprint[2]):null;
-    rememberFootprintMarkers(state,footprint[0],start,sample,signal);
-    boardCard(root,footprint,start,sample,flow,symbol,signal,levels);
+    boardCard(root,frame,start,sample,flow,symbol,signal,levels);
     renderFootprintPatterns(patterns,signal);
   }
 
@@ -1217,11 +1259,17 @@
   function render(now=Date.now()){
     const symbol=asset.value;
     updateAnalysis(now);
-    if(!chartTabPanel.hidden||!heatmapTabPanel.hidden)updateChartLevels(symbol,now);
-    if((chartTabPanel.hidden&&(panel.hidden||overview.hidden))||!symbols.includes(symbol))return;
+    const chartVisible=!chartTabPanel.hidden||!heatmapTabPanel.hidden;
+    const boardVisible=!chartTabPanel.hidden||(!panel.hidden&&!overview.hidden);
+    if(chartVisible)updateChartLevels(symbol,now);
+    if((!chartVisible&&!boardVisible)||!symbols.includes(symbol))return;
     const state=states.get(symbol);
+    const footprint=readFootprint(state,symbol,now);
+    const big=largeTrades(state?.tradeTape,now);
+    if(chartVisible)renderFlowNarrative(symbol,now,big,footprint);
+    if(!boardVisible)return;
     publishFormingMinute(state,symbol,now);
-    renderBoard(state,symbol,now);
+    renderBoard(state,symbol,now,footprint,big);
     const supported=symbols.includes(symbol);
     const status=!supported?"Delta feed unavailable for "+symbol:subscribed?"Delta trade stream connected":
       socket?"Connecting to Delta trades…":"Delta trade stream reconnecting…";
