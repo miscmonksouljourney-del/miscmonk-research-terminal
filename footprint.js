@@ -814,7 +814,6 @@
   const chartLevelNarrative=byId("chart-level-narrative");
   const chartTradeNarrative=byId("chart-large-trade-narrative");
   const chartPatternNarrative=byId("chart-pattern-narrative");
-  const levelBrief=byId("chart-level-brief"),tradeBrief=byId("chart-trade-brief"),patternBrief=byId("chart-pattern-brief");
   const narrativePrice=new Intl.NumberFormat("en-US",{maximumFractionDigits:4});
   function setNarrative(node,text){
     if(node.textContent!==text)node.textContent=text;
@@ -846,8 +845,6 @@
     const recent=[...monitoredLevels.values()]
       .filter(level=>level.event&&now-level.event.time<=30*minute)
       .sort((a,b)=>b.event.time-a.event.time).slice(0,3);
-    const latest=recent[0];
-    setNarrative(levelBrief,latest?(latest.event.touched?latest.name+" touched":"Near "+latest.name):"Key levels");
     const text=recent.map(({name,price,event})=>event.touched
       ? name+" touched · "+narrativePrice.format(price)+" · "+clock(event.time)
       : "Approaching "+name+" · "+narrativePrice.format(price)+" · "+clock(event.time)).join("  |  ");
@@ -1197,8 +1194,6 @@
 
   function renderFlowNarrative(symbol,now,big,footprint){
     const recent=[...big.fills].sort((a,b)=>b.time-a.time).slice(0,2);
-    const lastFill=recent[0];
-    setNarrative(tradeBrief,lastFill?(lastFill.buy?"Buy ":"Sell ")+decimal.format(lastFill.size)+" ct":"Large trades");
     const trades=recent.map(fill=>(fill.buy?"Buy":"Sell")+" · "+decimal.format(fill.size)+
       (fill.size===1?" contract":" contracts")+" @ "+narrativePrice.format(fill.price)+" · "+clock(fill.time));
     setNarrative(chartTradeNarrative,trades.join("  |  ")||
@@ -1209,8 +1204,6 @@
       .sort((a,b)=>b.time-a.time);
     const latest=patternTypes.map(type=>patterns.find(event=>event.type===type)).filter(Boolean)
       .sort((a,b)=>b.time-a.time);
-    const lastPattern=latest[0];
-    setNarrative(patternBrief,lastPattern?"Possible "+lastPattern.type:"Footprint");
     const text=latest.map(event=>"Possible "+event.type+" of "+event.side+" aggression @ "+
       narrativePrice.format(event.price)+" · "+event.frame+" footprint · "+clock(event.time));
     setNarrative(chartPatternNarrative,text.join("  |  ")||(footprint.signal?
