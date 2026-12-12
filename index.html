@@ -1590,6 +1590,15 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
       <p data-fa-gold><strong>Gross vs. USD results.</strong> Gross R uses the raw next open, target and stated stop. The separate USD model includes fees, modeled entry and stop slippage, and stop gaps. A cost-adjusted entry outside the bracket is not scored in the displayed structure results.</p>
       <p data-fa-crypto hidden><strong>Modeled results.</strong> Performance shows net R from this asset’s modeled fees, entry/stop slippage and stop gaps. A cost-adjusted entry outside the bracket is not scored. No XAUTUSD sizing is applied.</p>
     </div>
+    <div id="fa-long-rules" hidden>
+      <p><strong>Reference levels and setup.</strong> Freeze prior VAL and POC from the completed UTC session’s estimated 70% volume profile. Price must trade below VAL (a wick or a previous 1H close below qualifies), then a completed 1H candle must close strictly above VAL and below POC.</p>
+      <p data-fa-long-entry="close"><strong>Entry and eligibility.</strong> Buy at that 1H close if flat. An earlier POC touch alone does not disqualify the reclaim; the target must still be above the entry.</p>
+      <p data-fa-long-entry="structure" hidden><strong>Confirmation and fill.</strong> The 1H close only arms the setup. Require a later directional <span data-fa-frame></span> close above a swing high confirmed by two completed bars on each side. BOS is the first or same-direction break; CHoCH flips the prior break direction. Buy at the next minute open, strictly between stop and POC. No retest is required.</p>
+      <p><strong>Objective Stop and target.</strong> This backtest places the stop one instrument tick<span data-fa-tick></span> below prior VAL. Take profit at the first post-entry touch of prior POC. The chart shows this tested stop, not a new stop variant.</p>
+      <p data-fa-long-entry="structure" hidden><strong>While waiting.</strong> Cancel if the stop or POC trades before entry. A newer eligible reclaim can replace the pending setup. The structure break is the trigger, not the stop.</p>
+      <p><strong>Position and exit order.</strong> This is the long subset of the shared-position replay, not a separate long-only portfolio. An open position in either direction blocks new entries, including overnight. There is no forced session exit. Check the minute open first. If stop and target both trade later in the same minute and order is unknown, leave it unscored, as with unresolved gaps or positions still open at the cutoff.</p>
+      <p><strong>Fill model.</strong> <span data-fa-long-model></span> No footprint filter or minimum risk–reward is applied in these archived tests.</p>
+    </div>
     <div id="fa-structure-guide-rules" hidden><p>Directional structure must break on a completed candle using a swing confirmed by two bars on each side. Enter at the next minute open. Cancel if the original target or stop trades before entry. Multiple entries cannot overlap within the same backtest portfolio. Unknown fills are not scored.</p></div>
     <div id="fa-baseline-rules"><div class="fa-baseline-copy"><p>The fixed levels use the prior completed UTC session's 70% volume profile estimated from one-minute candles. A wick outside value or a previous completed hourly close outside can qualify the reclaim. Skip entries already at or beyond POC.</p>
     <p>One position across both directions, even overnight. No 2m trigger, footprint filter, minimum R:R, prior-touch filter or time exit. Stops and targets are modeled at their stated levels before fees and slippage. A same-minute stop/target tie is not scored. No orders are submitted.</p></div>
@@ -5458,12 +5467,21 @@ const FAPaper=(()=>{
   const faBothBody=faSummary.querySelector("tbody"),faBothIntro=byId("fa-both-intro"),
     faBothNotes=byId("fa-both-notes"),faBothEligibility=byId("fa-both-eligibility");
   const faBaselineMarkup=[faBothBody,faBothIntro,faBothNotes,faBothEligibility].map(n=>n.innerHTML);
-  let faRuleFrame=null;
-  function applyFaRuleFrame(frame){
-    if(faRuleFrame===frame)return;
-    faRuleFrame=frame;
+  const faGuideTitle=byId("fa-both-sides-title"),faGuideShortHead=faSummary.querySelector("thead th:last-child");
+  let faRuleView=null;
+  function applyFaRuleFrame(frame,longOnly=false){
+    const view=frame+":"+longOnly;
+    if(faRuleView===view)return;
+    faRuleView=view;
+    faGuideTitle.textContent=longOnly?"Long · VAL → POC":"Both sides · 1H reclaim → POC";
+    faGuideShortHead.hidden=longOnly;
     if(!frame){
       [faBothBody,faBothIntro,faBothNotes,faBothEligibility].forEach((n,i)=>n.innerHTML=faBaselineMarkup[i]);
+      if(longOnly){
+        faBothBody.querySelectorAll("tr").forEach(row=>row.lastElementChild.remove());
+        faBothIntro.textContent="The completed 1H reclaim is the long entry. Select a step to replay the example up to that point.";
+        faBothNotes.innerHTML="<strong>A wick below prior VAL is enough.</strong> No earlier close below VAL is required. A position already open on either side blocks a fresh entry.";
+      }
       return;
     }
     const f=frameLabel(frame);
@@ -5478,12 +5496,16 @@ const FAPaper=(()=>{
       ["Stop<br><strong>Valid Objective Level</strong>","Objective Stop","Objective Stop"],
       ["Target","First post-entry touch of <strong>prior POC</strong>","First post-entry touch of <strong>prior POC</strong>"]
     ];
-    faBothBody.innerHTML=cells.map((row,i)=>"<tr>"+row.map((v,j)=>{
+    if(longOnly){
+      faBothIntro.textContent="The 1H reclaim arms the long. Wait for a later "+f+" bullish BOS or CHoCH. Select a step to replay it.";
+      faBothNotes.innerHTML="<strong>Cancel while waiting</strong> if the stop or prior POC trades before entry.";
+    }
+    faBothBody.innerHTML=cells.map((row,i)=>"<tr>"+(longOnly?row.slice(0,2):row).map((v,j)=>{
       const tag=j?"td":"th scope=\"row\"";
       if(i===4&&j)return '<td><a class="fa-objective-link" href="#objective-stops">Objective Stop</a></td>';
       return "<"+tag+"><button type=\"button\" data-fa-example=\""+["current","long","short"][j]+"\" data-fa-step=\""+(i+1)+"\" aria-label=\"Replay "+["current side","long","short"][j]+" through step "+(i+1)+"\">"+(j?"":(i+1)+". ")+v+"</button></"+(j?"td":"th")+">";
     }).join("")+"</tr>").join("");
-    byId("fa-both-structure-rules").querySelectorAll("[data-fa-frame]").forEach(n=>n.textContent=f);
+    for(const id of ["fa-both-structure-rules","fa-long-rules"])byId(id).querySelectorAll("[data-fa-frame]").forEach(n=>n.textContent=f);
   }
 
   function faExample(side,frame=0){
@@ -5732,25 +5754,38 @@ const FAPaper=(()=>{
     performanceSelection.textContent=[playbook.selectedOptions[0]?.textContent,selectedEvent].filter(Boolean).join(" · ");
     performanceSelection.setAttribute("aria-label","Change playbook selection: "+performanceSelection.textContent);
     updateLivePlaybookTag();
-    const cryptoBoth=cryptoFamily()==="failed"&&research?.key===faCryptoBoth.id;
-    const both=(asset.value==="XAUTUSD"&&playbook.value==="Failed Auction"&&key==="all")||cryptoBoth;
-    const bothFrame=both&&timing.value!=="original"?Number(timing.value):0;
-    faSummary.hidden=!both;
-    byId("fa-both-structure-rules").hidden=!(both&&bothFrame);
-    if(both){
-      applyFaRuleFrame(bothFrame);
+    const cryptoFailed=cryptoFamily()==="failed";
+    const goldFailed=asset.value==="XAUTUSD"&&playbook.value==="Failed Auction";
+    const both=(goldFailed&&key==="all")||(cryptoFailed&&research?.key===faCryptoBoth.id);
+    const longOnly=(goldFailed&&key==="long")||(cryptoFailed&&research?.key==="fa-base-long");
+    const reclaimGuide=both||longOnly;
+    const guideFrame=reclaimGuide&&timing.value!=="original"?Number(timing.value):0;
+    faSummary.hidden=!reclaimGuide;
+    byId("fa-both-structure-rules").hidden=!(both&&guideFrame);
+    const longRules=byId("fa-long-rules");
+    longRules.hidden=!longOnly;
+    if(reclaimGuide){
+      applyFaRuleFrame(guideFrame,longOnly);
       const tick={XAUTUSD:"0.01",BTCUSD:"0.50",ETHUSD:"0.05",SOLUSD:"0.0001"}[asset.value];
       chartPanel.querySelectorAll("[data-fa-tick]").forEach(n=>n.textContent=tick?" ($"+tick+")":"");
-      chartPanel.querySelectorAll("[data-fa-gold]").forEach(n=>n.hidden=cryptoBoth);
-      chartPanel.querySelectorAll("[data-fa-crypto]").forEach(n=>n.hidden=!cryptoBoth);
-      byId("fa-baseline-rules").hidden=!!bothFrame;
-      if(bothFrame)byId("fa-structure-guide-rules").hidden=true;
+      chartPanel.querySelectorAll("[data-fa-gold]").forEach(n=>n.hidden=cryptoFailed);
+      chartPanel.querySelectorAll("[data-fa-crypto]").forEach(n=>n.hidden=!cryptoFailed);
+      byId("fa-baseline-rules").hidden=longOnly||!!guideFrame;
+      byId("fa-structure-guide-rules").hidden=true;
+      if(longOnly){
+        longRules.querySelectorAll("[data-fa-long-entry]").forEach(n=>n.hidden=n.dataset.faLongEntry!==(guideFrame?"structure":"close"));
+        longRules.querySelector("[data-fa-long-model]").textContent=cryptoFailed
+          ?"Performance shows net R from the asset’s modeled fees and slippage, including stop gaps. An adjusted fill outside the bracket is unscored. Gold position sizing is not applied."
+          :guideFrame
+            ?"Gross R uses the raw next minute open and the stated stop and target. The separate USD simulation models fees, slippage and stop gaps. An adjusted fill outside the bracket is unscored."
+            :"Gross R assumes fills at the stated stop and target, with no worse fill for a stop gap. Costs are separate in the USD simulation.";
+      }
     }
     if(chartPanel.hidden){
       syncPlayback();
       return;
     }
-    const model=faSummary.hidden?chartModel():faExample("long",bothFrame);
+    const model=faSummary.hidden?chartModel():faExample("long",guideFrame);
     const signature=[asset.value,playbook.value,research?.key??key,timing.value].join("|");
     if(playback?.signature!==signature){
       const displayStatic=reducedEventMotion.matches;
@@ -5774,7 +5809,7 @@ const FAPaper=(()=>{
       if(catalogEvent)for(const rule of rules)add(extra,"p",rule);
       else if(rules.length<model.points.length)add(extra,"p",rules[0]);
       const frame=research?specificFrame():selection().frame;
-      if(!both&&((!research&&frame)||(cryptoFamily()==="failed"&&frame!==60))){
+      if(!reclaimGuide&&((!research&&frame)||(cryptoFamily()==="failed"&&frame!==60))){
         add(extra,"p","Entry confirmation · After the 1H setup, require a directional "+frameLabel(frame)+" BOS or CHoCH before the modeled next-minute entry. The candles show the price sequence schematically.");
       }
     }
@@ -6729,9 +6764,9 @@ main>#panel-playbook{background:transparent}
 #panel-playbook #fa-both-sides-fill-copy{display:none}
 #panel-playbook #performance-chart:has(>#fa-both-sides-summary:not([hidden])) #fa-both-sides-fill-copy{display:block}
 #panel-playbook #performance-chart:has(>#fa-both-sides-summary:not([hidden])) .fa-baseline-copy{display:none}
-#panel-playbook #performance-chart :is(#fa-both-sides-fill-copy,#fa-both-structure-rules) p,
+#panel-playbook #performance-chart :is(#fa-both-sides-fill-copy,#fa-both-structure-rules,#fa-long-rules) p,
 #panel-playbook #fa-both-sides-summary .comparison-note{margin:4px 0;color:var(--perf-muted);font:400 11px/1.45 system-ui}
-#panel-playbook :is(#fa-both-sides-fill-copy,#fa-both-structure-rules) strong{color:#edce99;font-size:inherit;font-weight:600}
+#panel-playbook :is(#fa-both-sides-fill-copy,#fa-both-structure-rules,#fa-long-rules) strong{color:#edce99;font-size:inherit;font-weight:600}
 #panel-playbook #performance-chart:has(>#fa-both-sides-summary:not([hidden]))>.fa-guide-assumptions>summary{color:#eee4ff;font:650 13px/1.35 system-ui}
 #panel-playbook #fa-both-sides-summary table{min-width:0;width:100%;table-layout:fixed;color:#ded4ec;font-size:11px;line-height:1.4}
 #panel-playbook #fa-both-sides-summary :is(th,td){position:static;padding:5px 8px;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere;background:transparent;border-bottom:1px solid var(--perf-line);font-size:inherit}
