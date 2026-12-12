@@ -924,7 +924,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 #panel-overview #live-chart-workspace > :is(.liq-chart-header,#panel-liquidity,#workspace-footprint){display:none}
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace > :is(.chart-decision,.chart-detail-panel){display:none}
 #panel-chart #live-chart-workspace .workspace-footprint{border-inline-start:0;border-top:1px solid var(--liq-border)}
-:is(#panel-chart,#panel-heatmap) #live-chart-workspace{background:transparent;border-color:#7289a63d}
+:is(#panel-chart,#panel-heatmap) #live-chart-workspace{position:relative;background:transparent;border-color:#7289a63d}
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace .liq-chart-header{
   gap:3px 10px;padding:5px 8px;background:transparent;border-color:#7289a638
 }
@@ -934,9 +934,9 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace select{padding:2px 6px;min-height:27px}
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace #panel-liquidity{padding:2px 4px}
 #panel-chart #panel-liquidity #candlestick-panel{padding:1px 2px;background:transparent;border:0;box-shadow:none}
-#panel-chart #panel-liquidity #footprint-candle-chart{height:clamp(320px,calc(100dvh - 175px),880px);background:transparent}
+#panel-chart #panel-liquidity #footprint-candle-chart{height:max(320px,calc(100dvh - 105px));background:transparent}
 #panel-heatmap #panel-liquidity .liq-heat{background:transparent;border:0}
-#panel-heatmap #panel-liquidity .liq-heat canvas{height:clamp(310px,calc(100dvh - 175px),880px)}
+#panel-heatmap #panel-liquidity .liq-heat canvas{height:max(310px,calc(100dvh - 105px))}
 #panel-heatmap #panel-liquidity .chart-viewport-controls{margin:2px 0}
 #panel-heatmap #panel-liquidity .chart-viewport-controls button{min-height:24px;font-size:11px}
 #panel-heatmap #panel-liquidity .liq-chart-notes{gap:2px 7px;padding:2px 5px;font-size:10.5px}
@@ -960,6 +960,35 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 .chart-narrative-panel dt::after{content:" · "}
 .chart-narrative-panel dd{display:inline;margin:0;overflow-wrap:anywhere}
 @media(max-width:760px){#live-chart-workspace .chart-narrative-panel{grid-template-columns:minmax(0,1fr)}}
+#live-chart-workspace #chart-fullscreen{
+  width:auto;min-height:27px;padding:2px 7px;border:1px solid #74839f77;border-radius:5px;background:#24324b80;color:#e3edf9
+}
+@media(min-width:840px){
+  :is(#panel-chart,#panel-heatmap) #live-chart-workspace .liq-chart-header{
+    position:absolute;z-index:2;top:10px;right:clamp(84px,10vw,150px);width:min(55%,680px);
+    padding:7px 9px;border:1px solid #7a8ba247;border-radius:8px;background:#111827e0
+  }
+  #panel-heatmap #live-chart-workspace .liq-chart-header{right:clamp(120px,13vw,184px)}
+  :is(#panel-chart,#panel-heatmap) #live-chart-workspace .chart-narrative-panel{
+    grid-template-columns:minmax(0,1fr);border-top:1px solid #7788a230;padding-top:5px
+  }
+  .chart-narrative-panel>div{display:grid;grid-template-columns:5.5rem minmax(0,1fr);gap:5px}
+  .chart-narrative-panel dt::after{content:none}
+}
+:is(#panel-chart,#panel-heatmap) #live-chart-workspace.chart-fullscreen{
+  position:fixed;inset:0;z-index:900;width:100%;height:100%;overflow:auto;border:0;border-radius:0;background:#0b0e16
+}
+:is(#panel-chart,#panel-heatmap) #live-chart-workspace.chart-fullscreen .liq-chart-header{
+  position:absolute;z-index:2;top:8px;right:clamp(10px,10vw,150px);width:min(calc(100% - 20px),680px);
+  padding:6px 8px;border:1px solid #7a8ba247;border-radius:8px;background:#111827e6
+}
+:is(#panel-chart,#panel-heatmap) #live-chart-workspace.chart-fullscreen #panel-liquidity{padding:0}
+:is(#panel-chart,#panel-heatmap) #live-chart-workspace.chart-fullscreen #panel-liquidity #candlestick-panel{padding:0}
+:is(#panel-chart,#panel-heatmap) #live-chart-workspace.chart-fullscreen #panel-liquidity canvas.chart-interactive{height:100dvh!important}
+@media(max-width:650px){
+  :is(#panel-chart,#panel-heatmap) #live-chart-workspace.chart-fullscreen .liq-chart-header{right:8px}
+  :is(#panel-chart,#panel-heatmap) #live-chart-workspace.chart-fullscreen .chart-narrative-panel{grid-template-columns:minmax(0,1fr)}
+}
 .chart-viewport-controls{display:flex;align-items:center;gap:8px;margin:4px 0}
 .chart-viewport-controls button{width:auto;min-height:28px;padding:3px 8px}
 .chart-viewport-controls [role=separator]{flex:1;min-height:26px;display:grid;place-items:center;cursor:ns-resize;touch-action:none}
@@ -995,6 +1024,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
             <div><dt>Footprint</dt><dd id="chart-pattern-narrative"></dd></div>
           </dl>
           <div class="liq-modebar">
+          <button type="button" id="chart-fullscreen" aria-controls="live-chart-workspace" aria-pressed="false">Full screen</button>
           <label id="heatmap-mode-wrap" hidden>View <select id="heatmap-mode"><option value="heat">Heatmap</option><option value="heat-candles">Heatmap + Candlestick</option></select></label>
           <label id="chart-mode-wrap">View <select id="liq-chart-mode"><option value="standard">Candlestick</option><option value="footprint">Candlestick + Footprint</option></select></label>
           <label id="liq-frame-wrap" hidden>Chart timeframe <select id="liq-chart-frame"><option value="1m">1m</option><option value="2m">2m</option><option value="5m">5m</option><option value="15m">15m</option><option value="30m">30m</option><option value="1h" selected>1H</option><option value="4h">4H</option></select></label>
@@ -1227,6 +1257,12 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
         <div id="footprint-pattern-details" aria-label="Footprint absorption and exhaustion"></div>
         <p class="footprint-pattern-legend"><span class="footprint-pattern" data-pattern="absorption">A</span> Possible absorption <span class="footprint-pattern" data-pattern="exhaustion">E</span> Possible exhaustion</p>
       </section>
+          <div id="chart-context-menu" role="group" aria-label="Chart actions" hidden>
+            <button type="button" data-chart-action="reset">Reset chart</button>
+            <button type="button" data-chart-action="save">Save image</button>
+            <button type="button" data-chart-action="copy">Copy image</button>
+            <p id="chart-context-message" role="status"></p>
+          </div>
         </section>
       </section>
     </div>
@@ -2623,6 +2659,35 @@ setInterval(refreshPriceConditioned,15000);
   const workspace=document.getElementById("live-chart-workspace");
   const heatmapPanel=document.getElementById("panel-heatmap");
   const chartHome=workspace.parentElement;
+  const fullScreenButton=document.getElementById("chart-fullscreen");
+  let viewportFullScreen=false;
+  function syncFullScreen(){
+    const active=document.fullscreenElement===workspace||viewportFullScreen;
+    workspace.classList.toggle("chart-fullscreen",active);
+    fullScreenButton.setAttribute("aria-pressed",String(active));
+    fullScreenButton.textContent=active?"Exit full screen":"Full screen";
+  }
+  fullScreenButton.addEventListener("click",async ()=>{
+    if(document.fullscreenElement===workspace){
+      await document.exitFullscreen();
+      return;
+    }
+    if(viewportFullScreen)viewportFullScreen=false;
+    else{
+      try{
+        if(!workspace.requestFullscreen)throw new Error("Fullscreen unavailable");
+        await workspace.requestFullscreen();
+      }catch{viewportFullScreen=true;}
+    }
+    syncFullScreen();
+  });
+  document.addEventListener("fullscreenchange",syncFullScreen);
+  document.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&viewportFullScreen){
+      viewportFullScreen=false;
+      syncFullScreen();
+    }
+  });
   const unsupportedNotice=document.getElementById("live-gate-unsupported");
   const noticeHome=unsupportedNotice.parentElement;
   function show(index,focus=false){
@@ -2630,6 +2695,8 @@ setInterval(refreshPriceConditioned,15000);
     const activePanel=panels[index];
     const chartParent=[chartPanel,heatmapPanel].includes(activePanel)?activePanel:chartHome;
     if(workspace.parentElement!==chartParent){
+      viewportFullScreen=false;
+      syncFullScreen();
       chartParent.append(workspace);
       (chartParent===chartHome?noticeHome:chartParent).prepend(unsupportedNotice);
     }
@@ -2809,12 +2876,6 @@ setInterval(refreshPriceConditioned,15000);
   asset.addEventListener("change",renderResults);
   renderSequence();
 })();</script>
-<div id="chart-context-menu" role="group" aria-label="Chart actions" hidden>
-  <button type="button" data-chart-action="reset">Reset chart</button>
-  <button type="button" data-chart-action="save">Save image</button>
-  <button type="button" data-chart-action="copy">Copy image</button>
-  <p id="chart-context-message" role="status"></p>
-</div>
 <script>
 const chartContextMenu=(()=>{
   const menu=document.getElementById("chart-context-menu");
@@ -3086,8 +3147,8 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   let patternHits=[];
   const samples=[],historyMs=180000;
   const heatTime=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hourCycle:"h23",hour:"2-digit",minute:"2-digit",second:"2-digit"});
-  const bidRamp=[[9,28,31],[14,75,58],[28,153,92],[125,247,149]],
-    askRamp=[[25,16,44],[66,34,108],[133,71,202],[213,164,255]];
+  const bidRamp=[[11,27,42],[17,74,88],[36,156,139],[143,239,181]],
+    askRamp=[[22,23,46],[67,50,117],[160,85,153],[255,183,120]];
   const minute=60000, day=86400000;
   const overlayNote=$("liq-overlay-note");
   const priorNames=["PDH","VAH","POC","VAL","PDL"];
@@ -3579,14 +3640,14 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     for(const bar of bars){
       const from=Math.max(start,bar.t),to=Math.min(end,bar.t+span);
       if(from>=to)continue;
-      const width=Math.max(2,Math.min(28,(x(to)-x(from))*.56));
+      const width=Math.max(2,Math.min(38,(x(to)-x(from))*.6));
       const cx=bar.t===current?x(to)-width/2:(x(from)+x(to))/2;
       const rising=bar.close>=bar.open;
       const upper=Math.min(y(bar.open),y(bar.close));
       const height=Math.max(1,Math.abs(y(bar.open)-y(bar.close)));
       const wickTop=y(bar.high),wickBottom=y(bar.low);
       if(wickTop>bottom||wickBottom<top)continue;
-      ctx.strokeStyle=rising?"#83e8bd":"#ffa2b4";
+      ctx.strokeStyle=rising?"#9df5bc":"#ff9da8";
       ctx.globalAlpha=.78;
       ctx.beginPath();ctx.moveTo(cx,wickTop);ctx.lineTo(cx,wickBottom);ctx.stroke();
       ctx.fillStyle=rising?"rgba(89,221,160,.30)":"rgba(245,108,138,.30)";
@@ -3647,6 +3708,17 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     ctx.fillStyle="#0e1d32";ctx.fillRect(plotLeft,top,plotRight-plotLeft,bottom-top);
     ctx.save();ctx.beginPath();ctx.rect(plotLeft,top,plotRight-plotLeft,bottom-top);ctx.clip();
     const intensity=drawDepthTiles(ctx,rows,x,y,end);
+    ctx.strokeStyle="#9ab5ce32";ctx.lineWidth=1;
+    ctx.beginPath();
+    for(let i=1;i<5;i++){
+      const at=plotLeft+(plotRight-plotLeft)*i/5;
+      ctx.moveTo(at,top);ctx.lineTo(at,bottom);
+    }
+    for(let i=1;i<5;i++){
+      const at=top+(bottom-top)*i/5;
+      ctx.moveTo(plotLeft,at);ctx.lineTo(plotRight,at);
+    }
+    ctx.stroke();
     if(candle)candleHover=paintHeatmapCandles(ctx,bars,{start,end,span,current:candle.current,x,y,top,bottom});
     const zoneEdges=makeZones(chosen).slice(1,-1);
     for(const z of zoneEdges){
@@ -3708,7 +3780,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     if(checked("trades")){
       const visible=visiblePrints(bubbles,start,end+1,y,top,bottom,printLevelEnabled,null,32,$("liq-print-scope").value==="near");
       for(const {t,near} of visible){
-        const bx=x(t.stamp),by=y(t.price),r=Math.min(22,4+5*Math.sqrt(t.size/Math.max(t.cutoff,1)));
+        const bx=x(t.stamp),by=y(t.price),r=Math.min(17,4+4*Math.sqrt(t.size/Math.max(t.cutoff,1)));
         paintPrint(ctx,bx,by,r,t);
         hits.push({x:bx,y:by,r,t,near});
       }
