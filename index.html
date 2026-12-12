@@ -1040,6 +1040,8 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
             <label><input id="liq-sigma2" type="checkbox"> ±2σ</label>
             <label><input id="liq-sigma3" type="checkbox"> ±3σ</label>
             <label><input id="liq-fit" type="checkbox"> Fit visible levels</label>
+            <label><input id="liq-depth-levels" type="checkbox" checked> Deep level labels</label>
+            <label><input id="liq-fit-depth" type="checkbox" checked> Fit deep levels</label>
             <label title="Candles retain captured large-trade markers for up to 24 hours."><input id="liq-trades" type="checkbox" checked> Big trades</label>
             <label><select id="liq-print-scope" aria-label="Big trade marker scope"><option value="all" selected>All big trades</option><option value="near">Near enabled levels</option></select></label>
           </div>
@@ -3573,10 +3575,27 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     if(!candles)$("liq-heat-count").textContent=samples.length?samples.length+" snapshots · up to 3 min since opening":"";
   }
   const depthSideLabel=l=>!!l.kind||(Number.isFinite(l.multiple)&&l.multiple!==0);
+  const compactContracts=new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:1});
+  const exactContracts=new Intl.NumberFormat("en-US",{maximumFractionDigits:8});
+  let restingLevelHits=[];
+  function rankResting(rows,bid){
+    return [...rows].sort((a,b)=>b.size-a.size||(bid?b.price-a.price:a.price-b.price)).slice(0,5);
+  }
+  const clampDepthWidth=width=>Math.min(148,Math.max(97,width*.16));
+  function restingLevelTags(now){
+    if(!checked("depth-levels")||!lastBook||gold.dataset.stale==="true"||now-lastBook.stamp>30000)return [];
+    return [true,false].flatMap(bid=>{
+      if(!checked(bid?"show-bids":"show-asks"))return [];
+      return rankResting(bid?lastBook.bids:lastBook.asks,bid).map((row,rank)=>({
+        ...row,depthRank:rank,bid,name:bid?"Bid":"Ask",kind:"depth",
+        color:bid?"#9be4bb":"#ffc3ba",stamp:lastBook.stamp
+      }));
+    });
+  }
   function depthSideTags(levels,y,top,bottom,priceY){
     const blocked=Number.isFinite(priceY)?[priceY]:[], tags=[];
     const nodes=levels.filter(depthSideLabel).map(l=>({l,py:y(l.price)}))
-      .filter(({py})=>py>=top&&py<=bottom).sort((a,b)=>a.py-b.py);
+      .filter(({py})=>py>=top&&py<=bottom).sort((a,b)=>(a.l.depthRank??99)-(b.l.depthRank??99)||a.py-b.py);
     for(const {l,py} of nodes){
       const base=Math.min(bottom-8,Math.max(top+8,py));
       let at;
@@ -3591,12 +3610,20 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   function drawDepthSideTags(ctx,tags,plotEdge,depthEdge){
     ctx.font="bold 11px system-ui";ctx.textAlign="left";
     for(const {l,py,at} of tags){
-      const x=plotEdge+10, maxWidth=depthEdge-x-3, full=l.name+" "+formatPrice(l.price);
+      const isResting=l.kind==="depth";
+      const x=plotEdge+8,maxWidth=depthEdge-x-3;
       if(maxWidth<25)continue;
-      const label=ctx.measureText(full).width+8<=maxWidth?full:l.name, w=Math.min(maxWidth,ctx.measureText(label).width+8);
-      ctx.strokeStyle=l.color;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(plotEdge,py);ctx.lineTo(x,at);ctx.stroke();
+      ctx.font=isResting?"600 10px system-ui":"bold 11px system-ui";
+      const price=formatPrice(l.price);
+      const full=isResting?price+" · "+exactContracts.format(l.size):l.name+" "+price;
+      const label=ctx.measureText(full).width+8<=maxWidth?full:
+        isResting?price+" · "+compactContracts.format(l.size):l.name;
+      const w=Math.min(maxWidth,ctx.measureText(label).width+8);
+      ctx.strokeStyle=l.color;ctx.lineWidth=1;ctx.beginPath();
+      ctx.moveTo(plotEdge-(isResting?27:0),py);ctx.lineTo(plotEdge,py);ctx.lineTo(x,at);ctx.stroke();
       ctx.fillStyle="#101829";ctx.fillRect(x,at-8,w,16);
       ctx.fillStyle=l.color;ctx.fillText(label,x+4,at+4,w-8);
+      if(isResting)restingLevelHits.push({x,y:at,w,level:l});
     }
   }
   function drawDepthTiles(ctx,rows,x,y,end){
@@ -3655,8 +3682,10 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     info.textContent=candles.error?"Last available candles · retrying":
       bars.length+" "+frame.toUpperCase()+" candles"+(forming?" · last forming":" · completed only")+
       (liveBook?"":" · Depth unavailable");
-    const left=12, top=23,bottom=height-26, axis=width>490?75:60,
-      ladder=width>490?Math.min(138,width*.16):55,right=width-axis-ladder;
+    const resting=restingLevelTags(now);
+    const left=12,top=23,bottom=height-26,axis=width>490?75:60;
+    const ladder=resting.length?clampDepthWidth(width):width>490?Math.min(138,width*.16):55;
+    const right=width-axis-ladder;
     const axisLeft=width-axis,x=t=>left+(t-start)/(end-start)*(right-left), slot=(right-left)*span/(end-start);
     if(right<=left){viewport.clear();return;}
     viewport.layout(left,right,top,bottom,axisLeft);
@@ -3664,18 +3693,18 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const fit=checked("fit")?levels.map(l=>l.price):[];
     if(lastTrade&&now-lastTrade.stamp<60000)fit.push(lastTrade.price);
     const lows=bars.map(b=>b.low), highs=bars.map(b=>b.high);
-    if(liveBook){lows.push(Math.min(...liveBook.bids.map(r=>r.price)));highs.push(Math.max(...liveBook.asks.map(r=>r.price)));}
+    if(checked("fit-depth"))fit.push(...resting.map(level=>level.price));
     const upper=Math.max(...highs,...fit),lower=Math.min(...lows,...fit),pad=Math.max(radius(),(upper-lower)*.07),
       [lo,hi]=viewport.priceRange(lower-pad,upper+pad),y=p=>top+(hi-p)/(hi-lo)*(bottom-top);
     const latestPrice=checked("show-last")&&lastTrade&&now-lastTrade.stamp<60000&&lastTrade.price>=lo&&lastTrade.price<=hi?lastTrade.price:null;
     const priceY=latestPrice===null?null:y(latestPrice);
     const timerY=priceY===null?null:priceY+(priceY+27<=bottom?17:-17);
-    const tags=depthSideTags(levels,y,top,bottom,priceY);
+    const tags=depthSideTags([...resting,...levels],y,top,bottom,priceY);
     ctx.fillStyle="#101d30";ctx.fillRect(left,top,right-left,bottom-top);
     ctx.fillStyle=liveBook?"#131e32":"#151a26";ctx.fillRect(right,top,axisLeft-right,bottom-top);
     ctx.strokeStyle="#314359";ctx.beginPath();ctx.moveTo(right,top-5);ctx.lineTo(right,bottom);ctx.stroke();
     ctx.font="10px system-ui";ctx.textAlign="center";ctx.fillStyle="#b1c6dc";
-    ctx.fillText("LIVE DEPTH",(right+axisLeft)/2,top-8);
+    ctx.fillText(resting.length?"PRICE · CONTRACTS":"LIVE DEPTH",(right+axisLeft)/2,top-8);
     const nearBuckets=liveBook?[makeBands(liveBook.bids),makeBands(liveBook.asks)]:[];
     const peak=Math.max(1,...nearBuckets.flatMap(m=>[...m.values()]));
     const ladderFor=[];
@@ -3774,7 +3803,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     candleHover={left,right,axisLeft,top,bottom,width,height,span,bars,start,slot,ladderFor,keyRanges,liveBook};
   }
   function drawHeat(){
-    patternHits=[];
+    patternHits=[];restingLevelHits=[];
     viewport.setKey(activeSymbol+":"+(candlesEnabled()?chartFrame.value:"heat"));
     if(heat.hidden||!enabled()||(!candlesEnabled()&&!samples.length)){viewport.clear();return;}
     const width=canvas.clientWidth,height=canvas.clientHeight;
@@ -3792,7 +3821,10 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const [start,end]=viewport.timeRange(Math.min(liveEnd-shown,samples[0].stamp),liveEnd,shown,10000);
     const rows=samples.filter(p=>p.stamp>=start-every&&p.stamp<end);
     const reference=rows.length?rows:[latest];
-    const plotLeft=13, axis=Math.min(72,Math.max(60,width*.17)), ladder=Math.min(width>600&&(checked("nodes")||[1,2,3].some(n=>checked("sigma"+n)))?105:76,Math.max(37,width*.16));
+    const resting=restingLevelTags(Date.now());
+    const plotLeft=13,axis=Math.min(72,Math.max(60,width*.17));
+    const ladder=resting.length?clampDepthWidth(width):Math.min(
+      width>600&&(checked("nodes")||[1,2,3].some(n=>checked("sigma"+n)))?105:76,Math.max(37,width*.16));
     const plotRight=width-axis-ladder, top=16, bottom=height-28, axisRight=width-axis;
     if(plotRight<=plotLeft){viewport.clear();return;}
     const x=t=>plotLeft+(t-start)/(end-start)*(plotRight-plotLeft);
@@ -3802,6 +3834,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const levels=guides(), selected=selectedLevel(levels,lastBook), chosen=chosenLevels(levels);
     const fit=checked("fit")?levels.map(l=>l.price):[];
     if(lastTrade)fit.push(lastTrade.price);
+    if(checked("fit-depth"))fit.push(...resting.map(level=>level.price));
     const lo=Math.min(...reference.map(p=>p.mid),...fit),hi=Math.max(...reference.map(p=>p.mid),...fit);
     const margin=Math.max(pad,(hi-lo)*.055);
     const step=bandSize();
@@ -3897,7 +3930,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       }
     }
     ctx.fillStyle="#bad0e7";
-    const tags=depthSideTags(levels,y,top,bottom,shownTrade?y(shownTrade.price):null);
+    const tags=depthSideTags([...resting,...levels],y,top,bottom,shownTrade?y(shownTrade.price):null);
     const ticks=5;ctx.textAlign="left";
     for(let j=0;j<=ticks;j++){
       const price=low+(high-low)*j/ticks,at=y(price);
@@ -3911,6 +3944,10 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       ctx.fillStyle="#1a2030";ctx.fillText(tag,axisRight+6,py+4);
     }
     drawDepthSideTags(ctx,tags,plotRight,axisRight);
+    if(resting.length){
+      ctx.font="10px system-ui";ctx.fillStyle="#b1c6dc";ctx.textAlign="center";
+      ctx.fillText("PRICE · CONTRACTS",(plotRight+axisRight)/2,top-4);
+    }
     printStatus(hits.length);
     ctx.textAlign="left";
     ctx.font="11px system-ui";ctx.fillStyle="#a6bdd6";
@@ -3924,11 +3961,9 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     return raw.map(r=>({price:Number(r.price),size:Number(r.size)})).filter(r=>r.price>0&&r.size>0&&Number.isFinite(r.price)&&Number.isFinite(r.size));
   }
   function showLargestResting(bids,asks){
-    const strongest=(rows,better)=>rows.reduce((best,row)=>
-      !best||row.size>best.size||(row.size===best.size&&better(row.price,best.price))?row:best,null);
-    const bid=strongest(bids,(a,b)=>a>b),ask=strongest(asks,(a,b)=>a<b);
-    $("liq-deepest-bid").textContent="Deepest bid · "+formatPrice(bid.price)+" · "+num.format(bid.size)+" ct";
-    $("liq-deepest-ask").textContent="Deepest ask · "+formatPrice(ask.price)+" · "+num.format(ask.size)+" ct";
+    const [bid]=rankResting(bids,true),[ask]=rankResting(asks,false);
+    $("liq-deepest-bid").textContent="Deepest bid · "+formatPrice(bid.price)+" · "+exactContracts.format(bid.size)+" ct";
+    $("liq-deepest-ask").textContent="Deepest ask · "+formatPrice(ask.price)+" · "+exactContracts.format(ask.size)+" ct";
     $("liq-deepest").hidden=false;
   }
   async function sample(){
@@ -3953,7 +3988,9 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       const mid=(bid+ask)/2;
       status.textContent="Book "+time.format(stamp)+" IST";
       status.dataset.live="true";
-      $("liq-method").textContent=bids.length+" bid / "+asks.length+" ask price levels sampled · groups of $"+formatPrice(bandSize())+" · refreshes about every 5 seconds";
+      $("liq-method").textContent="Sampled book "+formatPrice(Math.min(...bids.map(row=>row.price)))+"–"+
+        formatPrice(Math.max(...asks.map(row=>row.price)))+" · "+bids.length+" bids / "+asks.length+
+        " asks · Heat bands $"+formatPrice(bandSize())+" · Refresh ~5s";
       gold.dataset.stale="false";heat.hidden=false;
       lastBook={bids,asks,bid,ask,mid,stamp};
       showLargestResting(bids,asks);
@@ -4008,11 +4045,19 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   }
   setInterval(()=>{if(enabled()){const now=Date.now();importSharedPrints(now);updateCandleTimer();drawHeat();}},1000);
   for(const key of ["bids","asks","last","mid","ladder"])$("liq-show-"+key).addEventListener("change",drawHeat);
+  for(const id of ["liq-depth-levels","liq-fit-depth"])$(id).addEventListener("change",drawHeat);
   chartMode.addEventListener("change",syncChartView);
   chartFrame.addEventListener("change",switchLiquidityChart);
   heatmapMode.addEventListener("change",switchLiquidityChart);
   canvas.addEventListener("pointermove",e=>{
     const box=canvas.getBoundingClientRect(), x=e.clientX-box.left, y=e.clientY-box.top;
+    const resting=restingLevelHits.find(tag=>x>=tag.x&&x<=tag.x+tag.w&&Math.abs(y-tag.y)<=8);
+    if(resting){
+      const l=resting.level;
+      canvas.title=l.name+" #"+(l.depthRank+1)+" · "+formatPrice(l.price)+" · "+exactContracts.format(l.size)+
+        " resting contracts · "+time.format(l.stamp)+" IST";
+      return;
+    }
     const marker=patternHits.findLast(p=>Math.hypot(p.x-x,p.y-y)<=9);
     if(marker){const {event}=marker;canvas.title=event.frame+" footprint · Possible "+event.type+" · "+time.format(event.time)+" IST · "+event.text;return;}
     const hit=hits.findLast(p=>Math.hypot(p.x-x,p.y-y)<=p.r);
