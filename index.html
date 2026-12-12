@@ -5420,17 +5420,17 @@ const FAPaper=(()=>{
   let playback=null,eventTimer=null;
   const chartLabel=byId("fa-guide-chart-label"), faSummary=byId("fa-both-sides-summary");
   const schematicTitle="Illustrated event chart · Schematic candles";
-  const faStepLabels=["Excursion","1H reclaim close · Entry","Protective stop placed at entry","First POC touch · Target"];
+  const faStepLabels=["Excursion","1H reclaim close · Entry","Valid Objective Level · Stop placed at entry","First POC touch · Target"];
 
   function faExample(side){
     const down=side==="short",edge=down?"VAH":"VAL",opposite=down?"VAL":"VAH";
-    return {example:side,down,levels:[[.16,opposite],[.30,"POC"],[.60,edge],[.65,"Stop",6]],
+    return {example:side,down,levels:[[.16,opposite],[.30,"POC"],[.60,edge],[.65,"Stop · Valid Objective Level",6]],
       points:[3,6,7,15],path:[.46,.51,.57,.64,.68,.65,.56,.53,.50,.525,.46,.415,.38,.343,.33],
-      shortLabels:["Excursion","1H entry","Stop placed","POC touch"],rules:faStepLabels};
+      shortLabels:["Excursion","1H entry","Objective stop","POC touch"],rules:faStepLabels};
   }
   function identifyExample(model){
     chartLabel.textContent=model.example
-      ? "Illustrated event chart · "+(model.down?"Short example · VAH → POC":"Long example · VAL → POC")+" · Schematic candles"
+      ? "Illustrated event chart · "+(model.down?"Short example · VAH → POC":"Long example · VAL → POC")+" · Schematic candles · Baseline stop shown"
       : schematicTitle;
   }
   faSummary.addEventListener("click",event=>{
@@ -5535,7 +5535,7 @@ const FAPaper=(()=>{
     for(let i=0;i<labels.length;i++)labels[i].line=Math.max(labels[i].at,(labels[i-1]?.line??0)+15);
     const overflow=Math.max(0,labels.at(-1).line-(height-10));
     for(const {price,label,anchor,at,line} of labels){
-      if((anchor!==undefined&&anchor>playback.anchor)||(model.example&&label==="Stop"&&step<3))continue;
+      if((anchor!==undefined&&anchor>playback.anchor)||(model.example&&label.startsWith("Stop")&&step<3))continue;
       const color=/POC|VWAP|σ/.test(label)?"#e4c68f":/Stop/.test(label)?"#f0a0ae":"#aebed7";
       ctx.strokeStyle=color;ctx.globalAlpha=.5;ctx.setLineDash([4,5]);
       ctx.beginPath();ctx.moveTo(x((anchor??0)*perLeg),y(price));ctx.lineTo(plotRight+4,at);ctx.stroke();
