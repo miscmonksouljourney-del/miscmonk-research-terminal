@@ -225,29 +225,29 @@ main>#panel-overview,main>#sequence-visible{grid-column:2;grid-row:2;min-width:0
   .research-rail .mm-tabs button{flex:1 1 auto;width:auto}
 }
 
-main>#panel-performance{
+main>:is(#panel-performance,#panel-playbook){
   grid-column:2;grid-row:2;min-width:0;margin:0;padding:clamp(12px,1.25vw,19px);
   --perf-text:#f3eeff;--perf-muted:#b9b2ca;--perf-line:#403755;--perf-mint:#86e8bd;
   background:radial-gradient(ellipse at 0 0,#28203b 0,transparent 55%),#131620;
 }
-#panel-performance[hidden]{display:none}
+:is(#panel-performance,#panel-playbook)[hidden]{display:none}
 .performance-toolbar{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:5px 14px;padding-bottom:7px;border-bottom:1px solid var(--perf-line)}
 .performance-toolbar h2{margin:0;color:var(--perf-text);font-size:clamp(18px,1.7vw,25px);font-weight:720;letter-spacing:-.035em}
 .performance-controls{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px 9px;align-items:center;min-width:0}
 .performance-controls label{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;color:var(--perf-muted);font-size:12px;min-width:0;max-width:100%}
-#panel-performance :is(select,button){width:auto;max-width:100%;min-height:32px;margin:0;padding:4px 8px;font-size:12px;border:1px solid #54476f;border-radius:6px;background:#211e32;color:var(--perf-text)}
-#panel-performance select:disabled{opacity:.68}
+:is(#panel-performance,#panel-playbook) :is(select,button){width:auto;max-width:100%;min-height:32px;margin:0;padding:4px 8px;font-size:12px;border:1px solid #54476f;border-radius:6px;background:#211e32;color:var(--perf-text)}
+:is(#panel-performance,#panel-playbook) select:disabled{opacity:.68}
 .performance-picker{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-width:0}
 .performance-picker-label{font-size:12px;color:var(--perf-muted)}
-#panel-performance .performance-picker-toggle{
+:is(#panel-performance,#panel-playbook) .performance-picker-toggle{
   display:inline-flex;align-items:center;gap:10px;max-width:min(100%,38ch);text-align:left;
   background:linear-gradient(110deg,#302844,#222c43);border-color:#726296;font-weight:650;
 }
 .performance-picker-toggle span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#panel-performance .performance-picker-toggle::after{content:"▾";color:#bdeaff;margin-inline-start:auto}
-#panel-performance .performance-picker-toggle[aria-expanded="true"]{background:#2d3b58;border-color:#8bd5fa}
-#panel-performance .performance-picker-toggle[aria-expanded="true"]::after{content:"▴"}
-#panel-performance .performance-picker-toggle:disabled{opacity:.68}
+:is(#panel-performance,#panel-playbook) .performance-picker-toggle::after{content:"▾";color:#bdeaff;margin-inline-start:auto}
+:is(#panel-performance,#panel-playbook) .performance-picker-toggle[aria-expanded="true"]{background:#2d3b58;border-color:#8bd5fa}
+:is(#panel-performance,#panel-playbook) .performance-picker-toggle[aria-expanded="true"]::after{content:"▴"}
+:is(#panel-performance,#panel-playbook) .performance-picker-toggle:disabled{opacity:.68}
 .performance-picker-options{
   position:absolute;z-index:8;inset-block-start:calc(100% + 5px);inset-inline-end:0;
   box-sizing:border-box;width:min(100%,560px);max-height:min(65vh,480px);overflow:auto;
@@ -264,12 +264,12 @@ main>#panel-performance{
 .performance-picker-group[data-track="close"]{--event-accent:#8ee5c3}
 .performance-picker-group[data-track="retest"]{--event-accent:#f5c68d}
 .performance-picker-group h3{margin:1px 4px 3px;font-size:11px;font-weight:720;letter-spacing:.055em;text-transform:uppercase;color:var(--event-accent)}
-#panel-performance .performance-picker-group button{
+:is(#panel-performance,#panel-playbook) .performance-picker-group button{
   display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;
   width:100%;min-height:30px;padding:4px 6px;text-align:left;line-height:1.25;border-color:transparent;background:transparent;
 }
-#panel-performance .performance-picker-group button:hover{background:#293149}
-#panel-performance .performance-picker-group button[aria-pressed="true"]{
+:is(#panel-performance,#panel-playbook) .performance-picker-group button:hover{background:#293149}
+:is(#panel-performance,#panel-playbook) .performance-picker-group button[aria-pressed="true"]{
   background:#25344b;border-color:var(--event-accent);color:#f0f7ff;font-weight:700;
 }
 .performance-picker-group button[aria-pressed="true"]::after{content:"✓";color:var(--event-accent)}
@@ -277,7 +277,7 @@ main>#panel-performance{
   .performance-toolbar{grid-template-columns:minmax(0,1fr)}
   .performance-controls{justify-content:flex-start}
 }
-#panel-performance .performance-picker select[hidden]{display:none}
+:is(#panel-performance,#panel-playbook) .performance-picker select[hidden]{display:none}
 .performance-picker-compact{position:relative}
 .performance-picker-compact .performance-picker-options{width:min(270px,calc(100vw - 30px));grid-template-columns:minmax(0,1fr)}
 .performance-picker[data-picker="playbook"] .performance-picker-options{
@@ -298,13 +298,13 @@ main>#panel-performance{
   .performance-picker[data-picker="playbook"] .performance-picker-options{grid-template-columns:minmax(0,1fr)}
   .performance-picker-compact .performance-picker-options{max-width:100%}
 }
-#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button){
+:is(#panel-performance,#panel-playbook) :is(#performance-chart-toggle,#fa-panel-controls button){
   background:linear-gradient(110deg,#2a233b,#222b40);border-color:#5c5078;color:#eee6fa;font-weight:600;
 }
-#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button):hover:not(:disabled):not([aria-expanded="true"]){border-color:#9782ba;background:#33334e}
-#panel-performance :is(#performance-chart-toggle,#fa-panel-controls button)[aria-expanded="true"]{color:#e2f6ff;background:#263c54;border-color:#86cce8}
-#panel-performance #performance-chart-toggle:disabled{opacity:.68}
-#panel-performance :is(select,button,summary):focus-visible{outline:2px solid #d2b4ff;outline-offset:2px}
+:is(#panel-performance,#panel-playbook) :is(#performance-chart-toggle,#fa-panel-controls button):hover:not(:disabled):not([aria-expanded="true"]){border-color:#9782ba;background:#33334e}
+:is(#panel-performance,#panel-playbook) :is(#performance-chart-toggle,#fa-panel-controls button)[aria-expanded="true"]{color:#e2f6ff;background:#263c54;border-color:#86cce8}
+:is(#panel-performance,#panel-playbook) #performance-chart-toggle:disabled{opacity:.68}
+:is(#panel-performance,#panel-playbook) :is(select,button,summary):focus-visible{outline:2px solid #d2b4ff;outline-offset:2px}
 .performance-chart{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:8px 14px;align-items:center;padding:8px;margin:8px 0 0;border:1px solid var(--perf-line);border-radius:8px;background:#181b2b}
 .performance-chart[hidden]{display:none}
 .performance-chart canvas{width:100%;height:138px;display:block;border-radius:6px;background:#111624}
@@ -1004,7 +1004,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 </style><main><header class="masthead terminal-header">
   <div class="terminal-brand"><h1><a id="terminal-home" href="./" title="Refresh to Live Chart">MiscMonk</a></h1><div><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div></div>
   <nav class="header-controls" aria-label="Research controls">
-    <div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-heatmap" aria-selected="true" aria-controls="panel-heatmap">Live Chart</button><button type="button" role="tab" id="tab-overview" aria-selected="false" aria-controls="panel-overview" tabindex="-1">Live Analytics</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button></div>
+    <div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-heatmap" aria-selected="true" aria-controls="panel-heatmap">Live Chart</button><button type="button" role="tab" id="tab-overview" aria-selected="false" aria-controls="panel-overview" tabindex="-1">Live Analytics</button><button type="button" role="tab" id="tab-playbook" aria-selected="false" aria-controls="panel-playbook" tabindex="-1">Playbook</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button></div>
   </nav>
 </header>
 <div id="panel-heatmap" role="tabpanel" aria-labelledby="tab-heatmap"></div>
@@ -1476,8 +1476,8 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     <input id="research-chat-question" type="text" placeholder="Ask about a price target or event sequence…" required maxlength="400" autocomplete="off">
     <button type="submit">Ask</button>
   </form>
-</section><section id="panel-performance" class="market-panel" role="tabpanel" aria-labelledby="tab-performance" hidden>
-  <header class="performance-toolbar"><h2>Playbook performance</h2>
+</section><section id="panel-playbook" class="market-panel" role="tabpanel" aria-labelledby="tab-playbook" hidden>
+  <header class="performance-toolbar"><h2>Playbook</h2>
   <div class="performance-controls">
     <div class="performance-picker performance-picker-compact" data-picker="playbook">
       <span class="performance-picker-label" id="performance-playbook-label">Playbook</span>
@@ -1526,20 +1526,13 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
       <div class="performance-picker-options performance-picker-timeframes" id="performance-entry-choice-options" role="group" aria-labelledby="performance-entry-label" hidden></div>
     </div>
   </div>
-    <div id="fa-panel-controls" role="group" aria-label="Performance details" hidden>
-      <button type="button" id="fa-stats-toggle" aria-controls="fa-paper-stats" aria-expanded="false"><span aria-hidden="true">▥</span> Results &amp; stats</button>
-      <button type="button" id="fa-log-toggle" aria-controls="fa-paper-log" aria-expanded="false"><span aria-hidden="true">☷</span> Logs &amp; fills</button>
-      <button type="button" id="fa-forward-toggle" aria-controls="fa-forward-journal" aria-expanded="false"><span aria-hidden="true">▸</span> Forward testing</button>
-      <button type="button" id="fa-monte-carlo-toggle" aria-controls="fa-monte-carlo" aria-expanded="false"><span aria-hidden="true">≈</span> Monte Carlo</button>
-      <button type="button" id="outlier-events-toggle" aria-controls="outlier-events" aria-expanded="false">Outlier Events</button>
-    </div>
   </header>
-  <div id="performance-chart" class="performance-chart" hidden>
   <section class="fa-guide-intro" aria-labelledby="fa-guide-title">
     <h3 id="fa-guide-title">What is a Failed Auction?</h3>
     <p id="fa-guide-intro-text">Price tests beyond a prior value-area edge but cannot hold outside it. A completed hourly close back inside is the reclaim. This playbook tests the rotation from that edge back to the prior point of control (POC), the highest-volume area of the prior session.</p>
     <p id="performance-guide-event" hidden></p>
   </section>
+  <div id="performance-chart" class="performance-chart" hidden>
   <section class="fa-guide-steps" aria-labelledby="fa-guide-steps-title">
     <h3 id="fa-guide-steps-title">Event steps</h3>
     <ol id="performance-chart-stages" aria-labelledby="fa-guide-steps-title"></ol>
@@ -1551,12 +1544,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
   <details class="fa-guide-assumptions"><summary>Exact rules and fill assumptions</summary>
     <div id="catalog-guide-rules" hidden>
       <p>Price-only research on verified minute candles. Closed study bars confirm rules. Trade entries use the next minute’s open. Stops use one instrument tick beyond the stated extreme. Same-minute stop and target touches are scored stop first. Open trades close at the UTC cutoff. Net R includes modeled fees and slippage.</p>
-      <details id="catalog-liquidity-reference" hidden><summary>Earlier XAUTUSD liquidity study</summary>
-<p class="comparison-note">Earlier standalone XAUTUSD study. The linked journal uses the standardized replay rules and its own sample. Both variants use the opposite untouched prior-day high or low as target, a stop beyond the observed sweep extreme, and the UTC day close for unresolved trades. Fees and slippage are modeled. No footprint confirmation. Win means net R above zero; a time exit can win without reaching the target.</p>
-<details class="fa-guide-assumptions" open><summary>Full sample · 195 eligible sessions</summary><p class="comparison-note">May 21–Dec 10, 2026 UTC</p><div class="fa-structure-scroll"><table aria-label="Full sample · 195 eligible sessions"><thead><tr><th>Entry variant</th><th>Trades</th><th>Net wins</th><th>Targets</th><th>Stops</th><th>Time exits</th><th>Avg net R</th></tr></thead><tbody><tr><th scope="row">First 2m reclaim</th><td>144</td><td>30/144 (20.8%)</td><td>17</td><td>111</td><td>16</td><td>−0.90R</td></tr><tr><th scope="row">Second sweep + 2m structure break</th><td>85</td><td>32/85 (37.6%)</td><td>16</td><td>41</td><td>28</td><td>−0.23R</td></tr></tbody></table></div></details>
-<details class="fa-guide-assumptions"><summary>Latest 50 eligible sessions</summary><p class="comparison-note">Oct 22–Dec 10, 2026 UTC</p><div class="fa-structure-scroll"><table aria-label="Latest 50 eligible sessions"><thead><tr><th>Entry variant</th><th>Trades</th><th>Net wins</th><th>Targets</th><th>Stops</th><th>Time exits</th><th>Avg net R</th></tr></thead><tbody><tr><th scope="row">First 2m reclaim</th><td>38</td><td>5/38 (13.2%)</td><td>3</td><td>33</td><td>2</td><td>−1.02R</td></tr><tr><th scope="row">Second sweep + 2m structure break</th><td>19</td><td>5/19 (26.3%)</td><td>3</td><td>12</td><td>4</td><td>−0.53R</td></tr></tbody></table></div></details>
-<p class="comparison-note">On the same 85 cases, first reclaim stopped out 68 times and the delayed entry 41 times. Waiting missed 10 first-entry targets. Neither variant was profitable on average.</p>
-  </details>
+
     </div>
     <div id="trend-guide-rules" hidden><p>Fixed prior UTC session’s high, low and estimated value-area edges. Only closed hourly breakouts and later retests count. Closed BOS/CHoCH uses confirmed swings; enter at the next minute open. A same-minute stop and target counts as stop first. An unresolved trade exits at the UTC session cutoff.</p><p>Fixed 2R gross target. The simulation includes modeled fees and slippage. Funding and liquidation are excluded. These are price-only historical results, not forward signals.</p></div>
     <div id="reversal-guide-rules" hidden><p>Fixed prior UTC session PDH, PDL and estimated POC. The wick and hourly-close cohorts are distinct; the retest is a separate execution variant and may overlap. Entry uses a completed lower-timeframe BOS/CHoCH and the next minute open. A same-minute stop and target is scored stop first. Exit at UTC cutoff when still open.</p><p>Price-only results. Absorption and exhaustion require verified footprint and delta and are not backtested here.</p></div>
@@ -1567,10 +1555,19 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     <div id="fa-structure-guide-rules" hidden><p>Directional structure must break on a completed candle using a swing confirmed by two bars on each side. Enter at the next minute open. Cancel if the original target or stop trades before entry. Multiple entries cannot overlap within the same backtest portfolio. Unknown fills are not scored.</p></div>
     <div id="fa-baseline-rules"><p>The fixed levels use the prior completed UTC session's 70% volume profile estimated from one-minute candles. A wick outside value or a previous completed hourly close outside can qualify the reclaim. Skip entries already at or beyond POC.</p>
     <p>One position across both directions, even overnight. No 2m trigger, footprint filter, minimum R:R, prior-touch filter or time exit. Stops and targets are modeled at their stated levels before fees and slippage. A same-minute stop/target tie is not scored. No orders are submitted.</p>
-    <p>Full 200-day reference: 193 usable sessions, 86 closes at or past POC excluded, one unresolved exit order, and 30 exits opened at or beyond a modeled level.</p>
-  <p>For both sides with overlapping entries allowed, the 200-day reference returned +38.86R gross. Of the 12 skipped signals, four would have reached POC first and eight would have stopped out.</p></div><div id="fa-return-rules" hidden><p>The original leg follows the 1H-reclaim rule. The completed original leg anchors the prior-session profile for the return. Each entry variant runs separately and holds at most one position at a time, including overnight. Results shown here are for the return leg only.</p><p>Gross modeled fills: no fees, slippage or funding. Unordered intraminute fills/exits and gaps are not scored. A move to target without the retest is not counted as a trade.</p></div>
+</div><div id="fa-return-rules" hidden><p>The original leg follows the 1H-reclaim rule. The completed original leg anchors the prior-session profile for the return. Each entry variant runs separately and holds at most one position at a time, including overnight. Results shown here are for the return leg only.</p><p>Gross modeled fills: no fees, slippage or funding. Unordered intraminute fills/exits and gaps are not scored. A move to target without the retest is not counted as a trade.</p></div>
     <div id="fa-rotate-rules" hidden><p>Use the prior completed UTC session’s estimated 70% volume profile and its fixed PDH and PDL. A wick or the previous hourly close beyond one value edge can qualify the 1H reclaim. If both qualify on the same close, skip.</p><p>One open position across both directions, including overnight; no 2m trigger, partial at POC, breakeven move, or time exit. Unverified exits due to missing data or unknown intraminute order are not scored. Gross results assume fills at the stated levels; the fee-only sensitivity is not a slippage or gap model.</p></div></details>
 </div>
+</section><section id="panel-performance" class="market-panel" role="tabpanel" aria-labelledby="tab-performance" hidden>
+  <header class="performance-toolbar"><h2>Playbook performance</h2><button type="button" id="performance-selection">Change playbook selection</button>
+    <div id="fa-panel-controls" role="group" aria-label="Performance details" hidden>
+      <button type="button" id="fa-stats-toggle" aria-controls="fa-paper-stats" aria-expanded="false"><span aria-hidden="true">▥</span> Results &amp; stats</button>
+      <button type="button" id="fa-log-toggle" aria-controls="fa-paper-log" aria-expanded="false"><span aria-hidden="true">☷</span> Logs &amp; fills</button>
+      <button type="button" id="fa-forward-toggle" aria-controls="fa-forward-journal" aria-expanded="false"><span aria-hidden="true">▸</span> Forward testing</button>
+      <button type="button" id="fa-monte-carlo-toggle" aria-controls="fa-monte-carlo" aria-expanded="false"><span aria-hidden="true">≈</span> Monte Carlo</button>
+      <button type="button" id="outlier-events-toggle" aria-controls="outlier-events" aria-expanded="false">Outlier Events</button>
+    </div>
+  </header>
 <div id="fa-date-controls" class="fa-date-controls" hidden>
   <fieldset id="fa-lookbacks" class="lookback-options"><legend>Lookback</legend><button type="button" data-days="5" aria-pressed="false">5D</button><button type="button" data-days="11" aria-pressed="false">11D</button><button type="button" data-days="22" aria-pressed="true">22D</button><button type="button" data-days="55" aria-pressed="false">55D</button><button type="button" data-days="100" aria-pressed="false">100D</button><button type="button" data-days="200" aria-pressed="false">200D</button></fieldset>
   <form id="fa-calendar" aria-label="Custom UTC session dates">
@@ -1636,6 +1633,17 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 </details>
 <section class="fa-detail-panel" id="fa-paper-stats" aria-labelledby="fa-paper-stats-title" hidden>
   <h3 id="fa-paper-stats-title">Backtest results &amp; statistics</h3>
+  <details class="fa-guide-assumptions" id="fa-baseline-reference" hidden>
+    <summary>Earlier Failed Auction reference</summary>
+    <p>Full 200-day reference: 193 usable sessions, 86 closes at or past POC excluded, one unresolved exit order, and 30 exits opened at or beyond a modeled level.</p>
+  <p>For both sides with overlapping entries allowed, the 200-day reference returned +38.86R gross. Of the 12 skipped signals, four would have reached POC first and eight would have stopped out.</p>
+  </details>
+      <details id="catalog-liquidity-reference" hidden><summary>Earlier XAUTUSD liquidity study</summary>
+<p class="comparison-note">Earlier standalone XAUTUSD study. The linked journal uses the standardized replay rules and its own sample. Both variants use the opposite untouched prior-day high or low as target, a stop beyond the observed sweep extreme, and the UTC day close for unresolved trades. Fees and slippage are modeled. No footprint confirmation. Win means net R above zero; a time exit can win without reaching the target.</p>
+<details class="fa-guide-assumptions" open><summary>Full sample · 195 eligible sessions</summary><p class="comparison-note">May 21–Dec 10, 2026 UTC</p><div class="fa-structure-scroll"><table aria-label="Full sample · 195 eligible sessions"><thead><tr><th>Entry variant</th><th>Trades</th><th>Net wins</th><th>Targets</th><th>Stops</th><th>Time exits</th><th>Avg net R</th></tr></thead><tbody><tr><th scope="row">First 2m reclaim</th><td>144</td><td>30/144 (20.8%)</td><td>17</td><td>111</td><td>16</td><td>−0.90R</td></tr><tr><th scope="row">Second sweep + 2m structure break</th><td>85</td><td>32/85 (37.6%)</td><td>16</td><td>41</td><td>28</td><td>−0.23R</td></tr></tbody></table></div></details>
+<details class="fa-guide-assumptions"><summary>Latest 50 eligible sessions</summary><p class="comparison-note">Oct 22–Dec 10, 2026 UTC</p><div class="fa-structure-scroll"><table aria-label="Latest 50 eligible sessions"><thead><tr><th>Entry variant</th><th>Trades</th><th>Net wins</th><th>Targets</th><th>Stops</th><th>Time exits</th><th>Avg net R</th></tr></thead><tbody><tr><th scope="row">First 2m reclaim</th><td>38</td><td>5/38 (13.2%)</td><td>3</td><td>33</td><td>2</td><td>−1.02R</td></tr><tr><th scope="row">Second sweep + 2m structure break</th><td>19</td><td>5/19 (26.3%)</td><td>3</td><td>12</td><td>4</td><td>−0.53R</td></tr></tbody></table></div></details>
+<p class="comparison-note">On the same 85 cases, first reclaim stopped out 68 times and the delayed entry 41 times. Waiting missed 10 first-entry targets. Neither variant was profitable on average.</p>
+  </details>
   <p><b id="fa-paper-summary"></b></p>
   <dl class="fa-kpis" id="fa-top-kpis" aria-label="Selected event performance"></dl>
   <dl class="fa-kpis" id="fa-analysis-kpis" aria-label="Additional statistics"></dl>
@@ -5105,6 +5113,8 @@ const FAPaper=(()=>{
   const catalogCurrent=()=>{
     const book=catalogBook();return book?.specs.find(e=>e.id===catalogKeys[book.id])??book?.specs[0];
   };
+  const playbookPanel=byId("panel-playbook"),performanceSelection=byId("performance-selection");
+  performanceSelection.addEventListener("click",()=>byId("tab-playbook").click());
   const chartButton=byId("performance-chart-toggle"),chartPanel=byId("performance-chart"),canvas=byId("performance-chart-canvas"),stages=byId("performance-chart-stages");
   const result=byId("fa-paper-results"),statRows=byId("fa-paper-stat-rows"),summary=byId("fa-paper-summary"),logRows=byId("fa-paper-log-rows"),logCount=byId("fa-paper-log-count"),more=byId("fa-paper-log-more");
   if(!panel||!asset||!result||!statRows||!logRows)return;
@@ -5119,7 +5129,6 @@ const FAPaper=(()=>{
       button.setAttribute("aria-expanded",String(open));
       byId(button.getAttribute("aria-controls")).hidden=!open;
     }
-    if(active&&!chartPanel.hidden)showChart(false);
     if(active===monteCarloButton)renderMonteCarlo();
   }
   horizon.addEventListener("change",renderMonteCarlo);
@@ -5289,7 +5298,7 @@ const FAPaper=(()=>{
     ]};
   }
   function drawChart() {
-    if (chartPanel.hidden || panel.hidden || !canvas.clientWidth) return;
+    if (chartPanel.hidden || playbookPanel.hidden || !canvas.clientWidth) return;
     const model = chartModel();
     const width = canvas.clientWidth, height = canvas.clientHeight;
     const ratio = Math.min(window.devicePixelRatio||1,2);
@@ -5355,6 +5364,12 @@ const FAPaper=(()=>{
       "What is Session / Opening Range?",
       "An opening range is the high and low traded during a fixed period after a session opens. This playbook freezes those levels or a completed session’s range, then tests whether price breaks and holds an edge, returns inside it, or sweeps one side and moves toward the other."
     ],
+    "swing-vcp": ["Volatility Contraction Pattern breakout","Look for progressively tighter pullbacks forming below resistance, then a breakout above the pattern pivot."],
+    "swing-wedge-pop": ["Wedge Pop breakout","Look for price to tighten in a wedge during a pullback, then break through the upper boundary."],
+    "swing-ema-crossback": ["EMA Crossback pullback","Look for price to pull back across an exponential moving average and reclaim it in the direction of the trend."],
+    "swing-prior-day-breakout": ["Systematic prior-day high/low breakout","Use the prior day’s high and low as fixed reference levels and look for a directional break beyond either one."],
+    "swing-volatility-breakout": ["Volatility expansion breakout","Look for a price move beyond a volatility-based threshold measured from a reference price."],
+    "swing-post-impulse-fade": ["Post-impulse range fade","After an impulse and a subsequent range, look for a reversal at a range edge with weekly volume-profile confluence."],
     "research-profile": [
       "What is Volume Profile / Value Migration?",
       "Volume profile groups volume by price to show where the market traded most heavily. The point of control is the busiest price area. Value migration tracks whether that point and the value area shift with price. The playbook also studies high- and low-volume zones and the previous UTC session’s naked POC: the estimated busiest price that has not yet been revisited."
@@ -5362,17 +5377,19 @@ const FAPaper=(()=>{
   };
 
   function updateChart() {
-    if (chartPanel.hidden) return;
-    const model=chartModel();
-    stages.replaceChildren();
     const [title,intro]=playbookGuides[playbook.value];
     byId("fa-guide-title").textContent=title;
     byId("fa-guide-intro-text").textContent=intro;
     const research=isNetResearch()?currentResearch():null;
-    const selectedEvent=research?.list.find(e=>e.id===research.key)?.label??registry.find(e=>e[0]===key)?.[1];
+    const selectedEvent=chartButton.disabled?null:research?.list.find(e=>e.id===research.key)?.label??registry.find(e=>e[0]===key)?.[1];
     const context=byId("performance-guide-event");
     context.hidden=!selectedEvent;
     context.textContent=selectedEvent?"Selected event · "+selectedEvent:"";
+    performanceSelection.textContent=[playbook.selectedOptions[0]?.textContent,selectedEvent].filter(Boolean).join(" · ");
+    performanceSelection.setAttribute("aria-label","Change playbook selection: "+performanceSelection.textContent);
+    if (chartPanel.hidden) return;
+    const model=chartModel();
+    stages.replaceChildren();
     if(research){
       const frame=specificFrame();
       for(const rule of model.rules){
@@ -5399,7 +5416,6 @@ const FAPaper=(()=>{
 
 
   function showChart(open) {
-    if(open)showPerformancePanel(null);
     chartPanel.hidden=!open;
     chartButton.setAttribute("aria-expanded",String(open));
     chartButton.textContent=open?"Hide event chart":"Show event chart";
@@ -5845,7 +5861,7 @@ const FAPaper=(()=>{
     const spec=selection();
     visibleRows=spec.rows.filter(x=>matches(x,spec));
     byId("fa-paper-results").setAttribute("aria-label","Historical Failed Auction: "+registry.find(x=>x[0]===key)[1]);
-    byId("fa-baseline-rules").hidden=!!spec.mode||!!spec.frame;
+    byId("fa-baseline-reference").hidden=byId("fa-baseline-rules").hidden=!!spec.mode||!!spec.frame;
     byId("fa-return-rules").hidden=!spec.mode||spec.mode==="rotate"||!!spec.frame;
     byId("fa-rotate-rules").hidden=spec.mode!=="rotate"||!!spec.frame;
     byId("fa-structure-guide-rules").hidden=!spec.frame;
@@ -6028,6 +6044,7 @@ const FAPaper=(()=>{
     syncEntry();
     syncEvent(catalog?catalogCurrent().id:f?currentResearch().key:trend?trendKey:reversal?reversalKey:vwap?vwapKey:key,unsupported,unsupported?"No backtested events":"",catalog?[catalog.id]:eventTracks(f?cryptoGroups(f):trend?trendGroups:reversal?reversalGroups:vwap?vwapGroups:eventGroups));
     chartButton.disabled=unsupported;
+    if(!eligible)byId("fa-baseline-reference").hidden=true;
     byId("vwap-guide-rules").hidden=!vwap;
     byId("reversal-guide-rules").hidden=!reversal;
     byId("reversal-forward-content").hidden=!reversal;
@@ -6149,16 +6166,20 @@ const FAPaper=(()=>{
 }
 @media(max-width:345px){#panel-performance .fa-dist{flex-wrap:wrap}}
 </style><style>
-#panel-performance #performance-chart:not([hidden]){display:block;padding:10px 12px}
-#panel-performance #performance-chart .fa-guide-intro,#panel-performance #performance-chart .fa-guide-steps{margin:0 0 8px;padding:0;border:0;background:none}
-#panel-performance #performance-chart .fa-guide-intro p,#panel-performance #performance-chart .fa-guide-assumptions p{margin:4px 0;color:#cdbddd;font-size:12px}
-#panel-performance #performance-chart :is(h3,figcaption){color:#eee4ff;font:650 13px/1.35 system-ui;margin:0 0 4px}
-#panel-performance #performance-guide-event{font-size:11px;color:var(--perf-muted);margin-top:5px}
-#panel-performance #performance-guide-event[hidden]{display:none}
-#panel-performance #performance-chart .fa-guide-figure{margin:4px 0 8px}
-#panel-performance #performance-chart-canvas{display:block;width:100%;height:145px}
-#panel-performance #performance-chart-stages{margin:4px 0 0;padding-left:20px}
-#panel-performance #performance-chart .fa-guide-assumptions summary{cursor:pointer;color:#eee4ff;font-size:12px;font-weight:650}
+#panel-playbook .fa-guide-intro{margin:8px 0 0;padding:8px 12px;border:1px solid var(--perf-line);border-radius:8px}
+#panel-playbook .fa-guide-intro h3{margin:0;font-size:14px;color:var(--perf-text)}
+#panel-playbook .fa-guide-intro p{margin:4px 0 0;color:var(--perf-muted);font-size:13px}
+#performance-selection{justify-self:end;text-align:left}
+#panel-playbook #performance-chart:not([hidden]){display:block;padding:10px 12px}
+#panel-playbook #performance-chart .fa-guide-intro,#panel-performance #performance-chart .fa-guide-steps{margin:0 0 8px;padding:0;border:0;background:none}
+#panel-playbook #performance-chart .fa-guide-intro p,#panel-performance #performance-chart .fa-guide-assumptions p{margin:4px 0;color:#cdbddd;font-size:12px}
+#panel-playbook #performance-chart :is(h3,figcaption){color:#eee4ff;font:650 13px/1.35 system-ui;margin:0 0 4px}
+#panel-playbook #performance-guide-event{font-size:11px;color:var(--perf-muted);margin-top:5px}
+#panel-playbook #performance-guide-event[hidden]{display:none}
+#panel-playbook #performance-chart .fa-guide-figure{margin:4px 0 8px}
+#panel-playbook #performance-chart-canvas{display:block;width:100%;height:145px}
+#panel-playbook #performance-chart-stages{margin:4px 0 0;padding-left:20px}
+#panel-playbook #performance-chart .fa-guide-assumptions summary{cursor:pointer;color:#eee4ff;font-size:12px;font-weight:650}
 #panel-performance #fa-date-controls{display:flex;flex-wrap:wrap;align-items:end;gap:4px 12px;margin:6px 0;padding:5px 8px;border:1px solid var(--perf-line,#423554);border-radius:8px}
 #panel-performance #fa-date-controls[hidden]{display:none}
 #panel-performance #fa-lookbacks{display:flex;flex-wrap:wrap;gap:4px;padding:0;border:0;margin:0}
