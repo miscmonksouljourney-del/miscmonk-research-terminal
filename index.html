@@ -6672,9 +6672,10 @@ main>#panel-playbook{background:transparent}
 #panel-playbook #fa-both-sides-fill-copy{display:none}
 #panel-playbook #performance-chart:has(>#fa-both-sides-summary:not([hidden])) #fa-both-sides-fill-copy{display:block}
 #panel-playbook #performance-chart:has(>#fa-both-sides-summary:not([hidden])) .fa-baseline-copy{display:none}
-#panel-playbook #performance-chart #fa-both-sides-fill-copy p{margin:4px 0;color:var(--perf-muted);font-size:11px;line-height:1.45}
-#panel-playbook #fa-both-sides-fill-copy strong{color:#edce99;font-size:inherit;font-weight:600}
-#panel-playbook #fa-both-sides-summary .comparison-note{margin:4px 0;color:var(--perf-muted);font-size:11px;line-height:1.45}
+#panel-playbook #performance-chart :is(#fa-both-sides-fill-copy,#fa-both-structure-rules) p,
+#panel-playbook #fa-both-sides-summary .comparison-note{margin:4px 0;color:var(--perf-muted);font:400 11px/1.45 system-ui}
+#panel-playbook :is(#fa-both-sides-fill-copy,#fa-both-structure-rules) strong{color:#edce99;font-size:inherit;font-weight:600}
+#panel-playbook #performance-chart:has(>#fa-both-sides-summary:not([hidden]))>.fa-guide-assumptions>summary{color:#eee4ff;font:650 13px/1.35 system-ui}
 #panel-playbook #fa-both-sides-summary table{min-width:0;width:100%;table-layout:fixed;color:#ded4ec;font-size:11px;line-height:1.4}
 #panel-playbook #fa-both-sides-summary :is(th,td){position:static;padding:5px 8px;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere;background:transparent;border-bottom:1px solid var(--perf-line);font-size:inherit}
 #panel-playbook #fa-both-sides-summary thead th{color:#eee4ff;font-weight:650}
