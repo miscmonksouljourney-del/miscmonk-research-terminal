@@ -1521,6 +1521,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
       </button>
       <div class="performance-picker-options" id="performance-event-options" role="group" aria-labelledby="performance-event-label" hidden></div>
     </div>
+    <span id="performance-entry-home" hidden></span>
     <div class="performance-picker performance-picker-compact" data-picker="timeframe">
       <span class="performance-picker-label" id="performance-entry-label">Entry timeframe</span>
       <select id="performance-entry-timeframe" aria-labelledby="performance-entry-label" hidden disabled>
@@ -1612,6 +1613,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     </div>
   </header>
 <div id="fa-date-controls" class="fa-date-controls" hidden>
+  <div id="performance-study-timeframe-slot" hidden></div>
   <fieldset id="fa-lookbacks" class="lookback-options"><legend>Lookback</legend><button type="button" data-days="5" aria-pressed="false">5D</button><button type="button" data-days="11" aria-pressed="false">11D</button><button type="button" data-days="22" aria-pressed="true">22D</button><button type="button" data-days="55" aria-pressed="false">55D</button><button type="button" data-days="100" aria-pressed="false">100D</button><button type="button" data-days="200" aria-pressed="false">200D</button></fieldset>
   <form id="fa-calendar" aria-label="Custom UTC session dates">
     <label>From <input id="fa-date-from" type="date" min="2026-05-25" max="2026-12-10" required></label>
@@ -6403,7 +6405,16 @@ const FAPaper=(()=>{
     {id:"frames",title:"Entry timeframe",events:entryOptions},
     {id:"catalog-frames",title:"Study timeframe",events:entryOptions.map(([value])=>[value,value==="original"?"1H study candles":value+"m study candles"])}
   ],value=>selectOption(timing,value));
-  const syncEntry=()=>syncTiming(timing.value,timing.disabled,"",[catalogBook()?"catalog-frames":"frames"]);
+  const timingPicker=byId("performance-entry-choice").parentElement,
+    timingHome=byId("performance-entry-home"),studySlot=byId("performance-study-timeframe-slot");
+  function syncEntry(){
+    const study=!!catalogBook()&&!timing.disabled;
+    studySlot.hidden=!study;
+    if(study&&timingPicker.parentElement!==studySlot)studySlot.append(timingPicker);
+    else if(!study&&timingPicker.parentElement===studySlot)timingHome.after(timingPicker);
+    byId("performance-entry-label").textContent=study?"Study timeframe":"Entry timeframe";
+    syncTiming(timing.value,timing.disabled,"",[study?"catalog-frames":"frames"]);
+  }
   const vwapGroups=[
     ["vwap-core","VWAP hold / cross / failure",["hold","cross","fail"]],
     ["vwap-rotation","Full band → VWAP rotations",["rotate1","rotate2","rotate3"]],
@@ -6637,7 +6648,7 @@ const FAPaper=(()=>{
 <style>#panel-performance :is(#fa-forward-toggle,#fa-trend-export)[hidden]{display:none}</style>
 <style>
 #panel-performance [data-research-playbook] li{margin-block:.45em}
-#panel-performance[data-research-selection] :is(#performance-scope,#performance-chart-toggle,.performance-picker:not([data-picker="playbook"])){display:none}
+#panel-performance[data-research-selection] :is(#performance-scope,#performance-chart-toggle,.performance-picker:not([data-picker="playbook"]):not([data-picker="timeframe"])){display:none}
 </style>
 <style>
 #panel-performance #fa-panel-controls{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
@@ -6739,6 +6750,8 @@ main>#panel-playbook{background:transparent}
 #panel-playbook #performance-chart .fa-guide-assumptions summary{cursor:pointer;color:#eee4ff;font-size:12px;font-weight:650}
 #panel-performance #fa-date-controls{display:flex;flex-wrap:wrap;align-items:end;gap:4px 12px;margin:6px 0;padding:5px 8px;border:1px solid var(--perf-line,#423554);border-radius:8px}
 #panel-performance #fa-date-controls[hidden]{display:none}
+#panel-performance #performance-study-timeframe-slot{min-width:0;max-width:100%}
+#panel-performance #performance-study-timeframe-slot[hidden]{display:none}
 #panel-performance #fa-lookbacks{display:flex;flex-wrap:wrap;gap:4px;padding:0;border:0;margin:0}
 #panel-performance #fa-lookbacks legend,#panel-performance #fa-calendar label{font-size:11px;color:#d2c2e4}
 #panel-performance #fa-lookbacks button,#panel-performance #fa-calendar :is(button,input){width:auto;min-height:29px;padding:3px 7px;font-size:12px}
