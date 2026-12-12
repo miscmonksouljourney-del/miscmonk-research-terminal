@@ -810,6 +810,9 @@
   window.miscMonkPriorGoldNodes=now=>window.miscMonkPriorNodes("XAUTUSD",now);
   let bubbleHits=[];
   const chartPanel=byId("candlestick-panel");
+  const chartBarLimit=label=>label==="Monthly"?24:60;
+  let lastPlot;
+  const viewport=window.miscMonkChartViewport(chart,()=>{if(lastPlot)drawCandles(...lastPlot);});
 
   function updateCountdown([label,span],start,now){
     const end=candleEnd(label,span,start);
@@ -836,7 +839,7 @@
     const result=[];
     let end=candleEnd(label,span,current);
     let start=current;
-    for(let i=0;i<24;i++){
+    for(let i=0;i<chartBarLimit(label);i++){
       const observedEnd=end>now?Math.floor(now/base)*base+base:end;
       const row=aggregate(rows,start,observedEnd,base);
       if(row)result.unshift({...row,start,end,forming:end>now});
@@ -856,7 +859,7 @@
     const request=chartRequest={key,controller};
     chartRetry=now+15000;
     if(chartData?.key!==key)chartData={key};
-    const start=boardStart(label,span,now-(span||32*day)*25);
+    const start=boardStart(label,span,now-(span||32*day)*(chartBarLimit(label)+1));
     candles(symbol,candleSources[label],start,Math.floor(now/1000)*1000,AbortSignal.any([controller.signal,AbortSignal.timeout(10000)]))
       .then(rows=>{
         if(chartRequest!==request)return;
@@ -884,11 +887,13 @@
         last.close=sample.last;
       }
     }else rows.push({start,forming:true,partial:true,open:sample.open,high:sample.high,low:sample.low,close:sample.last});
-    return rows.slice(-24);
+    return rows;
   }
 
-  function drawCandles(rows,levels,frame,bubbles,overlays){
+  function drawCandles(rows,levels,frame,bubbles,overlays,feedError){
+    lastPlot=[rows,levels,frame,bubbles,overlays,feedError];
     const [selection,span]=frame;
+    viewport.setKey(asset.value+":"+selection);
     bubbleHits=[];
     const width=chart.clientWidth||350,height=chart.clientHeight||240;
     const scale=window.devicePixelRatio||1;
@@ -898,12 +903,24 @@
     const guideList=Object.entries(levelColors).filter(([name])=>Number.isFinite(levels?.[name]));
     byId("footprint-candle-levels").textContent=guideList.length?guideList.map(([name])=>name+" "+decimal.format(levels[name])).join(" · "):
       "Key levels appear after the 1H auction context loads.";
-    chart.setAttribute("aria-label",selection+" candlestick chart"+(rows.length?" showing "+rows.length+" candles":" awaiting data"));
-    if(!ctx||!rows.length){drawChartAnnotations();return;}
+    if(!ctx||!rows.length){
+      chart.setAttribute("aria-label",selection+" candlestick chart awaiting data");
+      byId("footprint-candle-status").textContent=feedError?"Candle feed unavailable · retrying":"Loading exchange candles…";
+      viewport.clear();
+      return;
+    }
     ctx.scale(scale,scale);
     ctx.font="11px system-ui";
     const left=12,right=width-91,top=13,bottom=height-27;
-    if(right<=left){drawChartAnnotations();return;}
+    if(right<=left){viewport.clear();return;}
+    const [start,end]=viewport.timeRange(0,rows.length,Math.min(24,rows.length),Math.min(4,rows.length));
+    viewport.layout(left,right,top,bottom);
+    rows=rows.slice(Math.floor(start),Math.ceil(end));
+    const latest=rows.at(-1);
+    chart.setAttribute("aria-label",selection+" candlestick chart showing "+rows.length+" candles");
+    byId("footprint-candle-status").textContent=rows.length+" "+selection+" candles · "+
+      (latest.partial?"live capture only":latest.forming?"last forming":"completed only")+(feedError?" · feed retrying":"");
+    const slot=(right-left)/(end-start), xAt=i=>left+slot*(i+Math.floor(start)-start+.5);
     let high=Math.max(...rows.map(row=>row.high)),low=Math.min(...rows.map(row=>row.low));
     if(fitLevels.checked&&guideList.length){
       high=Math.max(high,...guideList.map(([name])=>levels[name]));
@@ -914,8 +931,7 @@
       high=Math.max(high,latestVwap);low=Math.min(low,latestVwap);
     }
     const space=Math.max((high-low)*.08,high*1e-6);
-    high+=space;
-    low-=space;
+    [low,high]=viewport.priceRange(low-space,high+space);
     const y=price=>top+(high-price)/(high-low)*(bottom-top);
     const line=(x1,y1,x2,y2,color)=>{
       ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
@@ -927,9 +943,11 @@
       ctx.fillStyle="#91a9c4";
       ctx.fillText(price.toLocaleString("en-US",{maximumFractionDigits:price<100?4:2}),right+6,at+4);
     }
-    const slot=(right-left)/rows.length, bodyWidth=Math.max(1,Math.min(14,slot*.59));
+    const bodyWidth=Math.max(1,Math.min(34,slot*.59));
+    ctx.save();
+    ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
     rows.forEach((row,i)=>{
-      const x=left+slot*(i+.5), color=row.close>=row.open?"#79d8ad":"#f28da1";
+      const x=xAt(i), color=row.close>=row.open?"#79d8ad":"#f28da1";
       line(x,y(row.high),x,y(row.low),color);
       ctx.fillStyle=color;
       ctx.globalAlpha=row.forming ? .62 : 1;
@@ -948,7 +966,7 @@
           const end=Math.min(candleEnd(selection,span,row.start),overlays.cut);
           const value=trace.get(end);
           if(end<=row.start||!Number.isFinite(value)){started=false;return;}
-          const x=left+slot*(i+.5);
+          const x=xAt(i);
           if(started)ctx.lineTo(x,y(value));else ctx.moveTo(x,y(value));
           if(i===rows.length-1)ctx.lineTo(Math.min(right,x+slot*.45),y(value));
           started=true;
@@ -971,7 +989,7 @@
     for(const fill of [...visibleFills].reverse()){
       const start=boardStart(selection,span,fill.time), index=indexByStart.get(start);
       const fraction=(fill.time-start)/(candleEnd(selection,span,start)-start);
-      const x=left+slot*(index+.2+.6*fraction), at=y(fill.price);
+      const x=xAt(index)+slot*(fraction-.5)*.6, at=y(fill.price);
       const radius=3+8*Math.sqrt(fill.size/largest);
       ctx.beginPath();
       ctx.arc(x,at,radius,0,Math.PI*2);
@@ -996,6 +1014,7 @@
       ctx.fillStyle=color;
       ctx.fillText(name,left+3,labelY+1);
     }
+    ctx.restore();
     const at=stamp=>selection==="Daily"||selection==="Weekly"||selection==="Monthly"?
       new Date(stamp).toLocaleDateString("en-IN",{month:"short",day:"numeric",timeZone:"Asia/Kolkata"}):clock(stamp).replace(/:\d{2} IST$/,"");
     ctx.fillStyle="#a6b9d1";
@@ -1104,7 +1123,7 @@
       vwap:showVwap.checked&&intraday?overlay.vwap:null,
       nodes:showNodes.checked?overlay.nodes:null
     }:null;
-    drawCandles(rows,levels,candle,big?.fills||[],displayed);
+    drawCandles(rows,levels,candle,big?.fills||[],displayed,data?.error);
     if(supported){
       const levelPrice=symbol==="SOLUSD"?decimal:overlayPrice;
       const vwap=displayed?.vwap?.points.get(displayed.cut), parts=[];
@@ -1119,10 +1138,6 @@
     }
     bubbleStatus.textContent=!big?"":big.waiting?"Large-trade overlay is sampling live executions.":
       bubbleHits.length+" large executions shown · Green buy · Red sell · Size by contracts. Top 5% of up to 1,024 captured trades in the last hour.";
-    const latest=rows.at(-1);
-    status.textContent=data?.error?"Exchange candles could not refresh. "+(rows.length?"Showing available data.":""):
-      !rows.length?"Loading exchange candles…":latest.partial?"Latest candle shows live capture only.":
-      rows.length+" candles · "+(latest.forming?"Latest bar is forming.":"Latest bar is closed.");
     const flow=boardFlow(sample);
     const signal=sample?footprintPatterns(sample,priceSteps[symbol]*footprint[2]):null;
     rememberFootprintMarkers(state,footprint[0],start,sample,signal);
@@ -1276,6 +1291,7 @@
       " contracts at "+decimal.format(hit.fill.price)+" · "+clock(hit.fill.time):"";
   });
   chart.addEventListener("pointerleave",()=>{chart.title="";});
+  new ResizeObserver(()=>{if(chart.clientWidth&&lastPlot)drawCandles(...lastPlot);}).observe(chart);
   window.addEventListener("resize",()=>{boardKey="";render();});
   window.addEventListener("pagehide",()=>{
     chartRequest?.controller.abort();

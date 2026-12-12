@@ -927,6 +927,14 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 :is(#panel-chart,#panel-heatmap) #panel-liquidity :is(.liq-heat canvas,#candlestick-panel #footprint-candle-chart){
   height:max(320px,calc(100dvh - 180px))
 }
+#panel-liquidity canvas.chart-interactive{touch-action:none;cursor:grab}
+#panel-liquidity canvas[data-chart-gesture="pan"]{cursor:grabbing}
+#panel-liquidity canvas:is([data-chart-cursor="time"],[data-chart-gesture="time"]){cursor:ew-resize}
+#panel-liquidity canvas:is([data-chart-cursor="price"],[data-chart-gesture="price"]){cursor:ns-resize}
+.chart-viewport-controls{display:flex;align-items:center;gap:8px;margin:4px 0}
+.chart-viewport-controls button{width:auto;min-height:28px;padding:3px 8px}
+.chart-viewport-controls [role=separator]{flex:1;min-height:26px;display:grid;place-items:center;cursor:ns-resize;touch-action:none}
+.chart-viewport-controls [role=separator]::before{content:"";width:34px;height:7px;border-block:1px solid #8195b3}
 </style><main><header class="masthead terminal-header">
   <div class="terminal-brand"><h1><a id="terminal-home" href="./" title="Refresh to Candlestick Chart">MiscMonk</a></h1><div><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div></div>
   <nav class="header-controls" aria-label="Research controls">
@@ -949,6 +957,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
             <div class="liq-chart-meta">
               <small id="liq-candle-close" role="timer" aria-live="off" hidden></small>
               <small id="liq-heat-count"></small>
+              <small id="footprint-candle-status" hidden></small>
               <span id="liq-status">Loading order book…</span>
             </div></div>
           <div class="liq-modebar">
@@ -1139,7 +1148,12 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     <div id="liq-gold" data-stale="false">
       <div class="liq-chart-panel">
         <section class="liq-heat" id="liq-heat" aria-labelledby="liq-heat-title" hidden>
-          <canvas id="liq-heat-canvas" role="img" aria-label="Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth"></canvas>
+          <canvas id="liq-heat-canvas" class="chart-interactive" tabindex="0" aria-describedby="liq-heat-canvas-help" role="img" aria-label="Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth"></canvas>
+          <div class="chart-viewport-controls">
+            <button type="button" aria-controls="liq-heat-canvas">Reset view</button>
+            <div role="separator" tabindex="0" aria-orientation="horizontal" aria-valuemin="240" aria-valuemax="2000" aria-label="Resize chart height" aria-controls="liq-heat-canvas"></div>
+            <span id="liq-heat-canvas-help" hidden>Drag to pan. Scroll or pinch to zoom. Drag the time or price axis to stretch it. Use the handle below to resize. Arrow keys pan, plus and minus zoom, and zero resets.</span>
+          </div>
           <div class="liq-chart-notes">
             <span><i class="liq-key" aria-hidden="true"></i>Resting bids</span>
             <span><i class="liq-key liq-ask-key" aria-hidden="true"></i>Resting asks</span>
@@ -1155,9 +1169,13 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
       </div>
     </div>
       <section id="candlestick-panel" class="footprint-chart-card" aria-labelledby="liq-heat-title" hidden>
-        <canvas id="footprint-candle-chart" role="img" aria-label="Candlestick chart"></canvas>
+        <canvas id="footprint-candle-chart" class="chart-interactive" tabindex="0" aria-describedby="footprint-candle-chart-help" role="img" aria-label="Candlestick chart"></canvas>
+          <div class="chart-viewport-controls">
+            <button type="button" aria-controls="footprint-candle-chart">Reset view</button>
+            <div role="separator" tabindex="0" aria-orientation="horizontal" aria-valuemin="240" aria-valuemax="2000" aria-label="Resize chart height" aria-controls="footprint-candle-chart"></div>
+            <span id="footprint-candle-chart-help" hidden>Drag to pan. Scroll or pinch to zoom. Drag the time or price axis to stretch it. Use the handle below to resize. Arrow keys pan, plus and minus zoom, and zero resets.</span>
+          </div>
         <div class="footprint-chart-meta">
-          <p id="footprint-candle-status" class="comparison-note"></p>
           <span><span class="comparison-note">Next candle close </span><span id="footprint-candle-countdown" role="timer">—</span></span>
         </div>
         <label class="footprint-bubble-toggle"><input id="footprint-big-trades" type="checkbox" checked> Large-trade bubbles</label>
@@ -2755,7 +2773,151 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script src="footprint.js?v=candlestick-chart-1"></script><script>(()=>{
+})();</script><script>
+window.miscMonkChartViewport=(canvas,redraw)=>{
+  const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
+  const unit=value=>clamp(value,0,1);
+  const controls=canvas.nextElementSibling;
+  const reset=controls.querySelector("button");
+  const handle=controls.querySelector("[role=separator]");
+  const pointers=new Map();
+  let key,geometry,gesture,timeScale=1,timeOffset=0,priceScale=1,priceOffset=0;
+  function refresh(){redraw();}
+  function resetView(){
+    timeScale=priceScale=1;
+    timeOffset=priceOffset=0;
+    refresh();
+  }
+  function timeRange(first,last,defaultSpan,minSpan){
+    const available=Math.max(last-first,minSpan);
+    const span=clamp(defaultSpan*timeScale,minSpan,available);
+    const end=last-clamp(timeOffset,0,available-span);
+    geometry={first,last,defaultSpan,minSpan,available,span,end};
+    return [end-span,end];
+  }
+  function zoomTime(factor,anchor,base){
+    const span=clamp(base.span*factor,base.minSpan,base.available);
+    const end=base.end+(span-base.span)*(1-anchor);
+    timeScale=span/base.defaultSpan;
+    timeOffset=clamp(base.last-end,0,base.available-span);
+  }
+  function zoomPrice(factor,anchor,base){
+    priceScale=clamp(base.priceScale*factor,.03,12);
+    priceOffset=clamp(base.priceOffset+(base.priceScale-priceScale)*(.5-anchor),-10,10);
+  }
+  const point=event=>{
+    const box=canvas.getBoundingClientRect();
+    return {x:event.clientX-box.left,y:event.clientY-box.top};
+  };
+  const distance=(a,b)=>Math.max(8,Math.hypot(a.x-b.x,a.y-b.y));
+  function begin(){
+    const [a,b]=pointers.values();
+    if(!a||!geometry?.right){gesture=null;return;}
+    const mode=b?"pinch":a.y>=geometry.bottom?"time":a.x>=geometry.axis?"price":"pan";
+    gesture={...geometry,mode,a,b,priceScale,priceOffset};
+    canvas.dataset.chartGesture=mode;
+  }
+  canvas.addEventListener("pointerdown",event=>{
+    if(event.button!==0||!geometry?.right)return;
+    canvas.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId,point(event));
+    begin();
+  });
+  canvas.addEventListener("pointermove",event=>{
+    const p=point(event);
+    if(!pointers.has(event.pointerId)){
+      canvas.dataset.chartCursor=geometry?.right?(p.y>=geometry.bottom?"time":p.x>=geometry.axis?"price":"pan"):"";
+      return;
+    }
+    pointers.set(event.pointerId,p);
+    const g=gesture;
+    if(!g)return;
+    const w=g.right-g.left,h=g.bottom-g.top;
+    const [a,b]=pointers.values();
+    if(g.mode==="pinch"&&b){
+      const factor=distance(g.a,g.b)/distance(a,b);
+      zoomTime(factor,unit(((g.a.x+g.b.x)/2-g.left)/w),g);
+      zoomPrice(factor,unit(((g.a.y+g.b.y)/2-g.top)/h),g);
+    }else if(g.mode==="time")zoomTime(Math.exp(-(a.x-g.a.x)/w*3),1,g);
+    else if(g.mode==="price")zoomPrice(Math.exp((a.y-g.a.y)/h*3),.5,g);
+    else{
+      timeOffset=clamp(g.last-g.end+(a.x-g.a.x)/w*g.span,0,g.available-g.span);
+      priceOffset=clamp(g.priceOffset+(a.y-g.a.y)/h*g.priceScale,-10,10);
+    }
+    refresh();
+  });
+  function release(event){
+    if(!pointers.delete(event.pointerId))return;
+    delete canvas.dataset.chartGesture;
+    begin();
+  }
+  for(const name of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(name,release);
+  canvas.addEventListener("wheel",event=>{
+    if(!geometry?.right)return;
+    event.preventDefault();
+    const {x,y}=point(event),g=geometry;
+    const factor=Math.exp(clamp(event.deltaY*(event.deltaMode===1?16:1),-160,160)*.003);
+    if(event.shiftKey||x>=g.axis)zoomPrice(factor,unit((y-g.top)/(g.bottom-g.top)),{priceScale,priceOffset});
+    else zoomTime(factor,unit((x-g.left)/(g.right-g.left)),g);
+    refresh();
+  },{passive:false});
+  canvas.addEventListener("dblclick",resetView);
+  canvas.addEventListener("keydown",event=>{
+    const g=geometry;
+    if(event.key==="0"){event.preventDefault();resetView();return;}
+    if(!g?.right)return;
+    if(event.key==="+"||event.key==="="||event.key==="-"){
+      const factor=event.key==="-"?1.25:.8;
+      zoomTime(factor,.5,g);
+    }else if(event.key==="ArrowLeft"||event.key==="ArrowRight"){
+      timeOffset=clamp(g.last-g.end+(event.key==="ArrowLeft"?1:-1)*g.span*.15,0,g.available-g.span);
+    }else if(event.key==="ArrowUp"||event.key==="ArrowDown"){
+      priceOffset=clamp(priceOffset+(event.key==="ArrowUp"?1:-1)*priceScale*.12,-10,10);
+    }else return;
+    event.preventDefault();
+    refresh();
+  });
+  reset.addEventListener("click",resetView);
+  function resize(height){
+    const size=Math.round(clamp(height,240,2000));
+    canvas.style.height=size+"px";
+    handle.setAttribute("aria-valuenow",String(size));
+    refresh();
+  }
+  let resizing;
+  handle.addEventListener("pointerdown",event=>{
+    if(event.button!==0)return;
+    handle.setPointerCapture(event.pointerId);
+    resizing={id:event.pointerId,y:event.clientY,height:canvas.clientHeight};
+  });
+  handle.addEventListener("pointermove",event=>{
+    if(resizing?.id===event.pointerId)resize(resizing.height+event.clientY-resizing.y);
+  });
+  handle.addEventListener("lostpointercapture",()=>{resizing=null;});
+  handle.addEventListener("keydown",event=>{
+    const amount={ArrowUp:-40,ArrowDown:40}[event.key];
+    if(!amount)return;
+    event.preventDefault();
+    resize(canvas.clientHeight+amount);
+  });
+  new ResizeObserver(()=>handle.setAttribute("aria-valuenow",String(canvas.clientHeight))).observe(canvas);
+  return {
+    setKey(next){
+      if(key===next)return;
+      key=next;geometry=null;gesture=null;pointers.clear();
+      delete canvas.dataset.chartGesture;
+      timeScale=priceScale=1;timeOffset=priceOffset=0;
+    },
+    clear(){geometry=null;},
+    timeRange,
+    priceRange(low,high){
+      const half=(high-low)*priceScale/2,center=(high+low)/2+(high-low)*priceOffset;
+      return [center-half,center+half];
+    },
+    layout(left,right,top,bottom,axis=right){Object.assign(geometry,{left,right,top,bottom,axis});}
+  };
+};
+</script><script src="footprint.js?v=interactive-chart-1"></script><script>(()=>{
   "use strict";
   const $=id=>document.getElementById(id);
   const asset=$("asset"), gold=$("liq-gold");
@@ -2774,6 +2936,7 @@ setInterval(refreshPriceConditioned,15000);
   const time=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hourCycle:"h23",hour:"2-digit",minute:"2-digit",second:"2-digit"});
   let timer, activeRequest;
   const heat=$("liq-heat"), canvas=$("liq-heat-canvas");
+  const viewport=window.miscMonkChartViewport(canvas,drawHeat);
   const chartMode=$("liq-chart-mode"), chartFrame=$("liq-chart-frame");
   const standardChart=$("candlestick-panel"), depthSettings=$("liq-chart-settings");
   const onHeatmap=()=>!heatmapPanel.hidden;
@@ -2794,6 +2957,7 @@ setInterval(refreshPriceConditioned,15000);
     $("liq-frame-wrap").hidden=!showDepth||!candlesEnabled();
     $("standard-frame-wrap").hidden=showDepth;
     $("liq-heat-count").hidden=!showDepth;
+    $("footprint-candle-status").hidden=onHeatmap();
     if(!showDepth){
       $("liq-heat-title").textContent="Candlestick";
       $("liq-candle-close").hidden=true;
@@ -3172,7 +3336,7 @@ setInterval(refreshPriceConditioned,15000);
         low>Math.min(open,close)||high<Math.max(open,close))continue;
       clean.set(t,{open,high,low,close});
     }
-    const count=24, start=current-(count-1)*span, bars=[];
+    const count=60, start=current-(count-1)*span, bars=[];
     for(let t=start;t<=current;t+=span){
       const parts=[];
       const end=t===current?Math.floor(now/base)*base+base:t+span;
@@ -3190,7 +3354,7 @@ setInterval(refreshPriceConditioned,15000);
     const controller=new AbortController(),req=candleRequest={controller,frame};
     candleRetry=now+15000;
     const query=new URLSearchParams({symbol:activeSymbol,resolution:frame==="2m"?"1m":frame,
-      start:String((current-24*span)/1000),end:String(Math.floor(now/1000))});
+      start:String((current-60*span)/1000),end:String(Math.floor(now/1000))});
     fetch("https://api.india.delta.exchange/v2/history/candles?"+query,
       {cache:"no-store",signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10000)])})
       .then(r=>{if(!r.ok)throw Error("Candles unavailable");return r.json();})
@@ -3296,36 +3460,42 @@ setInterval(refreshPriceConditioned,15000);
         ctx.fillRect(lx,a,w,Math.max(1,b-a+.15));
       }
     }
+    return intensity;
   }
   function drawCandleMode(ctx,width,height){
-    const frame=chartFrame.value,span=candleSpans[frame],now=Date.now(),count=24;
-    const end=Math.floor(now/span)*span+span,start=end-count*span;
+    const frame=chartFrame.value,span=candleSpans[frame],now=Date.now();
+    const liveEnd=Math.floor(now/span)*span+span;
     const state=candleState?.frame===frame?candleState:null;
-    const bars=(state?.bars||[]).filter(b=>b.t>=start&&b.t<end);
+    const available=state?.bars||[];
+    const [start,end]=viewport.timeRange(available[0]?.t??liveEnd-24*span,liveEnd,24*span,4*span);
+    const bars=available.filter(b=>b.t+span>start&&b.t<end);
     const info=$("liq-heat-count");
     hits=[];candleHover=null;
     ctx.fillStyle="#0b1425";ctx.fillRect(0,0,width,height);
     ctx.font="12px system-ui";ctx.fillStyle="#becde1";
     if(!bars.length){
+      viewport.clear();
       info.textContent=state?.error?"Candle feed unavailable · retrying":"Loading "+frame.toUpperCase()+" candles…";
       ctx.fillText(info.textContent,15,35);return;
     }
     const liveBook=lastBook&&gold.dataset.stale!=="true"&&now-lastBook.stamp<=30000?lastBook:null;
-    const forming=bars.at(-1).t===end-span;
+    const forming=bars.at(-1).t===liveEnd-span;
     info.textContent=state.error?"Last available candles · retrying":
       bars.length+" "+frame.toUpperCase()+" candles"+(forming?" · last forming":" · completed only")+
       (liveBook?"":" · Depth unavailable");
     const left=12, top=23,bottom=height-26, axis=width>490?75:60,
       ladder=width>490?Math.min(138,width*.16):55,right=width-axis-ladder;
-    const axisLeft=width-axis,x=t=>left+(t-start)/(end-start)*(right-left), slot=(right-left)/count;
+    const axisLeft=width-axis,x=t=>left+(t-start)/(end-start)*(right-left), slot=(right-left)*span/(end-start);
+    if(right<=left){viewport.clear();return;}
+    viewport.layout(left,right,top,bottom,axisLeft);
     const levels=guides(), selected=selectedLevel(levels,lastBook);
     const fit=checked("fit")?levels.map(l=>l.price):[];
     if(lastTrade&&now-lastTrade.stamp<60000)fit.push(lastTrade.price);
     const lows=bars.map(b=>b.low), highs=bars.map(b=>b.high);
     if(liveBook){lows.push(Math.min(...liveBook.bids.map(r=>r.price)));highs.push(Math.max(...liveBook.asks.map(r=>r.price)));}
     const upper=Math.max(...highs,...fit),lower=Math.min(...lows,...fit),pad=Math.max(radius(),(upper-lower)*.07),
-      hi=upper+pad,lo=lower-pad,y=p=>top+(hi-p)/(hi-lo)*(bottom-top);
-    const latestPrice=checked("show-last")&&lastTrade&&now-lastTrade.stamp<60000?lastTrade.price:null;
+      [lo,hi]=viewport.priceRange(lower-pad,upper+pad),y=p=>top+(hi-p)/(hi-lo)*(bottom-top);
+    const latestPrice=checked("show-last")&&lastTrade&&now-lastTrade.stamp<60000&&lastTrade.price>=lo&&lastTrade.price<=hi?lastTrade.price:null;
     const priceY=latestPrice===null?null:y(latestPrice);
     const timerY=priceY===null?null:priceY+(priceY+27<=bottom?17:-17);
     const tags=depthSideTags(levels,y,top,bottom,priceY);
@@ -3348,7 +3518,7 @@ setInterval(refreshPriceConditioned,15000);
       }
     }
     if(!liveBook){ctx.fillStyle="#a8b4c4";ctx.fillText("—",(right+axisLeft)/2,(top+bottom)/2);}
-    if(liveBook&&checked("show-mid")){
+    if(liveBook&&checked("show-mid")&&liveBook.mid>=lo&&liveBook.mid<=hi){
       const midY=y(liveBook.mid);
       ctx.strokeStyle="#b7f4ff";ctx.lineWidth=1;ctx.setLineDash([2,4]);
       ctx.beginPath();ctx.moveTo(left,midY);ctx.lineTo(axisLeft,midY);ctx.stroke();ctx.setLineDash([]);
@@ -3360,13 +3530,13 @@ setInterval(refreshPriceConditioned,15000);
       if(priceY===null||(Math.abs(py-priceY)>=15&&Math.abs(py-timerY)>=13)){ctx.fillStyle="#b2c6dc";ctx.fillText(formatPrice(level),axisLeft+6,py+4);}
     }
     ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
-    drawDepthTiles(ctx,samples.filter(row=>row.stamp>=Math.max(start,now-historyMs)),x,y,now);
+    drawDepthTiles(ctx,samples.filter(row=>row.stamp>=Math.max(start-every,now-historyMs)&&row.stamp<end),x,y,Math.min(now,end));
     for(const b of bars){
       const cx=x(b.t+span/2), rising=b.close>=b.open, color=rising?"#82e0b3":"#fa97ac";
       ctx.strokeStyle=color;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(cx,y(b.high));ctx.lineTo(cx,y(b.low));ctx.stroke();
       const by=Math.min(y(b.open),y(b.close)),bh=Math.max(1,Math.abs(y(b.open)-y(b.close))),bw=Math.max(2,slot*.58);
       ctx.fillStyle=color;
-      if(b.t===end-span){ctx.globalAlpha=.55;ctx.fillRect(cx-bw/2,by,bw,bh);ctx.globalAlpha=1;ctx.strokeRect(cx-bw/2,by,bw,bh);}
+      if(b.t===liveEnd-span){ctx.globalAlpha=.55;ctx.fillRect(cx-bw/2,by,bw,bh);ctx.globalAlpha=1;ctx.strokeRect(cx-bw/2,by,bw,bh);}
       else ctx.fillRect(cx-bw/2,by,bw,bh);
     }
     const labels=[];
@@ -3431,7 +3601,8 @@ setInterval(refreshPriceConditioned,15000);
   }
   function drawHeat(){
     patternHits=[];
-    if(heat.hidden||!enabled()||(!candlesEnabled()&&!samples.length))return;
+    viewport.setKey(activeSymbol+":"+(candlesEnabled()?chartFrame.value:"heat"));
+    if(heat.hidden||!enabled()||(!candlesEnabled()&&!samples.length)){viewport.clear();return;}
     const width=canvas.clientWidth,height=canvas.clientHeight;
     if(width<120||height<120)return;
     const scale=Math.min(window.devicePixelRatio||1,2);
@@ -3443,25 +3614,29 @@ setInterval(refreshPriceConditioned,15000);
     candleHover=null;
     const latest=samples.at(-1), captured=latest.stamp-samples[0].stamp;
     const shown=Math.max(45000,Math.min(historyMs,captured+every));
-    const end=Math.max(latest.stamp+every/2,Math.min(Date.now(),lastTrade?.stamp??latest.stamp)),start=end-shown;
-    const rows=samples.filter(p=>p.stamp>=start-every);
+    const liveEnd=Math.max(latest.stamp+every/2,Math.min(Date.now(),lastTrade?.stamp??latest.stamp));
+    const [start,end]=viewport.timeRange(Math.min(liveEnd-shown,samples[0].stamp),liveEnd,shown,10000);
+    const rows=samples.filter(p=>p.stamp>=start-every&&p.stamp<end);
+    const reference=rows.length?rows:[latest];
     const plotLeft=13, axis=Math.min(72,Math.max(60,width*.17)), ladder=Math.min(width>600&&(checked("nodes")||[1,2,3].some(n=>checked("sigma"+n)))?105:76,Math.max(37,width*.16));
     const plotRight=width-axis-ladder, top=16, bottom=height-28, axisRight=width-axis;
-    const x=t=>plotLeft+(t-start)/shown*(plotRight-plotLeft);
+    if(plotRight<=plotLeft){viewport.clear();return;}
+    const x=t=>plotLeft+(t-start)/(end-start)*(plotRight-plotLeft);
+    viewport.layout(plotLeft,plotRight,top,bottom,axisRight);
     const near=rows.flatMap(p=>[...p.bids.keys(),...p.asks.keys()].map(k=>Math.abs((k+.5)*bandSize()-p.mid))).sort((a,b)=>a-b);
     const pad=Math.max(6*bandSize(),near[Math.floor(.94*(near.length-1))]||0);
     const levels=guides(), selected=selectedLevel(levels,lastBook), chosen=chosenLevels(levels);
     const fit=checked("fit")?levels.map(l=>l.price):[];
     if(lastTrade)fit.push(lastTrade.price);
-    const lo=Math.min(...rows.map(p=>p.mid),...fit),hi=Math.max(...rows.map(p=>p.mid),...fit);
+    const lo=Math.min(...reference.map(p=>p.mid),...fit),hi=Math.max(...reference.map(p=>p.mid),...fit);
     const margin=Math.max(pad,(hi-lo)*.055);
     const step=bandSize();
-    const low=Math.floor((lo-margin)/step)*step,high=Math.ceil((hi+margin)/step)*step;
+    const [low,high]=viewport.priceRange(Math.floor((lo-margin)/step)*step,Math.ceil((hi+margin)/step)*step);
     const y=price=>top+(high-price)/(high-low)*(bottom-top);
     ctx.fillStyle="#0b1425";ctx.fillRect(0,0,width,height);
     ctx.fillStyle="#0e1d32";ctx.fillRect(plotLeft,top,plotRight-plotLeft,bottom-top);
     ctx.save();ctx.beginPath();ctx.rect(plotLeft,top,plotRight-plotLeft,bottom-top);ctx.clip();
-    drawDepthTiles(ctx,rows,x,y,end);
+    const intensity=drawDepthTiles(ctx,rows,x,y,end);
     const zoneEdges=makeZones(chosen).slice(1,-1);
     for(const z of zoneEdges){
       ctx.fillStyle="rgba(160,201,252,.075)";ctx.fillRect(plotLeft,y(z.hi),plotRight-plotLeft,Math.max(1,y(z.lo)-y(z.hi)));
@@ -3473,7 +3648,8 @@ setInterval(refreshPriceConditioned,15000);
       if(!prev||p.stamp-prev.stamp>every*1.7)ctx.moveTo(x(p.stamp),y(p.mid));else ctx.lineTo(x(p.stamp),y(p.mid));
       prev=p;
     }
-    ctx.lineTo(x(end),y(latest.mid));ctx.stroke();ctx.setLineDash([]);
+    if(prev&&end-prev.stamp<=every*1.7)ctx.lineTo(x(end),y(prev.mid));
+    ctx.stroke();ctx.setLineDash([]);
     }
     if(shownTrade){
       const py=y(lastTrade.price);
@@ -3555,8 +3731,8 @@ setInterval(refreshPriceConditioned,15000);
       if((midpointShown&&Math.abs(at-y(latest.mid))<10)||(shownTrade&&Math.abs(at-y(shownTrade.price))<14))continue;
       ctx.fillText(formatPrice(price),axisRight+5,at+4);
     }
-    if(midpointShown&&(!shownTrade||Math.abs(y(latest.mid)-y(shownTrade.price))>=14)){ctx.fillStyle="#a7c3dd";ctx.fillText(formatPrice(latest.mid),axisRight+5,y(latest.mid)+4);}
-    if(shownTrade){
+    if(midpointShown&&latest.mid>=low&&latest.mid<=high&&(!shownTrade||Math.abs(y(latest.mid)-y(shownTrade.price))>=14)){ctx.fillStyle="#a7c3dd";ctx.fillText(formatPrice(latest.mid),axisRight+5,y(latest.mid)+4);}
+    if(shownTrade&&lastTrade.price>=low&&lastTrade.price<=high){
       const py=y(lastTrade.price), tag=formatPrice(lastTrade.price);
       ctx.fillStyle=priceColor;ctx.fillRect(axisRight+2,py-8,Math.min(axis-3,ctx.measureText(tag).width+9),16);
       ctx.fillStyle="#1a2030";ctx.fillText(tag,axisRight+6,py+4);
@@ -3675,7 +3851,7 @@ setInterval(refreshPriceConditioned,15000);
       canvas.title=row&&Math.abs(row.py-y)<8?(row.bid?"Resting bids":"Resting asks")+" · "+num.format(row.size)+" contracts in "+formatPrice(row.px-bandSize()/2)+"–"+formatPrice(row.px+bandSize()/2):"";
       return;
     }
-    const bar=c.bars.find(b=>b.t===c.start+Math.floor((x-c.left)/c.slot)*c.span);
+    const bar=c.bars.find(b=>b.t===Math.floor((c.start+(x-c.left)/c.slot*c.span)/c.span)*c.span);
     canvas.title=bar?candleTime.format(bar.t)+" IST · O "+formatPrice(bar.open)+" H "+formatPrice(bar.high)+
       " L "+formatPrice(bar.low)+" C "+formatPrice(bar.close):"";
   });
