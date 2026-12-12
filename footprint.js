@@ -2,7 +2,6 @@
   "use strict";
   const panel=document.getElementById("panel-footprint");
   const overview=document.getElementById("panel-overview");
-  const chartTabPanel=document.getElementById("panel-chart");
   const heatmapTabPanel=document.getElementById("panel-heatmap");
   const asset=document.getElementById("asset");
   const details=document.getElementById("footprint-status");
@@ -151,6 +150,7 @@
       if(!state||!fill||fill.time<streamStart||fill.time>Date.now()+2000)return;
       captureBoard(state,data.sy,fill);
       captureBubble(state,fill);
+      window.miscMonkChartTools?.capture(data.sy,fill);
       observeChartLevels(data.sy,fill);
       if(fill.time<firstBar)return;
       const start=floor(fill.time);
@@ -841,7 +841,7 @@
     return event&&now-event.time<=30*minute?name+" touched · "+clock(event.time):name;
   }
   function observeChartLevels(symbol,fill){
-    if((chartTabPanel.hidden&&heatmapTabPanel.hidden)||symbol!==monitoredSymbol||fill.time<(previousPrint?.time??0))return;
+    if(heatmapTabPanel.hidden||symbol!==monitoredSymbol||fill.time<(previousPrint?.time??0))return;
     const previous=previousPrint&&fill.time-previousPrint.time<=15000?previousPrint:null;
     previousPrint=fill;
     for(const level of monitoredLevels.values()){
@@ -1255,8 +1255,8 @@
   function render(now=Date.now()){
     const symbol=asset.value;
     updateAnalysis(now);
-    const chartVisible=!chartTabPanel.hidden||!heatmapTabPanel.hidden;
-    const boardVisible=!chartTabPanel.hidden||(!panel.hidden&&!overview.hidden);
+    const chartVisible=!heatmapTabPanel.hidden;
+    const boardVisible=(chartVisible&&!byId("workspace-footprint").hidden)||(!panel.hidden&&!overview.hidden);
     if(chartVisible)updateChartLevels(symbol,now);
     if((!chartVisible&&!boardVisible)||!symbols.includes(symbol))return;
     const state=states.get(symbol);
@@ -1365,7 +1365,7 @@
     render();
   }
   const tabObserver=new MutationObserver(activate);
-  for(const tabPanel of [overview,chartTabPanel,heatmapTabPanel])tabObserver.observe(tabPanel,{attributeFilter:["hidden"]});
+  for(const tabPanel of [overview,heatmapTabPanel])tabObserver.observe(tabPanel,{attributeFilter:["hidden"]});
   asset.addEventListener("change",()=>{
     auction=null;
     prices=null;

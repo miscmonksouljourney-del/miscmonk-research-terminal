@@ -923,7 +923,21 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 #panel-overview #live-chart-workspace{grid-template-columns:minmax(0,1fr)}
 #panel-overview #live-chart-workspace > :is(.liq-chart-header,#panel-liquidity,#workspace-footprint){display:none}
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace > :is(.chart-decision,.chart-detail-panel){display:none}
-#panel-chart #live-chart-workspace .workspace-footprint{border-inline-start:0;border-top:1px solid var(--liq-border)}
+#panel-heatmap #live-chart-workspace:has(>.workspace-footprint:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(230px,24%)}
+#panel-heatmap #live-chart-workspace .workspace-footprint{overflow:auto;max-height:calc(100dvh - 105px)}
+@media(max-width:950px){
+  #panel-heatmap #live-chart-workspace:has(>.workspace-footprint:not([hidden])){grid-template-columns:minmax(0,1fr)}
+  #panel-heatmap #live-chart-workspace .workspace-footprint{max-height:none;border-inline-start:0;border-top:1px solid var(--liq-border)}
+}
+#liq-analysis-tools{flex:1 0 100%;max-height:min(58dvh,460px);overflow:auto;overscroll-behavior:contain;font-size:11px;color:var(--liq-ink);border-top:1px solid var(--liq-border);padding-top:4px}
+#liq-analysis-tools fieldset{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:4px 0;padding:4px 5px;border:1px solid var(--liq-border)}
+#liq-analysis-tools label{font-size:11px}
+#liq-analysis-tools :is(button,input,select){width:auto}
+#liq-analysis-tools input[type=number]{width:65px}
+#liq-analysis-tools input[type=text]{width:140px}
+#liq-analysis-tools button{min-height:24px;padding:2px 6px}
+#liq-analysis-tools p{margin:3px 0;color:var(--liq-muted)}
+#liq-heat-canvas[data-drawing]{cursor:crosshair!important}
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace{position:relative;background:transparent;border-color:#7289a63d}
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace .liq-chart-header{
   gap:3px 10px;padding:5px 8px;background:transparent;border-color:#7289a638
@@ -988,13 +1002,12 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 .chart-viewport-controls [role=separator]{flex:1;min-height:26px;display:grid;place-items:center;cursor:ns-resize;touch-action:none}
 .chart-viewport-controls [role=separator]::before{content:"";width:34px;height:7px;border-block:1px solid #8195b3}
 </style><main><header class="masthead terminal-header">
-  <div class="terminal-brand"><h1><a id="terminal-home" href="./" title="Refresh to Candlestick Chart">MiscMonk</a></h1><div><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div></div>
+  <div class="terminal-brand"><h1><a id="terminal-home" href="./" title="Refresh to Live Chart">MiscMonk</a></h1><div><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div></div>
   <nav class="header-controls" aria-label="Research controls">
-    <div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-chart" aria-selected="true" aria-controls="panel-chart">Candlestick Chart</button><button type="button" role="tab" id="tab-heatmap" aria-selected="false" aria-controls="panel-heatmap" tabindex="-1">Heatmap</button><button type="button" role="tab" id="tab-overview" aria-selected="false" aria-controls="panel-overview" tabindex="-1">Live Analytics</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button></div>
+    <div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-heatmap" aria-selected="true" aria-controls="panel-heatmap">Live Chart</button><button type="button" role="tab" id="tab-overview" aria-selected="false" aria-controls="panel-overview" tabindex="-1">Live Analytics</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button></div>
   </nav>
 </header>
-<div id="panel-chart" role="tabpanel" aria-labelledby="tab-chart"></div>
-<div id="panel-heatmap" role="tabpanel" aria-labelledby="tab-heatmap" hidden></div>
+<div id="panel-heatmap" role="tabpanel" aria-labelledby="tab-heatmap"></div>
 <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" hidden>
 <p id="live-gate-unsupported" class="comparison-note" hidden>Historical only here. No verified live decision feed for this CME asset.</p>
 
@@ -1017,8 +1030,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
           </div>
           <div class="liq-modebar">
           <button type="button" id="chart-fullscreen" aria-controls="live-chart-workspace" aria-pressed="false">Full screen</button>
-          <label id="heatmap-mode-wrap" hidden>View <select id="heatmap-mode"><option value="heat">Heatmap</option><option value="heat-candles">Heatmap + Candlestick</option></select></label>
-          <label id="chart-mode-wrap">View <select id="liq-chart-mode"><option value="standard">Candlestick</option><option value="footprint">Candlestick + Footprint</option></select></label>
+          <label id="heatmap-mode-wrap" hidden>View <select id="heatmap-mode"><option value="heat">Heatmap</option><option value="heat-candles">Heatmap + Candlestick</option><option value="heat-footprint">Heatmap + Candlestick + Footprint</option></select></label>
           <label id="liq-frame-wrap" hidden>Timeframe <select id="liq-chart-frame"><option value="1m">1m</option><option value="2m">2m</option><option value="5m">5m</option><option value="15m">15m</option><option value="30m">30m</option><option value="1h" selected>1H</option><option value="4h">4H</option></select></label>
           <label id="standard-frame-wrap" hidden>Timeframe<select id="footprint-candle-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
             <label id="footprint-frame-wrap" hidden>Footprint<select id="footprint-order-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option selected>30m</option><option>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
@@ -1065,6 +1077,55 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
             <label><input id="liq-show-last" type="checkbox" checked><i class="liq-line-key liq-price-key" aria-hidden="true"></i>Last trade</label>
             <label><input id="liq-show-mid" type="checkbox" checked><i class="liq-line-key" aria-hidden="true"></i>Book midpoint</label>
             <label><input id="liq-show-ladder" type="checkbox" checked>Right depth bars</label>
+              </div>
+              <div id="liq-analysis-tools">
+                <fieldset><legend>Draw on chart</legend>
+                  <label>Tool <select id="chart-drawing-tool">
+                    <option value="pan">Pan</option><option value="fib">Fibonacci retracement</option>
+                    <option value="horizontal">Horizontal line</option><option value="ray">Horizontal ray</option>
+                    <option value="rectangle">Rectangle</option><option value="long">Long position</option>
+                    <option value="short">Short position</option><option value="profile">Fixed-range volume profile</option>
+                  </select></label>
+                  <label>Color <input id="chart-drawing-color" type="color" value="#ffd38b"></label>
+                  <button id="chart-drawing-undo" type="button" disabled>Undo drawing</button>
+                  <button id="chart-drawing-clear" type="button" disabled>Clear drawings</button>
+                  <p id="chart-drawing-status" role="status">Choose a tool, then use the plot.</p>
+                </fieldset>
+                <details id="chart-profile-settings">
+                  <summary>Volume and delta profiles</summary>
+                  <fieldset><legend>Mode and range</legend>
+                    <label>Profile <select id="profile-mode"><option value="volume">Volume</option><option value="sides">Ask/Bid volume</option><option value="delta">Delta</option><option value="both">Delta + total volume</option></select></label>
+                    <label>Period <select id="profile-period"><option value="off">Off</option><option value="latest">Latest</option><option value="multiple">Multiple</option><option value="composite">Composite</option><option value="visible">Visible</option><option value="custom">Custom drawings</option></select></label>
+                    <label>Length <input id="profile-length" type="number" min="1" max="1440" value="60"></label>
+                    <label>Unit <select id="profile-unit"><option value="60000">Minutes</option><option value="3600000">Hours</option><option value="86400000">Days</option><option value="604800000">Weeks</option><option value="month">Months</option></select></label>
+                    <label>Session boundaries (UTC) <input id="profile-sessions" type="text" placeholder="00:00, 13:30"></label>
+                    <label><input id="profile-price-range" type="checkbox"> Limit custom ranges to selected prices</label>
+                  </fieldset>
+                  <fieldset><legend>Trade filters and price bins</legend>
+                    <label>Input <select id="profile-input"><option value="volume">Executed contracts</option><option value="trades">Trade count</option><option value="aggregate">Same-time aggregates</option></select></label>
+                    <label>Min contracts <input id="profile-min" type="number" min="0" step="any" placeholder="0"></label>
+                    <label>Max contracts <input id="profile-max" type="number" min="0" step="any" placeholder="Any"></label>
+                    <label>Grouping <select id="profile-group"><option value="auto">Auto</option><option value="manual">Manual</option></select></label>
+                    <label>Price increment <input id="profile-tick" type="number" min="0.00000001" step="any" value="0.1"></label>
+                    <label>Group factor <input id="profile-factor" type="number" min="1" max="1000" value="1"></label>
+                  </fieldset>
+                  <fieldset><legend>Profile levels</legend>
+                    <label>POC <select id="profile-poc"><option value="line">Line</option><option value="developing">Developing</option><option value="off">Off</option></select></label>
+                    <label><input id="profile-highlight" type="checkbox" checked> Highlight POC</label>
+                    <label><input id="profile-extend" type="checkbox"> Extend POC</label>
+                    <label>POC color <input id="profile-poc-color" type="color" value="#ffd887"></label>
+                    <label>POC width <input id="profile-poc-width" type="number" min="1" max="5" value="1"></label>
+                    <label><input id="profile-nodes" type="checkbox"> Peaks and valleys</label>
+                    <label>Sensitivity % <input id="profile-sensitivity" type="number" min="1" max="100" value="12"></label>
+                    <label>Peak <input id="profile-peak-color" type="color" value="#f497ae"></label>
+                    <label>Valley <input id="profile-valley-color" type="color" value="#94dfc2"></label>
+                  </fieldset>
+                  <fieldset><legend>Merge or split profiles</legend>
+                    <label>Action <select id="profile-edit"><option value="none">None</option><option value="previous">Merge with previous</option><option value="next">Merge with next</option><option value="split">Split at cursor</option></select></label>
+                    <button id="profile-reset" type="button">Reset boundaries</button>
+                  </fieldset>
+                  <p id="profile-coverage">Profiles use exchange trades captured while this dashboard is connected.</p>
+                </details>
               </div>
             </details>
           </div>
@@ -2649,7 +2710,6 @@ setInterval(refreshPriceConditioned,15000);
   });
   const tabs=[...document.querySelectorAll(".mm-tabs [role=tab]")];
   const panels=tabs.map(tab=>document.getElementById(tab.getAttribute("aria-controls")));
-  const chartPanel=document.getElementById("panel-chart");
   const workspace=document.getElementById("live-chart-workspace");
   const heatmapPanel=document.getElementById("panel-heatmap");
   const chartHome=workspace.parentElement;
@@ -2687,7 +2747,7 @@ setInterval(refreshPriceConditioned,15000);
   function show(index,focus=false){
     // Keep one chart instance so selections and feed state travel with it.
     const activePanel=panels[index];
-    const chartParent=[chartPanel,heatmapPanel].includes(activePanel)?activePanel:chartHome;
+    const chartParent=activePanel===heatmapPanel?activePanel:chartHome;
     if(workspace.parentElement!==chartParent){
       viewportFullScreen=false;
       syncFullScreen();
@@ -2719,7 +2779,7 @@ setInterval(refreshPriceConditioned,15000);
   window.addEventListener("resize",updateOrientation);
   updateOrientation();
   const hashId = location.hash.slice(1);
-  const target = document.getElementById(hashId === "liquidity" ? "panel-liquidity" : hashId);
+  const target = document.getElementById(["liquidity","panel-chart"].includes(hashId) ? "panel-heatmap" : hashId);
   const linkedTab = panels.findIndex(panel => target && (panel===target || panel.contains(target)));
   const overviewLink = hashId === "market-statistics" || hashId.startsWith("stat-live-");
   show(linkedTab >= 0 ? linkedTab : overviewLink ? tabs.findIndex(tab => tab.id === "tab-overview") : 0);
@@ -3103,7 +3163,327 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     layout(left,right,top,bottom,axis=right){Object.assign(geometry,{left,right,top,bottom,axis});}
   };
 };
-</script><script src="footprint.js?v=inline-chart-events-1"></script><script>(()=>{
+</script><script src="footprint.js?v=live-chart-footprint-1"></script><script>
+(()=>{
+  "use strict";
+  const get=id=>document.getElementById(id);
+  const canvas=get("liq-heat-canvas");
+  const tool=get("chart-drawing-tool"),edit=get("profile-edit"),status=get("chart-drawing-status");
+  const undo=get("chart-drawing-undo"),clear=get("chart-drawing-clear");
+  const number=new Intl.NumberFormat("en-US",{maximumFractionDigits:4});
+  const hour=3600000,day=24*hour, maxTrades=100000;
+  const markets=new Map();
+  let plot,redraw=()=>{},gesture,position=[];
+  function market(symbol){
+    if(!markets.has(symbol))markets.set(symbol,{trades:[],head:0,drawings:[],splits:new Set(),merges:new Set()});
+    return markets.get(symbol);
+  }
+  function capture(symbol,fill){
+    const m=market(symbol);
+    m.trades.push(fill);
+    const cut=fill.time-7*day;
+    while(m.head<m.trades.length&&(m.trades.length-m.head>maxTrades||m.trades[m.head].time<cut))m.head++;
+    if(m.head>=8192){m.trades=m.trades.slice(m.head);m.head=0;}
+  }
+  function instruction(){
+    const messages={pan:"Drag to pan the chart.",fib:"Drag between the swing low and high.",horizontal:"Select a price.",ray:"Select the ray’s start.",
+      rectangle:"Drag between opposite corners.",long:"Select entry, stop below entry, then target above entry.",
+      short:"Select entry, stop above entry, then target below entry.",profile:"Drag over the time range to profile."};
+    status.textContent=edit.value==="none"?messages[tool.value]:"Select a profile on the chart to edit its boundaries.";
+    canvas.toggleAttribute("data-drawing",tool.value!=="pan"||edit.value!=="none");
+  }
+  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+  function point(event){
+    if(!plot)return null;
+    const rect=canvas.getBoundingClientRect();
+    const {left,right,top,bottom,start,end,low,high}=plot;
+    const x=clamp(event.clientX-rect.left,left,right);
+    const y=clamp(event.clientY-rect.top,top,bottom);
+    return {time:start+(end-start)*(x-left)/(right-left),price:high-(high-low)*(y-top)/(bottom-top),x,y};
+  }
+  function add(kind,a,b,stop){
+    market(plot.symbol).drawings.push({
+      kind,a,b,stop,color:get("chart-drawing-color").value,limitPrice:get("profile-price-range").checked
+    });
+    redraw();
+  }
+  function stopPointer(event){event.preventDefault();event.stopImmediatePropagation();}
+  canvas.addEventListener("pointerdown",event=>{
+    if(event.button!==0||(tool.value==="pan"&&edit.value==="none"))return;
+    const p=point(event);
+    if(!p)return;
+    stopPointer(event);
+    if(edit.value!=="none"){
+      editProfile(p.time);
+      return;
+    }
+    const kind=tool.value;
+    if(kind==="horizontal"||kind==="ray"){add(kind,p,p);return;}
+    if(kind==="long"||kind==="short"){
+      const entry=position[0],stop=position[1],direction=kind==="long"?1:-1;
+      if(entry&&(p.price-entry.price)*direction*(stop?1:-1)<=0){
+        status.textContent=stop?"Target must be on the reward side of entry.":"Stop must be on the risk side of entry.";
+        return;
+      }
+      position.push(p);
+      if(position.length===3){add(kind,entry,p,stop);position=[];instruction();}
+      else{status.textContent=position.length===1?"Select the stop price.":"Select the target price.";redraw();}
+      return;
+    }
+    gesture={id:event.pointerId,kind,a:p,b:p,symbol:plot.symbol};
+    canvas.setPointerCapture(event.pointerId);
+  },true);
+  canvas.addEventListener("pointermove",event=>{
+    if(gesture?.id!==event.pointerId)return;
+    stopPointer(event);
+    gesture.b=point(event)??gesture.b;
+    redraw();
+  },true);
+  canvas.addEventListener("pointerup",event=>{
+    if(gesture?.id!==event.pointerId)return;
+    stopPointer(event);
+    const {kind,a,b,symbol}=gesture;
+    const end=point(event)??b;
+    gesture=null;
+    if(plot?.symbol===symbol&&Math.hypot(end.x-a.x,end.y-a.y)>=4)add(kind,a,end);
+    else redraw();
+  },true);
+  canvas.addEventListener("lostpointercapture",()=>{if(gesture){gesture=null;redraw();}});
+  canvas.addEventListener("keydown",event=>{
+    if(event.key!=="Escape")return;
+    tool.value="pan";edit.value="none";gesture=null;position=[];instruction();redraw();
+  });
+  tool.addEventListener("change",()=>{edit.value="none";gesture=null;position=[];instruction();});
+  edit.addEventListener("change",()=>{tool.value="pan";gesture=null;position=[];instruction();});
+  undo.onclick=()=>{if(plot){market(plot.symbol).drawings.pop();redraw();}};
+  clear.onclick=()=>{if(plot){market(plot.symbol).drawings.length=0;redraw();}};
+  get("profile-reset").onclick=()=>{
+    if(!plot)return;
+    const m=market(plot.symbol);m.splits.clear();m.merges.clear();redraw();
+  };
+  get("chart-profile-settings").addEventListener("change",()=>redraw());
+
+  function settings(){
+    const value=id=>get("profile-"+id).value;
+    const positive=(id,fallback,max=Infinity)=>clamp(Number(value(id))||fallback,1,max);
+    const sessions=[...new Set(value("sessions").split(",").map(token=>token.trim())
+      .filter(token=>/^([01]\d|2[0-3]):[0-5]\d$/.test(token))
+      .map(token=>{const [h,m]=token.split(":").map(Number);return h*hour+m*60000;}))].sort((a,b)=>a-b);
+    return {mode:value("mode"),period:value("period"),unit:value("unit"),length:Math.floor(positive("length",60,1440)),
+      input:value("input"),min:Math.max(0,Number(value("min"))||0),max:value("max")===""?Infinity:Number(value("max")),
+      group:value("group"),tick:Math.max(1e-8,Number(value("tick"))||.1),factor:Math.floor(positive("factor",1,1000)),
+      sessions,poc:value("poc"),pocColor:value("poc-color"),pocWidth:positive("poc-width",1,5),
+      extend:get("profile-extend").checked,highlight:get("profile-highlight").checked,nodes:get("profile-nodes").checked,
+      sensitivity:positive("sensitivity",12,100)/100,peak:value("peak-color"),valley:value("valley-color")};
+  }
+  function bucket(time,cfg){
+    if(cfg.sessions.length){
+      const base=Math.floor(time/day)*day;
+      return base+(cfg.sessions.findLast(offset=>base+offset<=time)??cfg.sessions.at(-1)-day);
+    }
+    if(cfg.unit==="month"){
+      const date=new Date(time);
+      const month=Math.floor((date.getUTCFullYear()*12+date.getUTCMonth())/cfg.length)*cfg.length;
+      return Date.UTC(Math.floor(month/12),month%12,1);
+    }
+    const length=Number(cfg.unit)*cfg.length;
+    return Math.floor(time/length)*length;
+  }
+  function partition(rows,cfg,m){
+    if(!rows.length)return [];
+    const boundaries=[...new Set([...rows.map(row=>bucket(row.time,cfg)),...m.splits])]
+      .filter(time=>!m.merges.has(time)).sort((a,b)=>a-b);
+    const result=[];
+    let cursor=0;
+    for(const boundary of boundaries){
+      const earlier=[];
+      while(cursor<rows.length&&rows[cursor].time<boundary)earlier.push(rows[cursor++]);
+      if(earlier.length)result.push({rows:earlier,boundary:result.at(-1)?.next??bucket(earlier[0].time,cfg),next:boundary});
+    }
+    if(cursor<rows.length)result.push({rows:rows.slice(cursor),boundary:boundaries.at(-1)??bucket(rows[cursor].time,cfg)});
+    return result;
+  }
+  function selectRows(m,cfg){
+    let rows=m.trades.slice(m.head).sort((a,b)=>a.time-b.time);
+    if(cfg.input==="aggregate"){
+      const grouped=new Map();
+      for(const row of rows){
+        const key=[row.time,row.price,row.buy].join("|"),previous=grouped.get(key);
+        grouped.set(key,previous?{...row,size:row.size+previous.size}:row);
+      }
+      rows=[...grouped.values()];
+    }
+    return rows.filter(row=>row.size>=cfg.min&&row.size<=cfg.max);
+  }
+  function editProfile(time){
+    const m=market(plot.symbol),cfg=settings();
+    if(!["latest","multiple"].includes(cfg.period)){
+      status.textContent="Choose Latest or Multiple before editing period boundaries.";return;
+    }
+    const groups=partition(selectRows(m,cfg),cfg,m);
+    const index=groups.findLast(group=>group.boundary<=time);
+    if(!index)return;
+    if(edit.value==="split"){
+      const end=index.next??index.rows.at(-1).time;
+      if(time<=index.boundary||time>=end){status.textContent="Select a time inside the captured profile.";return;}
+      m.splits.add(Math.round(time));
+    }else{
+      const boundary=edit.value==="previous"?index.boundary:index.next;
+      if(boundary===undefined||boundary===groups[0].boundary){
+        status.textContent="There is no adjacent captured profile on that side.";return;
+      }
+      m.merges.add(boundary);
+    }
+    redraw();
+  }
+  function aggregate(rows,step,cfg){
+    const bins=new Map(),developing=[];
+    let leading,leadingSize=0;
+    for(const row of rows){
+      const price=Math.floor(row.price/step+1e-9)*step;
+      const bin=bins.get(price)??{price,buy:0,sell:0};
+      bin[row.buy?"buy":"sell"]+=cfg.input==="trades"?1:row.size;
+      bins.set(price,bin);
+      const total=bin.buy+bin.sell;
+      if(total>leadingSize){
+        leadingSize=total;
+        if(leading!==price){leading=price;developing.push({time:row.time,price:price+step/2});}
+      }
+    }
+    return {bins:[...bins.values()].sort((a,b)=>a.price-b.price),leading,developing};
+  }
+  function paintProfile(ctx,rows,range,cfg,x,y){
+    if(!rows.length)return;
+    const step=(cfg.group==="manual"?cfg.tick:Math.max(1e-8,(plot.high-plot.low)/55))*cfg.factor;
+    const {bins,leading,developing}=aggregate(rows,step,cfg);
+    const totalMax=bins.reduce((max,b)=>Math.max(max,b.buy+b.sell),1);
+    const deltaMax=bins.reduce((max,b)=>Math.max(max,Math.abs(b.buy-b.sell)),1);
+    const right=clamp(x(range.to),plot.left,plot.right);
+    const width=Math.min(180,Math.max(12,(right-clamp(x(range.from),plot.left,plot.right))*.76));
+    const sign=b=>b.buy>=b.sell?"#69d9acaa":"#ea839aaa";
+    const left=right-width;
+    for(const bin of bins){
+      const py=y(bin.price+step),h=Math.max(1,y(bin.price)-py-1),total=bin.buy+bin.sell;
+      if(py+h<plot.top||py>plot.bottom)continue;
+      if(cfg.mode==="delta"||cfg.mode==="both"){
+        const mid=left+width/2,delta=bin.buy-bin.sell,w=Math.abs(delta)/deltaMax*(width/2);
+        ctx.fillStyle=sign(bin);ctx.fillRect(delta>=0?mid:mid-w,py,w,h);
+        if(cfg.mode==="both"){ctx.fillStyle="#87a7d1a8";ctx.fillRect(mid,py,total/totalMax*width/2,h);}
+      }else if(cfg.mode==="sides"){
+        const sell=bin.sell/totalMax*width,buy=bin.buy/totalMax*width;
+        ctx.fillStyle="#e781a4b8";ctx.fillRect(right-sell,py,sell,h);
+        ctx.fillStyle="#68d9b4b8";ctx.fillRect(right-sell-buy,py,buy,h);
+      }else{ctx.fillStyle="#8eaed4ad";ctx.fillRect(right-total/totalMax*width,py,total/totalMax*width,h);}
+      if(cfg.highlight&&bin.price===leading){
+        ctx.strokeStyle=cfg.pocColor;ctx.strokeRect(left,py,width,h);
+      }
+    }
+    const line=(price,color,weight=1)=>{
+      ctx.strokeStyle=color;ctx.lineWidth=weight;ctx.beginPath();
+      ctx.moveTo(left,y(price));ctx.lineTo(cfg.extend?plot.right:right,y(price));ctx.stroke();
+    };
+    if(cfg.poc==="line")line(leading+step/2,cfg.pocColor,cfg.pocWidth);
+    if(cfg.poc==="developing"&&developing.length){
+      ctx.strokeStyle=cfg.pocColor;ctx.lineWidth=cfg.pocWidth;ctx.beginPath();
+      let last=developing[0];ctx.moveTo(x(last.time),y(last.price));
+      for(const p of developing.slice(1)){ctx.lineTo(x(p.time),y(last.price));ctx.lineTo(x(p.time),y(p.price));last=p;}
+      ctx.lineTo(cfg.extend?plot.right:right,y(last.price));ctx.stroke();
+    }
+    if(cfg.nodes){
+      const totals=bins.map(bin=>bin.buy+bin.sell);
+      for(let i=1;i<bins.length-1;i++){
+        const value=totals[i],a=totals[i-1],b=totals[i+1],gap=totalMax*cfg.sensitivity;
+        if(value>=Math.max(a,b)+gap)line(bins[i].price+step/2,cfg.peak);
+        if(value<=Math.min(a,b)-gap)line(bins[i].price+step/2,cfg.valley);
+      }
+    }
+    ctx.fillStyle="#d5e6fa";ctx.font="10px system-ui";
+    ctx.fillText((cfg.input==="trades"?"Trades":"Contracts")+" · captured",left,plot.top+13);
+  }
+  function paintDrawing(ctx,d,x,y){
+    const x1=x(d.a.time),x2=x(d.b.time),y1=y(d.a.price),y2=y(d.b.price);
+    ctx.lineWidth=1.2;ctx.strokeStyle=d.color;ctx.fillStyle=d.color;ctx.font="11px system-ui";
+    const line=(from,to,py)=>{
+      ctx.beginPath();ctx.moveTo(from,py);ctx.lineTo(to,py);ctx.stroke();
+    };
+    if(d.kind==="horizontal"||d.kind==="ray"){line(d.kind==="ray"?x1:plot.left,plot.right,y1);return;}
+    if(d.kind==="fib"){
+      for(const ratio of [0,.236,.382,.5,.618,.786,1]){
+        const price=d.a.price+(d.b.price-d.a.price)*ratio,py=y(price);
+        line(Math.min(x1,x2),Math.max(x1,x2),py);
+        ctx.fillText(number.format(ratio*100)+"% · "+number.format(price),Math.min(x1,x2)+3,py-3);
+      }
+      return;
+    }
+    if(d.kind==="rectangle"||d.kind==="profile"){
+      const left=Math.min(x1,x2),top=d.kind==="profile"&&!d.limitPrice?plot.top:Math.min(y1,y2);
+      const height=d.kind==="profile"&&!d.limitPrice?plot.bottom-plot.top:Math.abs(y2-y1),width=Math.abs(x2-x1);
+      ctx.globalAlpha=.12;ctx.fillRect(left,top,width,height);ctx.globalAlpha=1;
+      ctx.strokeRect(left,top,width,height);
+      return;
+    }
+    const stop=y(d.stop.price),left=Math.min(x1,x2),width=Math.max(35,Math.abs(x2-x1));
+    ctx.globalAlpha=.24;
+    ctx.fillStyle="#69d9ac";ctx.fillRect(left,Math.min(y1,y2),width,Math.abs(y2-y1));
+    ctx.fillStyle="#ed819b";ctx.fillRect(left,Math.min(y1,stop),width,Math.abs(stop-y1));
+    ctx.globalAlpha=1;ctx.fillStyle=d.color;
+    line(left,left+width,y1);line(left,left+width,y2);line(left,left+width,stop);
+    const rr=Math.abs(d.b.price-d.a.price)/Math.abs(d.stop.price-d.a.price);
+    ctx.fillText((d.kind==="long"?"Long":"Short")+" · "+number.format(rr)+" R · "+number.format(d.a.price),left+3,y1-4);
+  }
+  function paint(ctx,geometry){
+    if(plot?.symbol!==geometry.symbol){gesture=null;position=[];}
+    plot=geometry;
+    const m=market(plot.symbol),cfg=settings();
+    undo.disabled=clear.disabled=!m.drawings.length;
+    const x=t=>plot.left+(t-plot.start)/(plot.end-plot.start)*(plot.right-plot.left);
+    const y=p=>plot.top+(plot.high-p)/(plot.high-plot.low)*(plot.bottom-plot.top);
+    const stored=m.trades.length-m.head;
+    const activeProfiles=cfg.period!=="off"||m.drawings.some(d=>d.kind==="profile");
+    if(get("chart-profile-settings").open){
+      const localStamp=new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Kolkata",hourCycle:"h23"});
+      get("profile-coverage").textContent=stored?
+        number.format(stored)+" captured trades since "+localStamp.format(m.trades[m.head].time)+" IST · live capture may have gaps.":
+        "Waiting for captured exchange trades.";
+    }
+    if(!activeProfiles&&!m.drawings.length&&!gesture&&!position.length)return;
+    const rows=activeProfiles?selectRows(m,cfg):[];
+    ctx.save();ctx.textAlign="left";ctx.textBaseline="alphabetic";ctx.setLineDash([]);
+    ctx.beginPath();ctx.rect(plot.left,plot.top,plot.right-plot.left,plot.bottom-plot.top);ctx.clip();
+    if(["latest","multiple"].includes(cfg.period)){
+      const groups=partition(rows,cfg,m);
+      for(const group of (cfg.period==="latest"?groups.slice(-1):groups)){
+        const range={from:group.boundary,to:group.next??group.rows.at(-1).time};
+        if(range.to>=plot.start&&range.from<=plot.end)paintProfile(ctx,group.rows,range,cfg,x,y);
+      }
+    }else if(cfg.period==="visible"||cfg.period==="composite"){
+      const visible=cfg.period==="visible"?rows.filter(row=>row.time>=plot.start&&row.time<=plot.end):rows;
+      paintProfile(ctx,visible,{from:plot.start,to:plot.end},cfg,x,y);
+    }
+    for(const drawing of m.drawings){
+      paintDrawing(ctx,drawing,x,y);
+      if(drawing.kind!=="profile")continue;
+      const from=Math.min(drawing.a.time,drawing.b.time),to=Math.max(drawing.a.time,drawing.b.time);
+      if(to<plot.start||from>plot.end)continue;
+      const lo=Math.min(drawing.a.price,drawing.b.price),hi=Math.max(drawing.a.price,drawing.b.price);
+      const selected=rows.filter(row=>row.time>=from&&row.time<=to&&(!drawing.limitPrice||row.price>=lo&&row.price<=hi));
+      if(selected.length)paintProfile(ctx,selected,{from,to},cfg,x,y);
+      else{ctx.fillStyle=drawing.color;ctx.fillText("No captured trades in range",clamp(x(from),plot.left,plot.right-135)+3,plot.top+27);}
+    }
+    if(gesture)paintDrawing(ctx,{...gesture,color:get("chart-drawing-color").value,limitPrice:get("profile-price-range").checked},x,y);
+    ctx.font="11px system-ui";
+    position.forEach((p,i)=>{
+      ctx.strokeStyle=i?"#ed819b":get("chart-drawing-color").value;
+      ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(plot.left,y(p.price));ctx.lineTo(plot.right,y(p.price));ctx.stroke();
+      ctx.fillStyle=ctx.strokeStyle;ctx.fillText(i?"Stop":"Entry",plot.left+5,y(p.price)-4);
+    });
+    ctx.restore();
+  }
+  window.miscMonkChartTools={capture,paint,clearGeometry(){plot=null;gesture=null;position=[];},
+    onChange(callback){redraw=callback;}};
+  instruction();
+})();
+</script><script>(()=>{
   "use strict";
   const $=id=>document.getElementById(id);
   const asset=$("asset"), gold=$("liq-gold");
@@ -3123,16 +3503,15 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   let timer, activeRequest;
   const heat=$("liq-heat"), canvas=$("liq-heat-canvas");
   const viewport=window.miscMonkChartViewport(canvas,drawHeat);
-  const chartMode=$("liq-chart-mode"), chartFrame=$("liq-chart-frame");
+  const chartFrame=$("liq-chart-frame");
   const standardChart=$("candlestick-panel"), depthSettings=$("liq-chart-settings");
   const onHeatmap=()=>!heatmapPanel.hidden;
-  const candlesEnabled=()=>onHeatmap()&&heatmapMode.value==="heat-candles";
+  const candlesEnabled=()=>onHeatmap()&&heatmapMode.value!=="heat";
   const depthView=()=>onHeatmap()&&activeSymbol===asset.value&&supportedDepth(activeSymbol);
   const enabled=()=>depthView()&&!document.hidden;
   function syncChartView(){
     const showDepth=depthView();
-    const showFootprint=!onHeatmap()&&chartMode.value==="footprint";
-    $("chart-mode-wrap").hidden=onHeatmap();
+    const showFootprint=showDepth&&heatmapMode.value==="heat-footprint";
     $("liq-deepest").hidden=!onHeatmap()||!lastBook||gold.dataset.stale==="true";
     $("heatmap-mode-wrap").hidden=!onHeatmap();
     $("workspace-footprint").hidden=!showFootprint;
@@ -3564,7 +3943,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const candles=candlesEnabled();
     updateCandleTimer();
     $("liq-frame-wrap").hidden=!candles;
-    $("liq-heat-title").textContent=candles?"Order-book heatmap + candlestick":"Order-book heatmap";
+    $("liq-heat-title").textContent=heatmapMode.value==="heat-footprint"?"Heatmap + Candlestick + Footprint":candles?"Order-book heatmap + candlestick":"Order-book heatmap";
     $("liq-pattern-legend").hidden=!candles;
     $("liq-chart-legend").textContent=candles?"Heatmap · up to 3 minutes of sampled depth · Right bars show latest depth":
       "Brighter = larger resting orders · Right bars show latest depth";
@@ -3673,7 +4052,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     ctx.fillStyle="#0b1425";ctx.fillRect(0,0,width,height);
     ctx.font="12px system-ui";ctx.fillStyle="#becde1";
     if(!bars.length){
-      viewport.clear();
+      viewport.clear();window.miscMonkChartTools?.clearGeometry();
       info.textContent=candles.error?"Candle feed unavailable · retrying":"Loading "+frame.toUpperCase()+" candles…";
       ctx.fillText(info.textContent,15,35);return;
     }
@@ -3800,12 +4179,13 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     }
     drawDepthSideTags(ctx,tags,right,axisLeft);
     printStatus(hits.length);
+    window.miscMonkChartTools?.paint(ctx,{symbol:activeSymbol,left,right,top,bottom,start,end,low:lo,high:hi});
     candleHover={left,right,axisLeft,top,bottom,width,height,span,bars,start,slot,ladderFor,keyRanges,liveBook};
   }
   function drawHeat(){
     patternHits=[];restingLevelHits=[];
     viewport.setKey(activeSymbol+":"+(candlesEnabled()?chartFrame.value:"heat"));
-    if(heat.hidden||!enabled()||(!candlesEnabled()&&!samples.length)){viewport.clear();return;}
+    if(heat.hidden||!enabled()||(!candlesEnabled()&&!samples.length)){viewport.clear();window.miscMonkChartTools?.clearGeometry();return;}
     const width=canvas.clientWidth,height=canvas.clientHeight;
     if(width<120||height<120)return;
     const scale=Math.min(window.devicePixelRatio||1,2);
@@ -3954,7 +4334,9 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     ctx.fillText(heatTime.format(start),plotLeft,height-8);
     ctx.textAlign="right";ctx.fillText(heatTime.format(end)+" IST",plotRight,height-8);
     if(width>480){ctx.textAlign="center";ctx.fillText(heatTime.format((start+end)/2),x((start+end)/2),height-8);}
+    window.miscMonkChartTools?.paint(ctx,{symbol:activeSymbol,left:plotLeft,right:plotRight,top,bottom,start,end,low,high});
   }
+  window.miscMonkChartTools?.onChange(drawHeat);
   new ResizeObserver(drawHeat).observe(canvas);
   function side(raw){
     if(!Array.isArray(raw))return [];
@@ -4046,7 +4428,6 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   setInterval(()=>{if(enabled()){const now=Date.now();importSharedPrints(now);updateCandleTimer();drawHeat();}},1000);
   for(const key of ["bids","asks","last","mid","ladder"])$("liq-show-"+key).addEventListener("change",drawHeat);
   for(const id of ["liq-depth-levels","liq-fit-depth"])$(id).addEventListener("change",drawHeat);
-  chartMode.addEventListener("change",syncChartView);
   chartFrame.addEventListener("change",switchLiquidityChart);
   heatmapMode.addEventListener("change",switchLiquidityChart);
   canvas.addEventListener("pointermove",e=>{
