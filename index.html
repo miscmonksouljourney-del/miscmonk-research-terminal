@@ -952,42 +952,36 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 #chart-context-menu button:is(:hover,:focus-visible){background:#33435e}
 #chart-context-message{max-width:215px;margin:4px 9px;color:#ffd98d;font-size:11px}
 #chart-context-message:empty{display:none}
-#live-chart-workspace .chart-narrative-panel{order:2;flex:1 0 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:2px 12px;min-width:0;margin:0;padding:3px 0;background:transparent;color:#f6d394;
-  font-size:11.5px;line-height:1.3;font-variant-numeric:tabular-nums}
-.chart-narrative-panel>div{min-width:0}
-.chart-narrative-panel dt{display:inline;font-weight:650;color:#ffe3a8}
-.chart-narrative-panel dt::after{content:" · "}
-.chart-narrative-panel dd{display:inline;margin:0;overflow-wrap:anywhere}
-@media(max-width:760px){#live-chart-workspace .chart-narrative-panel{grid-template-columns:minmax(0,1fr)}}
-#live-chart-workspace #chart-fullscreen{
-  width:auto;min-height:27px;padding:2px 7px;border:1px solid #74839f77;border-radius:5px;background:#24324b80;color:#e3edf9
-}
+#live-chart-workspace #chart-fullscreen{width:auto;min-height:24px;padding:1px 6px;border:1px solid #74839f68;
+  border-radius:5px;background:transparent;color:#e3edf9;font-size:10.5px}
+:is(#panel-chart,#panel-heatmap) #live-chart-workspace .liq-chart-header{gap:3px 7px;padding:3px 5px;border:0;background:transparent}
+:is(#panel-chart,#panel-heatmap) #live-chart-workspace .liq-modebar{display:flex;flex:0 1 auto;justify-content:flex-start;gap:3px 6px}
+:is(#panel-chart,#panel-heatmap) #live-chart-workspace .liq-modebar label{gap:3px;font-size:10.5px;white-space:nowrap}
+:is(#panel-chart,#panel-heatmap) #live-chart-workspace .liq-modebar select{min-height:24px;padding:1px 4px;background:transparent;font-size:10.5px}
+:is(#panel-chart,#panel-heatmap) #live-chart-workspace .liq-modebar option{background:#1b2437}
+:is(#panel-chart,#panel-heatmap) #live-chart-workspace .liq-chart-heading h3{font-size:12px}
+:is(#panel-chart,#panel-heatmap) #live-chart-workspace .liq-chart-meta small,
+:is(#panel-chart,#panel-heatmap) #live-chart-workspace #liq-status{font-size:10.5px}
+#liq-deepest{order:2;display:flex;flex:1 0 100%;gap:3px 10px;flex-wrap:wrap;font-size:10.5px;font-variant-numeric:tabular-nums}
+#liq-deepest-bid{color:#9be4bb}
+#liq-deepest-ask{color:#ffc3ba}
 @media(min-width:840px){
   :is(#panel-chart,#panel-heatmap) #live-chart-workspace .liq-chart-header{
-    position:absolute;z-index:2;top:10px;right:clamp(84px,10vw,150px);width:min(55%,680px);
-    padding:7px 9px;border:1px solid #7a8ba247;border-radius:8px;background:#111827e0
+    position:absolute;z-index:2;top:8px;right:clamp(84px,10vw,150px);width:max-content;max-width:min(72%,820px)
   }
   #panel-heatmap #live-chart-workspace .liq-chart-header{right:clamp(120px,13vw,184px)}
-  :is(#panel-chart,#panel-heatmap) #live-chart-workspace .chart-narrative-panel{
-    grid-template-columns:minmax(0,1fr);border-top:1px solid #7788a230;padding-top:5px
-  }
-  .chart-narrative-panel>div{display:grid;grid-template-columns:5.5rem minmax(0,1fr);gap:5px}
-  .chart-narrative-panel dt::after{content:none}
 }
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace.chart-fullscreen{
   position:fixed;inset:0;z-index:900;width:100%;height:100%;overflow:auto;border:0;border-radius:0;background:#0b0e16
 }
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace.chart-fullscreen .liq-chart-header{
-  position:absolute;z-index:2;top:8px;right:clamp(10px,10vw,150px);width:min(calc(100% - 20px),680px);
-  padding:6px 8px;border:1px solid #7a8ba247;border-radius:8px;background:#111827e6
+  position:absolute;z-index:2;top:8px;right:clamp(10px,10vw,150px);width:max-content;max-width:calc(100% - 20px)
 }
-:is(#panel-chart,#panel-heatmap) #live-chart-workspace.chart-fullscreen #panel-liquidity{padding:0}
+:is(#panel-chart,#panel-heatmap) #live-chart-workspace.chart-fullscreen #panel-liquidity,
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace.chart-fullscreen #panel-liquidity #candlestick-panel{padding:0}
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace.chart-fullscreen #panel-liquidity canvas.chart-interactive{height:100dvh!important}
 @media(max-width:650px){
   :is(#panel-chart,#panel-heatmap) #live-chart-workspace.chart-fullscreen .liq-chart-header{right:8px}
-  :is(#panel-chart,#panel-heatmap) #live-chart-workspace.chart-fullscreen .chart-narrative-panel{grid-template-columns:minmax(0,1fr)}
 }
 .chart-viewport-controls{display:flex;align-items:center;gap:8px;margin:4px 0}
 .chart-viewport-controls button{width:auto;min-height:28px;padding:3px 8px}
@@ -1018,18 +1012,16 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
               <small id="footprint-candle-status" hidden></small>
               <span id="liq-status">Loading order book…</span>
             </div></div>
-          <dl class="chart-narrative-panel" aria-label="Live chart narrative">
-            <div><dt>Key levels</dt><dd id="chart-level-narrative"></dd></div>
-            <div><dt>Large trades</dt><dd id="chart-large-trade-narrative"></dd></div>
-            <div><dt>Footprint</dt><dd id="chart-pattern-narrative"></dd></div>
-          </dl>
+          <div id="liq-deepest" aria-label="Largest displayed resting bid and ask" hidden>
+            <span id="liq-deepest-bid"></span><span id="liq-deepest-ask"></span>
+          </div>
           <div class="liq-modebar">
           <button type="button" id="chart-fullscreen" aria-controls="live-chart-workspace" aria-pressed="false">Full screen</button>
           <label id="heatmap-mode-wrap" hidden>View <select id="heatmap-mode"><option value="heat">Heatmap</option><option value="heat-candles">Heatmap + Candlestick</option></select></label>
           <label id="chart-mode-wrap">View <select id="liq-chart-mode"><option value="standard">Candlestick</option><option value="footprint">Candlestick + Footprint</option></select></label>
-          <label id="liq-frame-wrap" hidden>Chart timeframe <select id="liq-chart-frame"><option value="1m">1m</option><option value="2m">2m</option><option value="5m">5m</option><option value="15m">15m</option><option value="30m">30m</option><option value="1h" selected>1H</option><option value="4h">4H</option></select></label>
-          <label id="standard-frame-wrap" hidden>Chart timeframe<select id="footprint-candle-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
-            <label id="footprint-frame-wrap" hidden>Footprint timeframe<select id="footprint-order-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option selected>30m</option><option>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
+          <label id="liq-frame-wrap" hidden>Timeframe <select id="liq-chart-frame"><option value="1m">1m</option><option value="2m">2m</option><option value="5m">5m</option><option value="15m">15m</option><option value="30m">30m</option><option value="1h" selected>1H</option><option value="4h">4H</option></select></label>
+          <label id="standard-frame-wrap" hidden>Timeframe<select id="footprint-candle-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option selected>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
+            <label id="footprint-frame-wrap" hidden>Footprint<select id="footprint-order-frame"><option>1m</option><option>2m</option><option>3m</option><option>5m</option><option>15m</option><option selected>30m</option><option>1H</option><option>4H</option><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
             <details id="liq-chart-settings" class="liq-chart-settings">
               <summary>Overlays</summary>
         <div class="liq-controls">
@@ -2947,6 +2939,20 @@ const chartContextMenu=(()=>{
     buttons[0].focus({preventScroll:true});
   };
 })();
+window.miscMonkPaintTradeBubble=(ctx,x,y,radius,fill,left,right)=>{
+  const label=fill.size.toLocaleString("en-US",{maximumFractionDigits:8});
+  ctx.save();
+  ctx.font="bold 9px system-ui";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  const r=Math.min(26,Math.max(radius,ctx.measureText(label).width/2+4));
+  const cx=Math.max(left+r,Math.min(right-r,x));
+  ctx.beginPath();ctx.arc(cx,y,r,0,2*Math.PI);
+  ctx.fillStyle=fill.buy?"#164936d9":"#592c3cdb";ctx.fill();
+  ctx.strokeStyle=fill.buy?"#91efb9":"#ff9cad";ctx.lineWidth=1;ctx.stroke();
+  ctx.fillStyle="#fff";ctx.fillText(label,cx,y+.5,2*r-5);
+  ctx.restore();
+  return {x:cx,r:r};
+};
 window.miscMonkChartViewport=(canvas,redraw)=>{
   const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
   const unit=value=>clamp(value,0,1);
@@ -3095,7 +3101,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     layout(left,right,top,bottom,axis=right){Object.assign(geometry,{left,right,top,bottom,axis});}
   };
 };
-</script><script src="footprint.js?v=transparent-chart-overlay-1"></script><script>(()=>{
+</script><script src="footprint.js?v=inline-chart-events-1"></script><script>(()=>{
   "use strict";
   const $=id=>document.getElementById(id);
   const asset=$("asset"), gold=$("liq-gold");
@@ -3125,6 +3131,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const showDepth=depthView();
     const showFootprint=!onHeatmap()&&chartMode.value==="footprint";
     $("chart-mode-wrap").hidden=onHeatmap();
+    $("liq-deepest").hidden=!onHeatmap()||!lastBook||gold.dataset.stale==="true";
     $("heatmap-mode-wrap").hidden=!onHeatmap();
     $("workspace-footprint").hidden=!showFootprint;
     $("footprint-frame-wrap").hidden=!showFootprint;
@@ -3143,12 +3150,12 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   }
   const candleSpans={"1m":60000,"2m":120000,"5m":300000,"15m":900000,"30m":1800000,"1h":3600000,"4h":14400000};
   const candleTime=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hourCycle:"h23",hour:"2-digit",minute:"2-digit"});
-  let candleRequest=null,candleState=null,candleRetry=0,candleHover=[],depthHover=null;
+  let candleRequest=null,candleState=null,candleRetry=0,candleHover=null;
   let patternHits=[];
   const samples=[],historyMs=180000;
   const heatTime=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hourCycle:"h23",hour:"2-digit",minute:"2-digit",second:"2-digit"});
-  const bidRamp=[[11,27,42],[17,74,88],[36,156,139],[143,239,181]],
-    askRamp=[[22,23,46],[67,50,117],[160,85,153],[255,183,120]];
+  const bidRamp=[[9,28,31],[14,75,58],[28,153,92],[125,247,149]],
+    askRamp=[[25,16,44],[66,34,108],[133,71,202],[213,164,255]];
   const minute=60000, day=86400000;
   const overlayNote=$("liq-overlay-note");
   const priorNames=["PDH","VAH","POC","VAL","PDL"];
@@ -3304,11 +3311,6 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       const bin=span?Math.floor(t.stamp/span):0, seen=perBar.get(bin)||0;
       perBar.set(bin,seen+1);return seen<budget;
     });
-  }
-  function paintPrint(ctx,left,top,r,trade){
-    ctx.beginPath();ctx.arc(left,top,r,0,2*Math.PI);
-    ctx.fillStyle=trade.buy?"rgba(90,236,134,.52)":"rgba(173,107,255,.54)";ctx.fill();
-    ctx.strokeStyle=trade.buy?"#b2ffca":"#e1bdff";ctx.lineWidth=1.2;ctx.stroke();
   }
   function buildVwap(map,from,cut,series){
     let {weight,mean,m2}=series;
@@ -3565,7 +3567,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     $("liq-chart-legend").textContent=candles?"Heatmap · up to 3 minutes of sampled depth · Right bars show latest depth":
       "Brighter = larger resting orders · Right bars show latest depth";
     canvas.setAttribute("aria-label",candles?
-      "Translucent candles over the live order-book heatmap on shared time and price axes, with latest depth bars":
+      "Candlesticks with sampled order-book heatmap bands and a live depth ladder":
       "Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth");
     heat.hidden=!candles&&!samples.length;
     if(!candles)$("liq-heat-count").textContent=samples.length?samples.length+" snapshots · up to 3 min since opening":"";
@@ -3633,34 +3635,146 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     return {bars:[...bars.filter(bar=>bar.t!==current),forming],current,error:state?.error};
   }
 
-  function paintHeatmapCandles(ctx,bars,{start,end,span,current,x,y,top,bottom}){
-    const hits=[];
-    ctx.save();
-    ctx.lineWidth=1;
-    for(const bar of bars){
-      const from=Math.max(start,bar.t),to=Math.min(end,bar.t+span);
-      if(from>=to)continue;
-      const width=Math.max(2,Math.min(38,(x(to)-x(from))*.6));
-      const cx=bar.t===current?x(to)-width/2:(x(from)+x(to))/2;
-      const rising=bar.close>=bar.open;
-      const upper=Math.min(y(bar.open),y(bar.close));
-      const height=Math.max(1,Math.abs(y(bar.open)-y(bar.close)));
-      const wickTop=y(bar.high),wickBottom=y(bar.low);
-      if(wickTop>bottom||wickBottom<top)continue;
-      ctx.strokeStyle=rising?"#9df5bc":"#ff9da8";
-      ctx.globalAlpha=.78;
-      ctx.beginPath();ctx.moveTo(cx,wickTop);ctx.lineTo(cx,wickBottom);ctx.stroke();
-      ctx.fillStyle=rising?"rgba(89,221,160,.30)":"rgba(245,108,138,.30)";
-      ctx.globalAlpha=1;ctx.fillRect(cx-width/2,upper,width,height);
-      if(bar.t===current)ctx.setLineDash([3,2]);
-      ctx.strokeRect(cx-width/2,upper,width,height);ctx.setLineDash([]);
-      hits.push({x:cx,width,top:wickTop,bottom:wickBottom,bar});
+  function drawCandleMode(ctx,width,height){
+    const frame=chartFrame.value,span=candleSpans[frame],now=Date.now();
+    const candles=heatmapCandles(now,span),liveEnd=candles.current+span;
+    const available=candles.bars;
+    const [start,end]=viewport.timeRange(available[0]?.t??liveEnd-24*span,liveEnd,24*span,4*span);
+    const bars=available.filter(b=>b.t+span>start&&b.t<end);
+    const info=$("liq-heat-count");
+    hits=[];candleHover=null;
+    ctx.fillStyle="#0b1425";ctx.fillRect(0,0,width,height);
+    ctx.font="12px system-ui";ctx.fillStyle="#becde1";
+    if(!bars.length){
+      viewport.clear();
+      info.textContent=candles.error?"Candle feed unavailable · retrying":"Loading "+frame.toUpperCase()+" candles…";
+      ctx.fillText(info.textContent,15,35);return;
+    }
+    const liveBook=lastBook&&gold.dataset.stale!=="true"&&now-lastBook.stamp<=30000?lastBook:null;
+    const forming=bars.at(-1).t===liveEnd-span;
+    info.textContent=candles.error?"Last available candles · retrying":
+      bars.length+" "+frame.toUpperCase()+" candles"+(forming?" · last forming":" · completed only")+
+      (liveBook?"":" · Depth unavailable");
+    const left=12, top=23,bottom=height-26, axis=width>490?75:60,
+      ladder=width>490?Math.min(138,width*.16):55,right=width-axis-ladder;
+    const axisLeft=width-axis,x=t=>left+(t-start)/(end-start)*(right-left), slot=(right-left)*span/(end-start);
+    if(right<=left){viewport.clear();return;}
+    viewport.layout(left,right,top,bottom,axisLeft);
+    const levels=guides(), selected=selectedLevel(levels,lastBook);
+    const fit=checked("fit")?levels.map(l=>l.price):[];
+    if(lastTrade&&now-lastTrade.stamp<60000)fit.push(lastTrade.price);
+    const lows=bars.map(b=>b.low), highs=bars.map(b=>b.high);
+    if(liveBook){lows.push(Math.min(...liveBook.bids.map(r=>r.price)));highs.push(Math.max(...liveBook.asks.map(r=>r.price)));}
+    const upper=Math.max(...highs,...fit),lower=Math.min(...lows,...fit),pad=Math.max(radius(),(upper-lower)*.07),
+      [lo,hi]=viewport.priceRange(lower-pad,upper+pad),y=p=>top+(hi-p)/(hi-lo)*(bottom-top);
+    const latestPrice=checked("show-last")&&lastTrade&&now-lastTrade.stamp<60000&&lastTrade.price>=lo&&lastTrade.price<=hi?lastTrade.price:null;
+    const priceY=latestPrice===null?null:y(latestPrice);
+    const timerY=priceY===null?null:priceY+(priceY+27<=bottom?17:-17);
+    const tags=depthSideTags(levels,y,top,bottom,priceY);
+    ctx.fillStyle="#101d30";ctx.fillRect(left,top,right-left,bottom-top);
+    ctx.fillStyle=liveBook?"#131e32":"#151a26";ctx.fillRect(right,top,axisLeft-right,bottom-top);
+    ctx.strokeStyle="#314359";ctx.beginPath();ctx.moveTo(right,top-5);ctx.lineTo(right,bottom);ctx.stroke();
+    ctx.font="10px system-ui";ctx.textAlign="center";ctx.fillStyle="#b1c6dc";
+    ctx.fillText("LIVE DEPTH",(right+axisLeft)/2,top-8);
+    const nearBuckets=liveBook?[makeBands(liveBook.bids),makeBands(liveBook.asks)]:[];
+    const peak=Math.max(1,...nearBuckets.flatMap(m=>[...m.values()]));
+    const ladderFor=[];
+    for(const [i,bands] of nearBuckets.entries()){
+      if(!checked("show-ladder")||!checked(i===0?"show-bids":"show-asks"))continue;
+      ctx.fillStyle=i?"#c094ff":"#76dcb0";
+      for(const [k,size] of bands){
+        const px=(k+.5)*bandSize(),py=y(px),length=(ladder-8)*Math.sqrt(size/peak),barH=Math.max(1,Math.min(8,(bottom-top)*bandSize()/(hi-lo)));
+        if(py<top||py>bottom)continue;
+        ctx.fillRect(axisLeft-length,py-barH/2,length,barH);
+        ladderFor.push({py,px,size,bid:i===0});
+      }
+    }
+    if(!liveBook){ctx.fillStyle="#a8b4c4";ctx.fillText("—",(right+axisLeft)/2,(top+bottom)/2);}
+    if(liveBook&&checked("show-mid")&&liveBook.mid>=lo&&liveBook.mid<=hi){
+      const midY=y(liveBook.mid);
+      ctx.strokeStyle="#b7f4ff";ctx.lineWidth=1;ctx.setLineDash([2,4]);
+      ctx.beginPath();ctx.moveTo(left,midY);ctx.lineTo(axisLeft,midY);ctx.stroke();ctx.setLineDash([]);
+    }
+    ctx.textAlign="left";ctx.font="11px system-ui";
+    for(let i=0;i<=5;i++){
+      const level=lo+(hi-lo)*i/5,py=y(level);
+      ctx.strokeStyle="#24364c";ctx.beginPath();ctx.moveTo(left,py);ctx.lineTo(right,py);ctx.stroke();
+      if(priceY===null||(Math.abs(py-priceY)>=15&&Math.abs(py-timerY)>=13)){ctx.fillStyle="#b2c6dc";ctx.fillText(formatPrice(level),axisLeft+6,py+4);}
+    }
+    ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
+    drawDepthTiles(ctx,samples.filter(row=>row.stamp>=Math.max(start-every,now-historyMs)&&row.stamp<end),x,y,Math.min(now,end));
+    for(const b of bars){
+      const cx=x(b.t+span/2), rising=b.close>=b.open, color=rising?"#82e0b3":"#fa97ac";
+      ctx.strokeStyle=color;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(cx,y(b.high));ctx.lineTo(cx,y(b.low));ctx.stroke();
+      const by=Math.min(y(b.open),y(b.close)),bh=Math.max(1,Math.abs(y(b.open)-y(b.close))),bw=Math.max(2,slot*.58);
+      ctx.fillStyle=color;
+      ctx.globalAlpha=.35;ctx.fillRect(cx-bw/2,by,bw,bh);ctx.globalAlpha=.9;
+      ctx.strokeRect(cx-bw/2,by,bw,bh);ctx.globalAlpha=1;
+    }
+    const labels=[];
+    for(const l of levels){
+      const py=y(l.price);
+      if(py<top||py>bottom)continue;
+      ctx.strokeStyle=l.color;ctx.lineWidth=l.name===selected?.name?1.6:1;
+      ctx.setLineDash(l.kind?[2,4]:l.multiple===0?[]:[5,4]);ctx.beginPath();
+      if(l.multiple===undefined){ctx.moveTo(left,py);ctx.lineTo(right,py);}
+      else{
+        const pts=[...guide.series.points].filter(([t])=>t>=start&&t<=end);
+        let last=null;for(const [t,p] of pts){
+          const v=y(p.mean+l.multiple*p.sd);
+          if(last===null||t-last>minute*1.5)ctx.moveTo(x(t),v);else ctx.lineTo(x(t),v);
+          last=t;
+        }
+        if(last!==null&&now>=last)ctx.lineTo(x(Math.min(end,now)),py);
+      }
+      ctx.stroke();labels.push({l,py});
+    }
+    ctx.setLineDash([]);
+    if(checked("trades")){
+      const visible=visiblePrints(bubbles,start,end,y,top,bottom,printLevelEnabled,span,12,$("liq-print-scope").value==="near");
+      for(const {t,near} of visible){
+        const bucket=Math.floor(t.stamp/span)*span, bx=x(bucket+span*.2+(t.stamp-bucket)*.6),by=y(t.price),r=Math.min(16,4+4*Math.sqrt(t.size/Math.max(t.cutoff,1)));
+        hits.push({...window.miscMonkPaintTradeBubble(ctx,bx,by,r,t,left,right),y:by,t,near});
+      }
+    }
+    labels.sort((a,b)=>Number(b.l.name===selected?.name)-Number(a.l.name===selected?.name));
+    const written=[];ctx.font="bold 11px system-ui";
+    for(const {l,py} of labels){
+      if(depthSideLabel(l)||py<top+8||py>bottom-5||written.some(v=>Math.abs(v-py)<14))continue;
+      written.push(py);const label=l.name+" "+formatPrice(l.price);
+      ctx.fillStyle="#101829";ctx.fillRect(left+3,py-8,ctx.measureText(label).width+9,15);
+      ctx.fillStyle=l.color;ctx.fillText(label,left+7,py+4);
     }
     ctx.restore();
-    return hits;
+    const markers=window.miscMonkFootprintMarkers?.(activeSymbol)??[];
+    patternHits=window.miscMonkPaintFootprintMarkers?.(ctx,markers,{left,right,top,bottom,y},event=>
+      event.time>=start&&event.time<end?{bucket:Math.floor(event.time/span)*span,x:x(event.time)}:null)??[];
+    if(latestPrice!==null){
+      const py=y(latestPrice),tag=formatPrice(latestPrice);
+      ctx.strokeStyle=priceColor;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(left,py);ctx.lineTo(axisLeft,py);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle=priceColor;ctx.fillRect(axisLeft+2,py-8,Math.min(axis-3,ctx.measureText(tag).width+9),16);
+      ctx.fillStyle="#1a2030";ctx.fillText(tag,axisLeft+6,py+4);
+      const countdown=formatCandleTimer(now,span).countdown;
+      ctx.font="bold 10px system-ui";
+      ctx.fillStyle="#293247";ctx.fillRect(axisLeft+2,timerY-7,Math.min(axis-3,ctx.measureText(countdown).width+9),14);
+      ctx.fillStyle="#ffe18a";ctx.fillText(countdown,axisLeft+6,timerY+3);
+    }else{
+      const countdown=formatCandleTimer(now,span).countdown;
+      ctx.font="bold 10px system-ui";ctx.fillStyle="#ffe18a";ctx.fillText(countdown,axisLeft+6,top-8);
+    }
+    ctx.font="11px system-ui";ctx.fillStyle="#a6bdd6";
+    ctx.fillText(candleTime.format(start),left,height-8);
+    ctx.textAlign="right";ctx.fillText(candleTime.format(end-span)+" IST",right,height-8);
+    const keyRanges=labels.map(({l,py})=>({l,py}));
+    if(liveBook)for(const {l,py} of keyRanges){
+      ctx.fillStyle=l.color;ctx.fillRect(right+1,py-1,6,2);
+    }
+    drawDepthSideTags(ctx,tags,right,axisLeft);
+    printStatus(hits.length);
+    candleHover={left,right,axisLeft,top,bottom,width,height,span,bars,start,slot,ladderFor,keyRanges,liveBook};
   }
   function drawHeat(){
-    patternHits=[];candleHover=[];depthHover=null;
+    patternHits=[];
     viewport.setKey(activeSymbol+":"+(candlesEnabled()?chartFrame.value:"heat"));
     if(heat.hidden||!enabled()||(!candlesEnabled()&&!samples.length)){viewport.clear();return;}
     const width=canvas.clientWidth,height=canvas.clientHeight;
@@ -3670,23 +3784,14 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const ctx=canvas.getContext("2d");
     if(!ctx)return;
     ctx.scale(scale,scale);
-    const now=Date.now(), latest=samples.at(-1);
-    const captured=latest?latest.stamp-samples[0].stamp:0;
-    const span=candlesEnabled()?candleSpans[chartFrame.value]:0;
-    const candle=span?heatmapCandles(now,span):null;
+    if(candlesEnabled()){drawCandleMode(ctx,width,height);return;}
+    candleHover=null;
+    const latest=samples.at(-1), captured=latest.stamp-samples[0].stamp;
     const shown=Math.max(45000,Math.min(historyMs,captured+every));
-    const liveEnd=latest?Math.max(latest.stamp+every/2,Math.min(now,lastTrade?.stamp??latest.stamp)):now;
-    const first=Math.min(liveEnd-shown,samples[0]?.stamp??liveEnd,candle?.bars[0]?.t??liveEnd);
-    const [start,end]=viewport.timeRange(first,liveEnd,shown,10000);
-    const bars=candle?.bars.filter(bar=>bar.t<end&&bar.t+span>start)??[];
-    if(candle){
-      const recent=bars.at(-1);
-      $("liq-heat-count").textContent=recent?bars.length+" "+chartFrame.value.toUpperCase()+
-        (bars.length===1?" candle":" candles")+(recent.t===candle.current?(recent.partial?" · live capture":" · forming"):" · completed"):
-        candle.error?"Candle feed retrying":"Loading "+chartFrame.value.toUpperCase()+" candles…";
-    }
+    const liveEnd=Math.max(latest.stamp+every/2,Math.min(Date.now(),lastTrade?.stamp??latest.stamp));
+    const [start,end]=viewport.timeRange(Math.min(liveEnd-shown,samples[0].stamp),liveEnd,shown,10000);
     const rows=samples.filter(p=>p.stamp>=start-every&&p.stamp<end);
-    const reference=rows.length?rows:latest&&!bars.length?[latest]:[];
+    const reference=rows.length?rows:[latest];
     const plotLeft=13, axis=Math.min(72,Math.max(60,width*.17)), ladder=Math.min(width>600&&(checked("nodes")||[1,2,3].some(n=>checked("sigma"+n)))?105:76,Math.max(37,width*.16));
     const plotRight=width-axis-ladder, top=16, bottom=height-28, axisRight=width-axis;
     if(plotRight<=plotLeft){viewport.clear();return;}
@@ -3697,9 +3802,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const levels=guides(), selected=selectedLevel(levels,lastBook), chosen=chosenLevels(levels);
     const fit=checked("fit")?levels.map(l=>l.price):[];
     if(lastTrade)fit.push(lastTrade.price);
-    const prices=[...reference.map(p=>p.mid),...fit,...bars.flatMap(bar=>[bar.low,bar.high])];
-    if(!prices.length){viewport.clear();return;}
-    const lo=Math.min(...prices),hi=Math.max(...prices);
+    const lo=Math.min(...reference.map(p=>p.mid),...fit),hi=Math.max(...reference.map(p=>p.mid),...fit);
     const margin=Math.max(pad,(hi-lo)*.055);
     const step=bandSize();
     const [low,high]=viewport.priceRange(Math.floor((lo-margin)/step)*step,Math.ceil((hi+margin)/step)*step);
@@ -3708,18 +3811,6 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     ctx.fillStyle="#0e1d32";ctx.fillRect(plotLeft,top,plotRight-plotLeft,bottom-top);
     ctx.save();ctx.beginPath();ctx.rect(plotLeft,top,plotRight-plotLeft,bottom-top);ctx.clip();
     const intensity=drawDepthTiles(ctx,rows,x,y,end);
-    ctx.strokeStyle="#9ab5ce32";ctx.lineWidth=1;
-    ctx.beginPath();
-    for(let i=1;i<5;i++){
-      const at=plotLeft+(plotRight-plotLeft)*i/5;
-      ctx.moveTo(at,top);ctx.lineTo(at,bottom);
-    }
-    for(let i=1;i<5;i++){
-      const at=top+(bottom-top)*i/5;
-      ctx.moveTo(plotLeft,at);ctx.lineTo(plotRight,at);
-    }
-    ctx.stroke();
-    if(candle)candleHover=paintHeatmapCandles(ctx,bars,{start,end,span,current:candle.current,x,y,top,bottom});
     const zoneEdges=makeZones(chosen).slice(1,-1);
     for(const z of zoneEdges){
       ctx.fillStyle="rgba(160,201,252,.075)";ctx.fillRect(plotLeft,y(z.hi),plotRight-plotLeft,Math.max(1,y(z.lo)-y(z.hi)));
@@ -3775,14 +3866,13 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       if(py>=top+8&&py<=bottom-5)labels.push({l,py,focused,prominent});
     }
     ctx.setLineDash([]);ctx.globalAlpha=1;
-    labels.sort((a,b)=>Number(b.focused)-Number(a.focused)||Number(b.prominent)-Number(a.prominent)||Math.abs(a.py-y(latest?.mid??lo))-Math.abs(b.py-y(latest?.mid??lo)));
+    labels.sort((a,b)=>Number(b.focused)-Number(a.focused)||Number(b.prominent)-Number(a.prominent)||Math.abs(a.py-y(latest.mid))-Math.abs(b.py-y(latest.mid)));
     hits=[];
     if(checked("trades")){
       const visible=visiblePrints(bubbles,start,end+1,y,top,bottom,printLevelEnabled,null,32,$("liq-print-scope").value==="near");
       for(const {t,near} of visible){
-        const bx=x(t.stamp),by=y(t.price),r=Math.min(17,4+4*Math.sqrt(t.size/Math.max(t.cutoff,1)));
-        paintPrint(ctx,bx,by,r,t);
-        hits.push({x:bx,y:by,r,t,near});
+        const bx=x(t.stamp),by=y(t.price),r=Math.min(22,4+5*Math.sqrt(t.size/Math.max(t.cutoff,1)));
+        hits.push({...window.miscMonkPaintTradeBubble(ctx,bx,by,r,t,plotLeft,plotRight),y:by,t,near});
       }
     }
     const written=[];
@@ -3795,22 +3885,15 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       ctx.fillStyle=l.color;ctx.fillText(text,plotLeft+7,py+4);
     }
     ctx.restore();
-    if(candle){
-      const markers=window.miscMonkFootprintMarkers?.(activeSymbol)??[];
-      patternHits=window.miscMonkPaintFootprintMarkers?.(ctx,markers,{left:plotLeft,right:plotRight,top,bottom,y},event=>
-        event.time>=start&&event.time<end?{bucket:Math.floor(event.time/span)*span,x:x(event.time)}:null)??[];
-    }
     ctx.font="11px system-ui";ctx.fillStyle="#b5c9df";ctx.strokeStyle="#3a5066";ctx.lineWidth=1;
     ctx.beginPath();ctx.moveTo(plotRight,top);ctx.lineTo(plotRight,bottom);ctx.stroke();
-    const depthRows=[];
-    for(const [bands,color,option] of [[latest?.bids??[],"#76dcb0","show-bids"],[latest?.asks??[],"#c094ff","show-asks"]]){
+    for(const [bands,color,option] of [[latest.bids,"#76dcb0","show-bids"],[latest.asks,"#c094ff","show-asks"]]){
       if(!checked("show-ladder")||!checked(option))continue;
       ctx.fillStyle=color;
       for(const [k,size] of bands){
         const py=y((k+.5)*bandSize());if(py<top||py>bottom)continue;
         const bw=(ladder-7)*intensity(size);
         ctx.fillRect(axisRight-bw,py-1,bw,Math.max(2,Math.min(7,(bottom-top)*step*.9/(high-low))));
-        depthRows.push({py,k,size,bid:option==="show-bids"});
       }
     }
     ctx.fillStyle="#bad0e7";
@@ -3818,28 +3901,35 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const ticks=5;ctx.textAlign="left";
     for(let j=0;j<=ticks;j++){
       const price=low+(high-low)*j/ticks,at=y(price);
-      if((midpointShown&&latest&&Math.abs(at-y(latest.mid))<10)||(shownTrade&&Math.abs(at-y(shownTrade.price))<14))continue;
+      if((midpointShown&&Math.abs(at-y(latest.mid))<10)||(shownTrade&&Math.abs(at-y(shownTrade.price))<14))continue;
       ctx.fillText(formatPrice(price),axisRight+5,at+4);
     }
-    if(midpointShown&&latest&&latest.mid>=low&&latest.mid<=high&&(!shownTrade||Math.abs(y(latest?.mid??lo)-y(shownTrade.price))>=14)){ctx.fillStyle="#a7c3dd";ctx.fillText(formatPrice(latest.mid),axisRight+5,y(latest?.mid??lo)+4);}
+    if(midpointShown&&latest.mid>=low&&latest.mid<=high&&(!shownTrade||Math.abs(y(latest.mid)-y(shownTrade.price))>=14)){ctx.fillStyle="#a7c3dd";ctx.fillText(formatPrice(latest.mid),axisRight+5,y(latest.mid)+4);}
     if(shownTrade&&lastTrade.price>=low&&lastTrade.price<=high){
       const py=y(lastTrade.price), tag=formatPrice(lastTrade.price);
       ctx.fillStyle=priceColor;ctx.fillRect(axisRight+2,py-8,Math.min(axis-3,ctx.measureText(tag).width+9),16);
       ctx.fillStyle="#1a2030";ctx.fillText(tag,axisRight+6,py+4);
     }
     drawDepthSideTags(ctx,tags,plotRight,axisRight);
-    depthHover={left:plotRight,right:axisRight,rows:depthRows};
     printStatus(hits.length);
     ctx.textAlign="left";
     ctx.font="11px system-ui";ctx.fillStyle="#a6bdd6";
-    ctx.fillText((end-start>=day?candleTime:heatTime).format(start),plotLeft,height-8);
-    ctx.textAlign="right";ctx.fillText((end-start>=day?candleTime:heatTime).format(end)+" IST",plotRight,height-8);
-    if(width>480){ctx.textAlign="center";ctx.fillText((end-start>=day?candleTime:heatTime).format((start+end)/2),x((start+end)/2),height-8);}
+    ctx.fillText(heatTime.format(start),plotLeft,height-8);
+    ctx.textAlign="right";ctx.fillText(heatTime.format(end)+" IST",plotRight,height-8);
+    if(width>480){ctx.textAlign="center";ctx.fillText(heatTime.format((start+end)/2),x((start+end)/2),height-8);}
   }
   new ResizeObserver(drawHeat).observe(canvas);
   function side(raw){
     if(!Array.isArray(raw))return [];
     return raw.map(r=>({price:Number(r.price),size:Number(r.size)})).filter(r=>r.price>0&&r.size>0&&Number.isFinite(r.price)&&Number.isFinite(r.size));
+  }
+  function showLargestResting(bids,asks){
+    const strongest=(rows,better)=>rows.reduce((best,row)=>
+      !best||row.size>best.size||(row.size===best.size&&better(row.price,best.price))?row:best,null);
+    const bid=strongest(bids,(a,b)=>a>b),ask=strongest(asks,(a,b)=>a<b);
+    $("liq-deepest-bid").textContent="Deepest bid · "+formatPrice(bid.price)+" · "+num.format(bid.size)+" ct";
+    $("liq-deepest-ask").textContent="Deepest ask · "+formatPrice(ask.price)+" · "+num.format(ask.size)+" ct";
+    $("liq-deepest").hidden=false;
   }
   async function sample(){
     if(!enabled())return;
@@ -3866,6 +3956,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       $("liq-method").textContent=bids.length+" bid / "+asks.length+" ask price levels sampled · groups of $"+formatPrice(bandSize())+" · refreshes about every 5 seconds";
       gold.dataset.stale="false";heat.hidden=false;
       lastBook={bids,asks,bid,ask,mid,stamp};
+      showLargestResting(bids,asks);
       samples.push({stamp:now,mid,bids:makeBands(bids),asks:makeBands(asks)});
       while(samples.length>1&&samples[0].stamp<now-historyMs-every)samples.shift();
       if(!candlesEnabled())$("liq-heat-count").textContent=samples.length===1?"First snapshot · history builds here":
@@ -3874,6 +3965,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     }catch{
       if(activeRequest!==request)return;
       gold.dataset.stale="true";
+      $("liq-deepest").hidden=true;
       status.dataset.live="false";
       status.textContent=heat.hidden?"Delta order book unavailable. Retrying…":"Snapshot stale · showing the last available book. Retrying…";
       renderGuide();
@@ -3882,7 +3974,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   function stopDepth(){
     clearInterval(timer);timer=null;activeRequest?.abort();activeRequest=null;
     candleRequest?.controller.abort();candleRequest=null;candleRetry=0;
-    syncTape();lastBook=null;samples.length=0;heat.hidden=true;status.dataset.live="false";status.textContent="Loading order book…";$("liq-method").textContent="";
+    syncTape();lastBook=null;samples.length=0;heat.hidden=true;$("liq-deepest").hidden=true;status.dataset.live="false";status.textContent="Loading order book…";$("liq-method").textContent="";
   }
   function sync(){
     if(activeSymbol!==asset.value){
@@ -3890,7 +3982,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       activeSymbol=asset.value;
       bubbles=loadPrints();
       printsDirty=false;sharedPrintWaiting=true;
-      guide=null;candleState=null;candleHover=[];patternHits=[];samples.length=0;
+      guide=null;candleState=null;candleHover=null;patternHits=[];samples.length=0;
       overlayNote.textContent="";canvas.title="";
       $("liq-heat-count").textContent="";
       $("liq-print-status").textContent="";
@@ -3926,14 +4018,23 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const hit=hits.findLast(p=>Math.hypot(p.x-x,p.y-y)<=p.r);
     if(hit){canvas.title=(hit.t.buy?"Buyer":"Seller")+"-initiated · "+num.format(hit.t.size)+" contracts at "+
       formatPrice(hit.t.price)+" · "+time.format(hit.t.stamp)+" IST"+(hit.near.length?" · "+hit.near.map(l=>l.name).join("/"):"");return;}
-    if(depthHover&&x>=depthHover.left&&x<=depthHover.right){
-      const row=depthHover.rows.reduce((best,candidate)=>
-        !best||Math.abs(candidate.py-y)<Math.abs(best.py-y)?candidate:best,null);
-      canvas.title=row&&Math.abs(row.py-y)<8?(row.bid?"Resting bids":"Resting asks")+" · "+num.format(row.size)+
-        " contracts in "+formatPrice(row.k*bandSize())+"–"+formatPrice((row.k+1)*bandSize()):"";
+    const c=candleHover;
+    if(!c||y<c.top||y>c.bottom){canvas.title="";return;}
+    if(x>=c.right&&x<=c.axisLeft){
+      const key=c.keyRanges.find(k=>Math.abs(k.py-y)<6);
+      if(key&&x<c.right+12){
+        const l=key.l, cBook=c.liveBook;
+        if(!cBook){canvas.title=l.name+" · Live depth unavailable";return;}
+        const b=depthAt(cBook.bids,cBook.ask,true,l.price),a=depthAt(cBook.asks,cBook.bid,false,l.price);
+        const describe=(d,label)=>d.size===undefined?label+": "+d.state:
+          label+": "+num.format(d.size)+" contracts"+(d.state==="Partial"?" (partial)":"");
+        canvas.title=l.name+" "+formatPrice(l.price)+" · within ±$"+solPrice.format(radius())+" · "+describe(b,"Bids")+" | "+describe(a,"Asks");return;
+      }
+      const row=c.ladderFor.reduce((r,level)=>!r||Math.abs(level.py-y)<Math.abs(r.py-y)?level:r,null);
+      canvas.title=row&&Math.abs(row.py-y)<8?(row.bid?"Resting bids":"Resting asks")+" · "+num.format(row.size)+" contracts in "+formatPrice(row.px-bandSize()/2)+"–"+formatPrice(row.px+bandSize()/2):"";
       return;
     }
-    const bar=candleHover.find(hit=>Math.abs(x-hit.x)<=Math.max(7,hit.width/2)&&y>=hit.top-5&&y<=hit.bottom+5)?.bar;
+    const bar=c.bars.find(b=>b.t===Math.floor((c.start+(x-c.left)/c.slot*c.span)/c.span)*c.span);
     canvas.title=bar?candleTime.format(bar.t)+" IST · O "+formatPrice(bar.open)+" H "+formatPrice(bar.high)+
       " L "+formatPrice(bar.low)+" C "+formatPrice(bar.close):"";
   });

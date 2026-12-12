@@ -811,13 +811,6 @@
     return {anchor:state.anchor,nodes:state.nodes,error:!!state.nodesError};
   };
   window.miscMonkPriorGoldNodes=now=>window.miscMonkPriorNodes("XAUTUSD",now);
-  const chartLevelNarrative=byId("chart-level-narrative");
-  const chartTradeNarrative=byId("chart-large-trade-narrative");
-  const chartPatternNarrative=byId("chart-pattern-narrative");
-  const narrativePrice=new Intl.NumberFormat("en-US",{maximumFractionDigits:4});
-  function setNarrative(node,text){
-    if(node.textContent!==text)node.textContent=text;
-  }
   const keyLevelNames=["PDH","VAH","POC","VAL","PDL"];
   let monitoredSymbol,previousPrint;
   const monitoredLevels=new Map();
@@ -839,16 +832,13 @@
       if(!Number.isFinite(price)||price<=0)continue;
       const id=name+":"+price;
       active.add(id);
-      if(!monitoredLevels.has(id))monitoredLevels.set(id,{name,price,near:false,touched:false});
+      if(!monitoredLevels.has(id))monitoredLevels.set(id,{price,touched:false});
     }
     for(const id of monitoredLevels.keys())if(!active.has(id))monitoredLevels.delete(id);
-    const recent=[...monitoredLevels.values()]
-      .filter(level=>level.event&&now-level.event.time<=30*minute)
-      .sort((a,b)=>b.event.time-a.event.time).slice(0,3);
-    const text=recent.map(({name,price,event})=>event.touched
-      ? name+" touched · "+narrativePrice.format(price)+" · "+clock(event.time)
-      : "Approaching "+name+" · "+narrativePrice.format(price)+" · "+clock(event.time)).join("  |  ");
-    setNarrative(chartLevelNarrative,text||"No recent approaches or touches observed.");
+  }
+  function touchedLevelLabel(name,price,now){
+    const event=monitoredLevels.get(name+":"+price)?.event;
+    return event&&now-event.time<=30*minute?name+" touched · "+clock(event.time):name;
   }
   function observeChartLevels(symbol,fill){
     if((chartTabPanel.hidden&&heatmapTabPanel.hidden)||symbol!==monitoredSymbol||fill.time<(previousPrint?.time??0))return;
@@ -859,10 +849,8 @@
       const near=Math.abs(gap)<=level.price*.0005;
       const crossed=previous&&(previous.price-level.price)*gap<0;
       const touched=Math.abs(gap)<=level.price*1e-10||crossed;
-      if(touched&&!level.touched)level.event={touched:true,time:fill.time};
-      else if(near&&!level.near&&!touched)level.event={touched:false,time:fill.time};
+      if(touched&&!level.touched)level.event={time:fill.time};
       level.touched=near&&(level.touched||Boolean(touched));
-      level.near=near;
     }
   }
 
@@ -950,7 +938,7 @@
 
   function drawCandles(rows,levels,frame,bubbles,overlays,feedError){
     lastPlot=[rows,levels,frame,bubbles,overlays,feedError];
-    const [selection,span]=frame;
+    const [selection,span]=frame,now=Date.now();
     viewport.setKey(asset.value+":"+selection);
     bubbleHits=[];candlePatternHits=[];
     const width=chart.clientWidth||350,height=chart.clientHeight||240;
@@ -1036,8 +1024,9 @@
         const at=y(node.price), color=node.kind==="LVN"?"#ffd282":"#c5a6ff";
         ctx.lineWidth=1;ctx.setLineDash(node.kind==="LVN"?[2,4]:[7,4]);
         line(left,at,right,at,color);ctx.setLineDash([]);
-        ctx.fillStyle="#101622";ctx.fillRect(right-32,at-12,31,11);
-        ctx.fillStyle=color;ctx.fillText(node.kind,right-30,at-3);
+        const text=touchedLevelLabel(node.kind,node.price,now),labelWidth=ctx.measureText(text).width+8;
+        ctx.fillStyle="#101622d9";ctx.fillRect(right-labelWidth,at-12,labelWidth,12);
+        ctx.fillStyle=color;ctx.fillText(text,right-labelWidth+4,at-3);
       }
       ctx.restore();
     }
@@ -1048,14 +1037,9 @@
       const start=boardStart(selection,span,fill.time), index=indexByStart.get(start);
       const fraction=(fill.time-start)/(candleEnd(selection,span,start)-start);
       const x=xAt(index)+slot*(fraction-.5)*.6, at=y(fill.price);
-      const radius=3+8*Math.sqrt(fill.size/largest);
-      ctx.beginPath();
-      ctx.arc(x,at,radius,0,Math.PI*2);
-      ctx.fillStyle=fill.buy?"#5bdda76e":"#ff809873";
-      ctx.fill();
-      ctx.strokeStyle=fill.buy?"#93f3c9":"#ffa9b9";
-      ctx.stroke();
-      bubbleHits.push({x,y:at,radius,fill});
+      if(x<left||x>right)continue;
+      const bubble=window.miscMonkPaintTradeBubble(ctx,x,at,3+8*Math.sqrt(fill.size/largest),fill,left,right);
+      bubbleHits.push({x:bubble.x,y:at,radius:bubble.r,fill});
     }
     const visibleLevels=guideList.filter(([name])=>levels[name]>=low&&levels[name]<=high)
       .sort(([a],[b])=>levels[b]-levels[a]);
@@ -1067,10 +1051,11 @@
       ctx.setLineDash([]);
       labelY=Math.max(at,labelY+14);
       if(labelY>bottom+2)continue;
-      ctx.fillStyle="#101622";
-      ctx.fillRect(left+1,labelY-8,30,12);
+      const text=touchedLevelLabel(name,levels[name],now);
+      ctx.fillStyle="#101622d9";
+      ctx.fillRect(left+1,labelY-8,ctx.measureText(text).width+6,12);
       ctx.fillStyle=color;
-      ctx.fillText(name,left+3,labelY+1);
+      ctx.fillText(text,left+4,labelY+1);
     }
     ctx.restore();
     const markers=window.miscMonkFootprintMarkers(asset.value);
@@ -1192,24 +1177,6 @@
     return {frame,start,sample,signal};
   }
 
-  function renderFlowNarrative(symbol,now,big,footprint){
-    const recent=[...big.fills].sort((a,b)=>b.time-a.time).slice(0,2);
-    const trades=recent.map(fill=>(fill.buy?"Buy":"Sell")+" · "+decimal.format(fill.size)+
-      (fill.size===1?" contract":" contracts")+" @ "+narrativePrice.format(fill.price)+" · "+clock(fill.time));
-    setNarrative(chartTradeNarrative,trades.join("  |  ")||
-      (big.waiting?"Sampling live executions…":"No large executions in the captured sample."));
-    const frame=footprint.frame[0];
-    const patterns=window.miscMonkFootprintMarkers(symbol)
-      .filter(event=>event.time>=now-30*minute)
-      .sort((a,b)=>b.time-a.time);
-    const latest=patternTypes.map(type=>patterns.find(event=>event.type===type)).filter(Boolean)
-      .sort((a,b)=>b.time-a.time);
-    const text=latest.map(event=>"Possible "+event.type+" of "+event.side+" aggression @ "+
-      narrativePrice.format(event.price)+" · "+event.frame+" footprint · "+clock(event.time));
-    setNarrative(chartPatternNarrative,text.join("  |  ")||(footprint.signal?
-      "No clear absorption or exhaustion · "+frame:"Sampling the "+frame+" footprint…"));
-  }
-
   function renderBoard(state,symbol,now,footprint,big){
     const root=byId("footprint-board"), patterns=byId("footprint-pattern-details");
     const candle=boardFrames.find(frame=>frame[0]===chartFrame.value);
@@ -1226,7 +1193,7 @@
     const liveCandle=state?.windows?.get(candle[0]);
     const levels=auction?.symbol===symbol&&auction.cut*1000===Math.floor(now/3600000)*3600000?auction.levels:null;
     const key=[symbol,candle[0],frame[0],chartVersion,overlayVersion,overlay?.anchor,showVwap.checked,showNodes.checked,fitLevels.checked,showBubbles.checked,chart.clientWidth,chart.clientHeight,streamStart,start,
-      showBubbles.checked?Math.floor(now/minute):0,state?.fillSequence,
+      Math.floor(now/minute),state?.fillSequence,
       sample?.count,candleStart,liveCandle?.sample.count,...Object.keys(levelColors).map(name=>levels?.[name])].join("|");
     if(key===boardKey)return;
     boardKey=key;
@@ -1295,7 +1262,6 @@
     const state=states.get(symbol);
     const footprint=readFootprint(state,symbol,now);
     const big=largeTrades(state?.tradeTape,now);
-    if(chartVisible)renderFlowNarrative(symbol,now,big,footprint);
     if(!boardVisible)return;
     publishFormingMinute(state,symbol,now);
     renderBoard(state,symbol,now,footprint,big);
