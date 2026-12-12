@@ -1549,6 +1549,21 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     </div>
     <canvas id="performance-chart-canvas" role="img" aria-labelledby="fa-guide-chart-label"></canvas>
   </figure>
+  <section id="fa-both-sides-summary" aria-labelledby="fa-both-sides-title" hidden>
+    <h3 id="fa-both-sides-title">Both sides · 1H reclaim → POC</h3>
+    <p>This is the baseline: the completed 1H close is the entry, with no lower-timeframe confirmation.</p>
+    <table aria-labelledby="fa-both-sides-title">
+      <thead><tr><th scope="col">Step</th><th scope="col">Long: VAL → POC</th><th scope="col">Short: VAH → POC</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">1. Excursion</th><td>Price trades below prior VAL</td><td>Price trades above prior VAH</td></tr>
+        <tr><th scope="row">2. Reclaim and enter</th><td>1H closes <strong>above VAL and below POC</strong></td><td>1H closes <strong>below VAH and above POC</strong></td></tr>
+        <tr><th scope="row">3. Stop</th><td>One tick below VAL</td><td>One tick above VAH</td></tr>
+        <tr><th scope="row">4. Target</th><td>Prior POC</td><td>Prior POC</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Two details matter:</strong> A wick beyond the edge can qualify; an earlier 1H close outside isn’t required. Both sides means one shared position slot, not two independent trades. If a position is already open, a fresh reclaim is skipped.</p>
+    <p><strong>If the reclaim candle closes at or past POC, there’s no entry.</strong> The reclaim can still be valid as a market event, but the target is no longer ahead.</p>
+  </section>
   <details class="fa-guide-assumptions"><summary>Exact rules and fill assumptions</summary>
     <div id="catalog-guide-rules" hidden>
       <p>Price-only research on verified minute candles. Closed study bars confirm rules. Trade entries use the next minute’s open. Stops use one instrument tick beyond the stated extreme. Same-minute stop and target touches are scored stop first. Open trades close at the UTC cutoff. Net R includes modeled fees and slippage.</p>
@@ -5588,6 +5603,7 @@ const FAPaper=(()=>{
     performanceSelection.textContent=[playbook.selectedOptions[0]?.textContent,selectedEvent].filter(Boolean).join(" · ");
     performanceSelection.setAttribute("aria-label","Change playbook selection: "+performanceSelection.textContent);
     updateLivePlaybookTag();
+    byId("fa-both-sides-summary").hidden=!(asset.value==="XAUTUSD"&&playbook.value==="Failed Auction"&&key==="all"&&timing.value==="original");
     if(chartPanel.hidden){
       syncPlayback();
       return;
@@ -6454,6 +6470,12 @@ main>#panel-playbook{background:transparent}
 #panel-playbook #event-setup-rules p{margin:4px 0;color:var(--perf-muted);font-size:12px}
 #panel-playbook #performance-chart .fa-guide-figure{width:min(100%,1120px);margin:2px auto 4px}
 #panel-playbook #performance-chart-canvas{display:block;width:100%;height:clamp(240px,39vw,440px);background:transparent}
+#panel-playbook #performance-chart #fa-both-sides-summary{order:0;min-width:0;padding:8px 0;border-top:1px solid var(--perf-line);color:var(--perf-text);font-size:13px}
+#panel-playbook #fa-both-sides-summary[hidden]{display:none}
+#panel-playbook #fa-both-sides-summary p{margin:6px 0;color:var(--perf-muted)}
+#panel-playbook #fa-both-sides-summary table{width:100%;table-layout:fixed;border-collapse:collapse;margin:6px 0}
+#panel-playbook #fa-both-sides-summary :is(th,td){padding:6px 5px;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere;border-bottom:1px solid var(--perf-line)}
+#panel-playbook #fa-both-sides-summary thead th:first-child{width:23%}
 #panel-playbook #performance-chart .fa-guide-assumptions{order:2;background:transparent;border:0;padding:0}
 #panel-playbook #performance-chart-stages{margin:4px 0 0;padding-left:20px}
 #panel-playbook #performance-chart .fa-guide-assumptions summary{cursor:pointer;color:#eee4ff;font-size:12px;font-weight:650}
