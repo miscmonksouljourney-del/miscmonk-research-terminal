@@ -3,6 +3,7 @@
   const panel=document.getElementById("panel-footprint");
   const overview=document.getElementById("panel-overview");
   const chartTabPanel=document.getElementById("panel-chart");
+  const heatmapTabPanel=document.getElementById("panel-heatmap");
   const asset=document.getElementById("asset");
   const details=document.getElementById("footprint-status");
   const coverage=document.getElementById("footprint-coverage");
@@ -116,6 +117,7 @@
     subscribed=false;
     firstBar=0;
     streamStart=0;
+    previousPrint=null;
     states=new Map();
   }
   function connect(){
@@ -149,6 +151,7 @@
       if(!state||!fill||fill.time<streamStart||fill.time>Date.now()+2000)return;
       captureBoard(state,data.sy,fill);
       captureBubble(state,fill);
+      observeChartLevels(data.sy,fill);
       if(fill.time<firstBar)return;
       const start=floor(fill.time);
       if(start<floor(Date.now())-retained)return;
@@ -808,6 +811,55 @@
     return {anchor:state.anchor,nodes:state.nodes,error:!!state.nodesError};
   };
   window.miscMonkPriorGoldNodes=now=>window.miscMonkPriorNodes("XAUTUSD",now);
+  const chartLevelNarrative=byId("chart-level-narrative");
+  const keyLevelNames=["PDH","VAH","POC","VAL","PDL"];
+  let monitoredSymbol,previousPrint;
+  const monitoredLevels=new Map();
+  function updateChartLevels(symbol,now){
+    if(symbol!==monitoredSymbol){
+      monitoredSymbol=symbol;
+      monitoredLevels.clear();
+      previousPrint=null;
+    }
+    if(!symbols.includes(symbol)){chartLevelNarrative.textContent="";return;}
+    const levels=auction?.symbol===symbol&&auction.cut*1000===Math.floor(now/3600000)*3600000?auction.levels:null;
+    const nodes=window.miscMonkPriorNodes(symbol,now)?.nodes??[];
+    const current=[
+      ...keyLevelNames.map(name=>({name,price:levels?.[name]})),
+      ...nodes.map(({kind,price})=>({name:kind,price}))
+    ];
+    const active=new Set();
+    for(const {name,price} of current){
+      if(!Number.isFinite(price)||price<=0)continue;
+      const id=name+":"+price;
+      active.add(id);
+      if(!monitoredLevels.has(id))monitoredLevels.set(id,{name,price,near:false,touched:false});
+    }
+    for(const id of monitoredLevels.keys())if(!active.has(id))monitoredLevels.delete(id);
+    const text=[...monitoredLevels.values()]
+      .filter(level=>level.event&&now-level.event.time<=30*minute)
+      .sort((a,b)=>b.event.time-a.event.time).slice(0,3)
+      .map(({name,price,event})=>event.touched
+        ? name+" touched · "+decimal.format(price)+" · "+clock(event.time)
+        : "Approaching "+name+" · "+decimal.format(price)+" · "+clock(event.time)).join("  |  ");
+    if(chartLevelNarrative.textContent!==text)chartLevelNarrative.textContent=text;
+  }
+  function observeChartLevels(symbol,fill){
+    if((chartTabPanel.hidden&&heatmapTabPanel.hidden)||symbol!==monitoredSymbol||fill.time<(previousPrint?.time??0))return;
+    const previous=previousPrint&&fill.time-previousPrint.time<=15000?previousPrint:null;
+    previousPrint=fill;
+    for(const level of monitoredLevels.values()){
+      const gap=fill.price-level.price;
+      const near=Math.abs(gap)<=level.price*.0005;
+      const crossed=previous&&(previous.price-level.price)*gap<0;
+      const touched=Math.abs(gap)<=level.price*1e-10||crossed;
+      if(touched&&!level.touched)level.event={touched:true,time:fill.time};
+      else if(near&&!level.near&&!touched)level.event={touched:false,time:fill.time};
+      level.touched=near&&(level.touched||Boolean(touched));
+      level.near=near;
+    }
+  }
+
   let bubbleHits=[];
   const chartPanel=byId("candlestick-panel");
   const chartBarLimit=label=>label==="Monthly"?24:60;
@@ -1165,6 +1217,7 @@
   function render(now=Date.now()){
     const symbol=asset.value;
     updateAnalysis(now);
+    if(!chartTabPanel.hidden||!heatmapTabPanel.hidden)updateChartLevels(symbol,now);
     if((chartTabPanel.hidden&&(panel.hidden||overview.hidden))||!symbols.includes(symbol))return;
     const state=states.get(symbol);
     publishFormingMinute(state,symbol,now);
@@ -1269,7 +1322,7 @@
     render();
   }
   const tabObserver=new MutationObserver(activate);
-  for(const tabPanel of [overview,chartTabPanel])tabObserver.observe(tabPanel,{attributeFilter:["hidden"]});
+  for(const tabPanel of [overview,chartTabPanel,heatmapTabPanel])tabObserver.observe(tabPanel,{attributeFilter:["hidden"]});
   asset.addEventListener("change",()=>{
     auction=null;
     prices=null;

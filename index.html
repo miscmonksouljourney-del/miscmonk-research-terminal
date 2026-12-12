@@ -931,6 +931,10 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 #panel-liquidity canvas[data-chart-gesture="pan"]{cursor:grabbing}
 #panel-liquidity canvas:is([data-chart-cursor="time"],[data-chart-gesture="time"]){cursor:ew-resize}
 #panel-liquidity canvas:is([data-chart-cursor="price"],[data-chart-gesture="price"]){cursor:ns-resize}
+#chart-context-reset{position:fixed;z-index:1000;width:auto;min-height:36px;padding:6px 14px;border:1px solid #566581;border-radius:7px;background:#202b43;color:#edf4ff;box-shadow:0 5px 18px #0008}
+#chart-context-reset[hidden]{display:none}
+#chart-level-narrative{margin:4px 0 0;color:#b8d4ee;font-size:12px}
+#chart-level-narrative:empty{display:none}
 .chart-viewport-controls{display:flex;align-items:center;gap:8px;margin:4px 0}
 .chart-viewport-controls button{width:auto;min-height:28px;padding:3px 8px}
 .chart-viewport-controls [role=separator]{flex:1;min-height:26px;display:grid;place-items:center;cursor:ns-resize;touch-action:none}
@@ -959,7 +963,8 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
               <small id="liq-heat-count"></small>
               <small id="footprint-candle-status" hidden></small>
               <span id="liq-status">Loading order book…</span>
-            </div></div>
+            </div>
+            <p id="chart-level-narrative" aria-live="polite"></p></div>
           <div class="liq-modebar">
           <label id="heatmap-mode-wrap" hidden>View <select id="heatmap-mode"><option value="heat">Heatmap</option><option value="heat-candles">Heatmap + Candlestick</option></select></label>
           <label id="chart-mode-wrap">View <select id="liq-chart-mode"><option value="standard">Candlestick</option><option value="footprint">Candlestick + Footprint</option></select></label>
@@ -2773,7 +2778,34 @@ setInterval(refreshPriceConditioned,15000);
   history.onchange=renderResults;
   asset.addEventListener("change",renderResults);
   renderSequence();
-})();</script><script>
+})();</script>
+<button type="button" id="chart-context-reset" hidden>Reset chart</button>
+<script>
+const chartContextReset=(()=>{
+  const menu=document.getElementById("chart-context-reset");
+  let chart,action;
+  function close(restoreFocus=false){
+    if(menu.hidden)return;
+    menu.hidden=true;
+    if(restoreFocus)chart.focus({preventScroll:true});
+  }
+  menu.addEventListener("click",()=>{action();close(true);});
+  menu.addEventListener("keydown",event=>{
+    if(event.key==="Escape"){event.preventDefault();close(true);}
+    else if(event.key==="Tab")close();
+  });
+  document.addEventListener("pointerdown",event=>{if(!menu.contains(event.target))close();});
+  window.addEventListener("scroll",()=>close(),{capture:true,passive:true});
+  window.addEventListener("resize",()=>close());
+  return (canvas,reset,x,y)=>{
+    chart=canvas;
+    action=reset;
+    menu.hidden=false;
+    menu.style.left=Math.max(0,Math.min(x,document.documentElement.clientWidth-menu.offsetWidth-4))+"px";
+    menu.style.top=Math.max(0,Math.min(y,window.innerHeight-menu.offsetHeight-4))+"px";
+    menu.focus({preventScroll:true});
+  };
+})();
 window.miscMonkChartViewport=(canvas,redraw)=>{
   const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
   const unit=value=>clamp(value,0,1);
@@ -2862,6 +2894,11 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     refresh();
   },{passive:false});
   canvas.addEventListener("dblclick",resetView);
+  canvas.addEventListener("contextmenu",event=>{
+    event.preventDefault();
+    const box=canvas.getBoundingClientRect();
+    chartContextReset(canvas,resetView,event.clientX||box.left,event.clientY||box.top);
+  });
   canvas.addEventListener("keydown",event=>{
     const g=geometry;
     if(event.key==="0"){event.preventDefault();resetView();return;}
@@ -2917,7 +2954,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     layout(left,right,top,bottom,axis=right){Object.assign(geometry,{left,right,top,bottom,axis});}
   };
 };
-</script><script src="footprint.js?v=interactive-chart-1"></script><script>(()=>{
+</script><script src="footprint.js?v=chart-level-events-1"></script><script>(()=>{
   "use strict";
   const $=id=>document.getElementById(id);
   const asset=$("asset"), gold=$("liq-gold");
