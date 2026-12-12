@@ -38,7 +38,14 @@ function paint(){
  const {symbol,family,frame,key:event}=sel, cap=window.miscMonkCryptoForward, checked=cap?.get(symbol,family),st=cap?.status(symbol,family);
  const age=Date.now()/1000-checked?.verifiedThrough;
  const valid=["ready","partial"].includes(st)&&age>=0&&age<=300;
- const k=event+":"+frame, fullKey=symbol+":"+family+":"+k,track=valid?checked?.tapes?.[k]:null;
+ const k=event+":"+frame, fullKey=symbol+":"+family+":"+k;
+ let track=valid?checked?.tapes?.[k]:null;
+ if(valid&&family==="failed"&&event==="fa-base-all"){
+  const pair=["long","short"].map(s=>checked?.tapes?.["fa-base-"+s+":"+frame]).filter(Boolean);
+  if(pair.length===2)track={rows:pair.flatMap(v=>v.rows??[]),
+   skip:[...new Map(pair.flatMap(v=>v.skip??[]).map(r=>[JSON.stringify(r),r])).values()],
+   open:pair.find(v=>v.open)?.open,pending:pair.find(v=>v.pending)?.pending};
+ }
  if(lastKey!==fullKey){limit=25;lastKey=fullKey;}
  $("delta-forward-status").textContent=valid?"Verified through "+show(checked.verifiedThrough)+" IST · "+(track?.open?"Paper open":track?.pending?"Waiting for "+track.pending:"No open paper position")+(st==="partial"?" · Earlier data gaps excluded.":"."):cap&&Date.now()/1000<cap.activation?"Forward journal starts "+show(cap.activation)+" IST.":"Current forward candles unverified. No current status inferred.";
  $("delta-forward-rows").replaceChildren();

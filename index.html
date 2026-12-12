@@ -1412,7 +1412,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     if(isFutures){
       contract.value=symbol;
       render();
-      if(openOverview)document.getElementById("tab-overview").click();
+      if(openOverview&&document.getElementById("tab-playbook").getAttribute("aria-selected")!=="true")document.getElementById("tab-overview").click();
     }else if(deltaAsset.value!==symbol){
       deltaAsset.value=symbol;
       deltaAsset.dispatchEvent(new Event("change"));
@@ -1584,18 +1584,19 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     <div id="fa-both-structure-rules" hidden>
       <p><strong>Reference levels and setup.</strong> Use the prior completed UTC session’s estimated 70% value area and POC. A wick beyond the tested edge or a previous 1H close beyond it can qualify. The completed reclaim must close strictly inside value, with POC still ahead.</p>
       <p><strong>Confirmation and fill.</strong> Require a fresh, directional <span data-fa-frame></span> close through a confirmed swing strictly after the 1H reclaim. A swing must be higher or lower than the two completed candles on each side. BOS continues the previous break direction (or is the first break); CHoCH flips it. Model entry at the next minute open, strictly inside the original bracket. No retest is required.</p>
-      <p><strong>Stop: Valid Objective Level.</strong> The replay freezes the stop one XAUT tick ($0.01) beyond prior VAL for longs or VAH for shorts. Target the first post-entry touch of prior POC. The structure swing is the trigger, not the stop.</p>
+      <p><strong>Stop: Valid Objective Level.</strong> The replay freezes the stop one instrument tick<span data-fa-tick></span> beyond prior VAL for longs or VAH for shorts. Target the first post-entry touch of prior POC. The structure swing is the trigger, not the stop.</p>
       <p><strong>Cancel, skip, and score.</strong> A stop or POC touch while waiting cancels the setup. A new eligible reclaim may replace a pending setup; one open position is shared across both sides. No forced session exit. Resolve from minute candles, testing the open first; if both levels trade later in the same minute and order is unknown, do not score it. Gaps in data and open outcomes are not wins or losses.</p>
-      <p><strong>Gross vs. USD results.</strong> Gross R uses the raw next open, target and stated stop. The separate USD model includes fees, modeled entry and stop slippage, and stop gaps. A cost-adjusted entry outside the bracket is not scored in the displayed structure results.</p>
+      <p data-fa-gold><strong>Gross vs. USD results.</strong> Gross R uses the raw next open, target and stated stop. The separate USD model includes fees, modeled entry and stop slippage, and stop gaps. A cost-adjusted entry outside the bracket is not scored in the displayed structure results.</p>
+      <p data-fa-crypto hidden><strong>Modeled results.</strong> Performance shows net R from this asset’s modeled fees, entry/stop slippage and stop gaps. A cost-adjusted entry outside the bracket is not scored. No XAUTUSD sizing is applied.</p>
     </div>
     <div id="fa-structure-guide-rules" hidden><p>Directional structure must break on a completed candle using a swing confirmed by two bars on each side. Enter at the next minute open. Cancel if the original target or stop trades before entry. Multiple entries cannot overlap within the same backtest portfolio. Unknown fills are not scored.</p></div>
     <div id="fa-baseline-rules"><div class="fa-baseline-copy"><p>The fixed levels use the prior completed UTC session's 70% volume profile estimated from one-minute candles. A wick outside value or a previous completed hourly close outside can qualify the reclaim. Skip entries already at or beyond POC.</p>
     <p>One position across both directions, even overnight. No 2m trigger, footprint filter, minimum R:R, prior-touch filter or time exit. Stops and targets are modeled at their stated levels before fees and slippage. A same-minute stop/target tie is not scored. No orders are submitted.</p></div>
     <div id="fa-both-sides-fill-copy">
       <p><strong>Reference levels and entry.</strong> Freeze the prior completed UTC session’s 70% volume profile, estimated from 1m candles. A wick outside or the previous hourly close outside can qualify. Enter at the completed 1H reclaim close only if POC is still ahead. An earlier POC touch alone does not disqualify the setup.</p>
-      <p><strong>Stop: Valid Objective Level.</strong> Mark the invalidation level and any buffer before entry. It must be below entry for a long or above entry for a short. This backtest uses one tick beyond the reclaimed value edge; other stops are separate variants.</p>
+      <p><strong>Stop: Valid Objective Level.</strong> Mark the invalidation level and any buffer before entry. It must be below entry for a long or above entry for a short. This backtest uses one instrument tick<span data-fa-tick></span> beyond the reclaimed value edge; other stops are separate variants.</p>
       <p><strong>Gross fills and exit order.</strong> Stops and targets are filled at the stated levels before fees and slippage. If a 1m candle opens at or beyond either level, the open determines which was hit first. If the open does not settle the order and both levels trade in the same minute, leave the outcome unscored. A gap through the stop does not add a worse fill in this gross model.</p>
-      <p><strong>Position and scoring.</strong> One position across both directions, including overnight. No 2m trigger, footprint filter, minimum R:R, prior-touch filter or forced time exit. Trades still open at the test cutoff or unresolved due to missing data are not counted as wins or losses. These are paper backtest assumptions, separate from the USD simulation that models costs. No orders are submitted.</p>
+      <p><strong>Position and scoring.</strong> One position across both directions, including overnight. No 2m trigger, footprint filter, minimum R:R, prior-touch filter or forced time exit. Trades still open at the test cutoff or unresolved due to missing data are not counted as wins or losses. <span data-fa-gold>These are paper backtest assumptions, separate from the USD simulation that models costs.</span><span data-fa-crypto hidden>Performance shows this asset’s net R, including modeled fees and slippage.</span> No orders are submitted.</p>
     </div>
 </div><div id="fa-return-rules" hidden><p>The original leg follows the 1H-reclaim rule. The completed original leg anchors the prior-session profile for the return. Each entry variant runs separately and holds at most one position at a time, including overnight. Results shown here are for the return leg only.</p><p>Gross modeled fills: no fees, slippage or funding. Unordered intraminute fills/exits and gaps are not scored. A move to target without the retest is not counted as a trade.</p></div>
     <div id="fa-rotate-rules" hidden><p>Use the prior completed UTC session’s estimated 70% volume profile and its fixed PDH and PDL. A wick or the previous hourly close beyond one value edge can qualify the 1H reclaim. If both qualify on the same close, skip.</p><p>One open position across both directions, including overnight; no 2m trigger, partial at POC, breakeven move, or time exit. Unverified exits due to missing data or unknown intraminute order are not scored. Gross results assume fills at the stated levels; the fee-only sensitivity is not a slippage or gap model.</p></div></details>
@@ -5234,10 +5235,12 @@ const FAPaper=(()=>{
   const trendSelected=()=>playbook.value==="Trend Continuation"&&asset.value==="XAUTUSD";
   const cryptoFamily=()=>["BTCUSD","ETHUSD","SOLUSD"].includes(asset.value)?({"Failed Auction":"failed","VWAP":"vwap","Order Flow Reversal":"reversal","Trend Continuation":"trend"})[playbook.value]??null:null;
   const isNetResearch=()=>vwapSelected()||reversalSelected()||trendSelected()||!!cryptoFamily()||!!catalogBook();
-  const faCryptoSpecs=registry.filter(([id])=>id!=="all"&&!id.endsWith("-all")).map(([id,label])=>{
+  const faCryptoBoth={id:"fa-base-all",label:"Both sides · 1H reclaim → POC",mode:"base",side:0};
+  const faCryptoDirectional=registry.filter(([id])=>id!=="all"&&!id.endsWith("-all")).map(([id,label])=>{
     const side=id.endsWith("short")?-1:1,part=id.split("-"),mode=part.length===1?"base":part[0]==="rotate"?"rotation":part[0];
     return {id:"fa-"+mode+"-"+(side>0?"long":"short"),label,side,mode};
   });
+  const faCryptoSpecs=[faCryptoBoth,...faCryptoDirectional];
   const cryptoKey={},cryptoFrame={};
   function publicSpecs(f){return f==="failed"?faCryptoSpecs:f==="vwap"?vwapSpecs:f==="reversal"?reversalSpecs:trendSpecs;}
   const reversalSpecs=window.miscMonkReversal?.specs??[];
@@ -5727,12 +5730,18 @@ const FAPaper=(()=>{
     performanceSelection.textContent=[playbook.selectedOptions[0]?.textContent,selectedEvent].filter(Boolean).join(" · ");
     performanceSelection.setAttribute("aria-label","Change playbook selection: "+performanceSelection.textContent);
     updateLivePlaybookTag();
-    const both=asset.value==="XAUTUSD"&&playbook.value==="Failed Auction"&&key==="all";
-    const bothFrame=both?selection().frame:0;
+    const cryptoBoth=cryptoFamily()==="failed"&&research?.key===faCryptoBoth.id;
+    const both=(asset.value==="XAUTUSD"&&playbook.value==="Failed Auction"&&key==="all")||cryptoBoth;
+    const bothFrame=both&&timing.value!=="original"?Number(timing.value):0;
     faSummary.hidden=!both;
     byId("fa-both-structure-rules").hidden=!(both&&bothFrame);
     if(both){
       applyFaRuleFrame(bothFrame);
+      const tick={XAUTUSD:"0.01",BTCUSD:"0.50",ETHUSD:"0.05",SOLUSD:"0.0001"}[asset.value];
+      chartPanel.querySelectorAll("[data-fa-tick]").forEach(n=>n.textContent=tick?" ($"+tick+")":"");
+      chartPanel.querySelectorAll("[data-fa-gold]").forEach(n=>n.hidden=cryptoBoth);
+      chartPanel.querySelectorAll("[data-fa-crypto]").forEach(n=>n.hidden=!cryptoBoth);
+      byId("fa-baseline-rules").hidden=!!bothFrame;
       if(bothFrame)byId("fa-structure-guide-rules").hidden=true;
     }
     if(chartPanel.hidden){
@@ -5763,7 +5772,7 @@ const FAPaper=(()=>{
       if(catalogEvent)for(const rule of rules)add(extra,"p",rule);
       else if(rules.length<model.points.length)add(extra,"p",rules[0]);
       const frame=research?specificFrame():selection().frame;
-      if((!research&&frame&&!both)||(cryptoFamily()==="failed"&&frame!==60)){
+      if(!both&&((!research&&frame)||(cryptoFamily()==="failed"&&frame!==60))){
         add(extra,"p","Entry confirmation · After the 1H setup, require a directional "+frameLabel(frame)+" BOS or CHoCH before the modeled next-minute entry. The candles show the price sequence schematically.");
       }
     }
@@ -6166,6 +6175,14 @@ const FAPaper=(()=>{
   }
   function vwapRows(study,frame){
     if(!frame)return [];
+    if(study.id===faCryptoBoth.id){
+      const seen=new Set();
+      return faCryptoDirectional.filter(x=>x.mode==="base").flatMap(x=>vwapRows(x,frame))
+        .sort((a,b)=>b[0]-a[0]).filter(x=>{
+          if(x[2]!==4)return true;
+          const k=[x[0],x[4],x[6]].join("|");if(seen.has(k))return false;seen.add(k);return true;
+        });
+    }
     const {rows=[],skip=[],observations=[]}=researchArchive(currentResearch(),frame)?.read(study.id,frame,from,to)??{};
     return [
       ...rows.map(trade=>[trade.signal,trade.side??study.side,trade.outcome==="target"?1:2,trade.netR,trade.exitAt,trade,trade.trigger]),
@@ -6452,7 +6469,8 @@ const FAPaper=(()=>{
     const current=isNetResearch()?currentResearch().key:key;
     const frame=asset.value==="XAUTUSD"&&playbook.value==="Failed Auction"&&timing.value==="original"?0:specificFrame();
     const state=livePlaybookEvents?.symbol===asset.value?livePlaybookEvents:null;
-    const match=state?.rows.find(e=>e.id===current&&e.frame===frame&&eventBook(e)===playbook.value);
+    const ids=current===faCryptoBoth.id?["fa-base-long","fa-base-short"]:[current];
+    const match=state?.rows.find(e=>ids.includes(e.id)&&e.frame===frame&&eventBook(e)===playbook.value);
     node.hidden=chartButton.disabled||!state;
     const next=match?"Live paper match · "+match.outcome+" · "+new Date(match.t*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})+" IST":
       state?.verified?"No verified live paper occurrence for this exact event and timeframe.":"Waiting for verified live paper data.";
@@ -6551,7 +6569,35 @@ const FAPaper=(()=>{
   });
   more.addEventListener("click",()=>{limit+=20;renderLog();});
   chartButton.addEventListener("click",()=>showChart(chartPanel.hidden));
-  playbook.addEventListener("change",refresh);asset.addEventListener("change",refresh);
+  let priorSelectedAsset=asset.value;
+  playbook.addEventListener("change",refresh);
+  asset.addEventListener("change",()=>{
+    const was=priorSelectedAsset;priorSelectedAsset=asset.value;
+    const delta=["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"];
+    const toFamily=cryptoFamily();
+    if(delta.includes(was)&&delta.includes(asset.value)){
+      const book=playbook.value, family=eventPlaybooks.failed===book?"failed":book==="VWAP"?"vwap":book==="Order Flow Reversal"?"reversal":book==="Trend Continuation"?"trend":null;
+      const frame=timing.value;
+      if(family&&was==="XAUTUSD"&&toFamily){
+        const baseMode=key.startsWith("rotate-")?"rotation":key.includes("-")?key.split("-")[0]:"base";
+        const side=key.endsWith("short")?"short":"long";
+        const id=family==="failed"?(key==="all"?faCryptoBoth.id:"fa-"+baseMode+"-"+side):family==="vwap"?vwapKey:family==="reversal"?reversalKey:trendKey;
+        if(publicSpecs(family).some(x=>x.id===id))cryptoKey[family]=id;
+        cryptoFrame[family]=frame;
+      }else if(family&&was!=="XAUTUSD"&&asset.value==="XAUTUSD"){
+        const id=cryptoKey[family]??publicSpecs(family)[0]?.id;
+        if(family==="failed"){
+          const match=faCryptoDirectional.find(x=>x.id===id);
+          if(id===faCryptoBoth.id)key="all";
+          else if(match)key=(match.mode==="base"?"":(match.mode==="rotation"?"rotate":match.mode)+"-")+(match.side===1?"long":"short");
+        }else if(family==="vwap")vwapKey=id;
+        else if(family==="reversal")reversalKey=id;
+        else trendKey=id;
+        structureDefaults[family]=frame;
+      }
+    }
+    refresh();
+  });
   document.addEventListener("miscmonk:vwap-history",()=>{if(vwapSelected()&&vwapSpecs.length)render();});
   document.addEventListener("miscmonk:reversal-history",()=>{if(reversalSelected()&&reversalSpecs.length)render();});
   document.addEventListener("miscmonk:trend-history",()=>{if(trendSelected()&&trendSpecs.length)render();});
@@ -6721,7 +6767,7 @@ main>#panel-playbook{background:transparent}
 <script src="crypto-BTCUSD-engine.js?v=1"></script><script src="crypto-ETHUSD-engine.js?v=1"></script><script src="crypto-SOLUSD-engine.js?v=1"></script>
 <script src="crypto-BTCUSD-failed-engine.js?v=1"></script><script src="crypto-ETHUSD-failed-engine.js?v=1"></script><script src="crypto-SOLUSD-failed-engine.js?v=1"></script>
 <style>#panel-performance[data-crypto-paper] :is(.fa-usd-control,#fa-sizing-indicator,#fa-usd-results){display:none!important} #panel-performance[data-crypto-paper] #fa-paper-log :is(th,td):nth-child(n+6){display:none} #panel-performance[data-crypto-paper] #fa-event-comparison td:last-child,#panel-performance[data-crypto-paper] #fa-paper-stats .fa-table:nth-of-type(2) th:last-child{display:none}</style>
-<script src="crypto-paper-runner.js?v=3"></script><script src="crypto-event-logs.js?v=shared-1"></script>
+<script src="crypto-paper-runner.js?v=3"></script><script src="crypto-event-logs.js?v=asset-parity-1"></script>
 <style>#outlook-paper-events{margin-top:8px}#outlook-paper-events .seq-head{align-items:center}#outlook-paper-events .scroll{max-height:250px;overflow:auto}#live-paper-event-narrative:empty{display:none}#playbook-journal-evidence .fa-structure-scroll{max-height:270px;overflow:auto}#playbook-journal-evidence th,#playbook-journal-evidence td{padding:4px 6px;vertical-align:top}</style>
 <pre id="catalog-paper-snapshot" hidden aria-label="Catalog paper verification"></pre>
 <script src="naked-poc-study-data.js?v=1"></script>
