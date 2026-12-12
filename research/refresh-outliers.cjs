@@ -1,4 +1,7 @@
-/* Run from the repository root. Use --fixtures DIR for deterministic replay. */
+/* Run from the repository root. Use --fixtures DIR for deterministic replay.
+ * Live refreshes add completed UTC sessions only; a valid prior session is required
+ * to build the reference profile. An incomplete feed does not create an empty day.
+ */
 const fs=require("node:fs/promises"),path=require("node:path");
 const M=require("../catalog-study.js"),{replay,specs}=require("./outlier-replay.cjs");
 const discovery=require("../outlier-discovery.js");
