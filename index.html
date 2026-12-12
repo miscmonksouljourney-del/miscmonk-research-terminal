@@ -6472,6 +6472,7 @@ main>#panel-playbook{background:transparent}
 #panel-playbook #performance-chart-canvas{display:block;width:100%;height:clamp(240px,39vw,440px);background:transparent}
 #panel-playbook #performance-chart #fa-both-sides-summary{order:0;min-width:0;margin:0;padding:8px 0;border-top:1px solid var(--perf-line);background:transparent}
 #panel-playbook #fa-both-sides-summary[hidden]{display:none}
+#panel-playbook #performance-chart:has(>#fa-both-sides-summary:not([hidden]))>.fa-guide-steps{display:none}
 #panel-playbook #fa-both-sides-summary .comparison-note{margin:4px 0;color:var(--perf-muted);font-size:11px;line-height:1.45}
 #panel-playbook #fa-both-sides-summary table{min-width:0;width:100%;table-layout:fixed;color:#ded4ec;font-size:11px;line-height:1.4}
 #panel-playbook #fa-both-sides-summary :is(th,td){position:static;padding:5px 8px;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere;background:transparent;border-bottom:1px solid var(--perf-line);font-size:inherit}
