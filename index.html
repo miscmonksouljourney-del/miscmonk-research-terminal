@@ -1530,7 +1530,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
   <section class="fa-guide-intro" aria-labelledby="fa-guide-title">
     <h3 id="fa-guide-title">What is a Failed Auction?</h3>
     <button type="button" id="swing-definition-toggle" aria-controls="fa-guide-intro-text" aria-expanded="false" hidden>Show playbook definition</button>
-    <p id="fa-guide-intro-text">Price tests beyond a prior value-area edge but cannot hold outside it. A completed hourly close back inside is the reclaim. This playbook tests the rotation from that edge back to the prior point of control (POC), the highest-volume area of the prior session.</p>
+    <p id="fa-guide-intro-text">A Failed Auction happens when price trades beyond the prior session’s value area but fails to hold outside it. MiscMonk confirms it only when a completed 1-hour candle closes strictly back inside value. A wick outside can qualify; an earlier close outside is not required. Reclaiming value from below VAL sets up a potential long; rejecting back into value from above VAH sets up a potential short. The base event targets the prior point of control (POC), the price level with the most traded volume. A rotation to the opposite value edge is a separate variant.</p>
     <p id="performance-guide-event" hidden></p>
     <p id="playbook-live-match" hidden></p>
   </section>
@@ -5348,8 +5348,8 @@ const FAPaper=(()=>{
     const edge=down?"VAH":"VAL";
     return {down,levels:[[.61,edge],[.31,"POC"],[.63,"Stop beyond "+edge]],points:[1,3,5],path:[.49,.77,.69,.55,.43,.31],rules:[
       side==="all"?"Price trades below prior VAL or above prior VAH. The illustration shows the long; the short mirrors it.":"Price trades "+(down?"above":"below")+" prior "+edge+".",
-      "A completed 1H candle closes back inside value. Enter at that close only if flat and the target is still ahead.",
-      "Stop $0.01 beyond the reclaimed edge. Target prior POC. Ignore new signals while a position is open."
+      "A completed 1H candle closes strictly inside value. Enter at that close only if flat and POC is still ahead: the close must be below POC for a long or above POC for a short.",
+      "Target prior POC. Stop $0.01 beyond the tested value edge: below VAL for a long or above VAH for a short. Ignore new signals while a position is open."
     ]};
   }
   const eventStepLabels={
@@ -5517,7 +5517,7 @@ const FAPaper=(()=>{
   const playbookGuides={
     "Failed Auction": [
       "What is a Failed Auction?",
-      "Price trades beyond the prior value area, where most of the previous session’s volume traded, then closes the hour back inside. That close is the reclaim. The playbook tests whether price rotates toward the point of control (POC), the highest-volume price area, or runs farther to the opposite value edge."
+      "A Failed Auction happens when price trades beyond the prior session’s value area but fails to hold outside it. MiscMonk confirms it only when a completed 1-hour candle closes strictly back inside value. A wick outside can qualify; an earlier close outside is not required. Reclaiming value from below VAL sets up a potential long; rejecting back into value from above VAH sets up a potential short. The base event targets the prior point of control (POC), the price level with the most traded volume. A rotation to the opposite value edge is a separate variant."
     ],
     "Order Flow Reversal": [
       "What is an Order Flow Reversal?",
