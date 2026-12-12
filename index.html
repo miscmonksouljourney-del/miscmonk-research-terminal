@@ -255,7 +255,7 @@ main>:is(#panel-performance,#panel-playbook){
   border:1px solid #625780;border-radius:12px;
   background:linear-gradient(144deg,#29243b,#171c2e 72%);box-shadow:0 16px 35px #060811c9;
 }
-.performance-picker-options[hidden]{display:none}
+.performance-picker-options[hidden],.performance-picker-options .performance-picker-group[hidden]{display:none}
 .performance-picker-group{
   --event-accent:#a1ddff;display:grid;gap:2px;align-content:start;min-width:0;padding:5px;
   border:1px solid #3a3a54;border-top:2px solid var(--event-accent);border-radius:7px;background:#171b2b;
@@ -6377,6 +6377,7 @@ const FAPaper=(()=>{
         button.dataset.event=value;
         choices.push({button,label,value});
         button.addEventListener("click",()=>{
+          if(toggle.disabled||group.hidden||options.hidden)return;
           show(false);
           toggle.focus();
           onSelect(value);
@@ -6393,10 +6394,12 @@ const FAPaper=(()=>{
         event.preventDefault();
         show(false);
         toggle.focus();
-      }else if(event.target===toggle&&event.key==="ArrowDown"){
+      }else if(event.target===toggle&&event.key==="ArrowDown"&&!toggle.disabled){
+        const first=selected??choices.find(choice=>!choice.button.parentElement.hidden);
+        if(!first)return;
         event.preventDefault();
         show(true);
-        (selected??choices[0]).button.focus();
+        first.button.focus();
       }else if(options.contains(event.target)){
         const visible=choices.filter(choice=>!choice.button.parentElement.hidden);
         const index=visible.findIndex(choice=>choice.button===event.target);
@@ -6475,7 +6478,11 @@ const FAPaper=(()=>{
       document.dispatchEvent(new Event("miscmonk:catalog-selection"));return;
     }
     const f=cryptoFamily();
-    if(f){cryptoKey[f]=value;syncEvent(value,false,"",eventTracks(cryptoGroups(f)));limit=20;render();document.dispatchEvent(new Event("miscmonk:crypto-selection"));return;}
+    if(f){
+      if(!publicSpecs(f).some(spec=>spec.id===value))return;
+      cryptoKey[f]=value;syncEvent(value,false,"",eventTracks(cryptoGroups(f)));limit=20;render();
+      document.dispatchEvent(new Event("miscmonk:crypto-selection"));return;
+    }
     if(trendSelected()){
       trendKey=value;syncEvent(trendKey,false,"",eventTracks(trendGroups));
       limit=20;render();document.dispatchEvent(new Event("miscmonk:paper-selection"));return;
@@ -6804,7 +6811,7 @@ main>#panel-playbook{background:transparent}
 #panel-performance .fa-structure-scroll :is(th,td){text-align:left;padding:5px 8px}
 #panel-performance .fa-structure-scroll small{display:block;color:var(--perf-muted,#beb3cc);white-space:nowrap}
 </style><style>
-#panel-performance .performance-picker-group[hidden],#panel-performance :is(#vwap-forward-content,#fa-forward-content,#vwap-more)[hidden]{display:none}
+#panel-performance :is(#vwap-forward-content,#fa-forward-content,#vwap-more)[hidden]{display:none}
 #vwap-forward-content .scroll{max-height:400px;overflow:auto}
 </style><script src="vwap-panel.js?v=combined-1"></script>
 <pre id="reversal-paper-snapshot" data-status="unverified" hidden aria-label="Order Flow Reversal paper verification"></pre>
