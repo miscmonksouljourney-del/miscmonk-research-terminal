@@ -1531,6 +1531,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     <h3 id="fa-guide-title">What is a Failed Auction?</h3>
     <p id="fa-guide-intro-text">Price tests beyond a prior value-area edge but cannot hold outside it. A completed hourly close back inside is the reclaim. This playbook tests the rotation from that edge back to the prior point of control (POC), the highest-volume area of the prior session.</p>
     <p id="performance-guide-event" hidden></p>
+    <p id="playbook-live-match" hidden></p>
   </section>
   <div id="performance-chart" class="performance-chart" hidden>
   <section class="fa-guide-steps" aria-labelledby="fa-guide-steps-title">
@@ -5116,6 +5117,7 @@ const FAPaper=(()=>{
   const playbook=byId("performance-playbook"),scope=byId("performance-scope");
   const catalogBook=()=>MMCatalog.assets[asset.value]?MMCatalog.books[playbook.value]:null;
   const catalogKeys={};
+  let livePlaybookEvents=null;
   const catalogCurrent=()=>{
     const book=catalogBook();return book?.specs.find(e=>e.id===catalogKeys[book.id])??book?.specs[0];
   };
@@ -5567,6 +5569,7 @@ const FAPaper=(()=>{
     context.textContent=selectedEvent?"Selected event · "+selectedEvent:"";
     performanceSelection.textContent=[playbook.selectedOptions[0]?.textContent,selectedEvent].filter(Boolean).join(" · ");
     performanceSelection.setAttribute("aria-label","Change playbook selection: "+performanceSelection.textContent);
+    updateLivePlaybookTag();
     if(chartPanel.hidden){
       syncPlayback();
       return;
@@ -6218,6 +6221,60 @@ const FAPaper=(()=>{
     render();
   });
 
+  const eventPlaybooks={failed:"Failed Auction",vwap:"VWAP",reversal:"Order Flow Reversal",trend:"Trend Continuation"};
+  const eventBook=event=>event.family==="catalog"?MMCatalog.specs[event.id]?.group:eventPlaybooks[event.family];
+  function canOpenEvent(event){
+    if(event.symbol!==asset.value)return false;
+    const name=eventBook(event);
+    if(!name)return false;
+    if(event.family==="catalog")return !!MMCatalog.assets[event.symbol]&&[1,2,3,5,15,60].includes(event.frame);
+    const gold=event.symbol==="XAUTUSD";
+    if(!gold&&!["BTCUSD","ETHUSD","SOLUSD"].includes(event.symbol))return false;
+    if(!(gold&&event.family==="failed"?[0,1,2,3,5,15]:[1,2,3,5,15,60]).includes(event.frame))return false;
+    return gold&&event.family==="failed"?registry.some(([id])=>id===event.id):publicSpecs(event.family).some(spec=>spec.id===event.id);
+  }
+  function updateLivePlaybookTag(){
+    const node=byId("playbook-live-match");
+    const current=isNetResearch()?currentResearch().key:key;
+    const frame=asset.value==="XAUTUSD"&&playbook.value==="Failed Auction"&&timing.value==="original"?0:specificFrame();
+    const state=livePlaybookEvents?.symbol===asset.value?livePlaybookEvents:null;
+    const match=state?.rows.find(e=>e.id===current&&e.frame===frame&&eventBook(e)===playbook.value);
+    node.hidden=chartButton.disabled||!state;
+    const next=match?"Live paper match · "+match.outcome+" · "+new Date(match.t*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})+" IST":
+      state?.verified?"No verified live paper occurrence for this exact event and timeframe.":"Waiting for verified live paper data.";
+    if(node.textContent!==next)node.textContent=next;
+  }
+  window.miscMonkPlaybookEventLinks={
+    publish(symbol,verified,rows){
+      livePlaybookEvents={symbol,verified,rows};
+      updateLivePlaybookTag();
+    },
+    canOpen:canOpenEvent,
+    open(event,days){
+      if(!canOpenEvent(event))return;
+      const name=eventBook(event);
+      const frame=event.frame===0||event.frame===60?"original":String(event.frame);
+      if(event.family==="catalog")catalogKeys[name]=event.id;
+      else if(event.symbol!=="XAUTUSD"){cryptoKey[event.family]=event.id;cryptoFrame[event.family]=frame;}
+      else if(event.family==="failed")key=event.id;
+      else if(event.family==="vwap")vwapKey=event.id;
+      else if(event.family==="reversal")reversalKey=event.id;
+      else if(event.family==="trend")trendKey=event.id;
+      if(event.family==="catalog")structureDefaults[name]=frame;
+      else if(event.symbol==="XAUTUSD")structureDefaults[event.family]=frame;
+      selectOption(playbook,name);
+      selectOption(timing,frame);
+      byId("tab-performance").click();
+      refresh();
+      requestAnimationFrame(()=>{
+        if(panel.hidden||!canOpenEvent(event))return;
+        lookbacks.querySelector('button[data-days="'+Number(days)+'"]')?.click();
+        showPerformancePanel(byId("fa-stats-toggle"));
+        byId("fa-stats-toggle").focus();
+      });
+    }
+  };
+
   function refresh(){
     const eligible=asset.value==="XAUTUSD"&&playbook.value==="Failed Auction";
     const vwap=vwapSelected()&&vwapSpecs.length>0,reversal=reversalSelected()&&reversalSpecs.length>0,trend=trendSelected()&&trendSpecs.length>0,study=vwap||reversal||trend;
@@ -6360,6 +6417,8 @@ const FAPaper=(()=>{
 </style><style>
 main>#panel-playbook{background:transparent}
 #panel-playbook .fa-guide-intro{margin:8px 0 0;padding:8px 0;background:transparent;border:0;border-bottom:1px solid var(--perf-line);border-radius:0}
+#panel-playbook #playbook-live-match{color:#edce99}
+.matched-backtest-link{display:block;margin-top:4px}
 #panel-playbook .fa-guide-intro h3{margin:0;font-size:14px;color:var(--perf-text)}
 #panel-playbook .fa-guide-intro p{margin:4px 0 0;color:var(--perf-muted);font-size:13px}
 #performance-selection{justify-self:end;text-align:left}
@@ -6446,7 +6505,7 @@ main>#panel-playbook{background:transparent}
 #live-gate .live-gate-head{margin-top:7px}
 @media(max-width:640px){#live-gate .quant-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#live-gate .quant-head span{display:block;margin:0}}
 </style>
-<script src="live-paper-gate.js?v=quant-overview-1"></script><script src="paper-event-link.js?v=live-gate-1"></script>
+<script src="live-paper-gate.js?v=quant-overview-1"></script><script src="paper-event-link.js?v=event-tags-1"></script>
 <style>#combined-paper-log .fa-structure-scroll{max-height:390px;overflow:auto}#combined-paper-log th{position:sticky;top:0;background:#201a2e;z-index:1}#combined-paper-log :is(td,th){vertical-align:top}#combined-paper-log td:is(:nth-child(1),:nth-child(4),:nth-child(5),:nth-child(8),:nth-child(9)){white-space:nowrap}</style>
 <script>
 (()=>{
