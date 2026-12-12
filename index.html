@@ -1576,8 +1576,13 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
       <p>The 1-minute archive tests price only. Net results include modeled fees and slippage. Funding, liquidation and footprint confirmation are outside this model.</p>
     </div>
     <div id="fa-structure-guide-rules" hidden><p>Directional structure must break on a completed candle using a swing confirmed by two bars on each side. Enter at the next minute open. Cancel if the original target or stop trades before entry. Multiple entries cannot overlap within the same backtest portfolio. Unknown fills are not scored.</p></div>
-    <div id="fa-baseline-rules"><p>The fixed levels use the prior completed UTC session's 70% volume profile estimated from one-minute candles. A wick outside value or a previous completed hourly close outside can qualify the reclaim. Skip entries already at or beyond POC.</p>
-    <p>One position across both directions, even overnight. No 2m trigger, footprint filter, minimum R:R, prior-touch filter or time exit. Stops and targets are modeled at their stated levels before fees and slippage. A same-minute stop/target tie is not scored. No orders are submitted.</p>
+    <div id="fa-baseline-rules"><div class="fa-baseline-copy"><p>The fixed levels use the prior completed UTC session's 70% volume profile estimated from one-minute candles. A wick outside value or a previous completed hourly close outside can qualify the reclaim. Skip entries already at or beyond POC.</p>
+    <p>One position across both directions, even overnight. No 2m trigger, footprint filter, minimum R:R, prior-touch filter or time exit. Stops and targets are modeled at their stated levels before fees and slippage. A same-minute stop/target tie is not scored. No orders are submitted.</p></div>
+    <div id="fa-both-sides-fill-copy">
+      <p><strong>Reference levels and entry.</strong> Freeze the prior completed UTC session’s 70% volume profile, estimated from 1m candles. A wick outside or the previous hourly close outside can qualify. Enter at the completed 1H reclaim close only if POC is still ahead. An earlier POC touch alone does not disqualify the setup.</p>
+      <p><strong>Gross fills and exit order.</strong> Stops and targets are filled at the stated levels before fees and slippage. If a 1m candle opens at or beyond either level, the open determines which was hit first. If the open does not settle the order and both levels trade in the same minute, leave the outcome unscored. A gap through the stop does not add a worse fill in this gross model.</p>
+      <p><strong>Position and scoring.</strong> One position across both directions, including overnight. No 2m trigger, footprint filter, minimum R:R, prior-touch filter or forced time exit. Trades still open at the test cutoff or unresolved due to missing data are not counted as wins or losses. These are paper backtest assumptions, separate from the USD simulation that models costs. No orders are submitted.</p>
+    </div>
 </div><div id="fa-return-rules" hidden><p>The original leg follows the 1H-reclaim rule. The completed original leg anchors the prior-session profile for the return. Each entry variant runs separately and holds at most one position at a time, including overnight. Results shown here are for the return leg only.</p><p>Gross modeled fills: no fees, slippage or funding. Unordered intraminute fills/exits and gaps are not scored. A move to target without the retest is not counted as a trade.</p></div>
     <div id="fa-rotate-rules" hidden><p>Use the prior completed UTC session’s estimated 70% volume profile and its fixed PDH and PDL. A wick or the previous hourly close beyond one value edge can qualify the 1H reclaim. If both qualify on the same close, skip.</p><p>One open position across both directions, including overnight; no 2m trigger, partial at POC, breakeven move, or time exit. Unverified exits due to missing data or unknown intraminute order are not scored. Gross results assume fills at the stated levels; the fee-only sensitivity is not a slippage or gap model.</p></div></details>
 </div>
@@ -6473,6 +6478,11 @@ main>#panel-playbook{background:transparent}
 #panel-playbook #performance-chart #fa-both-sides-summary{order:0;min-width:0;margin:0;padding:8px 0;border-top:1px solid var(--perf-line);background:transparent}
 #panel-playbook #fa-both-sides-summary[hidden]{display:none}
 #panel-playbook #performance-chart:has(>#fa-both-sides-summary:not([hidden]))>.fa-guide-steps{display:none}
+#panel-playbook #fa-both-sides-fill-copy{display:none}
+#panel-playbook #performance-chart:has(>#fa-both-sides-summary:not([hidden])) #fa-both-sides-fill-copy{display:block}
+#panel-playbook #performance-chart:has(>#fa-both-sides-summary:not([hidden])) .fa-baseline-copy{display:none}
+#panel-playbook #performance-chart #fa-both-sides-fill-copy p{margin:4px 0;color:var(--perf-muted);font-size:11px;line-height:1.45}
+#panel-playbook #fa-both-sides-fill-copy strong{color:#edce99;font-size:inherit;font-weight:600}
 #panel-playbook #fa-both-sides-summary .comparison-note{margin:4px 0;color:var(--perf-muted);font-size:11px;line-height:1.45}
 #panel-playbook #fa-both-sides-summary table{min-width:0;width:100%;table-layout:fixed;color:#ded4ec;font-size:11px;line-height:1.4}
 #panel-playbook #fa-both-sides-summary :is(th,td){position:static;padding:5px 8px;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere;background:transparent;border-bottom:1px solid var(--perf-line);font-size:inherit}
