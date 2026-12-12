@@ -809,6 +809,14 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #live-chart-workspace .liq-poc-method{color:var(--liq-muted)}
 #live-chart-workspace #liq-poc-odds{font-variant-numeric:tabular-nums}
 #panel-liquidity .liq-chart-panel{min-width:0}
+    #liq-heat .liq-read-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(175px,210px);gap:8px;align-items:start}
+    #liq-heat .liq-read-chart{min-width:0}
+    #liq-resting-read{min-width:0;box-sizing:border-box;padding:10px 12px;border:1px solid #465572;border-radius:8px;background:#1a2437;color:#e3ebfc;font-size:12px;line-height:1.45}
+    #liq-resting-read h4{margin:0 0 5px;font-size:14px;color:#d7eeff}
+    #liq-resting-read p{margin:4px 0 8px;color:#bdcbe1}
+    #liq-resting-read summary{cursor:pointer;color:#a9dfff}
+    @media(max-width:850px){#liq-heat .liq-read-grid{grid-template-columns:minmax(0,1fr)}}
+
 #live-chart-workspace #liq-candle-close{position:absolute;width:1px;height:1px;padding:0;border:0;clip-path:inset(50%);overflow:hidden}
 #panel-liquidity .liq-heat{margin:0;padding:0;border:1px solid #465572;border-radius:7px;background:#0b1425;overflow:hidden}
 #live-chart-workspace .liq-chart-header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;
@@ -1180,6 +1188,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     <div id="liq-gold" data-stale="false">
       <div class="liq-chart-panel">
         <section class="liq-heat" id="liq-heat" aria-labelledby="liq-heat-title" hidden>
+          <div class="liq-read-grid"><div class="liq-read-chart">
           <canvas id="liq-heat-canvas" class="chart-interactive" tabindex="0" aria-describedby="liq-heat-canvas-help" role="img" aria-label="Resting order size by price and time, with last traded price, book midpoint, selected trading levels and sampled depth"></canvas>
           <div class="chart-viewport-controls">
             <button type="button" aria-controls="liq-heat-canvas">Reset view</button>
@@ -1194,7 +1203,15 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
             <span id="liq-chart-legend">Brighter = more visible size</span>
             <span id="liq-pattern-legend"><b>A</b> Possible absorption <b>E</b> Possible exhaustion</span>
             <span id="liq-print-status"></span>
-          </div>
+          </div></div>
+          <aside id="liq-resting-read" aria-labelledby="liq-resting-title">
+            <h4 id="liq-resting-title">Resting liquidity</h4>
+            <p id="liq-resting-location"></p>
+            <strong id="liq-resting-head">Collecting live depth and trades</strong>
+            <p id="liq-resting-evidence"></p>
+            <p id="liq-resting-candle" hidden></p>
+            <details><summary>How to read this</summary><p>Asks are resting sells; bids are resting buys. Matching prints and falling depth suggest fills. Falling depth with few prints suggests possible pulling. Repeated prints with persistent depth suggest possible replenishment. Sampled snapshots cannot identify individual orders or prove absorption.</p></details>
+          </aside></div>
         </section>
         <p id="liq-overlay-note" class="liq-note"></p>
         <p id="liq-method" class="liq-note"></p>
@@ -3413,6 +3430,63 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       "All approaches and hours pooled. Touches in the same recorded moment are unresolved. Through "+historyIndex.end+" UTC. Counts in displayed order: "+r.counts.join(", ")+" of "+r.eligible+"."+
       (r.eligible<20?" Small sample.":"");
   }
+  function restingInterpretation(before,after,traded){
+    if(before>0&&after<=before*.65){
+      const drop=before-after;
+      if(traded>=drop*.7)return ["Depth fell with matching trades","The tape is consistent with fills, but snapshots cannot attribute every change."];
+      if(traded<=drop*.15)return ["Possible pull","Displayed depth fell with little matching volume captured. Cancellations are not confirmed."];
+    }
+    if(before>0&&after>=before*.75&&traded>=Math.max(before,after)){
+      return ["Possible replenishment","Substantial volume traded while displayed depth persisted. Check whether price is making progress."];
+    }
+    return ["No clear change","Depth and prints do not yet distinguish filling, pulling or replenishment."];
+  }
+  function renderRestingRead(levels,now){
+    const loc=$("liq-resting-location"), head=$("liq-resting-head"), evidence=$("liq-resting-evidence"), candle=$("liq-resting-candle");
+    const set=(el,msg)=>{if(el.textContent!==msg)el.textContent=msg;};
+    function put(where,title,detail,close=""){
+      set(loc,where);set(head,title);set(evidence,detail);set(candle,close);candle.hidden=!close;
+    }
+    if(!lastBook||gold.dataset.stale==="true"||Math.abs(now-lastBook.stamp)>15000){
+      put("","Waiting for fresh depth","No live inference from stale or missing book data.");return;
+    }
+    const freshTrade=lastTrade&&now-lastTrade.stamp<=15000;
+    const ref=freshTrade?lastTrade.price:lastBook.mid;
+    const fixed=levels.filter(l=>l.multiple===undefined);
+    const near=[...fixed].sort((a,b)=>Math.abs(a.price-ref)-Math.abs(b.price-ref))[0];
+    const atKey=near&&Math.abs(near.price-ref)<=radius()*2;
+    const useAsk=atKey?near.price>=lastBook.mid:
+      sumNear(lastBook.asks,lastBook.ask,lastBook.ask+radius())>=sumNear(lastBook.bids,lastBook.bid-radius(),lastBook.bid+Number.EPSILON*lastBook.bid*2);
+    const side=useAsk?"asks":"bids";
+    const p=atKey?near.price:(useAsk?lastBook.ask:lastBook.bid);
+    const lo=p-radius(),hi=p+radius(), where=(atKey?near.name+" ":useAsk?"Near best ask ":"Near best bid ")+formatPrice(p)+" · "+(useAsk?"resting sells":"resting buys");
+    const covered=b=>useAsk?b.askEdge>=hi:b.bidEdge<=lo;
+    const recent=samples.at(-1);
+    if(!recent||!covered(recent)){
+      put(where,"Outside sampled depth","The price band is not fully covered by the visible book.");return;
+    }
+    let close="";
+    if(candlesEnabled()&&atKey&&candleState?.frame===chartFrame.value&&!candleState.error){
+      const span=candleSpans[candleState.frame], bar=candleState.bars?.findLast(b=>b.t+span<=now);
+      if(bar&&bar.t+span===Math.floor(now/span)*span&&bar.high>=lo&&bar.low<=hi){
+        close=chartFrame.value.toUpperCase()+" closed "+(bar.close>hi?"above":bar.close<lo?"below":"within")+" the "+near.name+" band. This is candle context, not proof of absorption.";
+      }
+    }
+    const size=(b)=>sumNear(b.readRows[side],lo,hi);
+    const curr=size(recent);
+    const prev=samples.findLast(s=>recent.bookStamp-s.bookStamp>=12000&&recent.bookStamp-s.bookStamp<=30000);
+    const continuous=prev&&samples.slice(samples.indexOf(prev)+1).every((s,i)=>covered(s)&&s.stamp-samples[samples.indexOf(prev)+i].stamp<=11000);
+    if(!prev||!covered(prev)||!continuous||!connectedSince||connectedSince>prev.bookStamp||
+       now-lastMessage>12000||(tape.length>=tapeMax&&(tape[0]?.stamp??Infinity)>prev.bookStamp)){
+      put(where,"Waiting for matching trades and depth",num.format(curr)+" contracts displayed near the level. No fill or pull inferred yet.",close);return;
+    }
+    const prior=size(prev);
+    const traded=tape.reduce((total,t)=>t.stamp>prev.bookStamp&&t.stamp<=recent.bookStamp&&
+      t.buy===useAsk&&t.price>=lo&&t.price<hi?total+t.size:total,0);
+    const [title,detail]=restingInterpretation(prior,curr,traded);
+    put(where,title,num.format(prior)+" → "+num.format(curr)+" resting · "+num.format(traded)+" "+(useAsk?"buy":"sell")+
+      "-initiated contracts in ~"+Math.round((recent.bookStamp-prev.bookStamp)/1000)+"s. "+detail,close);
+  }
   function renderGuide(){
     const levels=guides();
     const now=Date.now();
@@ -3425,6 +3499,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       if(checked("vwap")||[1,2,3].some(n=>checked("sigma"+n)))context.push(levels.some(l=>l.multiple!==undefined)?
         "VWAP/bands through "+time.format(guide.series.cut)+" IST · 1m estimates · 05:30 IST reset":"Awaiting session VWAP");
     overlayNote.textContent=context.join(" | ");
+    if(enabled())renderRestingRead(levels,now);
     drawHeat();
   }
   function heatColor(ratio,ramp){
@@ -3889,7 +3964,8 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       $("liq-method").textContent=bids.length+" bid / "+asks.length+" ask price levels sampled · groups of $"+formatPrice(bandSize())+" · refreshes about every 5 seconds";
       gold.dataset.stale="false";heat.hidden=false;
       lastBook={bids,asks,bid,ask,mid,stamp};
-      samples.push({stamp:now,mid,bids:makeBands(bids),asks:makeBands(asks)});
+      samples.push({stamp:now,bookStamp:stamp,mid,bids:makeBands(bids),asks:makeBands(asks),
+        readRows:{bids,asks},bidEdge:Math.min(...bids.map(r=>r.price)),askEdge:Math.max(...asks.map(r=>r.price))});
       while(samples.length>1&&samples[0].stamp<now-historyMs-every)samples.shift();
       if(!candlesEnabled())$("liq-heat-count").textContent=samples.length===1?"First snapshot · history builds here":
         samples.length+" snapshots · up to 3 min since opening";
@@ -3905,7 +3981,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   function stopDepth(){
     clearInterval(timer);timer=null;activeRequest?.abort();activeRequest=null;
     candleRequest?.controller.abort();candleRequest=null;candleRetry=0;
-    syncTape();lastBook=null;heat.hidden=true;status.dataset.live="false";status.textContent="Loading order book…";$("liq-method").textContent="";
+    syncTape();lastBook=null;samples.length=0;heat.hidden=true;status.dataset.live="false";status.textContent="Loading order book…";$("liq-method").textContent="";
   }
   function sync(){
     if(activeSymbol!==asset.value){
