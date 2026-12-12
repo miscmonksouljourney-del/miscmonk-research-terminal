@@ -1529,6 +1529,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
   </header>
   <section class="fa-guide-intro" aria-labelledby="fa-guide-title">
     <h3 id="fa-guide-title">What is a Failed Auction?</h3>
+    <button type="button" id="swing-definition-toggle" aria-controls="fa-guide-intro-text" aria-expanded="false" hidden>Show playbook definition</button>
     <p id="fa-guide-intro-text">Price tests beyond a prior value-area edge but cannot hold outside it. A completed hourly close back inside is the reclaim. This playbook tests the rotation from that edge back to the prior point of control (POC), the highest-volume area of the prior session.</p>
     <p id="performance-guide-event" hidden></p>
     <p id="playbook-live-match" hidden></p>
@@ -5558,10 +5559,27 @@ const FAPaper=(()=>{
     ]
   };
 
+  const swingDefinition=byId("swing-definition-toggle"), definitionText=byId("fa-guide-intro-text");
+  let definitionPlaybook=null;
+  function setSwingDefinition(open){
+    definitionText.hidden=!open;
+    swingDefinition.setAttribute("aria-expanded",String(open));
+  }
+  swingDefinition.addEventListener("click",()=>setSwingDefinition(definitionText.hidden));
+
   function updateChart() {
     const [title,intro]=playbookGuides[playbook.value];
-    byId("fa-guide-title").textContent=title;
-    byId("fa-guide-intro-text").textContent=intro;
+    const isSwing=playbook.selectedOptions[0]?.parentElement.dataset.track==="swing";
+    const titleNode=byId("fa-guide-title");
+    titleNode.hidden=isSwing;
+    titleNode.textContent=title;
+    swingDefinition.hidden=!isSwing;
+    swingDefinition.textContent="What is "+title+"?";
+    if(definitionPlaybook!==playbook.value){
+      definitionPlaybook=playbook.value;
+      setSwingDefinition(!isSwing);
+    }
+    definitionText.textContent=intro;
     const research=isNetResearch()?currentResearch():null;
     const selectedEvent=chartButton.disabled?null:research?.list.find(e=>e.id===research.key)?.label??registry.find(e=>e[0]===key)?.[1];
     const context=byId("performance-guide-event");
@@ -6419,6 +6437,9 @@ main>#panel-playbook{background:transparent}
 #panel-playbook .fa-guide-intro{margin:8px 0 0;padding:8px 0;background:transparent;border:0;border-bottom:1px solid var(--perf-line);border-radius:0}
 #panel-playbook #playbook-live-match{color:#edce99}
 .matched-backtest-link{display:block;margin-top:4px}
+#panel-playbook #swing-definition-toggle[hidden],#panel-playbook #fa-guide-title[hidden],#panel-playbook #fa-guide-intro-text[hidden]{display:none}
+#panel-playbook #swing-definition-toggle::before{content:"▸";margin-inline-end:6px}
+#panel-playbook #swing-definition-toggle[aria-expanded="true"]::before{content:"▾"}
 #panel-playbook .fa-guide-intro h3{margin:0;font-size:14px;color:var(--perf-text)}
 #panel-playbook .fa-guide-intro p{margin:4px 0 0;color:var(--perf-muted);font-size:13px}
 #performance-selection{justify-self:end;text-align:left}
