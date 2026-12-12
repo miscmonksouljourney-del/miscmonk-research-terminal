@@ -1545,20 +1545,20 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     <div class="event-playback" aria-label="Event chart playback">
       <button type="button" id="event-play-pause">Pause</button>
       <button type="button" id="event-replay">Replay</button>
-      <span id="event-playback-status"></span>
+      <span id="event-playback-status" aria-live="polite"></span>
     </div>
     <canvas id="performance-chart-canvas" role="img" aria-labelledby="fa-guide-chart-label"></canvas>
   </figure>
   <section id="fa-both-sides-summary" aria-labelledby="fa-both-sides-title" hidden>
     <h3 id="fa-both-sides-title">Both sides · 1H reclaim → POC</h3>
-    <p class="comparison-note">This is the baseline: the completed 1H close is the entry, with no lower-timeframe confirmation.</p>
+    <p class="comparison-note">This is the baseline: the completed 1H close is the entry, with no lower-timeframe confirmation. Select any step to replay the example up to that point.</p>
     <div class="fa-structure-scroll"><table aria-labelledby="fa-both-sides-title">
       <thead><tr><th scope="col">Step</th><th scope="col">Long: VAL → POC</th><th scope="col">Short: VAH → POC</th></tr></thead>
       <tbody>
-        <tr><th scope="row">1. Excursion</th><td>Price trades below prior VAL</td><td>Price trades above prior VAH</td></tr>
-        <tr><th scope="row">2. Reclaim and enter</th><td>1H closes <strong>above VAL and below POC</strong></td><td>1H closes <strong>below VAH and above POC</strong></td></tr>
-        <tr><th scope="row">3. Stop</th><td>One tick below VAL</td><td>One tick above VAH</td></tr>
-        <tr><th scope="row">4. Target</th><td>Prior POC</td><td>Prior POC</td></tr>
+        <tr><th scope="row"><button type="button" data-fa-example="current" data-fa-step="1" aria-label="Replay current side through step 1: Excursion">1. Excursion</button></th><td><button type="button" data-fa-example="long" data-fa-step="1" aria-label="Replay long through step 1: Excursion">Price trades below prior VAL</button></td><td><button type="button" data-fa-example="short" data-fa-step="1" aria-label="Replay short through step 1: Excursion">Price trades above prior VAH</button></td></tr>
+        <tr><th scope="row"><button type="button" data-fa-example="current" data-fa-step="2" aria-label="Replay current side through step 2: Reclaim and enter">2. Reclaim and enter</button></th><td><button type="button" data-fa-example="long" data-fa-step="2" aria-label="Replay long through step 2: Reclaim and enter">1H closes <strong>above VAL and below POC</strong></button></td><td><button type="button" data-fa-example="short" data-fa-step="2" aria-label="Replay short through step 2: Reclaim and enter">1H closes <strong>below VAH and above POC</strong></button></td></tr>
+        <tr><th scope="row"><button type="button" data-fa-example="current" data-fa-step="3" aria-label="Replay current side through step 3: Stop">3. Stop</button></th><td><button type="button" data-fa-example="long" data-fa-step="3" aria-label="Replay long through step 3: Stop">One tick below VAL</button></td><td><button type="button" data-fa-example="short" data-fa-step="3" aria-label="Replay short through step 3: Stop">One tick above VAH</button></td></tr>
+        <tr><th scope="row"><button type="button" data-fa-example="current" data-fa-step="4" aria-label="Replay current side through step 4: Target">4. Target</button></th><td><button type="button" data-fa-example="long" data-fa-step="4" aria-label="Replay long through step 4: Target">Prior POC</button></td><td><button type="button" data-fa-example="short" data-fa-step="4" aria-label="Replay short through step 4: Target">Prior POC</button></td></tr>
       </tbody>
     </table></div>
     <p class="comparison-note"><strong>Two details matter:</strong> A wick beyond the edge can qualify; an earlier 1H close outside isn’t required. Both sides means one shared position slot, not two independent trades. If a position is already open, a fresh reclaim is skipped.</p>
@@ -5417,6 +5417,33 @@ const FAPaper=(()=>{
   const eventPlay=byId("event-play-pause"), eventReplay=byId("event-replay"), eventStatus=byId("event-playback-status");
   const reducedEventMotion=matchMedia("(prefers-reduced-motion: reduce)");
   let playback=null,eventTimer=null;
+  const chartLabel=byId("fa-guide-chart-label"), faSummary=byId("fa-both-sides-summary");
+  const schematicTitle="Illustrated event chart · Schematic candles";
+  const faStepLabels=["Excursion","1H reclaim close · Entry","Protective stop placed at entry","First POC touch · Target"];
+
+  function faExample(side){
+    const down=side==="short",edge=down?"VAH":"VAL",opposite=down?"VAL":"VAH";
+    return {example:side,down,levels:[[.16,opposite],[.30,"POC"],[.60,edge],[.65,"Stop",6]],
+      points:[3,6,7,15],path:[.46,.51,.57,.64,.68,.65,.56,.53,.50,.525,.46,.415,.38,.343,.33],
+      shortLabels:["Excursion","1H entry","Stop placed","POC touch"],rules:faStepLabels};
+  }
+  function identifyExample(model){
+    chartLabel.textContent=model.example
+      ? "Illustrated event chart · "+(model.down?"Short example · VAH → POC":"Long example · VAL → POC")+" · Schematic candles"
+      : schematicTitle;
+  }
+  faSummary.addEventListener("click",event=>{
+    const button=event.target.closest("button[data-fa-example]");
+    if(!button||faSummary.hidden||!playback?.model.example)return;
+    const step=Number(button.dataset.faStep),side=button.dataset.faExample==="current"?playback.model.example:button.dataset.faExample;
+    if(!Number.isInteger(step)||step<1||step>4||!["long","short"].includes(side))return;
+    const model=faExample(side),limit=model.points[step-1]+1, motion=reducedEventMotion.matches;
+    playback={...playback,model,limit,cursor:motion?limit:1,playing:!motion,complete:motion};
+    identifyExample(model);
+    syncPlayback();
+    const figure=canvas.closest("figure"), top=figure.getBoundingClientRect().top;
+    if(event.detail>0&&(top<0||top>innerHeight-160))figure.scrollIntoView({block:"start",behavior:"instant"});
+  });
 
   function syncPlayback(){
     clearTimeout(eventTimer);
@@ -5434,19 +5461,23 @@ const FAPaper=(()=>{
 
   eventPlay.addEventListener("click",()=>{
     if(!playback)return;
-    if(playback.complete||playback.cursor===0)playback.cursor=1;
+    if(playback.model.example){
+      if(reducedEventMotion.matches){playback.cursor=Infinity;playback.limit=null;playback.playing=false;syncPlayback();return;}
+      if(playback.complete){if(playback.cursor>=playback.model.path.length+1)playback.cursor=1;playback.limit=null;}
+    }else if(playback.complete||playback.cursor===0)playback.cursor=1;
     playback.playing=!playback.playing;
     syncPlayback();
   });
   eventReplay.addEventListener("click",()=>{
     if(!playback)return;
-    playback.cursor=1;
-    playback.playing=true;
+    playback.limit=null;
+    playback.cursor=playback.model.example&&reducedEventMotion.matches?Infinity:1;
+    playback.playing=Number.isFinite(playback.cursor);
     syncPlayback();
   });
   reducedEventMotion.addEventListener("change",()=>{
     if(!playback||!reducedEventMotion.matches)return;
-    playback.cursor=Infinity;
+    playback.cursor=playback.limit??Infinity;
     playback.playing=false;
     syncPlayback();
   });
@@ -5472,7 +5503,7 @@ const FAPaper=(()=>{
     const labelSpace=Math.min(width*.41,Math.max(...levels.map(([,label])=>ctx.measureText(label).width))+20);
     const plotRight=right-labelSpace;
     const closes=[];
-    const perLeg=5;
+    const perLeg=model.example?1:5;
     for(let i=0;i<model.path.length;i++){
       const close=model.path[i],next=model.path[i+1];
       closes.push(close);
@@ -5485,13 +5516,15 @@ const FAPaper=(()=>{
     }
     const x=i=>left+(plotRight-left)*i/(closes.length-1);
     const y=v=>top+(bottom-top)*(model.down?1-v:v);
-    const count=Math.min(playback.cursor,closes.length);
+    const limit=playback.limit??closes.length+(model.example?1:0);
+    const count=Math.min(playback.cursor,limit);
     playback.anchor=(count-1)/perLeg;
-    playback.complete=count===closes.length;
+    const paintedCount=model.example&&count>=8?count-1:count;
+    playback.complete=count===limit;
     if(playback.complete)playback.playing=false;
     const step=model.points.filter(anchor=>anchor<=playback.anchor).length;
-    eventPlay.textContent=playback.playing?"Pause":playback.complete?"Play":"Resume";
-    const status=step?"Step "+step+" of "+model.points.length:"Setup";
+    eventPlay.textContent=playback.playing?"Pause":playback.complete&&(!playback.limit||step===model.points.length)?"Play":"Resume";
+    const status=step?"Step "+step+" of "+model.points.length+(model.example?" · "+faStepLabels[step-1]:""):"Setup";
     if(eventStatus.textContent!==status)eventStatus.textContent=status;
     [...stages.children].forEach((item,i)=>{
       if(i===step-1)item.setAttribute("aria-current","step");
@@ -5501,7 +5534,7 @@ const FAPaper=(()=>{
     for(let i=0;i<labels.length;i++)labels[i].line=Math.max(labels[i].at,(labels[i-1]?.line??0)+15);
     const overflow=Math.max(0,labels.at(-1).line-(height-10));
     for(const {price,label,anchor,at,line} of labels){
-      if(anchor!==undefined&&anchor>playback.anchor)continue;
+      if((anchor!==undefined&&anchor>playback.anchor)||(model.example&&label==="Stop"&&step<3))continue;
       const color=/POC|VWAP|σ/.test(label)?"#e4c68f":/Stop/.test(label)?"#f0a0ae":"#aebed7";
       ctx.strokeStyle=color;ctx.globalAlpha=.5;ctx.setLineDash([4,5]);
       ctx.beginPath();ctx.moveTo(x((anchor??0)*perLeg),y(price));ctx.lineTo(plotRight+4,at);ctx.stroke();
@@ -5510,9 +5543,9 @@ const FAPaper=(()=>{
       ctx.fillText(label,plotRight+15,line-overflow,labelSpace-11);
     }
     const body=Math.max(1.5,Math.min(9,(plotRight-left)/closes.length*.62));
-    closes.slice(0,count).forEach((close,i)=>{
+    closes.slice(0,paintedCount).forEach((close,i)=>{
       const open=closes[i-1]??close+.022;
-      const high=Math.min(open,close)-(.010+(i%5)*.004);
+      const high=model.example&&i===14 ? .30 : Math.min(open,close)-(.010+(i%5)*.004);
       const low=model.wick&&i===model.wick.anchor*perLeg?model.wick.price:Math.max(open,close)+(.011+(i%4)*.005);
       const px=x(i),py=y(close),oy=y(open);
       ctx.strokeStyle=ctx.fillStyle=py<oy?"#78d8b2":"#f08fa4";
@@ -5523,14 +5556,23 @@ const FAPaper=(()=>{
     ctx.textAlign="center";
     for(const [index,anchor] of model.points.entries()){
       if(anchor>playback.anchor)break;
-      const i=anchor*perLeg, px=x(i),py=y(closes[i]);
-      const markerY=Math.max(12,Math.min(height-12,py+(py<top+24?23:-23)));
+      const i=model.example?[3,6,6,14][index]:anchor*perLeg, px=x(i);
+      const py=y(model.example?[.666,.56,.65,.30][index]:closes[i]);
+      const offset=model.example&&index===2?(model.down?-23:23):model.example&&index===1&&model.down?23:py<top+24?23:-23;
+      const markerY=Math.max(12,Math.min(height-12,py+offset));
       ctx.strokeStyle="#edce99";
       ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px,markerY);ctx.stroke();
       ctx.fillStyle=index===step-1?"#edce99":"#1b1b25";
       ctx.beginPath();ctx.arc(px,markerY,9,0,2*Math.PI);ctx.fill();ctx.stroke();
       ctx.fillStyle=index===step-1?"#1b1b25":"#edce99";
       ctx.fillText(String(index+1),px,markerY);
+      if(model.example&&width>=335){
+        const label=model.shortLabels[index],max=width<500?66:100,prior=ctx.font;
+        ctx.font=(width<500?"10":"11")+"px system-ui";
+        ctx.fillStyle="#edce99";ctx.textAlign=index===3?"right":"left";
+        ctx.fillText(label,px+(index===3?-13:13),markerY,max);
+        ctx.font=prior;ctx.textAlign="center";
+      }
     }
   }
 
@@ -5613,11 +5655,12 @@ const FAPaper=(()=>{
       syncPlayback();
       return;
     }
-    const model=chartModel();
+    const model=faSummary.hidden?chartModel():faExample("long");
     const signature=[asset.value,playbook.value,research?.key??key,timing.value].join("|");
     if(playback?.signature!==signature){
       const displayStatic=reducedEventMotion.matches;
       playback={signature,model,cursor:displayStatic?Infinity:1,playing:!displayStatic,complete:displayStatic};
+      identifyExample(model);
       const catalogEvent=catalogCurrent();
       const rules=model.rules.map(rule=>cryptoFamily()?rule.replace("$0.01 beyond","one instrument tick beyond"):rule);
       let labels=eventStepLabels[catalogEvent?.id]??rules;
@@ -6490,6 +6533,11 @@ main>#panel-playbook{background:transparent}
 #panel-playbook #fa-both-sides-summary thead th:first-child{width:25%}
 #panel-playbook #fa-both-sides-summary tbody th{color:var(--perf-muted);font-weight:600}
 #panel-playbook #fa-both-sides-summary strong{color:#edce99;font-size:inherit;font-weight:600}
+#panel-playbook #fa-both-sides-summary tbody :is(th,td){padding:0}
+#panel-playbook #fa-both-sides-summary button[data-fa-step]{display:block;box-sizing:border-box;width:100%;min-height:34px;margin:0;padding:5px 8px;background:transparent;color:inherit;border:0;border-radius:0;font:inherit;text-align:left;white-space:normal;cursor:pointer}
+#panel-playbook #fa-both-sides-summary button[data-fa-step]:hover{background:#edce9912}
+#panel-playbook #fa-both-sides-summary button[data-fa-step]:focus-visible{outline:1px solid #edce99;outline-offset:-1px}
+@media(max-width:500px){#panel-playbook #fa-both-sides-summary button[data-fa-step]{padding:5px 4px;min-height:44px}}
 @media(max-width:500px){#panel-playbook #fa-both-sides-summary :is(th,td){padding:5px 4px}}
 #panel-playbook #performance-chart .fa-guide-assumptions{order:2;background:transparent;border:0;padding:0}
 #panel-playbook #performance-chart-stages{margin:4px 0 0;padding-left:20px}
