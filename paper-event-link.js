@@ -320,6 +320,8 @@
     outlook.hidden = !isDelta;
     const context = isDelta ? collect(Date.now() / 1000, symbol) : {rows: [], verified: 0};
     const days = Number(byId("outlook-paper-event-lookback").value);
+    const links=window.miscMonkPlaybookEventLinks;
+    links?.publish(symbol,context.verified,context.rows);
     renderEvidence(symbol,context);
     if(isDelta)window.miscMonkGateInput?.(symbol,Math.floor(Date.now()/1000),context.verified,context.gate,gateHistory);
     const oldest = context.verified ? "Verified paper feed through " + time(context.verified) + "." : "Waiting for a fresh paper event feed.";
@@ -335,16 +337,26 @@
       context.verified ? " No paper decisions in this UTC session." : ""));
     const rows = context.rows.slice(0, 6).map(event => [makeName(event), studyFrame(event),
       time(event.t), event.outcome, evidenceText(event, days)]);
-    const signature = JSON.stringify(rows);
+    const signature = JSON.stringify([days,rows,context.rows.slice(0,6).map(({symbol,family,id,frame})=>[symbol,family,id,frame])]);
     if (outlookRows.dataset.signature === signature) return;
     outlookRows.dataset.signature = signature;
     outlookRows.replaceChildren();
-    for (const cells of rows) {
+    for (const [index,cells] of rows.entries()) {
+      const event=context.rows[index];
       const tr = document.createElement("tr");
       for (const text of cells) {
         const td = document.createElement("td");
         td.textContent = text;
         tr.append(td);
+      }
+      if(links?.canOpen(event)){
+        const button=document.createElement("button");
+        button.type="button";
+        button.className="matched-backtest-link";
+        button.textContent="Open matching backtest";
+        button.setAttribute("aria-label","Open matching backtest for "+event.name+" · "+studyFrame(event));
+        button.addEventListener("click",()=>links.open(event,days));
+        tr.cells[0].append(button);
       }
       outlookRows.append(tr);
     }
