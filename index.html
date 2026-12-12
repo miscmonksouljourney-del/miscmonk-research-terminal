@@ -809,13 +809,22 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 #live-chart-workspace .liq-poc-method{color:var(--liq-muted)}
 #live-chart-workspace #liq-poc-odds{font-variant-numeric:tabular-nums}
 #panel-liquidity .liq-chart-panel{min-width:0}
-    #liq-heat .liq-read-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(175px,210px);gap:8px;align-items:start}
-    #liq-heat .liq-read-chart{min-width:0}
-    #liq-resting-read{min-width:0;box-sizing:border-box;padding:10px 12px;border:1px solid #465572;border-radius:8px;background:#1a2437;color:#e3ebfc;font-size:12px;line-height:1.45}
-    #liq-resting-read h4{margin:0 0 5px;font-size:14px;color:#d7eeff}
-    #liq-resting-read p{margin:4px 0 8px;color:#bdcbe1}
-    #liq-resting-read summary{cursor:pointer;color:#a9dfff}
-    @media(max-width:850px){#liq-heat .liq-read-grid{grid-template-columns:minmax(0,1fr)}}
+#liq-heat .liq-read-grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(144px,13vw,182px);gap:5px;align-items:start}
+#liq-heat .liq-read-chart{min-width:0}
+#liq-resting-read{min-width:0;margin:4px 4px 0 0;padding:7px 8px;border:1px solid #8196b23d;border-radius:8px;
+  background:#839eb20a;color:#d9e5f4;font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+#liq-resting-read h4{margin:0 0 4px;color:#f2d299;font-size:12px;font-weight:650}
+#liq-resting-read p{margin:3px 0 0;color:#b9cce1}
+#liq-resting-read p:empty{display:none}
+#liq-resting-read #liq-resting-location{color:#97bfcf;font-size:10.5px}
+#liq-resting-read #liq-resting-head{display:block;margin-top:4px;color:#edf3fd;font-weight:650}
+#liq-resting-read details{margin-top:5px;padding-top:4px;border-top:1px solid #8196b23d}
+#liq-resting-read summary{color:#e2c28a;font:inherit;cursor:pointer}
+#liq-resting-read details[open] summary{margin-bottom:3px}
+@media(max-width:690px){
+  #liq-heat .liq-read-grid{grid-template-columns:minmax(0,1fr)}
+  #liq-resting-read{margin:0 4px 4px}
+}
 
 #live-chart-workspace #liq-candle-close{position:absolute;width:1px;height:1px;padding:0;border:0;clip-path:inset(50%);overflow:hidden}
 #panel-liquidity .liq-heat{margin:0;padding:0;border:1px solid #465572;border-radius:7px;background:#0b1425;overflow:hidden}
@@ -932,9 +941,24 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 #panel-overview #live-chart-workspace > :is(.liq-chart-header,#panel-liquidity,#workspace-footprint){display:none}
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace > :is(.chart-decision,.chart-detail-panel){display:none}
 #panel-chart #live-chart-workspace .workspace-footprint{border-inline-start:0;border-top:1px solid var(--liq-border)}
-:is(#panel-chart,#panel-heatmap) #panel-liquidity :is(.liq-heat canvas,#candlestick-panel #footprint-candle-chart){
-  height:max(320px,calc(100dvh - 180px))
+:is(#panel-chart,#panel-heatmap) #live-chart-workspace{
+  background:linear-gradient(145deg,#23334b75,#20314926);border-color:#7289a649
 }
+:is(#panel-chart,#panel-heatmap) #live-chart-workspace .liq-chart-header{background:transparent;border-color:#7289a643}
+#panel-chart #panel-liquidity #candlestick-panel{
+  padding:6px 7px;background:transparent;border-color:#7289a643;box-shadow:none
+}
+#panel-chart #panel-liquidity #footprint-candle-chart{
+  height:clamp(320px,calc(100dvh - 200px),760px);background:linear-gradient(160deg,#23354a,#1b293e)
+}
+#panel-heatmap #live-chart-workspace #panel-liquidity{padding:4px 5px}
+#panel-heatmap #panel-liquidity .liq-heat{background:transparent;border-color:#7289a643}
+#panel-heatmap #panel-liquidity .liq-heat canvas{height:clamp(270px,calc(100dvh - 225px),650px)}
+#panel-heatmap #panel-liquidity .chart-viewport-controls{margin:2px 0}
+#panel-heatmap #panel-liquidity .chart-viewport-controls button{min-height:24px;font-size:11px}
+#panel-heatmap #panel-liquidity .liq-chart-notes{gap:2px 7px;padding:2px 5px;font-size:10.5px}
+#panel-chart .candle-pattern-legend b:first-child{color:#8ee7ed}
+#panel-chart .candle-pattern-legend b:last-child{color:#ffda8d;margin-inline-start:4px}
 #panel-liquidity canvas.chart-interactive{touch-action:none;cursor:grab}
 #panel-liquidity canvas[data-chart-gesture="pan"]{cursor:grabbing}
 #panel-liquidity canvas:is([data-chart-cursor="time"],[data-chart-gesture="time"]){cursor:ew-resize}
@@ -1205,12 +1229,12 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
             <span id="liq-print-status"></span>
           </div></div>
           <aside id="liq-resting-read" aria-labelledby="liq-resting-title">
-            <h4 id="liq-resting-title">Resting liquidity</h4>
+            <h4 id="liq-resting-title">Resting Liquidity</h4>
             <p id="liq-resting-location"></p>
             <strong id="liq-resting-head">Collecting live depth and trades</strong>
             <p id="liq-resting-evidence"></p>
             <p id="liq-resting-candle" hidden></p>
-            <details><summary>How to read this</summary><p>Asks are resting sells; bids are resting buys. Matching prints and falling depth suggest fills. Falling depth with few prints suggests possible pulling. Repeated prints with persistent depth suggest possible replenishment. Sampled snapshots cannot identify individual orders or prove absorption.</p></details>
+            <details><summary>Evidence &amp; method</summary><p id="liq-resting-interpretation"></p><p>Asks are resting sells; bids are resting buys. Matching prints and falling depth suggest fills. Falling depth with few prints suggests possible pulling. Repeated prints with persistent depth suggest possible replenishment. Sampled snapshots cannot identify individual orders or prove absorption.</p></details>
           </aside></div>
         </section>
         <p id="liq-overlay-note" class="liq-note"></p>
@@ -1225,6 +1249,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
             <span id="footprint-candle-chart-help" hidden>Drag to pan. Scroll or pinch to zoom. Drag the time or price axis to stretch it. Use the handle below to resize. Arrow keys pan, plus and minus zoom, and zero resets.</span>
           </div>
         <div class="footprint-chart-meta">
+          <span class="comparison-note candle-pattern-legend"><b>A</b> Absorption <b>E</b> Exhaustion · possible signals</span>
           <span><span class="comparison-note">Next candle close </span><span id="footprint-candle-countdown" role="timer">—</span></span>
         </div>
         <label class="footprint-bubble-toggle"><input id="footprint-big-trades" type="checkbox" checked> Large-trade bubbles</label>
@@ -3048,7 +3073,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     layout(left,right,top,bottom,axis=right){Object.assign(geometry,{left,right,top,bottom,axis});}
   };
 };
-</script><script src="footprint.js?v=chart-flow-narrative-1"></script><script>(()=>{
+</script><script src="footprint.js?v=chart-marker-polish-1"></script><script>(()=>{
   "use strict";
   const $=id=>document.getElementById(id);
   const asset=$("asset"), gold=$("liq-gold");
@@ -3444,11 +3469,12 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   function renderRestingRead(levels,now){
     const loc=$("liq-resting-location"), head=$("liq-resting-head"), evidence=$("liq-resting-evidence"), candle=$("liq-resting-candle");
     const set=(el,msg)=>{if(el.textContent!==msg)el.textContent=msg;};
-    function put(where,title,detail,close=""){
+    function put(where,title,detail,close="",interpretation=""){
       set(loc,where);set(head,title);set(evidence,detail);set(candle,close);candle.hidden=!close;
+      set($("liq-resting-interpretation"),interpretation);
     }
     if(!lastBook||gold.dataset.stale==="true"||Math.abs(now-lastBook.stamp)>15000){
-      put("","Waiting for fresh depth","No live inference from stale or missing book data.");return;
+      put("","Waiting for fresh depth","Depth is stale or unavailable.");return;
     }
     const freshTrade=lastTrade&&now-lastTrade.stamp<=15000;
     const ref=freshTrade?lastTrade.price:lastBook.mid;
@@ -3463,13 +3489,13 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const covered=b=>useAsk?b.askEdge>=hi:b.bidEdge<=lo;
     const recent=samples.at(-1);
     if(!recent||!covered(recent)){
-      put(where,"Outside sampled depth","The price band is not fully covered by the visible book.");return;
+      put(where,"Outside sampled depth","Visible book covers only part of this band.");return;
     }
     let close="";
     if(candlesEnabled()&&atKey&&candleState?.frame===chartFrame.value&&!candleState.error){
       const span=candleSpans[candleState.frame], bar=candleState.bars?.findLast(b=>b.t+span<=now);
       if(bar&&bar.t+span===Math.floor(now/span)*span&&bar.high>=lo&&bar.low<=hi){
-        close=chartFrame.value.toUpperCase()+" closed "+(bar.close>hi?"above":bar.close<lo?"below":"within")+" the "+near.name+" band. This is candle context, not proof of absorption.";
+        close=chartFrame.value.toUpperCase()+" closed "+(bar.close>hi?"above":bar.close<lo?"below":"within")+" the "+near.name+" band.";
       }
     }
     const size=(b)=>sumNear(b.readRows[side],lo,hi);
@@ -3478,14 +3504,14 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const continuous=prev&&samples.slice(samples.indexOf(prev)+1).every((s,i)=>covered(s)&&s.stamp-samples[samples.indexOf(prev)+i].stamp<=11000);
     if(!prev||!covered(prev)||!continuous||!connectedSince||connectedSince>prev.bookStamp||
        now-lastMessage>12000||(tape.length>=tapeMax&&(tape[0]?.stamp??Infinity)>prev.bookStamp)){
-      put(where,"Waiting for matching trades and depth",num.format(curr)+" contracts displayed near the level. No fill or pull inferred yet.",close);return;
+      put(where,"Matching depth to trades",num.format(curr)+" contracts resting",close);return;
     }
     const prior=size(prev);
     const traded=tape.reduce((total,t)=>t.stamp>prev.bookStamp&&t.stamp<=recent.bookStamp&&
       t.buy===useAsk&&t.price>=lo&&t.price<hi?total+t.size:total,0);
     const [title,detail]=restingInterpretation(prior,curr,traded);
-    put(where,title,num.format(prior)+" → "+num.format(curr)+" resting · "+num.format(traded)+" "+(useAsk?"buy":"sell")+
-      "-initiated contracts in ~"+Math.round((recent.bookStamp-prev.bookStamp)/1000)+"s. "+detail,close);
+    put(where,title,num.format(prior)+" → "+num.format(curr)+" ct resting · "+num.format(traded)+" "+(useAsk?"bought":"sold")+
+      " in "+Math.round((recent.bookStamp-prev.bookStamp)/1000)+"s",close,detail);
   }
   function renderGuide(){
     const levels=guides();
@@ -3607,30 +3633,6 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       ctx.fillStyle="#101829";ctx.fillRect(x,at-8,w,16);
       ctx.fillStyle=l.color;ctx.fillText(label,x+4,at+4,w-8);
     }
-  }
-  function drawFootprintMarkers(ctx,start,end,span,x,y,left,right,top,bottom){
-    const markers=(window.miscMonkFootprintMarkers?.(activeSymbol)||[]).filter(event=>event.time>=start&&event.time<end);
-    const shown=new Set();
-    ctx.save();
-    ctx.font="bold 11px system-ui";
-    ctx.textAlign="center";ctx.textBaseline="middle";
-    for(const event of markers.slice().reverse()){
-      const bucket=Math.floor(event.time/span)*span, key=[bucket,event.type,event.side].join("|");
-      const py=y(event.price);
-      if(shown.has(key)||py<top||py>bottom)continue;
-      shown.add(key);
-      const isAbsorption=event.type==="absorption";
-      const bx=Math.max(left+9,Math.min(right-9,x(bucket+span/2)+(isAbsorption?-8:8)));
-      const by=Math.max(top+9,Math.min(bottom-9,py+(event.side==="buy"?-16:16)));
-      const color=isAbsorption?"#a1e6ee":"#f5d796";
-      ctx.strokeStyle=color;ctx.lineWidth=1;
-      ctx.beginPath();ctx.moveTo(x(bucket+span/2),py);ctx.lineTo(bx,by);ctx.stroke();
-      ctx.beginPath();ctx.arc(bx,by,8,0,2*Math.PI);
-      ctx.fillStyle="#132235";ctx.fill();ctx.stroke();
-      ctx.fillStyle=color;ctx.fillText(isAbsorption?"A":"E",bx,by+.5);
-      patternHits.push({x:bx,y:by,event});
-    }
-    ctx.restore();
   }
   function drawDepthTiles(ctx,rows,x,y,end){
     const step=bandSize();
@@ -3763,7 +3765,9 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       ctx.fillStyle=l.color;ctx.fillText(label,left+7,py+4);
     }
     ctx.restore();
-    drawFootprintMarkers(ctx,start,end,span,x,y,left,right,top,bottom);
+    const markers=window.miscMonkFootprintMarkers?.(activeSymbol)??[];
+    patternHits=window.miscMonkPaintFootprintMarkers?.(ctx,markers,{left,right,top,bottom,y},event=>
+      event.time>=start&&event.time<end?{bucket:Math.floor(event.time/span)*span,x:x(event.time)}:null)??[];
     if(latestPrice!==null){
       const py=y(latestPrice),tag=formatPrice(latestPrice);
       ctx.strokeStyle=priceColor;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(left,py);ctx.lineTo(axisLeft,py);ctx.stroke();ctx.setLineDash([]);

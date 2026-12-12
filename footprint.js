@@ -869,7 +869,7 @@
     }
   }
 
-  let bubbleHits=[];
+  let bubbleHits=[],candlePatternHits=[];
   const chartPanel=byId("candlestick-panel");
   const chartBarLimit=label=>label==="Monthly"?24:60;
   let lastPlot;
@@ -955,7 +955,7 @@
     lastPlot=[rows,levels,frame,bubbles,overlays,feedError];
     const [selection,span]=frame;
     viewport.setKey(asset.value+":"+selection);
-    bubbleHits=[];
+    bubbleHits=[];candlePatternHits=[];
     const width=chart.clientWidth||350,height=chart.clientHeight||240;
     const scale=window.devicePixelRatio||1;
     chart.width=width*scale;
@@ -974,7 +974,7 @@
     ctx.font="11px system-ui";
     const left=12,right=width-91,top=13,bottom=height-27;
     if(right<=left){viewport.clear();return;}
-    const [start,end]=viewport.timeRange(0,rows.length,Math.min(24,rows.length),Math.min(4,rows.length));
+    const [start,end]=viewport.timeRange(0,rows.length,rows.length,Math.min(4,rows.length));
     viewport.layout(left,right,top,bottom);
     rows=rows.slice(Math.floor(start),Math.ceil(end));
     const latest=rows.at(-1);
@@ -1000,7 +1000,7 @@
     for(let i=0;i<5;i++){
       const price=high-(high-low)*i/4;
       const at=y(price);
-      line(left,at,right,at,"#29364b");
+      line(left,at,right,at,"#7086a23b");
       ctx.fillStyle="#91a9c4";
       ctx.fillText(price.toLocaleString("en-US",{maximumFractionDigits:price<100?4:2}),right+6,at+4);
     }
@@ -1076,6 +1076,15 @@
       ctx.fillText(name,left+3,labelY+1);
     }
     ctx.restore();
+    const markers=window.miscMonkFootprintMarkers(asset.value);
+    candlePatternHits=window.miscMonkPaintFootprintMarkers(ctx,markers,{left,right,top,bottom,y},event=>{
+      const bucket=boardStart(selection,span,event.time),index=indexByStart.get(bucket);
+      if(index===undefined)return null;
+      const fraction=(event.time-bucket)/(candleEnd(selection,span,bucket)-bucket);
+      return {bucket,x:xAt(index)+(fraction-.5)*slot*.72};
+    });
+    if(candlePatternHits.length)chart.setAttribute("aria-label",chart.getAttribute("aria-label")+
+      " and "+candlePatternHits.length+" possible footprint signals");
     const at=stamp=>selection==="Daily"||selection==="Weekly"||selection==="Monthly"?
       new Date(stamp).toLocaleDateString("en-IN",{month:"short",day:"numeric",timeZone:"Asia/Kolkata"}):clock(stamp).replace(/:\d{2} IST$/,"");
     ctx.fillStyle="#a6b9d1";
@@ -1113,6 +1122,33 @@
   window.miscMonkFootprintMarkers=symbol=>{
     const slots=states.get(symbol)?.patternMarkers?.get(orderFrame.value);
     return slots?[...slots.values()].flat():[];
+  };
+
+  window.miscMonkPaintFootprintMarkers=(ctx,markers,{left,right,top,bottom,y},project)=>{
+    const hits=[],shown=new Set();
+    ctx.save();
+    ctx.font="bold 10px system-ui";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    const ordered=[...markers].sort((a,b)=>b.time-a.time);
+    for(const event of ordered){
+      const at=project(event),py=y(event.price);
+      if(!at||at.x<left||at.x>right||py<top||py>bottom)continue;
+      const key=[at.bucket,event.type,event.side].join("|");
+      if(shown.has(key))continue;
+      shown.add(key);
+      const absorption=event.type==="absorption";
+      const x=Math.max(left+9,Math.min(right-9,at.x+(absorption?-8:8)));
+      const cy=Math.max(top+9,Math.min(bottom-9,py+(event.side==="buy"?-17:17)));
+      const color=absorption?"#8ee7ed":"#ffda8d";
+      ctx.strokeStyle=color;ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(at.x,py);ctx.lineTo(x,cy);ctx.stroke();
+      ctx.beginPath();ctx.arc(x,cy,8,0,Math.PI*2);
+      ctx.fillStyle="#172438";ctx.fill();ctx.stroke();
+      ctx.fillStyle=color;ctx.fillText(absorption?"A":"E",x,cy+.5);
+      hits.push({x,y:cy,event});
+    }
+    ctx.restore();
+    return hits;
   };
 
   function rememberFootprintMarkers(state,frame,start,sample,signal){
@@ -1387,6 +1423,12 @@
   for(const control of [chartFrame,orderFrame,fitLevels,showBubbles])control.addEventListener("change",()=>render());
   chart.addEventListener("pointermove",event=>{
     const rect=chart.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
+    const marker=candlePatternHits.find(point=>Math.hypot(x-point.x,y-point.y)<=9);
+    if(marker){
+      const {event}=marker;
+      chart.title=event.frame+" footprint · Possible "+event.type+" · "+clock(event.time)+" · "+event.text;
+      return;
+    }
     const hit=bubbleHits.findLast(point=>Math.hypot(x-point.x,y-point.y)<=point.radius);
     chart.title=hit?(hit.fill.buy?"Buyer":"Seller")+"-initiated · "+decimal.format(hit.fill.size)+
       " contracts at "+decimal.format(hit.fill.price)+" · "+clock(hit.fill.time):"";
