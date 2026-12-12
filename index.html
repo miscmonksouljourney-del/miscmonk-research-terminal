@@ -1476,6 +1476,12 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     <input id="research-chat-question" type="text" placeholder="Ask about a price target or event sequence…" required maxlength="400" autocomplete="off">
     <button type="submit">Ask</button>
   </form>
+  <section id="objective-stops" aria-labelledby="objective-stops-title">
+    <h3 id="objective-stops-title" tabindex="-1">Objective Stops</h3>
+    <p class="comparison-note">Use a level known at entry that invalidates the setup: below entry for a long, above entry for a short. Detection is not validation.</p>
+    <p class="comparison-note" id="objective-stops-status" role="status"></p>
+    <div class="fa-structure-scroll"><table aria-label="Objective Stop registry"><thead><tr><th scope="col">Level</th><th scope="col">How it’s identified</th><th scope="col">Evidence</th></tr></thead><tbody id="objective-stops-rows"></tbody></table></div>
+  </section>
 </section><section id="panel-playbook" class="market-panel" role="tabpanel" aria-labelledby="tab-playbook" hidden>
   <header class="performance-toolbar"><h2>Playbook</h2>
   <div class="performance-controls">
@@ -1557,7 +1563,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
       <tbody>
         <tr><th scope="row"><button type="button" data-fa-example="current" data-fa-step="1" aria-label="Replay current side through step 1: Excursion">1. Excursion</button></th><td><button type="button" data-fa-example="long" data-fa-step="1" aria-label="Replay long through step 1: Excursion">Price trades below prior VAL</button></td><td><button type="button" data-fa-example="short" data-fa-step="1" aria-label="Replay short through step 1: Excursion">Price trades above prior VAH</button></td></tr>
         <tr><th scope="row"><button type="button" data-fa-example="current" data-fa-step="2" aria-label="Replay current side through step 2: Reclaim and enter">2. Reclaim and enter</button></th><td><button type="button" data-fa-example="long" data-fa-step="2" aria-label="Replay long through step 2: Reclaim and enter">1H closes <strong>above VAL and below POC</strong></button></td><td><button type="button" data-fa-example="short" data-fa-step="2" aria-label="Replay short through step 2: Reclaim and enter">1H closes <strong>below VAH and above POC</strong></button></td></tr>
-        <tr><th scope="row"><button type="button" data-fa-example="current" data-fa-step="3" aria-label="Replay current side through step 3: Stop, Valid Objective Level">3. Stop<br><strong>Valid Objective Level</strong></button></th><td><button type="button" data-fa-example="long" data-fa-step="3" aria-label="Replay long through step 3: Stop">Backtested: one tick below VAL</button></td><td><button type="button" data-fa-example="short" data-fa-step="3" aria-label="Replay short through step 3: Stop">Backtested: one tick above VAH</button></td></tr>
+        <tr><th scope="row"><button type="button" data-fa-example="current" data-fa-step="3" aria-label="Replay current side through step 3: Stop, Valid Objective Level">3. Stop<br><strong>Valid Objective Level</strong></button></th><td><a class="fa-objective-link" href="#objective-stops">Objective Stop</a></td><td><a class="fa-objective-link" href="#objective-stops">Objective Stop</a></td></tr>
         <tr><th scope="row"><button type="button" data-fa-example="current" data-fa-step="4" aria-label="Replay current side through step 4: Target">4. Target</button></th><td><button type="button" data-fa-example="long" data-fa-step="4" aria-label="Replay long through step 4: Target">Prior POC</button></td><td><button type="button" data-fa-example="short" data-fa-step="4" aria-label="Replay short through step 4: Target">Prior POC</button></td></tr>
       </tbody>
     </table></div>
@@ -1629,7 +1635,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 <script src="trend-data.js?v=hourly-1"></script>
 <script src="hourly-close-data.js?v=1"></script>
 <script src="structure-backtest-data.js?v=20261211-1"></script>
-<script src="objective-stop-study.js?v=1"></script>
+<script src="objective-stop-study.js?v=2"></script>
 <p id="mm-stop-unavailable" class="comparison-note" hidden>No verified stop comparison yet for this asset and playbook.</p>
 <section id="fa-paper-results" aria-label="Historical Failed Auction backtests" hidden>
 <section class="fa-scoreboard" id="fa-scoreboard" aria-labelledby="fa-score-title">
@@ -5464,11 +5470,12 @@ const FAPaper=(()=>{
       ["Reclaim and arm","1H closes <strong>above VAL and below POC</strong>","1H closes <strong>below VAH and above POC</strong>"],
       ["Confirm structure",f+" closes <strong>above a confirmed swing high</strong>",f+" closes <strong>below a confirmed swing low</strong>"],
       ["Enter","Buy at the <strong>next minute open</strong>, if inside the bracket","Sell at the <strong>next minute open</strong>, if inside the bracket"],
-      ["Stop<br><strong>Valid Objective Level</strong>","Backtested: <strong>one tick below VAL</strong>","Backtested: <strong>one tick above VAH</strong>"],
+      ["Stop<br><strong>Valid Objective Level</strong>","Objective Stop","Objective Stop"],
       ["Target","First post-entry touch of <strong>prior POC</strong>","First post-entry touch of <strong>prior POC</strong>"]
     ];
     faBothBody.innerHTML=cells.map((row,i)=>"<tr>"+row.map((v,j)=>{
       const tag=j?"td":"th scope=\"row\"";
+      if(i===4&&j)return '<td><a class="fa-objective-link" href="#objective-stops">Objective Stop</a></td>';
       return "<"+tag+"><button type=\"button\" data-fa-example=\""+["current","long","short"][j]+"\" data-fa-step=\""+(i+1)+"\" aria-label=\"Replay "+["current side","long","short"][j]+" through step "+(i+1)+"\">"+(j?"":(i+1)+". ")+v+"</button></"+(j?"td":"th")+">";
     }).join("")+"</tr>").join("");
     byId("fa-both-structure-rules").querySelectorAll("[data-fa-frame]").forEach(n=>n.textContent=f);
@@ -5609,6 +5616,8 @@ const FAPaper=(()=>{
       ctx.strokeStyle="#93bde5";ctx.globalAlpha=.8;ctx.setLineDash([3,3]);
       ctx.beginPath();ctx.moveTo(x(8),y(.494));ctx.lineTo(x(Math.min(11,playback.anchor)),y(.494));ctx.stroke();
       ctx.globalAlpha=1;ctx.setLineDash([]);
+      ctx.save();ctx.font=(width<500?"9":"11")+"px system-ui";ctx.fillStyle="#b9d8f3";ctx.textAlign="right";
+      ctx.fillText("BOS/CHoCH",x(8)-5,y(.494)+(model.down?10:-10));ctx.restore();
     }
     const body=Math.max(1.5,Math.min(9,(plotRight-left)/closes.length*.62));
     closes.slice(0,paintedCount).forEach((close,i)=>{
@@ -6565,6 +6574,14 @@ const FAPaper=(()=>{
   refresh();
 })();</script>
 <style>
+#panel-playbook #fa-both-sides-summary .fa-objective-link{display:block;padding:6px 8px;min-height:32px;box-sizing:border-box;color:#edce99;font-size:inherit;text-underline-offset:3px}
+#panel-playbook .fa-objective-link:focus-visible{outline:1px solid #edce99;outline-offset:-1px}
+@media(max-width:500px){#panel-playbook #fa-both-sides-summary .fa-objective-link{min-height:44px;padding:6px 4px}}
+#objective-stops{margin-top:16px;padding-top:9px;border-top:1px solid var(--perf-line);scroll-margin-top:12px}
+#objective-stops h3{font-size:13px;margin:0 0 4px}
+#objective-stops table{width:100%;border-collapse:collapse;color:#ded4ec;font-size:11px}
+#objective-stops :is(th,td){padding:5px 8px;text-align:left;white-space:normal;vertical-align:top;border-bottom:1px solid var(--perf-line)}
+#objective-stops tbody th{color:#edce99}
 #mm-stop-compare{margin:10px 0;padding:8px 0;border-top:1px solid var(--perf-line)}
 #mm-stop-controls:not([hidden]){display:flex;flex-wrap:wrap;gap:6px 12px}
 #mm-stop-controls label,#mm-stop-compare summary{font-size:12px;color:var(--perf-muted)}
@@ -6926,5 +6943,74 @@ if(new URLSearchParams(location.search).get("study")==="forward-log"){
  $("tab-performance").click();if(panel.hidden)$("fa-forward-toggle").click();
 }
 refresh();setInterval(refresh,20000);
+})();
+</script>
+<script>
+(()=>{
+ const by=id=>document.getElementById(id),tab=by("tab-research-chat"),panel=by("panel-research-chat"),
+  section=by("objective-stops"),heading=by("objective-stops-title"),rows=by("objective-stops-rows"),status=by("objective-stops-status"),asset=by("asset");
+ const seeds=[
+  ["Confirmed swing high / low","Adverse-side pivot confirmed by two closed candles to its right; define any buffer before entry."],
+  ["Fair value gap (FVG) edge","Far edge of a completed three-candle gap that existed at entry."],
+  ["Session VWAP / ±1σ, ±2σ, ±3σ","Freeze the verified session VWAP or band at entry. A moving-band stop is a different test."],
+  ["Prior-session HVN / LVN","Define and freeze the adverse-side profile boundary; a node price alone is not a stop rule."]
+ ];
+ const settings=new Set(["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"]),profiles=new Map(),extra=new Map();
+ const number=new Intl.NumberFormat("en-US",{maximumFractionDigits:4});
+ const utcDay=()=>Math.floor(Date.now()/86400000);
+ let last="",pending=0;
+ function valid(x){
+  return typeof x?.id==="string"&&/^[a-z0-9-]{1,64}$/.test(x.id)&&typeof x.name==="string"&&x.name.trim()&&x.name.length<=100&&
+   typeof x.method==="string"&&x.method.trim()&&x.method.length<=240;
+ }
+ function render(){
+  if(panel.hidden)return;
+  const symbol=asset.value,source=window.miscMonkObjectiveStops, q=profiles.get(symbol), day=utcDay(), list=new Map();
+  seeds.forEach(([name,method],i)=>list.set("seed-"+i,[name,method,"Research candidate"]));
+  for(const x of source?.version===1&&Array.isArray(source.candidates)?source.candidates:[]){
+   if(!valid(x))continue;
+   const keys=x.id==="value-edge"?["VAL","VAH"]:x.id==="day-extreme"?["PDL","PDH"]:[];
+   const values=q?.day===day?keys.filter(k=>Number.isFinite(q.levels[k])).map(k=>k+" "+number.format(q.levels[k])):[];
+   list.set(x.id,[x.name,x.method+(values.length?" "+values.join(" · "):""),source.books?.[x.study]?.days?.length?"Tested · XAUTUSD 1H":"Research candidate"]);
+  }
+  const nodeData=settings.has(symbol)?window.miscMonkPriorNodes?.(symbol,Date.now()):null;
+  if(nodeData?.anchor===day*86400000&&Array.isArray(nodeData.nodes)){
+   for(const [i,n] of nodeData.nodes.entries())if(["HVN","LVN"].includes(n?.kind)&&Number.isFinite(n.price)&&n.price>0)
+    list.set("node-"+i,[n.kind+" · "+number.format(n.price),"Detected in the prior UTC session’s estimated volume profile. Define the invalidation boundary separately.","Data detected"]);
+  }
+  for(const [id,x] of extra)if(!x.symbol||x.symbol===symbol)list.set("detected-"+id,[x.name,x.method,"Data detected"]);
+  const value=symbol+JSON.stringify([...list]);if(value===last)return;last=value;
+  status.textContent=(asset.selectedOptions[0]?.textContent??symbol)+" · Refreshes from stop-study data and verified profile levels.";
+  rows.replaceChildren();
+  for(const trio of list.values()){
+   const tr=document.createElement("tr");
+   trio.forEach((s,i)=>{const cell=document.createElement(i?"td":"th");if(!i)cell.scope="row";cell.textContent=s;tr.append(cell);});
+   rows.append(tr);
+  }
+ }
+ async function refresh(){
+  render();const symbol=asset.value,day=utcDay(),request=++pending;
+  if(panel.hidden||!settings.has(symbol)||!window.miscMonkDeltaPriorLevels)return;
+  try{const levels=await window.miscMonkDeltaPriorLevels(symbol);
+   if(request===pending&&asset.value===symbol&&day===utcDay()&&levels){profiles.set(symbol,{day,levels});render();}
+  }catch{}
+ }
+ document.addEventListener("miscmonk:auction",e=>{
+  const v=e.detail;if(settings.has(v?.symbol)&&v.levels&&typeof v.levels==="object")profiles.set(v.symbol,{day:utcDay(),levels:v.levels});render();
+ });
+ document.addEventListener("miscmonk:objective-stops",e=>{
+  if(!Array.isArray(e.detail?.candidates))return;
+  for(const x of e.detail.candidates.slice(0,100))if(valid(x)&&(x.symbol==null||settings.has(x.symbol)))extra.set((x.symbol??"")+":"+x.id,x);
+  render();
+ });
+ function open(){tab.click();requestAnimationFrame(()=>{refresh();heading.focus({preventScroll:true});section.scrollIntoView({block:"start"});});}
+ document.addEventListener("click",e=>{
+  if(!e.target.closest("a.fa-objective-link")||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();open();
+ });
+ tab.addEventListener("click",()=>requestAnimationFrame(refresh));
+ asset.addEventListener("change",refresh);
+ setInterval(render,15000);
+ if(location.hash==="#objective-stops")requestAnimationFrame(open);
 })();
 </script>
