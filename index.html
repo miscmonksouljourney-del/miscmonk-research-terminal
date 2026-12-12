@@ -1084,14 +1084,15 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
                     <option value="pan">Pan</option><option value="fib">Fibonacci retracement</option>
                     <option value="horizontal">Horizontal line</option><option value="ray">Horizontal ray</option>
                     <option value="rectangle">Rectangle</option><option value="long">Long position</option>
-                    <option value="short">Short position</option><option value="profile">Fixed-range volume profile</option>
+                    <option value="short">Short position</option><option value="profile" hidden disabled>Fixed-range volume profile</option>
                   </select></label>
                   <label>Color <input id="chart-drawing-color" type="color" value="#ffd38b"></label>
                   <button id="chart-drawing-undo" type="button" disabled>Undo drawing</button>
                   <button id="chart-drawing-clear" type="button" disabled>Clear drawings</button>
                   <p id="chart-drawing-status" role="status">Choose a tool, then use the plot.</p>
                 </fieldset>
-                <details id="chart-profile-settings">
+                <!-- Volume and delta profiles are paused for incremental development. -->
+                <details id="chart-profile-settings" hidden>
                   <summary>Volume and delta profiles</summary>
                   <fieldset><legend>Mode and range</legend>
                     <label>Profile <select id="profile-mode"><option value="volume">Volume</option><option value="sides">Ask/Bid volume</option><option value="delta">Delta</option><option value="both">Delta + total volume</option></select></label>
@@ -3170,6 +3171,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   const canvas=get("liq-heat-canvas");
   const tool=get("chart-drawing-tool"),edit=get("profile-edit"),status=get("chart-drawing-status");
   const undo=get("chart-drawing-undo"),clear=get("chart-drawing-clear");
+  const profilesEnabled=!get("chart-profile-settings").hidden;
   const number=new Intl.NumberFormat("en-US",{maximumFractionDigits:4});
   const hour=3600000,day=24*hour, maxTrades=100000;
   const markets=new Map();
@@ -3179,6 +3181,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     return markets.get(symbol);
   }
   function capture(symbol,fill){
+    if(!profilesEnabled)return;
     const m=market(symbol);
     m.trades.push(fill);
     const cut=fill.time-7*day;
@@ -3439,8 +3442,8 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const x=t=>plot.left+(t-plot.start)/(plot.end-plot.start)*(plot.right-plot.left);
     const y=p=>plot.top+(plot.high-p)/(plot.high-plot.low)*(plot.bottom-plot.top);
     const stored=m.trades.length-m.head;
-    const activeProfiles=cfg.period!=="off"||m.drawings.some(d=>d.kind==="profile");
-    if(get("chart-profile-settings").open){
+    const activeProfiles=profilesEnabled&&(cfg.period!=="off"||m.drawings.some(d=>d.kind==="profile"));
+    if(profilesEnabled&&get("chart-profile-settings").open){
       const localStamp=new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Kolkata",hourCycle:"h23"});
       get("profile-coverage").textContent=stored?
         number.format(stored)+" captured trades since "+localStamp.format(m.trades[m.head].time)+" IST · live capture may have gaps.":
@@ -3450,13 +3453,13 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const rows=activeProfiles?selectRows(m,cfg):[];
     ctx.save();ctx.textAlign="left";ctx.textBaseline="alphabetic";ctx.setLineDash([]);
     ctx.beginPath();ctx.rect(plot.left,plot.top,plot.right-plot.left,plot.bottom-plot.top);ctx.clip();
-    if(["latest","multiple"].includes(cfg.period)){
+    if(activeProfiles&&["latest","multiple"].includes(cfg.period)){
       const groups=partition(rows,cfg,m);
       for(const group of (cfg.period==="latest"?groups.slice(-1):groups)){
         const range={from:group.boundary,to:group.next??group.rows.at(-1).time};
         if(range.to>=plot.start&&range.from<=plot.end)paintProfile(ctx,group.rows,range,cfg,x,y);
       }
-    }else if(cfg.period==="visible"||cfg.period==="composite"){
+    }else if(activeProfiles&&(cfg.period==="visible"||cfg.period==="composite")){
       const visible=cfg.period==="visible"?rows.filter(row=>row.time>=plot.start&&row.time<=plot.end):rows;
       paintProfile(ctx,visible,{from:plot.start,to:plot.end},cfg,x,y);
     }
