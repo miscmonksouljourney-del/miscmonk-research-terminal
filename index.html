@@ -1587,6 +1587,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 </div><div id="fa-return-rules" hidden><p>The original leg follows the 1H-reclaim rule. The completed original leg anchors the prior-session profile for the return. Each entry variant runs separately and holds at most one position at a time, including overnight. Results shown here are for the return leg only.</p><p>Gross modeled fills: no fees, slippage or funding. Unordered intraminute fills/exits and gaps are not scored. A move to target without the retest is not counted as a trade.</p></div>
     <div id="fa-rotate-rules" hidden><p>Use the prior completed UTC session’s estimated 70% volume profile and its fixed PDH and PDL. A wick or the previous hourly close beyond one value edge can qualify the 1H reclaim. If both qualify on the same close, skip.</p><p>One open position across both directions, including overnight; no 2m trigger, partial at POC, breakeven move, or time exit. Unverified exits due to missing data or unknown intraminute order are not scored. Gross results assume fills at the stated levels; the fee-only sensitivity is not a slippage or gap model.</p></div></details>
 </div>
+<p class="comparison-note"><button type="button" id="mm-stop-link">Compare stops in Performance</button></p>
 </section><section id="panel-performance" class="market-panel" role="tabpanel" aria-labelledby="tab-performance" hidden>
   <header class="performance-toolbar"><h2>Playbook performance</h2><button type="button" id="performance-selection">Change playbook selection</button>
     <div id="fa-panel-controls" role="group" aria-label="Performance details" hidden>
@@ -1622,6 +1623,8 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 <script src="trend-data.js?v=hourly-1"></script>
 <script src="hourly-close-data.js?v=1"></script>
 <script src="structure-backtest-data.js?v=20261211-1"></script>
+<script src="objective-stop-study.js?v=1"></script>
+<p id="mm-stop-unavailable" class="comparison-note" hidden>No verified stop comparison yet for this asset and playbook.</p>
 <section id="fa-paper-results" aria-label="Historical Failed Auction backtests" hidden>
 <section class="fa-scoreboard" id="fa-scoreboard" aria-labelledby="fa-score-title">
   <div class="fa-equity">
@@ -1677,6 +1680,20 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
   <dl class="fa-kpis" id="fa-top-kpis" aria-label="Selected event performance"></dl>
   <dl class="fa-kpis" id="fa-analysis-kpis" aria-label="Additional statistics"></dl>
 <div class="fa-table"><table><thead><tr><th scope="col">Lookback</th><th scope="col">Target first</th><th scope="col">Stop first</th><th scope="col">Target hit rate</th><th scope="col">Gross R</th><th scope="col" id="fa-overlap-col">Overlaps ignored</th></tr></thead><tbody id="fa-paper-stat-rows"></tbody></table></div>
+  <section class="fa-structure-card" id="mm-stop-compare" aria-labelledby="mm-stop-title">
+    <h3 id="mm-stop-title" tabindex="-1">Stop comparison</h3>
+    <p id="mm-stop-status" class="comparison-note" role="status"></p>
+    <div id="mm-stop-controls" hidden>
+      <label>Sample <select id="mm-stop-sample"><option value="test">Later validation</option><option value="train">Earlier research</option></select></label>
+      <label>Side <select id="mm-stop-side"><option value="all">Both</option><option value="long">Long</option><option value="short">Short</option></select></label>
+    </div>
+    <div class="fa-structure-scroll" id="mm-stop-wrap" hidden><table aria-label="Matched objective-stop results"><thead><tr><th scope="col">Stop rule</th><th scope="col">Scored / eligible</th><th scope="col">Target first</th><th scope="col">Gross R / setup</th><th scope="col">Δ vs paired baseline</th><th scope="col">Drawdown</th></tr></thead><tbody id="mm-stop-rows"></tbody></table></div>
+    <details id="mm-stop-method" hidden><summary>How the stops were compared</summary>
+      <p>Same historical 1H entry and target, with each stop simulated independently per signal. Includes recorded signals skipped by the original shared position limit. The study exits unresolved trades at 24 hours and excludes incomplete 24-hour paths. This is not the original portfolio replay.</p>
+      <p>Earlier research estimates the 50th, 75th and 90th percentiles of adverse excursion on unambiguous target touches, scaled by the prior UTC day’s range and fitted separately for longs and shorts. Distances are frozen before the later sample. All eligible paths, including target misses, are scored. Oct 12 is excluded to keep earlier outcomes out of the later sample. Later validation is a chronological historical split, not live or prospective evidence.</p>
+      <p>One tick is added beyond the reclaim wick or prior-day extreme; the full-rotation baseline is at the prior-day extreme. Price-only, before costs. If a candle’s open does not establish the order of a same-minute stop and target, the row is unscored for that stop. Wrong-side levels are ineligible. Deltas compare only jointly scored setups. Drawdown uses cumulative gross R at daily intervals grouped by UTC entry day, not portfolio equity.</p>
+    </details>
+  </section>
   <h3>Compare events in this date range</h3><div class="fa-table"><table><thead><tr><th scope="col">Backtested setup</th><th scope="col">Targets / resolved</th><th scope="col">Gross R</th><th scope="col">Gross R/trade</th><th scope="col">Modeled net USD</th></tr></thead><tbody id="fa-event-comparison"></tbody></table></div>
 
 </section>
@@ -6131,7 +6148,63 @@ const FAPaper=(()=>{
     }
     renderScore();renderCash(cashSpec);renderLog();updateChart();renderMonteCarlo();
   }
+  const stopsSample=byId("mm-stop-sample"),stopsSide=byId("mm-stop-side");
+  const stopsUI=byId("mm-stop-controls"),stopsWrap=byId("mm-stop-wrap"),stopsRows=byId("mm-stop-rows"),stopsMethod=byId("mm-stop-method");
+  let stopsKey="";
+  function renderStops(){
+    const mode=key.startsWith("rotate-")?"rotate":"base";
+    const supported=asset.value==="XAUTUSD"&&playbook.value==="Failed Auction"&&timing.value==="original"&&
+      (/^(all|long|short|rotate-all|rotate-long|rotate-short)$/.test(key));
+    const source=window.miscMonkObjectiveStops,study=supported&&source?.version===1&&source.symbol==="XAUTUSD"?source.books[mode]:null;
+    const status=byId("mm-stop-status");
+    stopsUI.hidden=stopsMethod.hidden=!study;
+    stopsWrap.hidden=true;
+    stopsRows.replaceChildren();
+    if(!study){
+      status.textContent=supported?"Stop study data is unavailable.":"Not tested for this asset, event and timeframe. The existing backtest stop is unchanged.";
+      return;
+    }
+    const fixed=key.endsWith("long")?"long":key.endsWith("short")?"short":"all";
+    if(stopsKey!==key){stopsKey=key;stopsSide.value=fixed;}
+    stopsSide.disabled=fixed!=="all";
+    const side=stopsSide.value;
+    const lo=dateISO(from),hi=dateISO(to);
+    const matched=study.days.filter(([day,s])=>day>=lo&&day<hi&&(stopsSample.value==="train"?day<source.embargo:day>=source.split)&&s===(side==="all"?0:side==="long"?1:-1));
+    const n=matched.reduce((a,x)=>a+x[2],0);
+    const label=stopsSample.value==="train"?"Earlier research through 11 Oct":"Later validation from 13 Oct";
+    status.textContent=label+" · "+n+" eligible 1H setups in the selected dates · 24h replay · before costs."+
+      (matched.length?"":" Choose dates in this sample to compare stops.");
+    if(!matched.length)return;
+    stopsWrap.hidden=false;
+    const labels=[mode==="base"?"Baseline · 1 tick beyond VAH / VAL":"Baseline · PDH / PDL","Reclaim candle extreme + 1 tick","Prior-day extreme + 1 tick","Data-derived · 50th percentile","Data-derived · 75th percentile","Data-derived · 90th percentile"];
+    const pct=x=>(100*x).toFixed(1)+"%";
+    for(let i=0;i<labels.length;i++){
+      let eligible=0,scored=0,win=0,sum=0,peak=0,dd=0,paired=0,diff=0;
+      for(const x of matched){
+        const [e,n,w,r,p,d]=x[3][i];
+        eligible+=e;scored+=n;win+=w;sum+=r;paired+=p;diff+=d;
+        peak=Math.max(peak,sum);dd=Math.max(dd,peak-sum);
+      }
+      const delta=paired?diff/paired:null;
+      const row=add(stopsRows,"tr",""),head=add(row,"th",labels[i]);head.scope="row";
+      if(i===0)head.className="mm-stop-baseline";
+      for(const v of [scored+" / "+eligible,scored?win+"/"+scored+" ("+pct(win/scored)+")":"—",
+        scored?rText(sum/scored):"—",i&&delta!=null?rText(delta)+(paired!==scored?" ("+paired+")":""):"—",
+        scored?dd.toFixed(2)+"R":"—"])add(row,"td",v);
+    }
+  }
+  stopsSample.addEventListener("change",renderStops);
+  stopsSide.addEventListener("change",renderStops);
+  byId("mm-stop-link").addEventListener("click",()=>{
+    byId("tab-performance").click();
+    requestAnimationFrame(()=>{
+      if(result.hidden){byId("mm-stop-unavailable").scrollIntoView({block:"nearest"});return;}
+      showPerformancePanel(byId("fa-stats-toggle"));
+      byId("mm-stop-title").focus();
+    });
+  });
   function render(){
+    renderStops();
     if(isNetResearch()&&currentResearch().list.length){renderVwap();return;}
     const spec=selection();
     visibleRows=spec.rows.filter(x=>matches(x,spec));
@@ -6385,6 +6458,7 @@ const FAPaper=(()=>{
     byId("catalog-liquidity-reference").hidden=catalog?.id!=="research-liquidity"||asset.value!=="XAUTUSD";
     for(const button of detailButtons)button.hidden=button!==outlierButton&&button.id!=="fa-forward-toggle"&&unsupported;
     dateControls.hidden=unsupported;result.hidden=unsupported;panelControls.hidden=false;
+    byId("mm-stop-unavailable").hidden=!unsupported;
     panel.toggleAttribute("data-crypto-paper",!!f||!!catalog);byId("delta-forward-content").hidden=!f;
     for(const id of ["fa-structure-historical","fa-matched-evidence","fa-emerging-events","fa-forward-content"])byId(id).hidden=!!study||!!f||!!catalog;
     byId("vwap-forward-content").hidden=!vwap;
@@ -6441,6 +6515,14 @@ const FAPaper=(()=>{
   document.addEventListener("miscmonk:auction",renderEmerging);
   refresh();
 })();</script>
+<style>
+#mm-stop-compare{margin:10px 0;padding:8px 0;border-top:1px solid var(--perf-line)}
+#mm-stop-controls:not([hidden]){display:flex;flex-wrap:wrap;gap:6px 12px}
+#mm-stop-controls label,#mm-stop-compare summary{font-size:12px;color:var(--perf-muted)}
+#mm-stop-compare .mm-stop-baseline{color:#edce99}
+#mm-stop-compare :is(td,th){font-variant-numeric:tabular-nums}
+#mm-stop-link{width:auto;min-height:30px;padding:3px 8px;font-size:11px}
+</style>
 <style>#panel-performance :is(#fa-forward-toggle,#fa-trend-export)[hidden]{display:none}</style>
 <style>
 #panel-performance [data-research-playbook] li{margin-block:.45em}
