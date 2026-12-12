@@ -1536,9 +1536,15 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
   <section class="fa-guide-steps" aria-labelledby="fa-guide-steps-title">
     <h3 id="fa-guide-steps-title">Event steps</h3>
     <ol id="performance-chart-stages" aria-labelledby="fa-guide-steps-title"></ol>
+    <div id="event-setup-rules"></div>
   </section>
   <figure class="fa-guide-figure">
-    <figcaption id="fa-guide-chart-label">Illustrated event chart · Schematic candles · Gold rings mark key candles</figcaption>
+    <figcaption id="fa-guide-chart-label">Illustrated event chart · Schematic candles</figcaption>
+    <div class="event-playback" aria-label="Event chart playback">
+      <button type="button" id="event-play-pause">Pause</button>
+      <button type="button" id="event-replay">Replay</button>
+      <span id="event-playback-status"></span>
+    </div>
     <canvas id="performance-chart-canvas" role="img" aria-labelledby="fa-guide-chart-label"></canvas>
   </figure>
   <details class="fa-guide-assumptions"><summary>Exact rules and fill assumptions</summary>
@@ -5245,7 +5251,8 @@ const FAPaper=(()=>{
     rules.push(frame===60?"Enter at the completed 1H reclaim or retest close. No lower-timeframe trigger.":"Require a fresh "+frameLabel(frame)+" directional BOS or CHoCH, then use the next minute open.");
     rules.push("Stop $0.01 beyond the "+(spec.mode==="retest"?"retest":"excursion")+" extreme. Target the prior UTC session’s POC. Skip if the stop or POC trades before entry.");
     return {down:spec.side<0,levels:[[.30,"POC"],[.58,edge],[spec.mode==="retest"?.64:.82,"Stop"]],
-      points:[1,2,5,6],wick:spec.mode==="wick"?{anchor:1,price:.79}:null,
+      points:spec.mode==="wick"?[1,5,6]:spec.mode==="retest"?[1,2,3,5,6]:[1,2,5,6],
+      wick:spec.mode==="wick"?{anchor:1,price:.79}:null,
       path:spec.mode==="wick"?[.50,.55,.51,.46,.54,.43,.30]:spec.mode==="retest"?[.51,.77,.51,.57,.52,.46,.30]:[.53,.77,.51,.46,.54,.43,.30],rules};
   }
   function trendChartModel(){
@@ -5342,16 +5349,99 @@ const FAPaper=(()=>{
       "Stop $0.01 beyond the reclaimed edge. Target prior POC. Ignore new signals while a position is open."
     ]};
   }
+  const eventStepLabels={
+    "liq-reclaim":["Sweep PDL","Reclaim prior range","Touch PDH"],
+    "liq-second":["Sweep PDL","Establish a pullback swing","Sweep the pullback swing","Break reversal structure","Touch PDH"],
+    "liq-retest":["Sweep PDL","Reclaim prior range","Retest and hold PDL","Touch PDH"],
+    "liq-outside":["Close beyond PDH","Confirm with a second close outside","Reach 2R"],
+    "liq-internal":["Sweep internal swing","Reclaim the swing","Touch PDH"],
+    "liq-dual":["Sweep PDL","Sweep PDH"],
+    "liq-block":["Sweep PDL","Displacement CHoCH identifies the block","Retest the block","Touch PDH"],
+    "smc-bos":["Establish swing high","Break the swing in trend direction","Reach 2R"],
+    "smc-choch":["Extend the prior downtrend","Break the lower high","Reach 2R"],
+    "smc-retest":["Confirm CHoCH","Retest the broken swing","Confirm a new BOS","Reach 2R"],
+    "smc-induce":["Sweep the opposing swing","Reclaim the swing","Confirm CHoCH","Reach 2R"],
+    "smc-ob":["Identify the last opposite candle","Confirm displacement","Retest the order block","Reach 2R"],
+    "smc-breaker":["Close through the order block","Retest the breaker","Reach 2R"],
+    "smc-mid":["Trade in discount","Confirm bullish CHoCH","Touch PDH"],
+    "smc-nested":["Confirm the 1H swing break","Confirm lower-frame BOS","Reach 2R"],
+    "ict-fvg":["Form the FVG","Reject the first retest","Reach 2R"],
+    "ict-fill":["Form the FVG","Close through the far edge"],
+    "ict-inverse":["Form the original FVG","Close through its far edge","Retest from the opposite side","Reach 2R"],
+    "ict-balanced":["Form opposing gaps","Retest their overlap","Close in the newer gap’s direction","Reach 2R"],
+    "ict-ote":["Confirm the impulse","Retrace into the OTE zone","Close back beyond the shallow edge","Retest the impulse close"],
+    "ict-judas":["Sweep the NY opening-range low","Reclaim the range","Touch the opposite edge"],
+    "ict-smt":["Sweep the asset’s PDL while its peer holds its own PDL"],
+    "ses-or":["Break the NY opening range","Retest and hold the broken edge","Reach 2R"],
+    "ses-fail":["Sweep the NY opening-range low","Reclaim the range","Touch the midpoint"],
+    "ses-opp":["Sweep the NY opening-range low","Reclaim the range","Touch the opposite edge"],
+    "ses-asia":["Sweep the Asia low during London","Reclaim the Asia range","Touch the Asia high"],
+    "ses-london":["Sweep the London low during New York","Reclaim the London range","Touch the London high"],
+    "ses-ib":["Close outside Initial Balance","Return inside on the next bar"],
+    "vp-migrate":["Break prior value","Confirm migration of POC and supporting value edge","Reach 2R"],
+    "vp-no-value":["Break prior value","Check that POC and supporting value edge have not migrated together"],
+    "vp-lvn":["Revisit the LVN","Reject back beyond the entry edge","Reach 2R"],
+    "vp-through":["Revisit the LVN","Close through its far edge"],
+    "vp-hvn":["Close inside the HVN","Confirm a second inside close","Touch the opposite edge"],
+    "vp-poc":["Touch the prior POC for the first time"],
+    "vp-npoc-target":["Trade outside prior value","Reclaim value with POC untouched","Touch POC"],
+    "vp-npoc-reject":["Touch POC for the first time","Close back on the approach side","Reach 2R"],
+    "vp-npoc-accept":["Close across POC","Retest and hold the new side","Reach 2R"]
+  };
+  const raidSteps=["Sweep PDL","Reclaim the range","Confirm CHoCH","Form a displacement FVG","Reject the first FVG retest","Reach 2R"];
+  for(const id of ["ict-raid","ict-sb-3","ict-sb-10","ict-sb-14"])eventStepLabels[id]=raidSteps;
+
+  const eventPlay=byId("event-play-pause"), eventReplay=byId("event-replay"), eventStatus=byId("event-playback-status");
+  const reducedEventMotion=matchMedia("(prefers-reduced-motion: reduce)");
+  let playback=null,eventTimer=null;
+
+  function syncPlayback(){
+    clearTimeout(eventTimer);
+    eventTimer=null;
+    if(!playback||chartPanel.hidden||playbookPanel.hidden||document.hidden)return;
+    drawChart();
+    if(playback.playing){
+      const atStep=playback.model.points.includes(playback.anchor);
+      eventTimer=setTimeout(()=>{
+        playback.cursor++;
+        syncPlayback();
+      },atStep?650:125);
+    }
+  }
+
+  eventPlay.addEventListener("click",()=>{
+    if(!playback)return;
+    if(playback.complete||playback.cursor===0)playback.cursor=1;
+    playback.playing=!playback.playing;
+    syncPlayback();
+  });
+  eventReplay.addEventListener("click",()=>{
+    if(!playback)return;
+    playback.cursor=1;
+    playback.playing=true;
+    syncPlayback();
+  });
+  reducedEventMotion.addEventListener("change",()=>{
+    if(!playback||!reducedEventMotion.matches)return;
+    playback.cursor=Infinity;
+    playback.playing=false;
+    syncPlayback();
+  });
+  document.addEventListener("visibilitychange",syncPlayback);
+  new MutationObserver(syncPlayback).observe(playbookPanel,{attributes:true,attributeFilter:["hidden"]});
+
   function drawChart(){
-    if(chartPanel.hidden||playbookPanel.hidden||chartButton.disabled||!canvas.clientWidth)return;
-    const model=chartModel();
+    if(!playback||chartPanel.hidden||playbookPanel.hidden||chartButton.disabled||!canvas.clientWidth)return;
+    const model=playback.model;
     const width=canvas.clientWidth,height=canvas.clientHeight;
     const ratio=Math.min(window.devicePixelRatio||1,2);
-    canvas.width=Math.round(width*ratio);
-    canvas.height=Math.round(height*ratio);
+    const pixelWidth=Math.round(width*ratio),pixelHeight=Math.round(height*ratio);
+    if(canvas.width!==pixelWidth)canvas.width=pixelWidth;
+    if(canvas.height!==pixelHeight)canvas.height=pixelHeight;
     const ctx=canvas.getContext("2d");
     if(!ctx)return;
     ctx.setTransform(ratio,0,0,ratio,0,0);
+    ctx.clearRect(0,0,width,height);
     ctx.font=(width<500?"10":"12")+"px system-ui";
     ctx.textBaseline="middle";
     const levels=[...model.levels];
@@ -5359,7 +5449,7 @@ const FAPaper=(()=>{
     const labelSpace=Math.min(width*.41,Math.max(...levels.map(([,label])=>ctx.measureText(label).width))+20);
     const plotRight=right-labelSpace;
     const closes=[];
-    const perLeg=width<500?3:5;
+    const perLeg=5;
     for(let i=0;i<model.path.length;i++){
       const close=model.path[i],next=model.path[i+1];
       closes.push(close);
@@ -5372,10 +5462,23 @@ const FAPaper=(()=>{
     }
     const x=i=>left+(plotRight-left)*i/(closes.length-1);
     const y=v=>top+(bottom-top)*(model.down?1-v:v);
+    const count=Math.min(playback.cursor,closes.length);
+    playback.anchor=(count-1)/perLeg;
+    playback.complete=count===closes.length;
+    if(playback.complete)playback.playing=false;
+    const step=model.points.filter(anchor=>anchor<=playback.anchor).length;
+    eventPlay.textContent=playback.playing?"Pause":playback.complete?"Play":"Resume";
+    const status=step?"Step "+step+" of "+model.points.length:"Setup";
+    if(eventStatus.textContent!==status)eventStatus.textContent=status;
+    [...stages.children].forEach((item,i)=>{
+      if(i===step-1)item.setAttribute("aria-current","step");
+      else item.removeAttribute("aria-current");
+    });
     const labels=levels.map(([price,label,anchor])=>({price,label,anchor,at:y(price)})).sort((a,b)=>a.at-b.at);
     for(let i=0;i<labels.length;i++)labels[i].line=Math.max(labels[i].at,(labels[i-1]?.line??0)+15);
     const overflow=Math.max(0,labels.at(-1).line-(height-10));
     for(const {price,label,anchor,at,line} of labels){
+      if(anchor!==undefined&&anchor>playback.anchor)continue;
       const color=/POC|VWAP|σ/.test(label)?"#e4c68f":/Stop/.test(label)?"#f0a0ae":"#aebed7";
       ctx.strokeStyle=color;ctx.globalAlpha=.5;ctx.setLineDash([4,5]);
       ctx.beginPath();ctx.moveTo(x((anchor??0)*perLeg),y(price));ctx.lineTo(plotRight+4,at);ctx.stroke();
@@ -5384,7 +5487,7 @@ const FAPaper=(()=>{
       ctx.fillText(label,plotRight+15,line-overflow,labelSpace-11);
     }
     const body=Math.max(1.5,Math.min(9,(plotRight-left)/closes.length*.62));
-    closes.forEach((close,i)=>{
+    closes.slice(0,count).forEach((close,i)=>{
       const open=closes[i-1]??close+.022;
       const high=Math.min(open,close)-(.010+(i%5)*.004);
       const low=model.wick&&i===model.wick.anchor*perLeg?model.wick.price:Math.max(open,close)+(.011+(i%4)*.005);
@@ -5393,9 +5496,18 @@ const FAPaper=(()=>{
       ctx.beginPath();ctx.moveTo(px,y(high));ctx.lineTo(px,y(low));ctx.stroke();
       ctx.fillRect(px-body/2,Math.min(py,oy),body,Math.max(1.5,Math.abs(py-oy)));
     });
-    for(const anchor of model.points){
+    ctx.font="bold 10px system-ui";
+    ctx.textAlign="center";
+    for(const [index,anchor] of model.points.entries()){
+      if(anchor>playback.anchor)break;
       const i=anchor*perLeg, px=x(i),py=y(closes[i]);
-      ctx.strokeStyle="#edce99";ctx.beginPath();ctx.arc(px,py,4,0,2*Math.PI);ctx.stroke();
+      const markerY=Math.max(12,Math.min(height-12,py+(py<top+24?23:-23)));
+      ctx.strokeStyle="#edce99";
+      ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px,markerY);ctx.stroke();
+      ctx.fillStyle=index===step-1?"#edce99":"#1b1b25";
+      ctx.beginPath();ctx.arc(px,markerY,9,0,2*Math.PI);ctx.fill();ctx.stroke();
+      ctx.fillStyle=index===step-1?"#1b1b25":"#edce99";
+      ctx.fillText(String(index+1),px,markerY);
     }
   }
 
@@ -5455,31 +5567,38 @@ const FAPaper=(()=>{
     context.textContent=selectedEvent?"Selected event · "+selectedEvent:"";
     performanceSelection.textContent=[playbook.selectedOptions[0]?.textContent,selectedEvent].filter(Boolean).join(" · ");
     performanceSelection.setAttribute("aria-label","Change playbook selection: "+performanceSelection.textContent);
-    if (chartPanel.hidden) return;
-    const model=chartModel();
-    stages.replaceChildren();
-    if(research){
-      const frame=specificFrame();
-      for(const rule of model.rules){
-        const line=cryptoFamily()?rule.replace("$0.01 beyond","one instrument tick beyond"):rule;
-        add(stages,"li",cryptoFamily()==="failed"&&frame!==60?
-          line.replace(/Enter at the (?:completed |confirming )?1H close[^.]*\./i,"Require a directional "+frameLabel(frame)+" BOS/CHoCH before the modeled next-minute entry."):line);
-      }
-      drawChart();return;
+    if(chartPanel.hidden){
+      syncPlayback();
+      return;
     }
-    const spec=selection(),frame=spec.frame;
-    if(frame){
-      const trigger="Wait for the first directional "+frame+"m BOS or CHoCH after the 1H close. Enter on the next minute’s open only if the original stop and target are still ahead of the fill on their respective sides.";
-      const {mode,side}=spec,down=side==="short";
-      const edge=mode==="close"||mode==="retest"?(down?"VAL":"VAH"):(down?"VAH":"VAL");
-      const target=mode==="rotate"?(down?"VAL":"VAH"):mode==="close"||mode==="retest"?edge:"POC";
-      const exit="Keep the original stop and take profit at "+target+". The illustration shows the levels, not the lower-timeframe fill.";
-      const rules=mode==="close"||mode==="retest"?
-        [model.rules[0],model.rules[1],...(mode==="retest"?["Wait for the subsequent POC retest before arming the structure entry."]:[]),trigger,exit]:
-        [model.rules[0],"Wait for the 1H reclaim back inside prior value.",trigger,exit];
-      for(const rule of rules)add(stages,"li",rule);
-    }else{for(const rule of model.rules)add(stages,"li",rule);}
-    drawChart();
+    const model=chartModel();
+    const signature=[asset.value,playbook.value,research?.key??key,timing.value].join("|");
+    if(playback?.signature!==signature){
+      const displayStatic=reducedEventMotion.matches;
+      playback={signature,model,cursor:displayStatic?Infinity:1,playing:!displayStatic,complete:displayStatic};
+      const catalogEvent=catalogCurrent();
+      const rules=model.rules.map(rule=>cryptoFamily()?rule.replace("$0.01 beyond","one instrument tick beyond"):rule);
+      let labels=eventStepLabels[catalogEvent?.id]??rules;
+      if(!catalogEvent&&rules.length!==model.points.length){
+        if(rules.length<model.points.length){
+          labels=["Close outside the prior-day range","Reclaim the prior-day range",...rules.slice(1)];
+        }else{
+          const first=rules[0],last=rules.at(-1);
+          labels=[first,rules.slice(1,-1).join(" "),last];
+        }
+      }
+      stages.replaceChildren();
+      for(const label of labels)add(stages,"li",label);
+      const extra=byId("event-setup-rules");
+      extra.replaceChildren();
+      if(catalogEvent)for(const rule of rules)add(extra,"p",rule);
+      else if(rules.length<model.points.length)add(extra,"p",rules[0]);
+      const frame=research?specificFrame():selection().frame;
+      if((!research&&frame)||(cryptoFamily()==="failed"&&frame!==60)){
+        add(extra,"p","Entry confirmation · After the 1H setup, require a directional "+frameLabel(frame)+" BOS or CHoCH before the modeled next-minute entry. The candles show the price sequence schematically.");
+      }
+    }
+    syncPlayback();
   }
 
 
@@ -6250,6 +6369,9 @@ main>#panel-playbook{background:transparent}
 #panel-playbook #performance-chart :is(h3,figcaption){color:#eee4ff;font:650 13px/1.35 system-ui;margin:0 0 4px}
 #panel-playbook #performance-guide-event{font-size:11px;color:var(--perf-muted);margin-top:5px}
 #panel-playbook #performance-guide-event[hidden]{display:none}
+#panel-playbook .event-playback{display:flex;align-items:center;gap:7px;margin:6px 0;color:var(--perf-muted);font-size:12px}
+#panel-playbook #performance-chart-stages li[aria-current="step"]{color:#edce99}
+#panel-playbook #event-setup-rules p{margin:4px 0;color:var(--perf-muted);font-size:12px}
 #panel-playbook #performance-chart .fa-guide-figure{width:min(100%,1120px);margin:2px auto 4px}
 #panel-playbook #performance-chart-canvas{display:block;width:100%;height:clamp(240px,39vw,440px);background:transparent}
 #panel-playbook #performance-chart .fa-guide-assumptions{order:2;background:transparent;border:0;padding:0}
