@@ -1554,8 +1554,8 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
       <p>Price-only research on verified minute candles. Closed study bars confirm rules. Trade entries use the next minute’s open. Stops use one instrument tick beyond the stated extreme. Same-minute stop and target touches are scored stop first. Open trades close at the UTC cutoff. Net R includes modeled fees and slippage.</p>
 
     </div>
-    <div id="trend-guide-rules" hidden><p>Fixed prior UTC session’s high, low and estimated value-area edges. Only closed hourly breakouts and later retests count. Closed BOS/CHoCH uses confirmed swings; enter at the next minute open. A same-minute stop and target counts as stop first. An unresolved trade exits at the UTC session cutoff.</p><p>Fixed 2R gross target. The simulation includes modeled fees and slippage. Funding and liquidation are excluded. These are price-only historical results, not forward signals.</p></div>
-    <div id="reversal-guide-rules" hidden><p>Fixed prior UTC session PDH, PDL and estimated POC. The wick and hourly-close cohorts are distinct; the retest is a separate execution variant and may overlap. Entry uses a completed lower-timeframe BOS/CHoCH and the next minute open. A same-minute stop and target is scored stop first. Exit at UTC cutoff when still open.</p><p>Price-only results. Absorption and exhaustion require verified footprint and delta and are not backtested here.</p></div>
+    <div id="trend-guide-rules" hidden><p>Uses the prior UTC session’s fixed high, low and estimated value-area edges. The 1H variant enters at the completed retest close. Lower-timeframe variants wait for a fresh directional BOS or CHoCH after the retest, then enter at the next minute open only if price is still on the breakout side and the stop is intact. A same-minute stop and target counts as stop first. An unresolved trade exits at the UTC session cutoff.</p><p>Fixed 2R gross target. The simulation includes modeled fees and slippage. Funding and liquidation are excluded. These are price-only historical results, not forward signals.</p></div>
+    <div id="reversal-guide-rules" hidden><p>Uses fixed prior UTC session PDH, PDL and estimated POC. The wick and hourly-close cohorts are distinct; the retest is a separate execution variant and may overlap. The 1H variant enters at the reclaim or retest close. Lower-timeframe variants require a fresh directional BOS or CHoCH, then use the next minute open. A same-minute stop and target is scored stop first. Exit at UTC cutoff when still open.</p><p>Price-only results. Absorption and exhaustion require verified footprint and delta and are not backtested here.</p></div>
     <div id="vwap-guide-rules" hidden>
       <p>VWAP and its bands reset every UTC session. The study uses completed 1H setups and closed lower-timeframe structure, with entry modeled at the next minute open. Stop and target are fixed at entry. Open paper trades exit at the UTC session cutoff.</p>
       <p>The 1-minute archive tests price only. Net results include modeled fees and slippage. Funding, liquidation and footprint confirmation are outside this model.</p>
@@ -5262,7 +5262,7 @@ const FAPaper=(()=>{
     const q=currentResearch(),spec=q.list.find(x=>x.id===q.key),f=specificFrame(),level=spec.mode==="prior"?(spec.side===1?"PDH":"PDL"):(spec.side===1?"VAH":"VAL");
     return {down:spec.side<0,levels:[[.28,"2R"],[.57,level],[.70,"Stop"]],points:[1,3,5,6],path:[.76,.48,.46,.57,.54,.44,.28],rules:[
       "Require a completed 1H close across prior "+level+" in the breakout direction.",
-      "A later "+frameLabel(f)+" retest touches the level from the accepted side and closes back on that side.",
+      "A later "+frameLabel(f)+" retest opens on the breakout side, touches or wicks through the level, and closes on the breakout side.",
       f===60?"Enter on the completed 1H retest close. No lower-timeframe trigger.":"Enter at the next minute open after a fresh directional BOS or CHoCH, provided the stop is still intact.",
       "Stop $0.01 beyond the retest extreme. Target 2× the distance between modeled entry and stop. Exit at UTC session cutoff if neither level is hit."
     ]};
@@ -5521,15 +5521,15 @@ const FAPaper=(()=>{
     ],
     "Order Flow Reversal": [
       "What is an Order Flow Reversal?",
-      "Aggressive buying or selling loses its ability to move price at a key level. Heavy volume with little price progress can signal absorption, while fading aggressive activity can signal exhaustion. A break of price structure can confirm the turn. This backtest uses price reclaims of prior-day extremes. Footprint and delta confirmation sit outside that model."
+      "An order flow reversal starts with evidence that the side pushing price is losing control. Heavy aggressive volume with little price progress may indicate absorption; fading aggression may indicate exhaustion. Neither alone confirms a turn. MiscMonk’s backtest uses price-only reclaims of the prior UTC high or low, with separate wick, close-and-reclaim, and retest variants. It does not test footprint or delta confirmation."
     ],
     "Trend Continuation": [
       "What is Trend Continuation?",
-      "Price breaks a reference level and keeps moving in that direction. This playbook requires an hourly close beyond the prior day’s high, low, or value edge, followed by a retest that closes on the breakout side."
+      "Trend Continuation starts with a completed 1H close above prior PDH or VAH for a long, or below prior PDL or VAL for a short. That close puts the setup on watch. A later retest must touch the level and close on the breakout side. A wick through the level can qualify, but a close at the level or back on the original side invalidates the waiting setup."
     ],
     "VWAP": [
       "What is VWAP?",
-      "Volume-weighted average price (VWAP) gives more weight to prices where more volume traded since the session reset. This playbook tests holds, crosses, and reclaims of VWAP, as well as reversals and continuations around its standard-deviation bands."
+      "VWAP is the average price since the session reset, weighted by traded volume. The playbook tests holds, crosses and reclaims of VWAP and separate reversal or continuation setups at its standard-deviation bands. The bands describe distance from VWAP; they are not probabilities or entry triggers on their own."
     ],
     "research-liquidity": [
       "What is Liquidity Trading?",
@@ -5541,7 +5541,7 @@ const FAPaper=(()=>{
     ],
     "research-ict": [
       "What is ICT · Time and Execution?",
-      "The Inner Circle Trader (ICT) playbook studies when price sweeps a reference level, shifts structure, or revisits a fair value gap. A fair value gap is a price interval between the first and third candles of a three-candle move. Some events only qualify in a specified New York time window."
+      "The Inner Circle Trader (ICT) playbook studies when price sweeps a reference level, shifts structure, or revisits a fair value gap. A fair value gap is the non-overlapping price interval between the first and third candles: the third candle’s low is above the first candle’s high in a bullish gap, or its high is below the first candle’s low in a bearish gap. Some events only qualify in a specified New York time window."
     ],
     "research-session": [
       "What is Session / Opening Range?",
@@ -5555,7 +5555,7 @@ const FAPaper=(()=>{
     "swing-post-impulse-fade": ["Post-impulse range fade","After an impulse and a subsequent range, look for a reversal at a range edge with weekly volume-profile confluence."],
     "research-profile": [
       "What is Volume Profile / Value Migration?",
-      "Volume profile groups volume by price to show where the market traded most heavily. The point of control is the busiest price area. Value migration tracks whether that point and the value area shift with price. The playbook also studies high- and low-volume zones and the previous UTC session’s naked POC: the estimated busiest price that has not yet been revisited."
+      "Volume profile groups traded volume by price. The point of control (POC) is the price level or band with the most volume. Value migration means the developing POC and value area shift, not just that price moves. The playbook also studies high- and low-volume zones and the prior UTC session’s naked POC. It stops being naked on the first touch; a close at the level is not required."
     ]
   };
 
