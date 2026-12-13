@@ -1701,8 +1701,15 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 <svg id="fa-directional-trend-svg" role="img" aria-labelledby="fa-directional-trend-caption" viewBox="0 0 480 142"></svg>
 <p id="fa-directional-no-fills" class="comparison-note" hidden>No resolved trades for this selection.</p>
 </figure>
-<div id="fa-directional-table" hidden><div class="fa-structure-scroll"><table aria-label="Gross R by event and entry timeframe"><thead><tr><th scope="col">Events</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="fa-directional-summary"></tbody></table></div>
-<p class="comparison-note">Gross R before costs. Overall rows summarize each event family using the selected direction filter. Former POC Retest rows reuse the same 1H Close Return setups and are not counted again. Select a result to update the chart. A dash means no resolved trades.</p></div>
+<div id="fa-directional-table" hidden>
+<section class="fa-matrix-overall" aria-labelledby="fa-directional-overall-title">
+<h4 id="fa-directional-overall-title">Overall results</h4>
+<div class="fa-structure-scroll"><table aria-label="Overall gross R by event family and entry timeframe"><thead><tr><th scope="col">Event family</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="fa-directional-overall"></tbody></table></div>
+</section>
+<section class="fa-matrix-events" aria-labelledby="fa-directional-events-title">
+<h4 id="fa-directional-events-title">Playbook events</h4>
+<div class="fa-structure-scroll"><table aria-label="Gross R by event and entry timeframe"><thead><tr><th scope="col">Events</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="fa-directional-summary"></tbody></table></div>
+<p class="comparison-note">Gross R before costs. Overall rows summarize each event family using the selected direction filter. Former POC Retest rows reuse the same 1H Close Return setups and are not counted again. Select a result to update the chart. A dash means no resolved trades.</p></section></div>
 <details id="fa-directional-fills" hidden><summary>Reviewed fills</summary><div class="fa-structure-scroll"><table aria-label="Resolved reviewed fills"><thead><tr><th>Entry · IST</th><th>Side</th><th>Exit · IST</th><th>Outcome</th><th>Gross R</th></tr></thead><tbody id="fa-directional-log"></tbody></table></div><button type="button" id="fa-directional-more" hidden>More fills</button></details>
 <details id="fa-directional-archive" hidden><summary>Previous-rule research</summary><p id="fa-directional-archive-copy" class="comparison-note"></p><p class="comparison-note">Replayed on the same sessions, stops and targets. Separate former POC Retest is not included in any reviewed result.</p></details>
 <p class="comparison-note">Open and ambiguous outcomes are unscored. The existing paper journal is unchanged and still uses the legacy rule.</p>
@@ -7371,6 +7378,8 @@ refresh();setInterval(refresh,20000);
 #fa-directional-trend-svg .fa-matrix-grid,#fa-directional-trend-svg .fa-matrix-zero{stroke:currentColor;stroke-opacity:.18;vector-effect:non-scaling-stroke}
 #fa-directional-trend-svg .fa-matrix-zero{stroke-opacity:.46;stroke-dasharray:4 4}
 #fa-directional-table table{width:100%;min-width:520px;font-variant-numeric:tabular-nums}
+#fa-directional-table h4{margin:0 0 6px;color:var(--perf-text);font-size:13px}
+#fa-directional-table .fa-matrix-events{margin-top:15px}
 #fa-directional-table th:first-child{text-align:left;white-space:nowrap}
 #fa-directional-table .fa-matrix-band th{color:var(--perf-text);background:rgba(136,103,171,.10);font-size:11px;letter-spacing:.025em}
 #fa-directional-table :is(th,td):not(:first-child){text-align:center}
@@ -7391,10 +7400,10 @@ refresh();setInterval(refresh,20000);
  const groupMap={base:"base",rotate:"rotation",close:"close",retest:"close"};
  const playbookGroups=window.miscMonkFailedAuctionEventGroups??[];
  const groups=[
- ["Overall · both sides",[
+ [null,[
   ["base","Reclaim → POC","base"],["rotation","Full value rotation","rotation"],["close","Return from POC","close"]
  ]],
- ...playbookGroups.map(({id,title,events})=>["Individual · "+title,events.map(([key,label])=>[key,label,groupMap[id],key.endsWith("long")?"long":"short"])])
+ ...playbookGroups.map(({id,title,events})=>[title,events.map(([key,label])=>[key,label,groupMap[id],key.endsWith("long")?"long":"short"])])
  ];
  const frames=[[60,"1H"],[1,"1m"],[2,"2m"],[3,"3m"],[5,"5m"],[15,"15m"]];
  let active=true,bundle,loading,failed=false,limit=20,event="base",frame=60;
@@ -7440,15 +7449,12 @@ refresh();setInterval(refresh,20000);
    const side=sidePick.value,directions=side==="all"?["long","short"]:[side];
    status.textContent=date(start)+" to "+bundle.through+" UTC · "+n+" of "+days.value+" sessions eligible · trades grouped by entry date.";
    const read=(kind,study,tf,only)=> (only?[only]:directions).flatMap(d=>(tape[kind]["fa-"+study+"-"+d+":"+tf]??[]).filter(x=>x[0]>=start&&x[0]<end).map(x=>[...x,d]));
-   const host=get("summary"),focusKey=host.contains(document.activeElement)?document.activeElement.dataset.cell:null;
+   const host=get("summary"),overall=get("overall"),focusKey=table.contains(document.activeElement)?document.activeElement.dataset.cell:null;
    let selectedRows=[];
    const shown=groups.map(([title,items])=>[title,items.filter(item=>!item[3]||side==="all"||item[3]===side)]);
    if(!shown.some(([,items])=>items.some(item=>item[0]===event)))event="base";
    const selected=shown.flatMap(([,items])=>items).find(item=>item[0]===event);
-   host.replaceChildren(...shown.flatMap(([title,items])=>{
-      const band=el("tr",""),heading=el("th",title==="Overall · both sides"&&side!=="all"?"Overall · "+(side==="long"?"long":"short"):title);
-      band.className="fa-matrix-band";heading.colSpan=7;band.append(heading);
-      return [band,...items.map(([id,eventLabel,mode,only])=>{
+   const row=([id,eventLabel,mode,only])=>{
       const tr=el("tr",""),th=el("th",eventLabel);th.scope="row";tr.append(th);
       for(const [tf,tfLabel] of frames){
         const rows=read("directional",mode,tf,only),chosen=event===id&&frame===tf,td=el("td","");
@@ -7461,8 +7467,14 @@ refresh();setInterval(refresh,20000);
         td.append(btn);tr.append(td);
       }
       return tr;
-   })];}));
-   if(focusKey)host.querySelector('button[data-cell="'+focusKey+'"]')?.focus({preventScroll:true});
+   };
+   overall.replaceChildren(...shown[0][1].map(row));
+   host.replaceChildren(...shown.slice(1).flatMap(([title,items])=>{
+      const band=el("tr",""),heading=el("th",title);
+      band.className="fa-matrix-band";heading.colSpan=7;band.append(heading);
+      return [band,...items.map(row)];
+   }));
+   if(focusKey)table.querySelector('button[data-cell="'+focusKey+'"]')?.focus({preventScroll:true});
    const label=selected[1]+" · "+frames.find(x=>x[0]===frame)[1];
    get("trend-context").textContent=label+" · "+selectedRows.length+" resolved "+(selectedRows.length===1?"trade":"trades")+" · by exit time";
    get("trend-result").textContent=selectedRows.length?r(sum(selectedRows)):"—";
