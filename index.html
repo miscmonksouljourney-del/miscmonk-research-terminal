@@ -940,7 +940,8 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 #panel-overview :is(.chart-panel-buttons,.chart-detail-panel,.live-gate-details,#live-gate,#fa-paper-live,#workspace-footprint,#footprint-detail-ladder,#cme-market-statistics),
 #panel-overview #panel-footprint>.overview-explanation{display:none!important}
 #panel-overview #live-chart-workspace>.chart-decision{grid-template-columns:minmax(0,1fr)}
-#panel-overview #live-chart-workspace>#panel-liquidity{grid-column:1/-1}
+#panel-overview #live-chart-workspace > :is(.liq-chart-header,#panel-liquidity,#chart-context-menu),
+#panel-overview #live-trade-outlook{display:none!important}
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace > :is(.chart-decision,.chart-detail-panel){display:none}
 #panel-heatmap #live-chart-workspace:has(>.workspace-footprint:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(230px,24%)}
 #panel-heatmap #live-chart-workspace .workspace-footprint{overflow:auto;max-height:calc(100dvh - 105px)}
@@ -1048,7 +1049,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 
 <section id="panel-footprint" class="market-panel" aria-labelledby="live-trading-panel-title">
   <section class="footprint-comparison" aria-labelledby="footprint-comparison-title">
-    <h3 id="footprint-comparison-title">Candlestick and footprint comparison</h3>
+    <h3 id="footprint-comparison-title">Live chart read</h3>
     <div class="footprint-compare market-workspace">
       <section class="market-chart-panel" aria-labelledby="footprint-comparison-title">
         <section id="live-chart-workspace" class="workspace-charts" aria-label="Chart workspace">
