@@ -1709,6 +1709,10 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 </div>
 </section><section id="panel-performance" class="market-panel" role="tabpanel" aria-labelledby="tab-performance" hidden>
   <header class="performance-toolbar"><h2>Playbook performance <span id="performance-asset-caption" class="comparison-note"></span></h2>
+    <div class="performance-results-switch" role="group" aria-label="Results source">
+      <button type="button" data-results-view="backtest" aria-pressed="true">Backtested Results</button>
+      <button type="button" data-results-view="forward" aria-pressed="false">Forward-Tested Results</button>
+    </div>
   <div class="performance-controls">
     <div class="performance-picker performance-picker-compact" data-picker="playbook">
       <span class="performance-picker-label" id="performance-playbook-label">Playbook</span>
@@ -1798,15 +1802,16 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
   <p id="fa-date-note" aria-live="polite"></p>
 </div>
 <p id="performance-scope" class="comparison-note" role="status"></p>
-<details id="reviewed-forward-results" class="fa-detail-panel">
-  <summary>Forward-Tested Results</summary>
+<section id="reviewed-forward-results" class="fa-detail-panel" aria-label="Forward-Tested Results" hidden>
+  <label class="reviewed-forward-filter">Event <select id="reviewed-forward-event"><option value="">All events</option></select></label>
   <p class="comparison-note" id="reviewed-forward-status"></p>
   <p class="comparison-note">Paper only · Reviewed 1H Failed Auction. Reclaim to POC and full rotation are tracked as separate research variants. Keep Live Analytics open to capture new setups for the selected asset. Captured positions resume tracking after refresh in this browser.</p>
+  <div id="reviewed-forward-chart-slot"></div>
   <div class="fa-structure-scroll"><table aria-label="Reviewed Failed Auction forward paper results">
     <thead><tr><th scope="col">Entry · IST</th><th scope="col">Asset</th><th scope="col">Event</th><th scope="col">Entry / stop / target</th><th scope="col">Outcome</th><th scope="col">Exit minute · IST</th><th scope="col">Gross R</th></tr></thead>
     <tbody id="reviewed-forward-rows"></tbody>
   </table></div>
-</details>
+</section>
 <section id="fa-directional-history" class="fa-detail-panel" aria-label="Failed Auction results" hidden>
 <p id="fa-directional-status" class="comparison-note" role="status"></p>
 <div id="fa-directional-charts" hidden>
@@ -7520,7 +7525,36 @@ setInterval(load,15*60*1000);
    node("polyline",{points:pts.map(([t,v])=>x(t).toFixed(2)+","+y(v).toFixed(2)).join(" "),class:"fa-matrix-line"}),
    node("circle",{cx:464,cy:y(level),r:3,class:"fa-matrix-end"}));svg.replaceChildren(...children);
  }
+ const charts=get("charts");
+ const forwardSection=$("reviewed-forward-results");
+ const switchButtons=panel.querySelectorAll(".performance-results-switch button");
+ for(const button of switchButtons)button.addEventListener("click",()=>{
+   const view=button.dataset.resultsView;
+   if(panel.dataset.resultsView===view)return;
+   panel.dataset.resultsView=view;
+   for(const option of switchButtons)option.setAttribute("aria-pressed",String(option===button));
+   forwardSection.hidden=view!=="forward";
+   get("scorecard").setAttribute("aria-label",view==="forward"?"Forward-tested scorecard":"Backtest scorecard");
+   if(view==="forward"){
+     $("reviewed-forward-chart-slot").append(charts);
+     charts.hidden=false;
+     document.dispatchEvent(new Event("miscmonk:forward-results-visible"));
+   }else{
+     card.insertBefore(charts,table);
+     render();
+   }
+ });
+ document.addEventListener("miscmonk:forward-results-summary",e=>{
+   if(panel.dataset.resultsView!=="forward"||panel.hidden)return;
+   const {resolved,start,end,label,bracketCount}=e.detail;
+   get("trend-context").textContent=label+" · "+resolved.length+" scored / "+bracketCount+" paper entries · by exit time";
+   get("trend-result").textContent=resolved.length?r(sum(resolved)):"—";
+   plot(resolved,start,end,label);
+   plotOutcomes(resolved);
+   plotScorecard(resolved);
+ });
  function render(){
+   if(panel.dataset.resultsView==="forward")return;
    const fa=book.value==="Failed Auction",show=fa&&active;
    view.hidden=!fa;view.textContent=active?"Show legacy research":"Show reviewed results";
    $("fa-legacy-note").hidden=!fa||active;panel.toggleAttribute("data-fa-directional",show);card.hidden=!show;days.hidden=!show||!!bundle&&!bundle.assets[asset.value];
@@ -7896,10 +7930,28 @@ main>#panel-performance{
     if(durable)try{localStorage.setItem(storageKey,JSON.stringify([...records.values()]));}catch{durable=false;}
   }
   function render(){
-    const shown=[...records.values()].filter(row=>row.symbol===get("asset").value).sort((a,b)=>b.entryAt-a.entryAt);
-    status.textContent=(shown.length?shown.length+" paper entries for this asset.":"Waiting for a fresh qualifying 1H close for this asset.")+
-      (!durable?" Browser storage unavailable.":delayed.size?" Some open entries are awaiting verified minute data.":"");
-    if(!panel.open)return;
+    if(panel.hidden||get("panel-performance").hidden)return;
+    const asset=get("asset").value, picker=get("reviewed-forward-event");
+    const available=[...records.values()].filter(row=>row.symbol===asset);
+    const paths=[...new Set(available.map(row=>row.path))].sort();
+    const selection=paths.includes(picker.value)?picker.value:"";
+    if(JSON.stringify(paths)!==picker.dataset.paths){
+      picker.replaceChildren(new Option("All events",""),...paths.map(path=>new Option(path,path)));
+      picker.dataset.paths=JSON.stringify(paths);picker.value=selection;
+    }
+    const shown=available.filter(row=>!selection||row.path===selection).sort((a,b)=>b.entryAt-a.entryAt);
+    const resolved=shown.filter(row=>Number.isFinite(row.grossR)&&Number.isFinite(row.exitAt))
+      .map(row=>[row.entryAt,row.exitAt,row.outcome==="Target",row.grossR,row.side===1?"long":"short"]);
+    const open=shown.filter(row=>!row.outcome).length;
+    status.textContent=shown.length?open+" open · "+resolved.length+" scored · "+(shown.length-open-resolved.length)+" unscored":
+      "Waiting for a fresh qualifying 1H close for this asset.";
+    if(!durable)status.textContent+=" Browser storage unavailable.";
+    else if(delayed.has(asset))status.textContent+=" Awaiting verified minute data.";
+    const end=Math.floor(Date.now()/1000);
+    document.dispatchEvent(new CustomEvent("miscmonk:forward-results-summary",{detail:{
+      resolved,start:Math.min(shown.at(-1)?.entryAt??end-60,end-60),end,
+      label:(selection||"All recorded events")+" · 1H paper",bracketCount:shown.length
+    }}));
     rows.replaceChildren(...shown.map(row=>{
       const tr=document.createElement("tr");
       for(const value of [ist.format(row.entryAt*1000),row.symbol+".P",row.path+" · 1H · reviewed", 
@@ -7979,8 +8031,10 @@ main>#panel-performance{
     }
     if(added){persist();render();refresh();}
   });
-  panel.addEventListener("toggle",render);
+  document.addEventListener("miscmonk:forward-results-visible",render);
+  get("reviewed-forward-event").addEventListener("change",render);
   get("asset").addEventListener("change",render);
+  new MutationObserver(render).observe(get("panel-performance"),{attributes:true,attributeFilter:["hidden"]});
   window.addEventListener("storage",event=>{
     if(event.key!==storageKey||!event.newValue)return;
     try{
@@ -7995,3 +8049,14 @@ main>#panel-performance{
   setInterval(refresh,15000);
 })();
 </script>
+
+<style>
+#panel-performance .performance-results-switch{display:flex;gap:4px;flex-wrap:wrap}
+#panel-performance .performance-results-switch button{min-height:27px;padding:3px 8px;background:transparent;border-color:var(--perf-line);font-size:11px}
+#panel-performance .performance-results-switch [aria-pressed="true"]{color:#ffe2b1;background:#edce9919;border-color:#edce9980}
+#panel-performance[data-results-view="forward"]>.performance-toolbar>:not(h2,.performance-results-switch),
+#panel-performance[data-results-view="forward"]>:not(.performance-toolbar,#reviewed-forward-results),
+#panel-performance #reviewed-forward-results[hidden]{display:none!important}
+#panel-performance .reviewed-forward-filter{display:inline-flex;gap:6px;align-items:center}
+#panel-performance #reviewed-forward-chart-slot{margin:6px 0}
+</style>
