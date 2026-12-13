@@ -1502,6 +1502,47 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     <p class="comparison-note" id="objective-stops-status" role="status"></p>
     <div class="fa-structure-scroll"><table aria-label="Objective Stop registry"><thead><tr><th scope="col">Level</th><th scope="col">How it’s identified</th><th scope="col">Evidence</th></tr></thead><tbody id="objective-stops-rows"></tbody></table></div>
   </section>
+  <section id="delta-fees" aria-labelledby="delta-fees-title">
+    <h3 id="delta-fees-title">Delta Exchange India · Trading Fees</h3>
+    <p class="comparison-note" id="delta-fee-status" role="status">Loading the last verified fee schedule…</p>
+    <div class="fa-structure-scroll"><table aria-label="Delta Exchange India perpetual futures fees"><thead><tr><th scope="col">Asset</th><th scope="col">Maker / fill</th><th scope="col">Taker / fill</th><th scope="col">Taker round trip incl. GST</th><th scope="col">Fees on $3,000</th><th scope="col">Size / lot</th><th scope="col">Funding interval</th></tr></thead><tbody id="delta-fee-rows"></tbody></table></div>
+    <p class="comparison-note">Fees use each fill’s notional. Round-trip examples assume equal entry and exit notionals and no discounts. Funding can be paid or received separately; spreads and slippage are not exchange fees. Fee-sensitive models use today’s verified rates where fill data supports recalculation. Gross R, archived fills and paper entry gates are unchanged.</p>
+    <p class="comparison-note"><a href="https://www.delta.exchange/fees?tab=trading-fees">Delta fee schedule</a> · <a href="https://www.delta.exchange/contracts">Contract specifications</a></p>
+  </section>
+  <script src="delta-fee-snapshot.js"></script>
+  <script>(()=>{
+"use strict";
+const data=window.miscMonkDeltaFeeData, assets=["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"];
+const rate=(symbol,role="taker")=>{
+ const base=data?.assets?.[symbol]?.[role];
+ return Number.isFinite(base)&&Number.isFinite(data.gst)?base*(1+data.gst):null;
+};
+const archivedRates={XAUTUSD:.000118,BTCUSD:.00059,ETHUSD:.00059,SOLUSD:.00059};
+function repricedR(symbol,row){
+ const old=archivedRates[symbol],next=rate(symbol);
+ if(next==null||!old||!Number.isFinite(row.netR)||![row.entry,row.exit,row.unit].every(Number.isFinite)||row.entry<=0||row.exit<=0||row.unit<=0)return row.netR;
+ const sides=row.side===1||row.side===-1?[row.side]:[1,-1];
+ const notionals=row.entry+row.exit;
+ // Only reprice rows whose recorded fills reproduce their archived net R.
+ if(!sides.some(s=>Math.abs((s*(row.exit-row.entry)-old*notionals)/row.unit-row.netR)<=1e-7*Math.max(1,Math.abs(row.netR))))return row.netR;
+ return row.netR+(old-next)*notionals/row.unit;
+}
+window.miscMonkDeltaFees={rate,repricedR};
+const rows=document.getElementById("delta-fee-rows"),status=document.getElementById("delta-fee-status");
+if(!data?.assets||!data.checkedAt||assets.some(s=>rate(s)==null||rate(s,"maker")==null)){status.textContent="Fee snapshot unavailable. Existing models retain their archived fee assumptions.";return;}
+const pct=(x,d)=>(100*x).toFixed(d)+"%";
+const usd=new Intl.NumberFormat("en",{style:"currency",currency:"USD"});
+for(const symbol of assets){
+ const p=data.assets[symbol], tr=document.createElement("tr");
+ [symbol,pct(p.maker,3),pct(p.taker,3),pct(2*rate(symbol),4),usd.format(6000*rate(symbol)),p.lot+" "+symbol.slice(0,-3),p.fundingHours+"h"].forEach((v,i)=>{
+  const c=document.createElement(i?"td":"th");if(!i)c.scope="row";c.textContent=v;tr.append(c);
+ });
+ rows.append(tr);
+}
+const checked=new Date(data.checkedAt),stale=Date.now()-checked.getTime()>36*3600000;
+const dateFmt=new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"});
+status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+dateFmt.format(checked)+" IST · "+pct(data.gst,1)+" GST on trading fees.";
+})();</script>
 </section><section id="panel-playbook" class="market-panel" role="tabpanel" aria-labelledby="tab-playbook" hidden>
   <header class="performance-toolbar"><h2>Playbook</h2>
   <div class="performance-controls">
@@ -6163,14 +6204,22 @@ const FAPaper=(()=>{
     let n=0,skip=0,gross=0,fees=0,equity=start,peak=start,drawdown=0,first=null;
     for(const [t,side,,,,struct] of scored){
       const key=t+":"+side;
-      // VWAP records report net P&L per unit and preserve the post-slippage fills.
+      // Recover the archived pre-fee move and reprice each fill's notional.
+      const archivedFee=.000118,currentFee=window.miscMonkDeltaFees?.rate("XAUTUSD")??archivedFee;
       let costs;
       if(isVwap){
-        const fee=(struct.entry+struct.exit)*.000118;
+        const notional=struct.entry+struct.exit;
         const estimatedStop=struct.stop*(1-side*.0001);
-        const risk=Math.abs(struct.entry-estimatedStop)+(struct.entry+estimatedStop)*.000118;
-        costs=[struct.entry,struct.netUnit+fee,fee,true,risk];
-      }else costs=spec.frame?struct:tape[key];
+        const risk=Math.abs(struct.entry-estimatedStop)+(struct.entry+estimatedStop)*currentFee;
+        costs=[struct.entry,struct.netUnit+notional*archivedFee,notional*currentFee,true,risk];
+      }else{
+        const record=spec.frame?struct:tape[key];
+        if(!record){skip++;continue;}
+        const [entry,move,oldCharge,valid,oldRisk]=record;
+        const stopNotional=spec.frame?2*entry-side*oldRisk:0;
+        const risk=spec.frame?oldRisk+(currentFee-archivedFee)*stopNotional/(1-side*archivedFee):oldRisk;
+        costs=[entry,move,oldCharge*currentFee/archivedFee,valid,risk];
+      }
       const [fill,move,fee,valid,risk]=costs;
       const maxMargin=equity*.5;
       const qtyByMargin=maxMargin*lev/fill;
@@ -6449,7 +6498,7 @@ const FAPaper=(()=>{
     }
     const {rows=[],skip=[],observations=[]}=researchArchive(currentResearch(),frame)?.read(study.id,frame,from,to)??{};
     return [
-      ...rows.map(trade=>[trade.signal,trade.side??study.side,trade.outcome==="target"?1:2,trade.netR,trade.exitAt,trade,trade.trigger]),
+      ...rows.map(trade=>[trade.signal,trade.side??study.side,trade.outcome==="target"?1:2,window.miscMonkDeltaFees?.repricedR(asset.value,trade)??trade.netR,trade.exitAt,trade,trade.trigger]),
       ...skip.map(([signal,exit,reason])=>[signal,study.side,4,null,exit,null,reason]),
       ...observations.map(([signal,exit,label,side])=>[signal,side,8,null,exit,null,label])
     ].sort((a,b)=>b[0]-a[0]);
@@ -6950,11 +6999,11 @@ const FAPaper=(()=>{
 #panel-playbook #fa-both-sides-summary .fa-objective-link{display:block;padding:6px 8px;min-height:32px;box-sizing:border-box;color:#edce99;font-size:inherit;text-underline-offset:3px}
 #panel-playbook .fa-objective-link:focus-visible{outline:1px solid #edce99;outline-offset:-1px}
 @media(max-width:500px){#panel-playbook #fa-both-sides-summary .fa-objective-link{min-height:44px;padding:6px 4px}}
-#objective-stops{margin-top:16px;padding-top:9px;border-top:1px solid var(--perf-line);scroll-margin-top:12px}
-#objective-stops h3{font-size:13px;margin:0 0 4px}
-#objective-stops table{width:100%;border-collapse:collapse;color:#ded4ec;font-size:11px}
-#objective-stops :is(th,td){padding:5px 8px;text-align:left;white-space:normal;vertical-align:top;border-bottom:1px solid var(--perf-line)}
-#objective-stops tbody th{color:#edce99}
+#objective-stops,#delta-fees{margin-top:16px;padding-top:9px;border-top:1px solid var(--perf-line);scroll-margin-top:12px}
+#objective-stops h3,#delta-fees h3{font-size:13px;margin:0 0 4px}
+#objective-stops table,#delta-fees table{width:100%;border-collapse:collapse;color:#ded4ec;font-size:11px}
+#objective-stops :is(th,td),#delta-fees :is(th,td){padding:5px 8px;text-align:left;white-space:normal;vertical-align:top;border-bottom:1px solid var(--perf-line)}
+#objective-stops tbody th,#delta-fees tbody th{color:#edce99}
 #mm-stop-compare{margin:10px 0;padding:8px 0;border-top:1px solid var(--perf-line)}
 #mm-stop-controls:not([hidden]){display:flex;flex-wrap:wrap;gap:6px 12px}
 #mm-stop-controls label,#mm-stop-compare summary{font-size:12px;color:var(--perf-muted)}
