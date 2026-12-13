@@ -1514,16 +1514,11 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     </div>
     <button type="button" id="performance-chart-toggle" aria-controls="performance-chart" aria-expanded="false">Show event chart</button>
     <div class="performance-picker">
-      <span class="performance-picker-label" id="rulebook-event-label">Setup</span>
+      <span class="performance-picker-label" id="rulebook-event-label">Event</span>
       <button type="button" class="performance-picker-toggle" id="rulebook-event" aria-labelledby="rulebook-event-label rulebook-event-value" aria-expanded="false" aria-controls="rulebook-event-options" disabled>
         <span id="rulebook-event-value">Loading events…</span>
       </button>
       <div class="performance-picker-options" id="rulebook-event-options" role="group" aria-labelledby="rulebook-event-label" hidden></div>
-    </div>
-    <div class="performance-picker performance-picker-compact" id="rulebook-return-picker" hidden>
-      <span class="performance-picker-label" id="rulebook-return-label">Return entry</span>
-      <button type="button" class="performance-picker-toggle" id="rulebook-return-choice" aria-labelledby="rulebook-return-label rulebook-return-choice-value" aria-expanded="false" aria-controls="rulebook-return-choice-options"><span id="rulebook-return-choice-value">1H close</span></button>
-      <div class="performance-picker-options" id="rulebook-return-choice-options" role="group" aria-labelledby="rulebook-return-label" hidden></div>
     </div>
     <div class="performance-picker performance-picker-compact" data-picker="timeframe">
       <span class="performance-picker-label" id="rulebook-entry-label">Entry timeframe</span>
@@ -5924,10 +5919,10 @@ const FAPaper=(()=>{
     }
     definitionText.textContent=intro;
     const catalogEvent=MMCatalog.books[rulebookName]?.specs.find(e=>e.id===rulebookEvent);
-    const selectedEvent=rulebookGroups().flatMap(group=>group.events).find(([id])=>id===rulebookSetup())?.[1];
+    const selectedEvent=rulebookGroups().flatMap(group=>group.events).find(([id])=>id===rulebookEvent)?.[1];
     const context=byId("performance-guide-event");
     context.hidden=!selectedEvent;
-    context.textContent=selectedEvent?"Selected "+(rulebookName==="Failed Auction"?"setup":"event")+" · "+selectedEvent:"";
+    context.textContent=selectedEvent?"Selected event · "+selectedEvent:"";
     const failed=rulebookName==="Failed Auction";
     const guide=failed?parseFaGuide(rulebookEvent):null;
     const reclaimGuide=guide?.variant==="base",variantGuide=!!guide&&!reclaimGuide;
@@ -6637,15 +6632,11 @@ const FAPaper=(()=>{
   const cryptoGroups=f=>f==="failed"?cryptoFaGroup:f==="vwap"?vwapGroups:f==="reversal"?reversalGroups:trendGroups;
   const catalogGroups=Object.values(MMCatalog.books).map(book=>({id:book.id,title:book.name,events:book.specs.map(e=>[e.id,e.label])}));
   // The rulebook selects definitions and schematic examples, not an asset or archive.
-  let rulebookName="Failed Auction",rulebookEvent="all",rulebookTiming="original",rulebookReturn="close";
+  let rulebookName="Failed Auction",rulebookEvent="long",rulebookTiming="original";
   const rulebookSelections=new Map();
-  const faSetupGroups=[{id:"fa-setups",title:"Failed Auction setups",events:[
-    ["all","Reclaim → POC"],["rotate-all","Full value rotation"],["fa-return","Return from POC"]
-  ]}];
-  const faReturnGroup=[{id:"return-entry",title:"Return entry",events:[["close","1H close"],["retest","POC retest"]]}];
-  const rulebookSetup=()=>rulebookName==="Failed Auction"&&/^(close|retest)-all$/.test(rulebookEvent)?"fa-return":rulebookEvent;
+  const faIndividualGroups=eventGroups.map(group=>({...group,events:group.events.filter(([id])=>id!=="all"&&!id.endsWith("-all"))}));
   function rulebookGroups(){
-    if(rulebookName==="Failed Auction")return faSetupGroups;
+    if(rulebookName==="Failed Auction")return faIndividualGroups;
     if(rulebookName==="VWAP")return vwapGroups;
     if(rulebookName==="Order Flow Reversal")return reversalGroups;
     if(rulebookName==="Trend Continuation")return trendGroups;
@@ -6658,12 +6649,8 @@ const FAPaper=(()=>{
     [rulebookEvent,rulebookTiming]=rulebookSelections.get(value)??[rulebookGroups()[0]?.events[0]?.[0],"original"];
     refreshRulebook();
   });
-  const syncRulebookEvent=mountPerformancePicker("rulebook-event",[...faSetupGroups,...vwapGroups,...reversalGroups,...trendGroups,...catalogGroups],value=>{
-    rulebookEvent=value==="fa-return"?rulebookReturn+"-all":value;refreshRulebook();
-  });
-  const syncRulebookReturn=mountPerformancePicker("rulebook-return-choice",faReturnGroup,value=>{
-    if(rulebookSetup()!=="fa-return")return;
-    rulebookReturn=value;rulebookEvent=value+"-all";refreshRulebook();
+  const syncRulebookEvent=mountPerformancePicker("rulebook-event",[...faIndividualGroups,...vwapGroups,...reversalGroups,...trendGroups,...catalogGroups],value=>{
+    rulebookEvent=value;refreshRulebook();
   });
   const syncRulebookTiming=mountPerformancePicker("rulebook-entry-choice",[{id:"guide-frames",title:"Entry timeframe",events:entryOptions}],value=>{
     rulebookTiming=value;refreshRulebook();
@@ -6672,11 +6659,7 @@ const FAPaper=(()=>{
     const groups=rulebookGroups(),hasEvent=groups.some(group=>group.events.length>0);
     const study=!!MMCatalog.books[rulebookName];
     syncRulebookName(rulebookName);
-    const setup=rulebookSetup(),isReturn=rulebookName==="Failed Auction"&&setup==="fa-return";
-    byId("rulebook-event-label").textContent=rulebookName==="Failed Auction"?"Setup":"Event";
-    syncRulebookEvent(setup,!hasEvent,hasEvent?"":"Definition only",eventTracks(groups));
-    byId("rulebook-return-picker").hidden=!isReturn;
-    syncRulebookReturn(rulebookReturn,!isReturn);
+    syncRulebookEvent(rulebookEvent,!hasEvent,hasEvent?"":"Definition only",eventTracks(groups));
     byId("rulebook-entry-choice").parentElement.hidden=study||!hasEvent;
     syncRulebookTiming(rulebookTiming,study||!hasEvent);
     chartButton.disabled=!hasEvent;
