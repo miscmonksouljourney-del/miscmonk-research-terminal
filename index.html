@@ -946,6 +946,12 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 #panel-performance :is(#fa-forward-toggle,#fa-forward-journal,#fa-matched-evidence){display:none!important}
 #panel-overview #live-chart-read>p{font-variant-numeric:tabular-nums}
 #panel-overview #live-chart-read>p:first-child{font-weight:650}
+#panel-overview #chart-read-setup{padding-top:6px;border-top:1px solid var(--terminal-line)}
+#panel-overview #chart-read-evidence{font-size:inherit;color:inherit;margin:0;max-width:36rem}
+#panel-overview #chart-read-evidence summary,#panel-overview #chart-read-setup strong{color:#edce99}
+#panel-overview #chart-read-evidence table{width:100%;margin:6px 0}
+#panel-overview #chart-read-evidence :is(td,th){font-size:inherit;padding:4px 3px;text-align:right}
+#panel-overview #chart-read-evidence :is(td,th):first-child{text-align:left}
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace > :is(.chart-decision,.chart-detail-panel){display:none}
 #panel-heatmap #live-chart-workspace:has(>.workspace-footprint:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(230px,24%)}
 #panel-heatmap #live-chart-workspace .workspace-footprint{overflow:auto;max-height:calc(100dvh - 105px)}
@@ -1182,6 +1188,8 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
               <p id="chart-read-depth"></p>
               <p id="chart-read-candle"></p>
               <p id="chart-read-flow"></p>
+              <p id="chart-read-setup" hidden></p>
+              <details id="chart-read-evidence" hidden></details>
             </div>
             <div class="chart-decision-heading">
               <p id="live-trade-status" class="live-trade-status" role="status">WAIT · confirming the hourly close</p>
@@ -2144,7 +2152,8 @@ const intrabarExcursion=st==="inside"&&Number(rows[0].low)<v.VAL&&Number(rows[0]
 const priorExcursion=previous<v.VAL||previous>v.VAH?previous:intrabarExcursion;
 const watch=playbookWatch(st,c,priorExcursion,v);
 show(label,st,narrative,stamp,watch);
-auctionRead={symbol:s,cut,watch,close:c,state:st,levels:v};
+const observed=(x)=>x==null||x===""?NaN:Number(x);
+auctionRead={symbol:s,cut,watch,close:c,state:st,levels:v,bar:{open:observed(rows[0].open),high:observed(rows[0].high),low:observed(rows[0].low),close:c,previous}};
 document.dispatchEvent(new CustomEvent("miscmonk:auction",{detail:{symbol:s,cut,close:c,state:st,levels:v,previous:priorExcursion,previousHourly:previous}}));done=key}catch(e){if(n===seq)show("Unavailable","",e.message||"Candle feed unavailable.")}finally{if(n===seq)pending=""}}asset.addEventListener("change",()=>auction(true));auction();setInterval(auction,60000);const pn=document.getElementById("price-now"),pl=document.getElementById("price-location"),pt=document.getElementById("price-time");let priceSeq=0,pricePending=false;
 function setLiveQuote(symbol,value,time){
   pn.dataset.symbol=symbol;
@@ -4152,11 +4161,95 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       (r.eligible<20?" Small sample.":"");
   }
 
+
+  // This is a read of the chart and the reviewed historical tape, not a signal or journal.
+  let chartReadTape, chartReadTapeFailed=false, chartReadTapePending, setupReadKey="";
+  function buildChartSetup(now,trade){
+    const a=window.miscMonkAuctionRead?.(), utcDay=Math.floor(now/day)*day;
+    const cut=Math.floor(now/3600000)*3600000;
+    const current=a?.symbol===activeSymbol&&a.cut*1000===cut&&cut>utcDay;
+    const v=guide?.anchor===utcDay&&guide.prior?guide.prior:current?a.levels:null;
+    if(!v||![v.VAL,v.POC,v.VAH].every(Number.isFinite)||!(v.VAL<v.POC&&v.POC<v.VAH))return null;
+    const bar=current?a.bar:null;
+    const valid=bar&&[bar.open,bar.high,bar.low,bar.close].every(Number.isFinite)&&bar.low>0&&
+      bar.low<=Math.min(bar.open,bar.close)&&bar.high>=Math.max(bar.open,bar.close)&&
+      ["VAL","POC","VAH"].every(k=>v[k]===a.levels[k]);
+    const short={side:"short",edge:"VAH",title:"Short VAH → POC",confirmation:"a red 1H close below VAH and above POC"};
+    const long={side:"long",edge:"VAL",title:"Long VAL → POC",confirmation:"a green 1H close above VAL and below POC"};
+    if(valid){
+      if ((bar.high>v.VAH||bar.previous>v.VAH)&&bar.close<bar.open&&bar.close<v.VAH&&bar.close>v.POC)
+        return {...short,state:"1H confirmed",detail:"The "+candleTime.format(cut)+" IST close returned inside value after price traded above VAH. It finished above POC."};
+      if ((bar.low<v.VAL||bar.previous<v.VAL)&&bar.close>bar.open&&bar.close>v.VAL&&bar.close<v.POC)
+        return {...long,state:"1H confirmed",detail:"The "+candleTime.format(cut)+" IST close returned inside value after price traded below VAL. It finished below POC."};
+    }
+    if(!trade)return null;
+    const side=[short,long].sort((x,y)=>Math.abs(v[x.edge]-trade.price)-Math.abs(v[y.edge]-trade.price))[0];
+    const edge=v[side.edge];
+    const span=candleSpans[chartFrame.value], chart=heatmapMode.value!=="heat"&&span<=3600000?heatmapCandles(now,span):null;
+    const live=chart&&!chart.error?chart.bars.find(b=>b.t===chart.current&&b.t>=cut):null;
+    const tested=trade.price===edge || (live&&live.low<=edge&&live.high>=edge);
+    if(!tested&&Math.abs(trade.price-edge)>radius())return null;
+    const detail=(tested?"Price reached ":"Price is near ")+"prior "+side.edge+" "+formatPrice(edge)+
+      ". This is not a confirmed Failed Auction; the rule needs a move beyond the level and "+side.confirmation+".";
+    return {...side,state:tested?"Level tested":"Approaching",detail};
+  }
+  function chartReadHistory(bundle,symbol,side){
+    const tape=bundle.assets[symbol];
+    if(!tape)return null;
+    const last=Date.parse(bundle.through+"T00:00:00Z")/1000;
+    const first=last-54*86400,end=last+86400;
+    const sessions=tape.coverage.filter(d=>{const t=Date.parse(d+"T00:00:00Z")/1000;return t>=first&&t<end;}).length;
+    const stats=[60,1,2,3,5,15].map(tf=>{
+      const key="fa-base-"+side+":"+tf;
+      const rows=tape.directional[key]?.filter(row=>row[0]>=first&&row[0]<end);
+      if(!rows)return {tf};
+      const n=rows.length, wins=rows.filter(row=>row[3]>0).length, gross=rows.reduce((s,row)=>s+row[3],0);
+      return {tf,n,wins,mean:n?gross/n:null};
+    });
+    return {sessions,stats};
+  }
+  function renderChartSetup(now,trade){
+    const setup=buildChartSetup(now,trade), host=$("chart-read-setup"), evidence=$("chart-read-evidence");
+    const key=setup?[activeSymbol,setup.state,setup.detail,chartReadTape?.through,chartReadTapeFailed].join("|"):"";
+    if(key===setupReadKey)return;
+    setupReadKey=key;
+    host.hidden=evidence.hidden=!setup;
+    if(!setup){host.replaceChildren();evidence.replaceChildren();return;}
+    const el=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
+    host.replaceChildren(el("strong",setup.state+" · Failed Auction · "+setup.title+". "),document.createTextNode(setup.detail));
+    if(!chartReadTape&&!chartReadTapePending&&!chartReadTapeFailed){
+      chartReadTapePending=(async()=>{
+        const bytes=Uint8Array.from(atob($("fa-directional-bundle").textContent.trim()),c=>c.charCodeAt(0));
+        const bundle=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+        if(bundle.version!==6||!bundle.assets)throw Error("Unsupported reviewed backtest archive");
+        chartReadTape=bundle;
+      })().catch(()=>{chartReadTapeFailed=true;}).finally(()=>{chartReadTapePending=null;if(analyticsVisible())renderChartRead(Date.now());});
+    }
+    if(!chartReadTape){evidence.replaceChildren(el("summary",chartReadTapeFailed?"Reviewed history unavailable":"Loading reviewed history…"));return;}
+    const data=chartReadHistory(chartReadTape,activeSymbol,setup.side);
+    const baseline=data?.stats[0];
+    const headline=baseline?.n?" · 1H: "+(baseline.mean>0?"+":"")+baseline.mean.toFixed(2)+"R/trade ("+baseline.n+")":"";
+    evidence.replaceChildren(el("summary",data?"Reviewed history · 55D"+headline+" · Compare 6 timeframes":"No reviewed history for this asset"));
+    if(!data)return;
+    const table=el("table","");
+    table.setAttribute("aria-label","Reviewed Failed Auction results by entry timeframe");
+    const headings=table.createTHead().insertRow();
+    for(const label of ["Entry","Resolved","Won","Gross R/trade"]){const th=el("th",label);th.scope="col";headings.append(th);}
+    const body=table.createTBody();
+    for(const {tf,n,wins,mean} of data.stats){
+      const tr=body.insertRow(),th=el("th",tf===60?"1H close":tf+"m BOS/CHoCH");th.scope="row";tr.append(th);
+      const avg=n?(mean>0?"+":"")+mean.toFixed(2)+"R":"—";
+      for(const value of [n===undefined?"Not measured":n,n?(100*wins/n).toFixed(1)+"%":"—",avg])tr.append(el("td",value));
+    }
+    evidence.append(table,el("small",data.sessions+"/55 UTC sessions covered through "+chartReadTape.through+
+      ". Won = positive gross R. Small samples are less reliable. These are historical results, not live entry signals."));
+  }
+
   function renderChartRead(now){
     if(!analyticsVisible())return;
     const write=(id,value)=>{const el=$("chart-read-"+id);if(el.textContent!==value)el.textContent=value;};
     const ids=["price","levels","depth","candle","flow"];
-    if(!supportedDepth(activeSymbol)){ids.forEach(id=>write(id,""));return;}
+    if(!supportedDepth(activeSymbol)){ids.forEach(id=>write(id,""));renderChartSetup(now,null);return;}
     const trade=window.miscMonkChartTrade.recent(activeSymbol,now);
     const marks=guides();
     const byName=name=>marks.find(l=>l.name===name);
@@ -4215,6 +4308,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
         exactContracts.format(fill.size)+" "+(fill.buy?"buyer":"seller")+"-initiated contracts at "+formatPrice(fill.price)+".";
     }
     write("flow",flowText);
+    renderChartSetup(now,trade);
   }
   function renderGuide(){
     const levels=guides();
