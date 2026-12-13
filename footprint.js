@@ -150,6 +150,7 @@
       if(!state||!fill||fill.time<streamStart||fill.time>Date.now()+2000)return;
       captureBoard(state,data.sy,fill);
       captureBubble(state,fill);
+      window.miscMonkChartTrade?.record(data.sy,fill.price,fill.time);
       window.miscMonkChartTools?.capture(data.sy,fill);
       observeChartLevels(data.sy,fill);
       if(fill.time<firstBar)return;
@@ -497,6 +498,8 @@
     const status=byId("live-trade-status"), condition=byId("live-trade-condition");
     const triggered=plan.side||["Setup invalidated","POC already traded"].includes(plan.status)||plan.status?.includes("price trigger");
     const auctionRead=window.miscMonkAuctionRead?.();
+    const trade=window.miscMonkChartTrade?.recent(symbol,now);
+    const sharedTrade=trade?{price:trade.price,time:trade.stamp}:null;
     let watch=null;
     if(symbols.includes(symbol)&&!triggered){
       const start=Math.floor(now/3600000)*3600000;
@@ -506,7 +509,7 @@
       const verified=cut>start?aggregate(prices.rows,start,cut):null;
       const range={low:Math.min(verified?.low??Infinity,sample?.low??Infinity),
         high:Math.max(verified?.high??-Infinity,sample?.high??-Infinity)};
-      watch=livePlaybookWatch(symbol,auctionRead,state?.latestFill,range,now,plan);
+      watch=livePlaybookWatch(symbol,auctionRead,sharedTrade,range,now,plan);
     }
     let title;
     if(plan.side)title=plan.side.toUpperCase()+" · 2m trigger confirmed";
@@ -524,9 +527,8 @@
     if(reason.textContent!==explanation)reason.textContent=explanation;
     if(condition.textContent!==next)condition.textContent=next;
     const priceLabel=byId("live-decision-price");
-    const fill=state?.latestFill;
     if(priceLabel){
-      const price=fill&&now-fill.time<=30000?"Last "+(symbol==="SOLUSD"?decimal:overlayPrice).format(fill.price):"";
+      const price=sharedTrade?"Last "+sharedTrade.price.toLocaleString("en-US",{minimumFractionDigits:symbol==="SOLUSD"?4:2,maximumFractionDigits:symbol==="SOLUSD"?4:2}):"";
       if(priceLabel.textContent!==price)priceLabel.textContent=price;
     }
   }
