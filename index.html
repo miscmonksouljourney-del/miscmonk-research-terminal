@@ -936,7 +936,11 @@ main>.terminal-header{display:flex;align-items:center;justify-content:space-betw
 html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspace{display:none}
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace{grid-template-columns:minmax(0,1fr)}
 #panel-overview #live-chart-workspace{grid-template-columns:minmax(0,1fr)}
-#panel-overview #live-chart-workspace > :is(.liq-chart-header,#panel-liquidity,#workspace-footprint){display:none}
+/* Live Analytics is a focused view. Keep hidden data and paper jobs intact. */
+#panel-overview :is(.chart-panel-buttons,.chart-detail-panel,.live-gate-details,#live-gate,#workspace-footprint,#footprint-detail-ladder,#cme-market-statistics),
+#panel-overview #panel-footprint>.overview-explanation{display:none!important}
+#panel-overview #live-chart-workspace>.chart-decision{grid-template-columns:minmax(0,1fr)}
+#panel-overview #live-chart-workspace>#panel-liquidity{grid-column:1/-1}
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace > :is(.chart-decision,.chart-detail-panel){display:none}
 #panel-heatmap #live-chart-workspace:has(>.workspace-footprint:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(230px,24%)}
 #panel-heatmap #live-chart-workspace .workspace-footprint{overflow:auto;max-height:calc(100dvh - 105px)}
