@@ -6655,7 +6655,12 @@ const FAPaper=(()=>{
   const playbookGroups=Array.from(playbook.querySelectorAll("optgroup"),group=>({
     id:group.dataset.track,title:group.label,events:optionsOf(group)
   }));
-  const syncPlaybook=mountPerformancePicker("performance-playbook-choice",playbookGroups,value=>selectOption(playbook,value));
+  // Performance only publishes playbooks whose rules and results have been reviewed.
+  const reviewedPerformanceBooks=new Set(["Failed Auction"]);
+  const performanceGroups=playbookGroups.map(group=>({...group,events:group.events.filter(([id])=>reviewedPerformanceBooks.has(id))})).filter(group=>group.events.length);
+  const syncPlaybook=mountPerformancePicker("performance-playbook-choice",performanceGroups,value=>{
+    if(reviewedPerformanceBooks.has(value))selectOption(playbook,value);
+  });
   const entryOptions=optionsOf(timing);
   const syncTiming=mountPerformancePicker("performance-entry-choice",[
     {id:"frames",title:"Entry timeframe",events:entryOptions},
@@ -6917,7 +6922,7 @@ const FAPaper=(()=>{
   document.addEventListener("miscmonk:reversal-history",()=>{if(reversalSelected()&&reversalSpecs.length)render();});
   document.addEventListener("miscmonk:trend-history",()=>{if(trendSelected()&&trendSpecs.length)render();});
   document.addEventListener("miscmonk:catalog-history",()=>{if(catalogBook())render();});
-  if(new URLSearchParams(location.search).get("study")==="naked-poc")requestAnimationFrame(()=>{
+  if(reviewedPerformanceBooks.has("research-profile")&&new URLSearchParams(location.search).get("study")==="naked-poc")requestAnimationFrame(()=>{
     byId("tab-performance").click();
     playbook.value="research-profile";
     catalogKeys["research-profile"]="vp-npoc-target";
