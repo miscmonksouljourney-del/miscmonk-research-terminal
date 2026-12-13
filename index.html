@@ -1703,6 +1703,15 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 <section id="fa-directional-history" class="fa-detail-panel" aria-label="Failed Auction results" hidden>
 <p id="fa-directional-status" class="comparison-note" role="status"></p>
 <div id="fa-directional-charts" hidden>
+<section id="fa-directional-scorecard" aria-label="Backtest scorecard">
+<div class="fa-score-win" title="Share of all resolved trades with positive gross R"><span>Trade win rate</span><div class="fa-score-gauge" aria-hidden="true"><svg viewBox="0 0 108 58"><path d="M 6,54 A 48,48 0 0 1 102,54" pathLength="100"/><g id="fa-score-gauge-segments"></g></svg><strong id="fa-score-win-gauge"></strong></div><small id="fa-score-win-counts"></small></div>
+<div title="Total winning R divided by absolute total losing R"><span>Profit factor</span><strong id="fa-score-pf"></strong><small>Gross gains ÷ gross losses</small></div>
+<div title="Total gross R divided by all resolved trades"><span>Trade expectancy</span><strong id="fa-score-expectancy"></strong><small>Gross R per resolved trade</small></div>
+<div title="Average winning R divided by the absolute average losing R"><span>Avg. win / loss trade</span><strong id="fa-score-payoff"></strong><small id="fa-score-avg"></small></div>
+<div title="Total gross R before costs"><span>Gross P&amp;L</span><strong id="fa-score-pnl"></strong><small>Before costs · in R</small></div>
+<div title="Streak as of latest UTC exit day. Days without resolved trades are skipped. A flat day breaks the streak."><span>Day streak</span><strong id="fa-score-day"></strong><small id="fa-score-day-best"></small></div>
+<div title="Streak as of latest trade close. A breakeven breaks the streak."><span>Trade streak</span><strong id="fa-score-trade"></strong><small id="fa-score-trade-best"></small></div>
+</section>
 <figure id="fa-directional-trend">
 <figcaption><div><h4>Cumulative gross R</h4><p id="fa-directional-trend-context" class="comparison-note" aria-live="polite"></p></div><strong id="fa-directional-trend-result"></strong></figcaption>
 <svg id="fa-directional-trend-svg" role="img" aria-labelledby="fa-directional-trend-caption" viewBox="0 0 480 142"></svg>
@@ -7461,6 +7470,55 @@ refresh();setInterval(refresh,20000);
  function outcomeCounts(rows){
    return rows.reduce((acc,row)=>{const gross=row[3];acc[gross>0?0:gross<0?1:2]++;return acc;},[0,0,0]);
  }
+ function streakStats(values){
+   let current=0,last=0,winning=0,losing=0;
+   for(const v of values){
+     const side=v>0?1:v<0?-1:0;
+     current=!side?0:side===last?current+1:1;
+     if(side>0)winning=Math.max(winning,current);
+     if(side<0)losing=Math.max(losing,current);
+     last=side;
+   }
+   return {current,last,winning,losing};
+ }
+ function scoreMetrics(rows){
+   const ordered=rows.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
+   const daily=new Map(),gross=ordered.map(row=>row[3]),counts=outcomeCounts(rows);
+   let gain=0,loss=0;
+   for(const [entry,exit,target,value] of ordered){
+     if(value>0)gain+=value;
+     if(value<0)loss-=value;
+     const day=Math.floor(exit/86400);
+     daily.set(day,(daily.get(day)??0)+Math.round(value*1e6));
+   }
+   return {gain,loss,counts,trade:streakStats(gross),day:streakStats(daily.values())};
+ }
+ function plotScorecard(rows){
+   const {gain,loss,counts,trade,day}=scoreMetrics(rows),[wins,losses,even]=counts,total=rows.length;
+   const set=(key,value)=>{$("fa-score-"+key).textContent=value;};
+   const decimal=value=>value.toFixed(2);
+   const rate=total?decimal(wins/total*100)+"%":"—";
+   const gauge=$("fa-score-win-gauge");
+   gauge.textContent=rate;gauge.parentElement.setAttribute("aria-hidden","false");
+   set("win-counts",wins+" W · "+even+" BE · "+losses+" L");
+   let offset=0;
+   $("fa-score-gauge-segments").replaceChildren(...counts.flatMap((n,i)=>{
+     if(!n)return [];
+     const length=n/total*100;
+     const line=document.createElementNS("http://www.w3.org/2000/svg","path");
+     for(const [key,value] of Object.entries({d:"M 6,54 A 48,48 0 0 1 102,54",pathLength:100,"stroke-dasharray":length+" "+(100-length),"stroke-dashoffset":-offset,class:"fa-outcome-"+["win","loss","even"][i]}))line.setAttribute(key,String(value));
+     offset+=length;return [line];
+   }));
+   set("pf",loss?decimal(gain/loss):gain?"∞":"—");
+   set("expectancy",total?r(sum(rows)/total):"—");
+   set("payoff",wins&&losses?decimal((gain/wins)/(loss/losses))+"×":"—");
+   set("avg",(wins?r(gain/wins):"—")+" avg win / "+(losses?r(-loss/losses):"—")+" avg loss");
+   set("pnl",total?r(sum(rows)):"—");
+   for(const [key,v] of [["day",day],["trade",trade]]){
+     set(key,!total?"—":!v.last?"Flat":v.current+" "+(key==="day"?"day":"trade")+(v.current===1?"":"s")+" "+(v.last>0?"winning":"losing"));
+     set(key+"-best",total?"Longest: "+v.winning+" W · "+v.losing+" L":"No resolved trades");
+   }
+ }
  function plotOutcomes(rows){
    const counts=outcomeCounts(rows),total=rows.length;
    get("outcome-total").textContent=total.toLocaleString("en-IN");
@@ -7561,6 +7619,7 @@ refresh();setInterval(refresh,20000);
    get("trend-result").textContent=selectedRows.length?r(sum(selectedRows)):"—";
    plot(selectedRows,start,end,label);
    plotOutcomes(selectedRows);
+   plotScorecard(selectedRows);
    if(archive.open){
      const previous=read("control",selected[2],frame,selected[3]),former=selected[2]==="close"?read("control","retest",frame,selected[3]):null;
      get("archive-copy").textContent=label+": "+(previous.length?r(sum(previous))+" gross across "+previous.length+" resolved trades":"no resolved trades under the previous rule")+(former?" · Former POC Retest: "+(former.length?r(sum(former))+" gross across "+former.length+" resolved trades":"no resolved trades"):"")+".";
@@ -7672,5 +7731,16 @@ main>#panel-performance{
 #fa-directional-outcome-legend li{display:grid;grid-template-columns:minmax(0,1fr) 3ch 6ch;gap:6px;align-items:center}
 #fa-directional-outcome-legend li :not(:first-child){text-align:right}
 .fa-outcome-label::before{content:"";display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--outcome)}
-@media(max-width:720px){#fa-directional-charts{grid-template-columns:1fr}}
+#fa-directional-scorecard{grid-column:1/-1;display:grid;grid-template-columns:1.05fr repeat(3,minmax(0,1fr));gap:6px}
+#fa-directional-scorecard>div{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:6px 9px;border:1px solid var(--perf-line);border-radius:8px;background:var(--perf-surface);min-width:0}
+#fa-directional-scorecard>.fa-score-win{grid-row:span 2;align-items:center}
+#fa-directional-scorecard>div>span{font-size:11px;color:var(--perf-gold)}
+#fa-directional-scorecard strong{font-size:clamp(13px,1.55vw,20px);line-height:1.15;font-variant-numeric:tabular-nums}
+#fa-directional-scorecard small{font-size:10px;color:var(--perf-muted)}
+.fa-score-gauge{width:min(112px,100%);position:relative;margin:3px 0 0}
+.fa-score-gauge svg{display:block;width:100%;height:auto}
+.fa-score-gauge path{fill:none;stroke-width:8;stroke:var(--outcome,#7488a63d)}
+.fa-score-gauge strong{position:absolute;inset:auto 0 0;text-align:center}
+@media(max-width:720px){#fa-directional-charts{grid-template-columns:1fr}#fa-directional-scorecard{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style>
