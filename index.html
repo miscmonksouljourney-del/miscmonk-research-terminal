@@ -1194,6 +1194,14 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
               <p id="chart-read-flow"></p>
               <div id="chart-read-setup" hidden></div>
               <p id="review-entry-decision" class="comparison-note" role="status">Wait · Checking rulebook setup evidence.</p>
+              <ol class="review-checks" aria-label="Entry qualification checks">
+                <li><strong>Historical qualification</strong> <span id="review-history-check">Waiting for a matching path.</span>
+                  <small>Match the asset, event, direction and rule version. Compare conservative gross R per eligible setup, sample size, stability across periods, sensitivity to the biggest winner, and drawdown. Count valid skips as 0R and leave missing or ambiguous results unscored.</small>
+                </li>
+                <li><strong>Live qualification</strong> <span id="review-trigger-check">Waiting for a verified setup.</span>
+                  <small>Require a fresh trigger for the selected timeframe, an untouched rulebook stop and target, and a planned entry inside that bracket.</small>
+                </li>
+              </ol>
               <section id="chart-read-evidence" aria-label="Reviewed history" hidden></section>
             </div>
             <div class="chart-decision-heading">
@@ -4301,6 +4309,13 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
         "Wait · Reclaim observed. The published history lacks paired setup records and an approved sample rule for qualifying an entry.":
         "Wait · No confirmed entry.";
     $("review-entry-decision").textContent=reason;
+    const confirmed=setup?.paths.some(path=>path.stage==="Setup confirmed");
+    $("review-history-check").textContent=!setup?"Waiting for a matching path.":
+      chartReadTape?.assets[activeSymbol]?"Pending · Paired setup evidence and a minimum sample rule.":
+      chartReadTapeFailed||chartReadTape?"Pending · Reviewed history unavailable.":"Pending · Loading reviewed history.";
+    $("review-trigger-check").textContent=!trade?"Wait · A fresh price is unavailable.":
+      confirmed?"Reclaim observed · Entry trigger and bracket still need verification.":
+      "Wait · No confirmed entry.";
     if(!trade)return;
     const levels=new Set(setup?.paths.map(path=>path.level));
     const dayKey=new Date(now).toISOString().slice(0,10);
@@ -8041,3 +8056,4 @@ main>#panel-performance{
 #panel-performance .reviewed-forward-filter{display:inline-flex;gap:6px;align-items:center}
 #panel-performance #reviewed-forward-chart-slot{margin:6px 0}
 </style>
+<style>#panel-overview .review-checks{margin:2px 0 5px;padding-inline-start:20px;display:grid;gap:5px;font-size:11px}#panel-overview .review-checks strong{display:inline;color:#edce99;font-size:inherit}#panel-overview .review-checks span{margin-inline-start:4px;color:#e7edf6}#panel-overview .review-checks small{display:block;color:#adbbce;font-size:11px;line-height:1.35}</style>
