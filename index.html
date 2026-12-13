@@ -1599,6 +1599,15 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
       <p><strong>Position and exit order.</strong> This is the long subset of the shared-position replay, not a separate long-only portfolio. An open position in either direction blocks new entries, including overnight. There is no forced session exit. Check the minute open first. If stop and target both trade later in the same minute and order is unknown, leave it unscored, as with unresolved gaps or positions still open at the cutoff.</p>
       <p><strong>Fill model.</strong> <span data-fa-long-model></span> No footprint filter or minimum risk–reward is applied in these archived tests.</p>
     </div>
+    <div id="fa-short-rules" hidden>
+      <p><strong>Reference levels and setup.</strong> Freeze prior VAH and POC from the completed UTC session’s estimated 70% volume profile. Price must trade above VAH (a wick or the preceding 1H close above qualifies), then a completed 1H candle must close strictly below VAH and above POC.</p>
+      <p data-fa-short-entry="close"><strong>Entry and eligibility.</strong> Sell at that 1H close if flat. An earlier POC touch alone does not disqualify the reclaim; the target must still be below the entry.</p>
+      <p data-fa-short-entry="structure" hidden><strong>Confirmation and fill.</strong> The 1H close only arms the setup. Require a later directional <span data-fa-frame></span> close below a confirmed swing low, with the previous close at or above that level. The swing low must be strictly below the lows of the two completed candles on each side. BOS is the first or same-direction break; CHoCH flips the prior break direction. Sell at the next minute open, strictly between POC and stop. No retest is required.</p>
+      <p><strong>Objective Stop and target.</strong> This backtest places the stop one instrument tick<span data-fa-tick></span> above prior VAH. Take profit at the first post-entry touch of prior POC. The chart shows this tested stop, not a new stop variant.</p>
+      <p data-fa-short-entry="structure" hidden><strong>While waiting.</strong> Cancel if the stop or POC trades before entry. A newer eligible reclaim can replace the pending setup. The structure break is the trigger, not the stop.</p>
+      <p><strong>Position and exit order.</strong> This is the short subset of the shared-position replay, not a separate short-only portfolio. An open position in either direction blocks new entries, including overnight. There is no forced session exit. Check the minute open first. If stop and target both trade later in the same minute and order is unknown, leave it unscored, as with unresolved gaps or positions still open at the cutoff.</p>
+      <p><strong>Fill model.</strong> <span data-fa-short-model></span> No footprint filter or minimum risk–reward is applied in these archived tests.</p>
+    </div>
     <div id="fa-structure-guide-rules" hidden><p>Directional structure must break on a completed candle using a swing confirmed by two bars on each side. Enter at the next minute open. Cancel if the original target or stop trades before entry. Multiple entries cannot overlap within the same backtest portfolio. Unknown fills are not scored.</p></div>
     <div id="fa-baseline-rules"><div class="fa-baseline-copy"><p>The fixed levels use the prior completed UTC session's 70% volume profile estimated from one-minute candles. A wick outside value or a previous completed hourly close outside can qualify the reclaim. Skip entries already at or beyond POC.</p>
     <p>One position across both directions, even overnight. No 2m trigger, footprint filter, minimum R:R, prior-touch filter or time exit. Stops and targets are modeled at their stated levels before fees and slippage. A same-minute stop/target tie is not scored. No orders are submitted.</p></div>
@@ -5467,20 +5476,25 @@ const FAPaper=(()=>{
   const faBothBody=faSummary.querySelector("tbody"),faBothIntro=byId("fa-both-intro"),
     faBothNotes=byId("fa-both-notes"),faBothEligibility=byId("fa-both-eligibility");
   const faBaselineMarkup=[faBothBody,faBothIntro,faBothNotes,faBothEligibility].map(n=>n.innerHTML);
-  const faGuideTitle=byId("fa-both-sides-title"),faGuideShortHead=faSummary.querySelector("thead th:last-child");
+  const faGuideTitle=byId("fa-both-sides-title"),[,faGuideLongHead,faGuideShortHead]=faSummary.querySelectorAll("thead th");
   let faRuleView=null;
-  function applyFaRuleFrame(frame,longOnly=false){
-    const view=frame+":"+longOnly;
+  function applyFaRuleFrame(frame,side=null){
+    const view=frame+":"+(side??"both");
     if(faRuleView===view)return;
     faRuleView=view;
-    faGuideTitle.textContent=longOnly?"Long · VAL → POC":"Both sides · 1H reclaim → POC";
-    faGuideShortHead.hidden=longOnly;
+    faGuideTitle.textContent=side==="short"?"Short · VAH → POC":side==="long"?"Long · VAL → POC":"Both sides · 1H reclaim → POC";
+    faGuideLongHead.hidden=side==="short";
+    faGuideShortHead.hidden=side==="long";
     if(!frame){
       [faBothBody,faBothIntro,faBothNotes,faBothEligibility].forEach((n,i)=>n.innerHTML=faBaselineMarkup[i]);
-      if(longOnly){
+      if(side==="long"){
         faBothBody.querySelectorAll("tr").forEach(row=>row.lastElementChild.remove());
         faBothIntro.textContent="The completed 1H reclaim is the long entry. Select a step to replay the example up to that point.";
         faBothNotes.innerHTML="<strong>A wick below prior VAL is enough.</strong> No earlier close below VAL is required. A position already open on either side blocks a fresh entry.";
+      }else if(side==="short"){
+        faBothBody.querySelectorAll("tr").forEach(row=>row.cells[1].remove());
+        faBothIntro.textContent="The completed 1H reclaim is the short entry. Select a step to replay the example up to that point.";
+        faBothNotes.innerHTML="<strong>A wick above prior VAH is enough.</strong> No earlier close above VAH is required. A position already open on either side blocks a fresh entry.";
       }
       return;
     }
@@ -5496,16 +5510,21 @@ const FAPaper=(()=>{
       ["Stop<br><strong>Valid Objective Level</strong>","Objective Stop","Objective Stop"],
       ["Target","First post-entry touch of <strong>prior POC</strong>","First post-entry touch of <strong>prior POC</strong>"]
     ];
-    if(longOnly){
+    if(side==="long"){
       faBothIntro.textContent="The 1H reclaim arms the long. Wait for a later "+f+" bullish BOS or CHoCH. Select a step to replay it.";
       faBothNotes.innerHTML="<strong>Cancel while waiting</strong> if the stop or prior POC trades before entry.";
+    }else if(side==="short"){
+      faBothIntro.textContent="The 1H reclaim arms the short. Wait for a later "+f+" bearish BOS or CHoCH. Select a step to replay it.";
+      faBothNotes.innerHTML="<strong>Cancel while waiting</strong> if the stop or prior POC trades before entry.";
     }
-    faBothBody.innerHTML=cells.map((row,i)=>"<tr>"+(longOnly?row.slice(0,2):row).map((v,j)=>{
+    const columns=side==="short"?[0,2]:side==="long"?[0,1]:[0,1,2];
+    faBothBody.innerHTML=cells.map((row,i)=>"<tr>"+columns.map(j=>{
+      const v=row[j];
       const tag=j?"td":"th scope=\"row\"";
       if(i===4&&j)return '<td><a class="fa-objective-link" href="#objective-stops">Objective Stop</a></td>';
       return "<"+tag+"><button type=\"button\" data-fa-example=\""+["current","long","short"][j]+"\" data-fa-step=\""+(i+1)+"\" aria-label=\"Replay "+["current side","long","short"][j]+" through step "+(i+1)+"\">"+(j?"":(i+1)+". ")+v+"</button></"+(j?"td":"th")+">";
     }).join("")+"</tr>").join("");
-    for(const id of ["fa-both-structure-rules","fa-long-rules"])byId(id).querySelectorAll("[data-fa-frame]").forEach(n=>n.textContent=f);
+    for(const id of ["fa-both-structure-rules","fa-long-rules","fa-short-rules"])byId(id).querySelectorAll("[data-fa-frame]").forEach(n=>n.textContent=f);
   }
 
   function faExample(side,frame=0){
@@ -5758,23 +5777,28 @@ const FAPaper=(()=>{
     const goldFailed=asset.value==="XAUTUSD"&&playbook.value==="Failed Auction";
     const both=(goldFailed&&key==="all")||(cryptoFailed&&research?.key===faCryptoBoth.id);
     const longOnly=(goldFailed&&key==="long")||(cryptoFailed&&research?.key==="fa-base-long");
-    const reclaimGuide=both||longOnly;
+    const shortOnly=(goldFailed&&key==="short")||(cryptoFailed&&research?.key==="fa-base-short");
+    const singleSide=longOnly?"long":shortOnly?"short":null;
+    const reclaimGuide=both||!!singleSide;
     const guideFrame=reclaimGuide&&timing.value!=="original"?Number(timing.value):0;
     faSummary.hidden=!reclaimGuide;
     byId("fa-both-structure-rules").hidden=!(both&&guideFrame);
     const longRules=byId("fa-long-rules");
+    const shortRules=byId("fa-short-rules");
     longRules.hidden=!longOnly;
+    shortRules.hidden=!shortOnly;
     if(reclaimGuide){
-      applyFaRuleFrame(guideFrame,longOnly);
+      applyFaRuleFrame(guideFrame,singleSide);
       const tick={XAUTUSD:"0.01",BTCUSD:"0.50",ETHUSD:"0.05",SOLUSD:"0.0001"}[asset.value];
       chartPanel.querySelectorAll("[data-fa-tick]").forEach(n=>n.textContent=tick?" ($"+tick+")":"");
       chartPanel.querySelectorAll("[data-fa-gold]").forEach(n=>n.hidden=cryptoFailed);
       chartPanel.querySelectorAll("[data-fa-crypto]").forEach(n=>n.hidden=!cryptoFailed);
-      byId("fa-baseline-rules").hidden=longOnly||!!guideFrame;
+      byId("fa-baseline-rules").hidden=!!singleSide||!!guideFrame;
       byId("fa-structure-guide-rules").hidden=true;
-      if(longOnly){
-        longRules.querySelectorAll("[data-fa-long-entry]").forEach(n=>n.hidden=n.dataset.faLongEntry!==(guideFrame?"structure":"close"));
-        longRules.querySelector("[data-fa-long-model]").textContent=cryptoFailed
+      if(singleSide){
+        const rules=shortOnly?shortRules:longRules;
+        rules.querySelectorAll("[data-fa-"+singleSide+"-entry]").forEach(n=>n.hidden=n.getAttribute("data-fa-"+singleSide+"-entry")!==(guideFrame?"structure":"close"));
+        rules.querySelector("[data-fa-"+singleSide+"-model]").textContent=cryptoFailed
           ?"Performance shows net R from the asset’s modeled fees and slippage, including stop gaps. An adjusted fill outside the bracket is unscored. Gold position sizing is not applied."
           :guideFrame
             ?"Gross R uses the raw next minute open and the stated stop and target. The separate USD simulation models fees, slippage and stop gaps. An adjusted fill outside the bracket is unscored."
@@ -5785,7 +5809,7 @@ const FAPaper=(()=>{
       syncPlayback();
       return;
     }
-    const model=faSummary.hidden?chartModel():faExample("long",guideFrame);
+    const model=faSummary.hidden?chartModel():faExample(singleSide??"long",guideFrame);
     const signature=[asset.value,playbook.value,research?.key??key,timing.value].join("|");
     if(playback?.signature!==signature){
       const displayStatic=reducedEventMotion.matches;
@@ -6771,9 +6795,9 @@ main>#panel-playbook{background:transparent}
 #panel-playbook #fa-both-sides-fill-copy{display:none}
 #panel-playbook #performance-chart:has(>#fa-both-sides-summary:not([hidden])) #fa-both-sides-fill-copy{display:block}
 #panel-playbook #performance-chart:has(>#fa-both-sides-summary:not([hidden])) .fa-baseline-copy{display:none}
-#panel-playbook #performance-chart :is(#fa-both-sides-fill-copy,#fa-both-structure-rules,#fa-long-rules) p,
+#panel-playbook #performance-chart :is(#fa-both-sides-fill-copy,#fa-both-structure-rules,#fa-long-rules,#fa-short-rules) p,
 #panel-playbook #fa-both-sides-summary .comparison-note{margin:4px 0;color:var(--perf-muted);font:400 11px/1.45 system-ui}
-#panel-playbook :is(#fa-both-sides-fill-copy,#fa-both-structure-rules,#fa-long-rules) strong{color:#edce99;font-size:inherit;font-weight:600}
+#panel-playbook :is(#fa-both-sides-fill-copy,#fa-both-structure-rules,#fa-long-rules,#fa-short-rules) strong{color:#edce99;font-size:inherit;font-weight:600}
 #panel-playbook #performance-chart:has(>#fa-both-sides-summary:not([hidden]))>.fa-guide-assumptions>summary{color:#eee4ff;font:650 13px/1.35 system-ui}
 #panel-playbook #fa-both-sides-summary table{min-width:0;width:100%;table-layout:fixed;color:#ded4ec;font-size:11px;line-height:1.4}
 #panel-playbook #fa-both-sides-summary :is(th,td){position:static;padding:5px 8px;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere;background:transparent;border-bottom:1px solid var(--perf-line);font-size:inherit}
