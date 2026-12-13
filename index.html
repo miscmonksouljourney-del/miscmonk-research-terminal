@@ -1486,60 +1486,35 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
   <header class="performance-toolbar"><h2>Playbook</h2>
   <div class="performance-controls">
     <div class="performance-picker performance-picker-compact" data-picker="playbook">
-      <span class="performance-picker-label" id="performance-playbook-label">Playbook</span>
-      <select id="performance-playbook" aria-labelledby="performance-playbook-label" hidden>
-        <optgroup label="Day Trading + Scalping" data-track="day">
-          <option>Failed Auction</option>
-          <option>Trend Continuation</option>
-          <option>Order Flow Reversal</option>
-          <option>VWAP</option>
-          <option value="research-liquidity">Liquidity Trading</option>
-          <option value="research-smc">SMC · Market Structure</option>
-          <option value="research-ict">ICT · Time and Execution</option>
-          <option value="research-session">Session / Opening Range</option>
-          <option value="research-profile">Volume Profile / Value Migration</option>
-        </optgroup>
-        <optgroup label="Swing Trading" data-track="swing">
-          <option value="swing-vcp">Volatility Contraction Pattern (VCP) breakout · Mark Minervini</option>
-          <option value="swing-wedge-pop">Wedge Pop breakout · Oliver Kell</option>
-          <option value="swing-ema-crossback">EMA Crossback pullback · Oliver Kell</option>
-          <option value="swing-prior-day-breakout">Systematic prior-day high/low breakout · Andrea Unger</option>
-          <option value="swing-volatility-breakout">Volatility expansion breakout · Larry Williams</option>
-          <option value="swing-post-impulse-fade">Post-impulse range fade with weekly volume-profile confluence · Patrick Nill</option>
-        </optgroup>
-      </select>
-      <button type="button" class="performance-picker-toggle" id="performance-playbook-choice" aria-labelledby="performance-playbook-label performance-playbook-choice-value" aria-expanded="false" aria-controls="performance-playbook-choice-options">
-        <span id="performance-playbook-choice-value">Failed Auction</span>
+      <span class="performance-picker-label" id="rulebook-playbook-label">Playbook</span>
+      <button type="button" class="performance-picker-toggle" id="rulebook-playbook-choice" aria-labelledby="rulebook-playbook-label rulebook-playbook-choice-value" aria-expanded="false" aria-controls="rulebook-playbook-choice-options">
+        <span id="rulebook-playbook-choice-value">Failed Auction</span>
       </button>
-      <div class="performance-picker-options" id="performance-playbook-choice-options" role="group" aria-labelledby="performance-playbook-label" hidden></div>
+      <div class="performance-picker-options" id="rulebook-playbook-choice-options" role="group" aria-labelledby="rulebook-playbook-label" hidden></div>
     </div>
     <button type="button" id="performance-chart-toggle" aria-controls="performance-chart" aria-expanded="false">Show event chart</button>
     <div class="performance-picker">
-      <span class="performance-picker-label" id="performance-event-label">Backtested event</span>
-      <button type="button" class="performance-picker-toggle" id="performance-event" aria-labelledby="performance-event-label performance-event-value" aria-expanded="false" aria-controls="performance-event-options" disabled>
-        <span id="performance-event-value">Loading events…</span>
+      <span class="performance-picker-label" id="rulebook-event-label">Event</span>
+      <button type="button" class="performance-picker-toggle" id="rulebook-event" aria-labelledby="rulebook-event-label rulebook-event-value" aria-expanded="false" aria-controls="rulebook-event-options" disabled>
+        <span id="rulebook-event-value">Loading events…</span>
       </button>
-      <div class="performance-picker-options" id="performance-event-options" role="group" aria-labelledby="performance-event-label" hidden></div>
+      <div class="performance-picker-options" id="rulebook-event-options" role="group" aria-labelledby="rulebook-event-label" hidden></div>
     </div>
-    <span id="performance-entry-home" hidden></span>
     <div class="performance-picker performance-picker-compact" data-picker="timeframe">
-      <span class="performance-picker-label" id="performance-entry-label">Entry timeframe</span>
-      <select id="performance-entry-timeframe" aria-labelledby="performance-entry-label" hidden disabled>
-        <option value="original" selected>1H candle close</option><option value="1">1m BOS / CHoCH</option><option value="2">2m BOS / CHoCH</option><option value="3">3m BOS / CHoCH</option><option value="5">5m BOS / CHoCH</option><option value="15">15m BOS / CHoCH</option>
-      </select>
-      <button type="button" class="performance-picker-toggle" id="performance-entry-choice" aria-labelledby="performance-entry-label performance-entry-choice-value" aria-expanded="false" aria-controls="performance-entry-choice-options" disabled>
-        <span id="performance-entry-choice-value">1H candle close</span>
+      <span class="performance-picker-label" id="rulebook-entry-label">Entry timeframe</span>
+      <button type="button" class="performance-picker-toggle" id="rulebook-entry-choice" aria-labelledby="rulebook-entry-label rulebook-entry-choice-value" aria-expanded="false" aria-controls="rulebook-entry-choice-options" disabled>
+        <span id="rulebook-entry-choice-value">1H candle close</span>
       </button>
-      <div class="performance-picker-options performance-picker-timeframes" id="performance-entry-choice-options" role="group" aria-labelledby="performance-entry-label" hidden></div>
+      <div class="performance-picker-options performance-picker-timeframes" id="rulebook-entry-choice-options" role="group" aria-labelledby="rulebook-entry-label" hidden></div>
     </div>
   </div>
   </header>
+  <p class="comparison-note">Standard rules for all assets. Check Performance for results on the selected asset.</p>
   <section class="fa-guide-intro" aria-labelledby="fa-guide-title">
     <h3 id="fa-guide-title">What is a Failed Auction?</h3>
     <button type="button" id="swing-definition-toggle" aria-controls="fa-guide-intro-text" aria-expanded="false" hidden>Show playbook definition</button>
     <p id="fa-guide-intro-text">A Failed Auction happens when price trades beyond the prior session’s value area but fails to hold outside it. MiscMonk confirms it only when a completed 1-hour candle closes strictly back inside value. A wick outside can qualify; an earlier close outside is not required. Reclaiming value from below VAL sets up a potential long; rejecting back into value from above VAH sets up a potential short. The base event targets the prior point of control (POC), the price level with the most traded volume. A rotation to the opposite value edge is a separate variant.</p>
     <p id="performance-guide-event" hidden></p>
-    <p id="playbook-live-match" hidden></p>
   </section>
   <div id="performance-chart" class="performance-chart" hidden>
   <section class="fa-guide-steps" aria-labelledby="fa-guide-steps-title">
@@ -1587,8 +1562,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
       <p><strong>Confirmation and fill.</strong> Require a fresh, directional <span data-fa-frame></span> close through a confirmed swing strictly after the 1H reclaim. A swing must be higher or lower than the two completed candles on each side. BOS continues the previous break direction (or is the first break); CHoCH flips it. Model entry at the next minute open, strictly inside the original bracket. No retest is required.</p>
       <p><strong>Stop: Valid Objective Level.</strong> The replay freezes the stop one instrument tick<span data-fa-tick></span> beyond prior VAL for longs or VAH for shorts. Target the first post-entry touch of prior POC. The structure swing is the trigger, not the stop.</p>
       <p><strong>Cancel, skip, and score.</strong> A stop or POC touch while waiting cancels the setup. A new eligible reclaim may replace a pending setup; one open position is shared across both sides. No forced session exit. Resolve from minute candles, testing the open first; if both levels trade later in the same minute and order is unknown, do not score it. Gaps in data and open outcomes are not wins or losses.</p>
-      <p data-fa-gold><strong>Gross vs. USD results.</strong> Gross R uses the raw next open, target and stated stop. The separate USD model includes fees, modeled entry and stop slippage, and stop gaps. A cost-adjusted entry outside the bracket is not scored in the displayed structure results.</p>
-      <p data-fa-crypto hidden><strong>Modeled results.</strong> Performance shows net R from this asset’s modeled fees, entry/stop slippage and stop gaps. A cost-adjusted entry outside the bracket is not scored. No XAUTUSD sizing is applied.</p>
+      <p><strong>Reporting.</strong> Performance identifies the selected asset’s fill and cost model. A modeled entry outside the bracket is not scored.</p>
     </div>
     <div id="fa-long-rules" hidden>
       <p><strong>Reference levels and setup.</strong> Freeze prior VAL and POC from the completed UTC session’s estimated 70% volume profile. Price must trade below VAL (a wick or a previous 1H close below qualifies), then a completed 1H candle must close strictly above VAL and below POC.</p>
@@ -1614,14 +1588,63 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     <div id="fa-both-sides-fill-copy">
       <p><strong>Reference levels and entry.</strong> Freeze the prior completed UTC session’s 70% volume profile, estimated from 1m candles. A wick outside or the previous hourly close outside can qualify. Enter at the completed 1H reclaim close only if POC is still ahead. An earlier POC touch alone does not disqualify the setup.</p>
       <p><strong>Stop: Valid Objective Level.</strong> Mark the invalidation level and any buffer before entry. It must be below entry for a long or above entry for a short. This backtest uses one instrument tick<span data-fa-tick></span> beyond the reclaimed value edge; other stops are separate variants.</p>
-      <p><strong>Gross fills and exit order.</strong> Stops and targets are filled at the stated levels before fees and slippage. If a 1m candle opens at or beyond either level, the open determines which was hit first. If the open does not settle the order and both levels trade in the same minute, leave the outcome unscored. A gap through the stop does not add a worse fill in this gross model.</p>
-      <p><strong>Position and scoring.</strong> One position across both directions, including overnight. No 2m trigger, footprint filter, minimum R:R, prior-touch filter or forced time exit. Trades still open at the test cutoff or unresolved due to missing data are not counted as wins or losses. <span data-fa-gold>These are paper backtest assumptions, separate from the USD simulation that models costs.</span><span data-fa-crypto hidden>Performance shows this asset’s net R, including modeled fees and slippage.</span> No orders are submitted.</p>
+      <p><strong>Exit order.</strong> If a 1m candle opens at or beyond either level, the open determines which was hit first. If the open does not settle the order and both levels trade in the same minute, leave the outcome unscored. See Performance for asset-specific fills, gaps and costs.</p>
+      <p><strong>Position and scoring.</strong> One position across both directions, including overnight. No 2m trigger, footprint filter, minimum R:R, prior-touch filter or forced time exit. Trades still open at the test cutoff or unresolved due to missing data are not counted as wins or losses. These are paper rules. No orders are submitted.</p>
     </div>
-</div><div id="fa-return-rules" hidden><p>The original leg follows the 1H-reclaim rule. The completed original leg anchors the prior-session profile for the return. Each entry variant runs separately and holds at most one position at a time, including overnight. Results shown here are for the return leg only.</p><p>Gross modeled fills: no fees, slippage or funding. Unordered intraminute fills/exits and gaps are not scored. A move to target without the retest is not counted as a trade.</p></div>
-    <div id="fa-rotate-rules" hidden><p>Use the prior completed UTC session’s estimated 70% volume profile and its fixed PDH and PDL. A wick or the previous hourly close beyond one value edge can qualify the 1H reclaim. If both qualify on the same close, skip.</p><p>One open position across both directions, including overnight; no 2m trigger, partial at POC, breakeven move, or time exit. Unverified exits due to missing data or unknown intraminute order are not scored. Gross results assume fills at the stated levels; the fee-only sensitivity is not a slippage or gap model.</p></div></details>
+</div><div id="fa-return-rules" hidden><p>The original leg follows the 1H-reclaim rule. The completed original leg anchors the prior-session profile for the return. Each entry variant runs separately and holds at most one position at a time, including overnight. This event measures the return leg only.</p><p>See Performance for the selected asset’s fill model. Unordered intraminute fills/exits and gaps are not scored. A move to target without the retest is not counted as a trade.</p></div>
+    <div id="fa-rotate-rules" hidden><p>Use the prior completed UTC session’s estimated 70% volume profile and its fixed PDH and PDL. A wick or the previous hourly close beyond one value edge can qualify the 1H reclaim. If both qualify on the same close, skip.</p><p>One open position across both directions, including overnight; no 2m trigger, partial at POC, breakeven move, or time exit. Unverified exits due to missing data or unknown intraminute order are not scored. See Performance for the selected asset’s fill model.</p></div></details>
 </div>
 </section><section id="panel-performance" class="market-panel" role="tabpanel" aria-labelledby="tab-performance" hidden>
-  <header class="performance-toolbar"><h2>Playbook performance</h2><button type="button" id="performance-selection">Change playbook selection</button>
+  <header class="performance-toolbar"><h2>Playbook performance <span id="performance-asset-caption" class="comparison-note"></span></h2><button type="button" id="performance-selection">Open rulebook</button>
+  <div class="performance-controls">
+    <div class="performance-picker performance-picker-compact" data-picker="playbook">
+      <span class="performance-picker-label" id="performance-playbook-label">Playbook</span>
+      <select id="performance-playbook" aria-labelledby="performance-playbook-label" hidden>
+        <optgroup label="Day Trading + Scalping" data-track="day">
+          <option>Failed Auction</option>
+          <option>Trend Continuation</option>
+          <option>Order Flow Reversal</option>
+          <option>VWAP</option>
+          <option value="research-liquidity">Liquidity Trading</option>
+          <option value="research-smc">SMC · Market Structure</option>
+          <option value="research-ict">ICT · Time and Execution</option>
+          <option value="research-session">Session / Opening Range</option>
+          <option value="research-profile">Volume Profile / Value Migration</option>
+        </optgroup>
+        <optgroup label="Swing Trading" data-track="swing">
+          <option value="swing-vcp">Volatility Contraction Pattern (VCP) breakout · Mark Minervini</option>
+          <option value="swing-wedge-pop">Wedge Pop breakout · Oliver Kell</option>
+          <option value="swing-ema-crossback">EMA Crossback pullback · Oliver Kell</option>
+          <option value="swing-prior-day-breakout">Systematic prior-day high/low breakout · Andrea Unger</option>
+          <option value="swing-volatility-breakout">Volatility expansion breakout · Larry Williams</option>
+          <option value="swing-post-impulse-fade">Post-impulse range fade with weekly volume-profile confluence · Patrick Nill</option>
+        </optgroup>
+      </select>
+      <button type="button" class="performance-picker-toggle" id="performance-playbook-choice" aria-labelledby="performance-playbook-label performance-playbook-choice-value" aria-expanded="false" aria-controls="performance-playbook-choice-options">
+        <span id="performance-playbook-choice-value">Failed Auction</span>
+      </button>
+      <div class="performance-picker-options" id="performance-playbook-choice-options" role="group" aria-labelledby="performance-playbook-label" hidden></div>
+    </div>
+    <div class="performance-picker">
+      <span class="performance-picker-label" id="performance-event-label">Backtested event</span>
+      <button type="button" class="performance-picker-toggle" id="performance-event" aria-labelledby="performance-event-label performance-event-value" aria-expanded="false" aria-controls="performance-event-options" disabled>
+        <span id="performance-event-value">Loading events…</span>
+      </button>
+      <div class="performance-picker-options" id="performance-event-options" role="group" aria-labelledby="performance-event-label" hidden></div>
+    </div>
+    <span id="performance-entry-home" hidden></span>
+    <div class="performance-picker performance-picker-compact" data-picker="timeframe">
+      <span class="performance-picker-label" id="performance-entry-label">Entry timeframe</span>
+      <select id="performance-entry-timeframe" aria-labelledby="performance-entry-label" hidden disabled>
+        <option value="original" selected>1H candle close</option><option value="1">1m BOS / CHoCH</option><option value="2">2m BOS / CHoCH</option><option value="3">3m BOS / CHoCH</option><option value="5">5m BOS / CHoCH</option><option value="15">15m BOS / CHoCH</option>
+      </select>
+      <button type="button" class="performance-picker-toggle" id="performance-entry-choice" aria-labelledby="performance-entry-label performance-entry-choice-value" aria-expanded="false" aria-controls="performance-entry-choice-options" disabled>
+        <span id="performance-entry-choice-value">1H candle close</span>
+      </button>
+      <div class="performance-picker-options performance-picker-timeframes" id="performance-entry-choice-options" role="group" aria-labelledby="performance-entry-label" hidden></div>
+    </div>
+  </div>
+    <p class="comparison-note" id="playbook-live-match" hidden></p>
     <div id="fa-panel-controls" role="group" aria-label="Performance details" hidden>
       <button type="button" id="fa-stats-toggle" aria-controls="fa-paper-stats" aria-expanded="false"><span aria-hidden="true">▥</span> Results &amp; stats</button>
       <button type="button" id="fa-log-toggle" aria-controls="fa-paper-log" aria-expanded="false"><span aria-hidden="true">☷</span> Logs &amp; fills</button>
@@ -5290,10 +5313,9 @@ const FAPaper=(()=>{
   window.miscMonkForwardSelection=()=>({key:currentResearch().key,frame:specificFrame()});
   window.miscMonkCryptoSelection=()=>({symbol:asset.value,family:cryptoFamily(),key:currentResearch().key,frame:specificFrame()});
 
-  function vwapChartModel(){
-    const q=currentResearch(),spec=q.list.find(item=>item.id===q.key);
+  function vwapChartModel(spec,frame){
     const {mode,side,band,goal}=spec;
-    const frame=specificFrame(),entryFrame=frameLabel(frame);
+    const entryFrame=frameLabel(frame);
     const label=n=>n===0?"VWAP":n===9?"Prior extreme":(n>0?"+":"−")+Math.abs(n)+"σ";
     const ref=band*side,target=goal===9?1.55:goal*side;
     const y=n=>.52-.105*n;
@@ -5317,8 +5339,8 @@ const FAPaper=(()=>{
       "Target "+label(goal)+". Place the stop beyond the "+(mode==="reject"||mode==="fail"?"excursion":"retest or pullback")+" extreme. Exit at session cutoff if still open."
     ]};
   }
-  function reversalChartModel(){
-    const q=currentResearch(),spec=q.list.find(x=>x.id===q.key), frame=specificFrame(), edge=spec.side===1?"PDL":"PDH";
+  function reversalChartModel(spec,frame){
+    const edge=spec.side===1?"PDL":"PDH";
     const setup=spec.mode==="wick"
       ? "An hourly candle wicks beyond "+edge+" then closes back inside the previous range, without a prior hourly close outside during the excursion."
       : "A completed 1H candle closes outside "+edge+". A later 1H candle closes back inside the previous range.";
@@ -5331,8 +5353,8 @@ const FAPaper=(()=>{
       wick:spec.mode==="wick"?{anchor:1,price:.79}:null,
       path:spec.mode==="wick"?[.50,.55,.51,.46,.54,.43,.30]:spec.mode==="retest"?[.51,.77,.51,.57,.52,.46,.30]:[.53,.77,.51,.46,.54,.43,.30],rules};
   }
-  function trendChartModel(){
-    const q=currentResearch(),spec=q.list.find(x=>x.id===q.key),f=specificFrame(),level=spec.mode==="prior"?(spec.side===1?"PDH":"PDL"):(spec.side===1?"VAH":"VAL");
+  function trendChartModel(spec,f){
+    const level=spec.mode==="prior"?(spec.side===1?"PDH":"PDL"):(spec.side===1?"VAH":"VAL");
     return {down:spec.side<0,levels:[[.28,"2R"],[.57,level],[.70,"Stop"]],points:[1,3,5,6],path:[.76,.48,.46,.57,.54,.44,.28],rules:[
       "Require a completed 1H close across prior "+level+" in the breakout direction.",
       "A later "+frameLabel(f)+" retest opens on the breakout side, touches or wicks through the level, and closes on the breakout side.",
@@ -5382,22 +5404,19 @@ const FAPaper=(()=>{
   };
   const raidIllustration=[[.61,.81,.62,.68,.50,.38,.46,.33,.21],[[.73,"PDL"],[.56,"CHoCH"],[.47,"FVG near edge",5],[.21,"2R"]],[1,2,4,5,6,8]];
   for(const id of ["ict-raid","ict-sb-3","ict-sb-10","ict-sb-14"])catalogIllustrations[id]=raidIllustration;
-  function chartModel(){
-    if(catalogBook()){
-      const e=catalogCurrent(),frame=frameLabel(specificFrame());
-      const [path,levels,points]=catalogIllustrations[e.id];
+  function chartModel(book,event,frame,catalogEvent){
+    if(catalogEvent){
+      const [path,levels,points]=catalogIllustrations[catalogEvent.id];
       return {path,levels,points,rules:[
-        e.rule,
-        "Evaluate on completed "+frame+" study candles unless the event specifies a fixed reference window.",
-        e.kind==="trade"?"Model the next minute open. Score the declared stop, objective or UTC session close.":"Log the observed sequence and its eligible-session frequency."
+        catalogEvent.rule,
+        "Evaluate on completed study candles unless the event specifies a fixed reference window. Choose the study timeframe in Performance.",
+        catalogEvent.kind==="trade"?"Model the next minute open. Score the declared stop, objective or UTC session close.":"Log the observed sequence and its eligible-session frequency."
       ]};
     }
-    const f=cryptoFamily();
-    if(trendSelected()||f==="trend")return trendChartModel();
-    if(reversalSelected()||f==="reversal")return reversalChartModel();
-    if(vwapSelected()||f==="vwap")return vwapChartModel();
-    const q=f==="failed"?currentResearch():null,e=q?.list.find(x=>x.id===q.key);
-    const {mode,side}=e?{mode:e.mode==="rotation"?"rotate":e.mode==="base"?null:e.mode,side:e.side<0?"short":"long"}:selection();
+    if(book==="Trend Continuation")return trendChartModel(trendSpecs.find(x=>x.id===event),frame);
+    if(book==="Order Flow Reversal")return reversalChartModel(reversalSpecs.find(x=>x.id===event),frame);
+    if(book==="VWAP")return vwapChartModel(vwapSpecs.find(x=>x.id===event),frame);
+    const [a,b]=event.split("-"),mode=b?a:null,side=b||a;
     const down=side==="short";
     if(mode==="rotate"){
       const origin=down?"VAH":"VAL",target=down?"VAL":"VAH",stop=down?"PDH":"PDL";
@@ -5753,70 +5772,63 @@ const FAPaper=(()=>{
   swingDefinition.addEventListener("click",()=>setSwingDefinition(definitionText.hidden));
 
   function updateChart() {
-    const [title,intro]=playbookGuides[playbook.value];
-    const isSwing=playbook.selectedOptions[0]?.parentElement.dataset.track==="swing";
+    const [title,intro]=playbookGuides[rulebookName];
+    const isSwing=playbookGroups.find(g=>g.id==="swing").events.some(([id])=>id===rulebookName);
     const titleNode=byId("fa-guide-title");
     titleNode.hidden=isSwing;
     titleNode.textContent=title;
     swingDefinition.hidden=!isSwing;
     swingDefinition.textContent="What is "+title+"?";
-    if(definitionPlaybook!==playbook.value){
-      definitionPlaybook=playbook.value;
+    if(definitionPlaybook!==rulebookName){
+      definitionPlaybook=rulebookName;
       setSwingDefinition(!isSwing);
     }
     definitionText.textContent=intro;
-    const research=isNetResearch()?currentResearch():null;
-    const selectedEvent=chartButton.disabled?null:research?.list.find(e=>e.id===research.key)?.label??registry.find(e=>e[0]===key)?.[1];
+    const catalogEvent=MMCatalog.books[rulebookName]?.specs.find(e=>e.id===rulebookEvent);
+    const selectedEvent=rulebookGroups().flatMap(group=>group.events).find(([id])=>id===rulebookEvent)?.[1];
     const context=byId("performance-guide-event");
     context.hidden=!selectedEvent;
     context.textContent=selectedEvent?"Selected event · "+selectedEvent:"";
-    performanceSelection.textContent=[playbook.selectedOptions[0]?.textContent,selectedEvent].filter(Boolean).join(" · ");
-    performanceSelection.setAttribute("aria-label","Change playbook selection: "+performanceSelection.textContent);
-    updateLivePlaybookTag();
-    const cryptoFailed=cryptoFamily()==="failed";
-    const goldFailed=asset.value==="XAUTUSD"&&playbook.value==="Failed Auction";
-    const both=(goldFailed&&key==="all")||(cryptoFailed&&research?.key===faCryptoBoth.id);
-    const longOnly=(goldFailed&&key==="long")||(cryptoFailed&&research?.key==="fa-base-long");
-    const shortOnly=(goldFailed&&key==="short")||(cryptoFailed&&research?.key==="fa-base-short");
+    const failed=rulebookName==="Failed Auction";
+    const both=failed&&rulebookEvent==="all";
+    const longOnly=failed&&rulebookEvent==="long";
+    const shortOnly=failed&&rulebookEvent==="short";
     const singleSide=longOnly?"long":shortOnly?"short":null;
     const reclaimGuide=both||!!singleSide;
-    const guideFrame=reclaimGuide&&timing.value!=="original"?Number(timing.value):0;
+    const frame=rulebookTiming==="original"?60:Number(rulebookTiming);
+    const guideFrame=reclaimGuide&&frame!==60?frame:0;
     faSummary.hidden=!reclaimGuide;
     byId("fa-both-structure-rules").hidden=!(both&&guideFrame);
-    const longRules=byId("fa-long-rules");
-    const shortRules=byId("fa-short-rules");
+    const longRules=byId("fa-long-rules"),shortRules=byId("fa-short-rules");
     longRules.hidden=!longOnly;
     shortRules.hidden=!shortOnly;
+    byId("fa-baseline-rules").hidden=!both||!!guideFrame;
+    byId("fa-structure-guide-rules").hidden=!failed||reclaimGuide||frame===60;
+    byId("fa-return-rules").hidden=!failed||!/^close-|^retest-/.test(rulebookEvent)||frame!==60;
+    byId("fa-rotate-rules").hidden=!failed||!/^rotate-/.test(rulebookEvent)||frame!==60;
+    byId("vwap-guide-rules").hidden=rulebookName!=="VWAP";
+    byId("reversal-guide-rules").hidden=rulebookName!=="Order Flow Reversal";
+    byId("trend-guide-rules").hidden=rulebookName!=="Trend Continuation";
+    byId("catalog-guide-rules").hidden=!catalogEvent;
     if(reclaimGuide){
       applyFaRuleFrame(guideFrame,singleSide);
-      const tick={XAUTUSD:"0.01",BTCUSD:"0.50",ETHUSD:"0.05",SOLUSD:"0.0001"}[asset.value];
-      chartPanel.querySelectorAll("[data-fa-tick]").forEach(n=>n.textContent=tick?" ($"+tick+")":"");
-      chartPanel.querySelectorAll("[data-fa-gold]").forEach(n=>n.hidden=cryptoFailed);
-      chartPanel.querySelectorAll("[data-fa-crypto]").forEach(n=>n.hidden=!cryptoFailed);
-      byId("fa-baseline-rules").hidden=!!singleSide||!!guideFrame;
-      byId("fa-structure-guide-rules").hidden=true;
       if(singleSide){
         const rules=shortOnly?shortRules:longRules;
         rules.querySelectorAll("[data-fa-"+singleSide+"-entry]").forEach(n=>n.hidden=n.getAttribute("data-fa-"+singleSide+"-entry")!==(guideFrame?"structure":"close"));
-        rules.querySelector("[data-fa-"+singleSide+"-model]").textContent=cryptoFailed
-          ?"Performance shows net R from the asset’s modeled fees and slippage, including stop gaps. An adjusted fill outside the bracket is unscored. Gold position sizing is not applied."
-          :guideFrame
-            ?"Gross R uses the raw next minute open and the stated stop and target. The separate USD simulation models fees, slippage and stop gaps. An adjusted fill outside the bracket is unscored."
-            :"Gross R assumes fills at the stated stop and target, with no worse fill for a stop gap. Costs are separate in the USD simulation.";
+        rules.querySelector("[data-fa-"+singleSide+"-model]").textContent="Entry and exit ordering uses minute candles. Performance identifies the reporting and fill model used for the selected asset.";
       }
     }
     if(chartPanel.hidden){
       syncPlayback();
       return;
     }
-    const model=faSummary.hidden?chartModel():faExample(singleSide??"long",guideFrame);
-    const signature=[asset.value,playbook.value,research?.key??key,timing.value].join("|");
+    const model=faSummary.hidden?chartModel(rulebookName,rulebookEvent,frame,catalogEvent):faExample(singleSide??"long",guideFrame);
+    const signature=[rulebookName,rulebookEvent,catalogEvent?"study":rulebookTiming].join("|");
     if(playback?.signature!==signature){
       const displayStatic=reducedEventMotion.matches;
       playback={signature,model,cursor:displayStatic?Infinity:1,playing:!displayStatic,complete:displayStatic};
       identifyExample(model);
-      const catalogEvent=catalogCurrent();
-      const rules=model.rules.map(rule=>cryptoFamily()?rule.replace("$0.01 beyond","one instrument tick beyond"):rule);
+      const rules=model.rules.map(rule=>rule.replace("$0.01 beyond","one instrument tick beyond"));
       let labels=eventStepLabels[catalogEvent?.id]??rules;
       if(!catalogEvent&&rules.length!==model.points.length){
         if(rules.length<model.points.length){
@@ -5832,8 +5844,7 @@ const FAPaper=(()=>{
       extra.replaceChildren();
       if(catalogEvent)for(const rule of rules)add(extra,"p",rule);
       else if(rules.length<model.points.length)add(extra,"p",rules[0]);
-      const frame=research?specificFrame():selection().frame;
-      if(!reclaimGuide&&((!research&&frame)||(cryptoFamily()==="failed"&&frame!==60))){
+      if(failed&&!reclaimGuide&&frame!==60){
         add(extra,"p","Entry confirmation · After the 1H setup, require a directional "+frameLabel(frame)+" BOS or CHoCH before the modeled next-minute entry. The candles show the price sequence schematically.");
       }
     }
@@ -5844,10 +5855,7 @@ const FAPaper=(()=>{
   let eventChartOpen=true;
   function showChart(open) {
     eventChartOpen=open;
-    chartPanel.hidden=!open;
-    chartButton.setAttribute("aria-expanded",String(open));
-    chartButton.textContent=open?"Hide event chart":"Show event chart";
-    updateChart();
+    refreshRulebook();
   }
 
 
@@ -6290,7 +6298,7 @@ const FAPaper=(()=>{
       const tr=add(matrix,"tr","");add(tr,"th",event.label).scope="row";
       for(const value of [rows.length?rows.filter(row=>row[2]===1).length+"/"+rows.length:"—",rText(rows.length?total:null),rText(rows.length?total/rows.length:null),usd(cash?.n?cash.net:null)])add(tr,"td",value);
     }
-    renderScore();renderCash(cashSpec);renderLog();updateChart();renderMonteCarlo();
+    renderScore();renderCash(cashSpec);renderLog();updateLivePlaybookTag();renderMonteCarlo();
   }
   const stopsSample=byId("mm-stop-sample"),stopsSide=byId("mm-stop-side");
   const stopsUI=byId("mm-stop-controls"),stopsWrap=byId("mm-stop-wrap"),stopsRows=byId("mm-stop-rows"),stopsMethod=byId("mm-stop-method");
@@ -6345,10 +6353,7 @@ const FAPaper=(()=>{
     const spec=selection();
     visibleRows=spec.rows.filter(x=>matches(x,spec));
     byId("fa-paper-results").setAttribute("aria-label","Historical Failed Auction: "+registry.find(x=>x[0]===key)[1]);
-    byId("fa-baseline-reference").hidden=byId("fa-baseline-rules").hidden=!!spec.mode||!!spec.frame;
-    byId("fa-return-rules").hidden=!spec.mode||spec.mode==="rotate"||!!spec.frame;
-    byId("fa-rotate-rules").hidden=spec.mode!=="rotate"||!!spec.frame;
-    byId("fa-structure-guide-rules").hidden=!spec.frame;
+    byId("fa-baseline-reference").hidden=!!spec.mode||!!spec.frame;
     const wins=visibleRows.filter(x=>x[2]===1).length,losses=visibleRows.filter(x=>x[2]===2).length,
       ties=visibleRows.filter(x=>x[2]===3).length,skips=visibleRows.filter(x=>x[2]===4).length,n=wins+losses;
     const gross=visibleRows.reduce((a,x)=>a+(x[3]??0),0);
@@ -6378,7 +6383,7 @@ const FAPaper=(()=>{
       if(dual)scope.textContent+=" Both edges qualified: "+dual+" hourly closes skipped across both sides.";
       if(n)scope.textContent+=" Fee-only sensitivity: "+rText(feeNet)+" (1 bp/side + GST; no slippage or funding).";
     }
-    renderScore();renderCash(spec);renderLog();updateChart();renderMonteCarlo();renderMatched();renderEmerging();
+    renderScore();renderCash(spec);renderLog();updateLivePlaybookTag();renderMonteCarlo();renderMatched();renderEmerging();
   }
   function mountPerformancePicker(id,groups,onSelect){
     const toggle=byId(id),picker=toggle.parentElement;
@@ -6495,6 +6500,43 @@ const FAPaper=(()=>{
   const cryptoFaGroup=[{id:"crypto-failed",title:"Failed Auction",events:faCryptoSpecs.map(x=>[x.id,x.label])}];
   const cryptoGroups=f=>f==="failed"?cryptoFaGroup:f==="vwap"?vwapGroups:f==="reversal"?reversalGroups:trendGroups;
   const catalogGroups=Object.values(MMCatalog.books).map(book=>({id:book.id,title:book.name,events:book.specs.map(e=>[e.id,e.label])}));
+  // The rulebook selects definitions and schematic examples, not an asset or archive.
+  let rulebookName="Failed Auction",rulebookEvent="all",rulebookTiming="original";
+  const rulebookSelections=new Map();
+  function rulebookGroups(){
+    if(rulebookName==="Failed Auction")return eventGroups;
+    if(rulebookName==="VWAP")return vwapGroups;
+    if(rulebookName==="Order Flow Reversal")return reversalGroups;
+    if(rulebookName==="Trend Continuation")return trendGroups;
+    return catalogGroups.filter(group=>group.id===rulebookName);
+  }
+  const syncRulebookName=mountPerformancePicker("rulebook-playbook-choice",playbookGroups,value=>{
+    if(value===rulebookName)return;
+    rulebookSelections.set(rulebookName,[rulebookEvent,rulebookTiming]);
+    rulebookName=value;
+    [rulebookEvent,rulebookTiming]=rulebookSelections.get(value)??[rulebookGroups()[0]?.events[0]?.[0],"original"];
+    refreshRulebook();
+  });
+  const syncRulebookEvent=mountPerformancePicker("rulebook-event",[...eventGroups,...vwapGroups,...reversalGroups,...trendGroups,...catalogGroups],value=>{
+    rulebookEvent=value;refreshRulebook();
+  });
+  const syncRulebookTiming=mountPerformancePicker("rulebook-entry-choice",[{id:"guide-frames",title:"Entry timeframe",events:entryOptions}],value=>{
+    rulebookTiming=value;refreshRulebook();
+  });
+  function refreshRulebook(){
+    const groups=rulebookGroups(),hasEvent=groups.some(group=>group.events.length>0);
+    const study=!!MMCatalog.books[rulebookName];
+    syncRulebookName(rulebookName);
+    syncRulebookEvent(rulebookEvent,!hasEvent,hasEvent?"":"Definition only",eventTracks(groups));
+    byId("rulebook-entry-choice").parentElement.hidden=study||!hasEvent;
+    syncRulebookTiming(rulebookTiming,study||!hasEvent);
+    chartButton.disabled=!hasEvent;
+    chartPanel.hidden=!hasEvent||!eventChartOpen;
+    chartButton.setAttribute("aria-expanded",String(!chartPanel.hidden));
+    chartButton.textContent=chartPanel.hidden?"Show event chart":"Hide event chart";
+    updateChart();
+  }
+
   const syncEvent=mountPerformancePicker("performance-event",[...eventGroups,...vwapGroups,...reversalGroups,...trendGroups,...cryptoFaGroup,...catalogGroups],value=>{
     if(catalogBook()){
       catalogKeys[catalogBook().id]=value;
@@ -6548,7 +6590,7 @@ const FAPaper=(()=>{
     const state=livePlaybookEvents?.symbol===asset.value?livePlaybookEvents:null;
     const ids=current===faCryptoBoth.id?["fa-base-long","fa-base-short"]:[current];
     const match=state?.rows.find(e=>ids.includes(e.id)&&e.frame===frame&&eventBook(e)===playbook.value);
-    node.hidden=chartButton.disabled||!state;
+    node.hidden=!state||!["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"].includes(asset.value);
     const next=match?"Live paper match · "+match.outcome+" · "+new Date(match.t*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"})+" IST":
       state?.verified?"No verified live paper occurrence for this exact event and timeframe.":"Waiting for verified live paper data.";
     if(node.textContent!==next)node.textContent=next;
@@ -6598,16 +6640,10 @@ const FAPaper=(()=>{
     syncPlaybook(playbook.value);
     syncEntry();
     syncEvent(catalog?catalogCurrent().id:f?currentResearch().key:trend?trendKey:reversal?reversalKey:vwap?vwapKey:key,unsupported,unsupported?"No backtested events":"",catalog?[catalog.id]:eventTracks(f?cryptoGroups(f):trend?trendGroups:reversal?reversalGroups:vwap?vwapGroups:eventGroups));
-    chartButton.disabled=unsupported;
-    chartPanel.hidden=unsupported||!eventChartOpen;
-    chartButton.setAttribute("aria-expanded",String(!chartPanel.hidden));
-    chartButton.textContent=chartPanel.hidden?"Show event chart":"Hide event chart";
+    byId("performance-asset-caption").textContent="· "+asset.selectedOptions[0].textContent.trim();
+    updateLivePlaybookTag();
     if(!eligible)byId("fa-baseline-reference").hidden=true;
-    byId("vwap-guide-rules").hidden=!vwap;
-    byId("reversal-guide-rules").hidden=!reversal;
     byId("reversal-forward-content").hidden=!reversal;
-    byId("trend-guide-rules").hidden=!trend;
-    byId("catalog-guide-rules").hidden=!catalog;
     byId("catalog-liquidity-reference").hidden=catalog?.id!=="research-liquidity"||asset.value!=="XAUTUSD";
     for(const button of detailButtons)button.hidden=button!==outlierButton&&button.id!=="fa-forward-toggle"&&unsupported;
     dateControls.hidden=unsupported;result.hidden=unsupported;panelControls.hidden=false;
@@ -6618,7 +6654,6 @@ const FAPaper=(()=>{
     byId("extended-forward-content").hidden=true;
     const keepForward=!byId("fa-forward-journal").hidden;
     if(study||f||catalog){
-      for(const id of ["fa-structure-guide-rules","fa-baseline-rules","fa-return-rules","fa-rotate-rules"])byId(id).hidden=true;
       if(!keepForward)showPerformancePanel(null);
       limit=20;render();
       return;
@@ -6626,7 +6661,7 @@ const FAPaper=(()=>{
     if(!eligible){
       const isSwing=playbook.selectedOptions[0]?.parentElement.dataset.track==="swing";
       scope.textContent=isSwing?"Research playbook · Backtest results pending.":"No approved trade backtests for this asset and playbook yet.";
-      updateChart();if(!keepForward)showPerformancePanel(null);return;
+      if(!keepForward)showPerformancePanel(null);return;
     }
     limit=20;render();
   }
@@ -6694,6 +6729,7 @@ const FAPaper=(()=>{
   evidenceBox?.addEventListener("toggle",renderMatched);
   emergingBox?.addEventListener("toggle",renderEmerging);
   document.addEventListener("miscmonk:auction",renderEmerging);
+  refreshRulebook();
   refresh();
 })();</script>
 <style>
@@ -6770,7 +6806,8 @@ const FAPaper=(()=>{
 </style><style>
 main>#panel-playbook{background:transparent}
 #panel-playbook .fa-guide-intro{margin:8px 0 0;padding:8px 0;background:transparent;border:0;border-bottom:1px solid var(--perf-line);border-radius:0}
-#panel-playbook #playbook-live-match{color:#edce99}
+#panel-performance #playbook-live-match{color:#edce99}
+#panel-playbook .performance-picker[hidden]{display:none}
 .matched-backtest-link{display:block;margin-top:4px}
 #panel-playbook #swing-definition-toggle[hidden],#panel-playbook #fa-guide-title[hidden],#panel-playbook #fa-guide-intro-text[hidden]{display:none}
 #panel-playbook #swing-definition-toggle::before{content:"▸";margin-inline-end:6px}
