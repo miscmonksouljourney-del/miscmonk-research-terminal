@@ -1567,6 +1567,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     <p class="comparison-note" id="fa-both-eligibility"><strong>If the reclaim candle closes at or past POC, there’s no entry.</strong> The reclaim can still be valid as a market event, but the target is no longer ahead.</p>
   </section>
   <details class="fa-guide-assumptions"><summary>Exact rules and fill assumptions</summary>
+    <div id="profile-edge-draft-rules" hidden><p>Candidate only. Freeze VAH, POC and VAL from the prior completed session. A move beyond the edge disqualifies the touch-only setup. No confirmed entry timeframe, stop rule, event log, or performance results yet.</p></div>
     <div id="catalog-guide-rules" hidden>
       <p>Price-only research on verified minute candles. Closed study bars confirm rules. Trade entries use the next minute’s open. Stops use one instrument tick beyond the stated extreme. Same-minute stop and target touches are scored stop first. Open trades close at the UTC cutoff. Net R includes modeled fees and slippage.</p>
 
@@ -5453,6 +5454,15 @@ const FAPaper=(()=>{
   const raidIllustration=[[.61,.81,.62,.68,.50,.38,.46,.33,.21],[[.73,"PDL"],[.56,"CHoCH"],[.47,"FVG near edge",5],[.21,"2R"]],[1,2,4,5,6,8]];
   for(const id of ["ict-raid","ict-sb-3","ict-sb-10","ict-sb-14"])catalogIllustrations[id]=raidIllustration;
   function chartModel(book,event,frame,catalogEvent){
+    if(book==="research-profile"&&profileEdgeDrafts.has(event)){
+      const down=event.endsWith("-short"),edge=down?"VAH":"VAL";
+      return {down,path:[.42,.49,.557,.50,.45,.38,.31],levels:[[.30,"Prior POC"],[.62,"Prior "+edge]],
+        points:[2,3,6],wick:{anchor:2,price:.62},rules:[
+        "From inside prior value, price touches "+edge+" without trading beyond it.",
+        "Price rejects back toward POC. The confirmation candle and entry rule are not yet set.",
+        "Research question: after the rejection, is prior POC touched before price trades beyond "+edge+"?"
+      ]};
+    }
     if(catalogEvent){
       const [path,levels,points]=catalogIllustrations[catalogEvent.id];
       return {path,levels,points,rules:[
@@ -5919,10 +5929,11 @@ const FAPaper=(()=>{
     }
     definitionText.textContent=intro;
     const catalogEvent=MMCatalog.books[rulebookName]?.specs.find(e=>e.id===rulebookEvent);
+    const edgeDraft=rulebookName==="research-profile"&&profileEdgeDrafts.has(rulebookEvent);
     const selectedEvent=rulebookGroups().flatMap(group=>group.events).find(([id])=>id===rulebookEvent)?.[1];
     const context=byId("performance-guide-event");
     context.hidden=!selectedEvent;
-    context.textContent=selectedEvent?"Selected event · "+selectedEvent:"";
+    context.textContent=selectedEvent?"Selected event · "+selectedEvent+(edgeDraft?" · Research only, not logged or backtested":""):"";
     const failed=rulebookName==="Failed Auction";
     const guide=failed?parseFaGuide(rulebookEvent):null;
     const reclaimGuide=guide?.variant==="base",variantGuide=!!guide&&!reclaimGuide;
@@ -5941,6 +5952,7 @@ const FAPaper=(()=>{
     byId("reversal-guide-rules").hidden=rulebookName!=="Order Flow Reversal";
     byId("trend-guide-rules").hidden=rulebookName!=="Trend Continuation";
     byId("catalog-guide-rules").hidden=!catalogEvent;
+    byId("profile-edge-draft-rules").hidden=!edgeDraft;
     if(variantGuide)applyFaVariantRules(rulebookEvent,guide.variant,singleSide,guideFrame);
     if(reclaimGuide){
       faGuideLongHead.textContent="Long: VAL → POC";
@@ -5963,7 +5975,7 @@ const FAPaper=(()=>{
       playback={signature,model,cursor:displayStatic?Infinity:1,playing:!displayStatic,complete:displayStatic};
       identifyExample(model);
       const rules=model.rules.map(rule=>rule.replace("$0.01 beyond","one instrument tick beyond"));
-      let labels=eventStepLabels[catalogEvent?.id]??rules;
+      let labels=edgeDraft?["Touch the value edge from inside","Reject back inside value","Watch for a POC touch"]:eventStepLabels[catalogEvent?.id]??rules;
       if(!catalogEvent&&rules.length!==model.points.length){
         if(rules.length<model.points.length){
           labels=["Close outside the prior-day range","Reclaim the prior-day range",...rules.slice(1)];
@@ -5976,7 +5988,7 @@ const FAPaper=(()=>{
       for(const label of labels)add(stages,"li",label);
       const extra=byId("event-setup-rules");
       extra.replaceChildren();
-      if(catalogEvent)for(const rule of rules)add(extra,"p",rule);
+      if(catalogEvent||edgeDraft)for(const rule of rules)add(extra,"p",rule);
       else if(rules.length<model.points.length)add(extra,"p",rules[0]);
     }
     syncPlayback();
@@ -6634,22 +6646,30 @@ const FAPaper=(()=>{
   // The rulebook selects definitions and schematic examples, not an asset or archive.
   let rulebookName="Failed Auction",rulebookEvent="long",rulebookTiming="original";
   const rulebookSelections=new Map();
+  const profileEdgeDrafts=new Map([
+    ["guide-vp-edge-long","Long · VAL edge rejection → POC"],
+    ["guide-vp-edge-short","Short · VAH edge rejection → POC"]
+  ]);
+  const rulebookCatalogGroups=catalogGroups.map(g=>g.id==="research-profile"?{...g,events:[...profileEdgeDrafts,...g.events]}:g);
+  const orderedRulebookGroups=playbookGroups.map(g=>g.id==="day"?{...g,events:[
+    ...g.events.filter(([id])=>id==="research-profile"),...g.events.filter(([id])=>id!=="research-profile")
+  ]}:g);
   const faIndividualGroups=eventGroups.map(group=>({...group,events:group.events.filter(([id])=>id!=="all"&&!id.endsWith("-all"))}));
   function rulebookGroups(){
     if(rulebookName==="Failed Auction")return faIndividualGroups;
     if(rulebookName==="VWAP")return vwapGroups;
     if(rulebookName==="Order Flow Reversal")return reversalGroups;
     if(rulebookName==="Trend Continuation")return trendGroups;
-    return catalogGroups.filter(group=>group.id===rulebookName);
+    return rulebookCatalogGroups.filter(group=>group.id===rulebookName);
   }
-  const syncRulebookName=mountPerformancePicker("rulebook-playbook-choice",playbookGroups,value=>{
+  const syncRulebookName=mountPerformancePicker("rulebook-playbook-choice",orderedRulebookGroups,value=>{
     if(value===rulebookName)return;
     rulebookSelections.set(rulebookName,[rulebookEvent,rulebookTiming]);
     rulebookName=value;
     [rulebookEvent,rulebookTiming]=rulebookSelections.get(value)??[rulebookGroups()[0]?.events[0]?.[0],"original"];
     refreshRulebook();
   });
-  const syncRulebookEvent=mountPerformancePicker("rulebook-event",[...faIndividualGroups,...vwapGroups,...reversalGroups,...trendGroups,...catalogGroups],value=>{
+  const syncRulebookEvent=mountPerformancePicker("rulebook-event",[...faIndividualGroups,...vwapGroups,...reversalGroups,...trendGroups,...rulebookCatalogGroups],value=>{
     rulebookEvent=value;refreshRulebook();
   });
   const syncRulebookTiming=mountPerformancePicker("rulebook-entry-choice",[{id:"guide-frames",title:"Entry timeframe",events:entryOptions}],value=>{
