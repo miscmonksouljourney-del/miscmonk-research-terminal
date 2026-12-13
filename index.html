@@ -1,5 +1,20 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiscMonk Research Terminal</title>
 <script>
+  // Both live views use the same newest observed trade for the selected instrument.
+  window.miscMonkChartTrade=(()=>{
+    const latest=new Map(), assets=new Set(["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"]), maxAge=30000;
+    function record(symbol,price,stamp,now=Date.now()){
+      if(!assets.has(symbol)||!Number.isFinite(price)||price<=0||!Number.isFinite(stamp)||stamp<=0||stamp>now+2000||stamp<now-86400000)return;
+      const previous=latest.get(symbol);
+      if(!previous||stamp>previous.stamp)latest.set(symbol,Object.freeze({symbol,price,stamp}));
+      return latest.get(symbol);
+    }
+    function recent(symbol,now=Date.now()){
+      const q=latest.get(symbol);
+      return q&&q.stamp<=now&&now-q.stamp<=maxAge?q:null;
+    }
+    return {record,recent};
+  })();
   // Deep links open their destination on arrival. Reload returns to the chart.
   if(performance.getEntriesByType("navigation")[0]?.type==="reload"){
     const url=new URL(location.href);
@@ -2119,7 +2134,16 @@ function setLiveQuote(symbol,value,time){
   pn.dataset.quote=String(value);
   pn.dataset.quoteTime=String(time);
   pn.dispatchEvent(new Event("miscmonk:quote"));
-}async function price(force=false){if(pricePending&&!force)return;const s=asset.value,n=++priceSeq;pricePending=true;if(force){pn.textContent="—";pl.textContent="Checking…";pl.dataset.state="";pt.textContent="";setLiveQuote(s,NaN,0)}try{const res=await fetch("https://api.india.delta.exchange/v2/tickers/"+encodeURIComponent(s),{cache:"no-store",signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error("Ticker HTTP "+res.status);const j=await res.json(),t=j.result;if(!j.success||!t||t.symbol!==s||t.close==null||!Number.isFinite(Number(t.close))||Number(t.close)<=0)throw Error("Last traded price unavailable");if(n!==priceSeq)return;const p=Number(t.close),v=currentProfile(s,utcDay()),now=new Date();pn.textContent=p.toLocaleString("en-US",{minimumFractionDigits:s==="SOLUSD"?4:2,maximumFractionDigits:s==="SOLUSD"?4:2});let state="",label="Key levels unavailable or stale";if(v&&["PDH","VAH","POC","VAL","PDL"].every(k=>Number.isFinite(v[k]))){state=p>v.VAH?"above":p<v.VAL?"below":"inside";label=p>v.PDH?"Above PDH":p===v.PDH?"At PDH":p>v.VAH?"Between VAH and PDH":p===v.VAH?"At VAH":p>v.POC?"Between POC and VAH":p===v.POC?"At POC":p>v.VAL?"Between VAL and POC":p===v.VAL?"At VAL":p>v.PDL?"Between PDL and VAL":p===v.PDL?"At PDL":"Below PDL"}pl.textContent=label;pl.dataset.state=state;setLiveQuote(s,state?p:NaN,now.getTime());pt.textContent="Last trade · fetched "+now.toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",second:"2-digit"})+" IST"}catch(e){if(n===priceSeq){pn.textContent="—";pl.textContent="Price unavailable";pl.dataset.state="";pt.textContent="Ticker feed unavailable";setLiveQuote(s,NaN,0)}}finally{if(n===priceSeq)pricePending=false}}asset.addEventListener("change",()=>price(true));price(true);setInterval(()=>price(),15000);
+}async function price(force=false){if(!force&&showSharedQuote(asset.value))return;if(pricePending&&!force)return;const s=asset.value,n=++priceSeq;pricePending=true;if(force){pn.textContent="—";pl.textContent="Checking…";pl.dataset.state="";pt.textContent="";setLiveQuote(s,NaN,0)}try{const res=await fetch("https://api.india.delta.exchange/v2/tickers/"+encodeURIComponent(s),{cache:"no-store",signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error("Ticker HTTP "+res.status);const j=await res.json(),t=j.result;if(!j.success||!t||t.symbol!==s||t.close==null||!Number.isFinite(Number(t.close))||Number(t.close)<=0)throw Error("Last traded price unavailable");if(n!==priceSeq)return;if(showSharedQuote(s))return;showQuote(s,Number(t.close),Date.now(),false);}catch(e){if(n===priceSeq&&!showSharedQuote(s)){pn.textContent="—";pl.textContent="Price unavailable";pl.dataset.state="";pt.textContent="Ticker feed unavailable";setLiveQuote(s,NaN,0)}}finally{if(n===priceSeq)pricePending=false}}asset.addEventListener("change",()=>price(true));price(true);setInterval(()=>price(),15000);
+function showQuote(s,p,stamp,stream){const v=currentProfile(s,utcDay());pn.textContent=p.toLocaleString("en-US",{minimumFractionDigits:s==="SOLUSD"?4:2,maximumFractionDigits:s==="SOLUSD"?4:2});let state="",label="Key levels unavailable or stale";if(v&&["PDH","VAH","POC","VAL","PDL"].every(k=>Number.isFinite(v[k]))){state=p>v.VAH?"above":p<v.VAL?"below":"inside";label=p>v.PDH?"Above PDH":p===v.PDH?"At PDH":p>v.VAH?"Between VAH and PDH":p===v.VAH?"At VAH":p>v.POC?"Between POC and VAH":p===v.POC?"At POC":p>v.VAL?"Between VAL and POC":p===v.VAL?"At VAL":p>v.PDL?"Between PDL and VAL":p===v.PDL?"At PDL":"Below PDL"}pl.textContent=label;pl.dataset.state=state;setLiveQuote(s,state?p:NaN,stamp);pt.textContent=(stream?"Last trade · ":"Ticker snapshot · fetched ")+new Date(stamp).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",second:"2-digit"})+" IST"}
+function showSharedQuote(symbol){
+  if(symbol!==asset.value)return false;
+  const trade=window.miscMonkChartTrade.recent(symbol);
+  if(!trade)return false;
+  if(pn.dataset.symbol!==symbol||+pn.dataset.quoteTime!==trade.stamp||!Number.isFinite(+pn.dataset.quote))showQuote(symbol,trade.price,trade.stamp,true);
+  return true;
+}
+setInterval(()=>showSharedQuote(asset.value),1000);
 const q=id=>document.getElementById("seq-"+id);
 let overviewMatch=null,liveKey="",livePending="",liveGeneration=0;
 const decisionResearch=window.miscMonkDailyResearch?.["decisionResearch"] ?? {symbols:{}};
@@ -3397,7 +3421,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     layout(left,right,top,bottom,axis=right){Object.assign(geometry,{left,right,top,bottom,axis});}
   };
 };
-</script><script src="footprint.js?v=live-chart-footprint-1"></script><script>
+</script><script src="footprint.js?v=shared-chart-reference-1"></script><script>
 (()=>{
   "use strict";
   const get=id=>document.getElementById(id);
@@ -3818,7 +3842,8 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   let lastTrade=null, priceTimer=0, seedRequest=null, seedAfter=0, sharedPrintWaiting=true;
   const priceColor="#ffe18a";
   function acceptLastTrade(t){
-    if(!lastTrade||t.stamp>=lastTrade.stamp)lastTrade=t;
+    const shared=window.miscMonkChartTrade.record(activeSymbol,t.price,t.stamp);
+    if(shared)lastTrade=shared;
   }
   function seedLastTrade(now){
     if(lastTrade||seedRequest||now<seedAfter)return;
@@ -4322,7 +4347,8 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     if(checked("fit-depth"))fit.push(...resting.map(level=>level.price));
     const upper=Math.max(...highs,...fit),lower=Math.min(...lows,...fit),pad=Math.max(radius(),(upper-lower)*.07),
       [lo,hi]=viewport.priceRange(lower-pad,upper+pad),y=p=>top+(hi-p)/(hi-lo)*(bottom-top);
-    const latestPrice=checked("show-last")&&lastTrade&&now-lastTrade.stamp<60000&&lastTrade.price>=lo&&lastTrade.price<=hi?lastTrade.price:null;
+    const liveTrade=window.miscMonkChartTrade.recent(activeSymbol,now);
+    const latestPrice=checked("show-last")&&liveTrade&&liveTrade.price>=lo&&liveTrade.price<=hi?liveTrade.price:null;
     const priceY=latestPrice===null?null:y(latestPrice);
     const timerY=priceY===null?null:priceY+(priceY+27<=bottom?17:-17);
     const tags=depthSideTags([...resting,...levels],y,top,bottom,priceY);
@@ -4430,6 +4456,8 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     candleHover={left,right,axisLeft,top,bottom,width,height,span,bars,start,slot,ladderFor,keyRanges,liveBook};
   }
   function drawHeat(){
+    const shared=window.miscMonkChartTrade.recent(activeSymbol);
+    if(shared)lastTrade=shared;
     patternHits=[];restingLevelHits=[];
     viewport.setKey(activeSymbol+":"+(candlesEnabled()?chartFrame.value:"heat"));
     if(heat.hidden||!enabled()||(!candlesEnabled()&&!samples.length)){viewport.clear();window.miscMonkChartTools?.clearGeometry();return;}
@@ -4475,7 +4503,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     for(const z of zoneEdges){
       ctx.fillStyle="rgba(160,201,252,.075)";ctx.fillRect(plotLeft,y(z.hi),plotRight-plotLeft,Math.max(1,y(z.lo)-y(z.hi)));
     }
-    const midpointShown=checked("show-mid"), shownTrade=checked("show-last")?lastTrade:null;
+    const midpointShown=checked("show-mid"), shownTrade=checked("show-last")?window.miscMonkChartTrade.recent(activeSymbol):null;
     if(midpointShown){
     ctx.strokeStyle="#93adca";ctx.lineWidth=1;ctx.setLineDash([2,4]);ctx.beginPath();
     let prev;for(const p of rows){
