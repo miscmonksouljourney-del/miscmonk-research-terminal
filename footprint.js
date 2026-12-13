@@ -1179,6 +1179,15 @@
     return {frame,start,sample,signal};
   }
 
+  window.miscMonkChartFootprint=(symbol,now=Date.now())=>{
+    if(!symbols.includes(symbol)||!subscribed)return null;
+    const frame=boardFrames.find(row=>row[0]===orderFrame.value);
+    if(!frame)return null;
+    const start=boardStart(frame[0],frame[1],now);
+    const w=states.get(symbol)?.windows.get(frame[0]), sample=w?.start===start?w.sample:null;
+    if(!sample||!Number.isFinite(volume(sample))||volume(sample)<=0)return null;
+    return {frame:frame[0],total:volume(sample),delta:delta(sample),partial:streamStart>start};
+  };
   function renderBoard(state,symbol,now,footprint,big){
     const root=byId("footprint-board"), patterns=byId("footprint-pattern-details");
     const candle=boardFrames.find(frame=>frame[0]===chartFrame.value);
