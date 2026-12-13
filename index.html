@@ -6806,7 +6806,9 @@ const FAPaper=(()=>{
 </style><style>
 main>#panel-playbook{background:transparent}
 #panel-playbook .fa-guide-intro{margin:8px 0 0;padding:8px 0;background:transparent;border:0;border-bottom:1px solid var(--perf-line);border-radius:0}
-#panel-performance #playbook-live-match{color:#edce99}
+#panel-performance .performance-controls,#panel-performance #playbook-live-match{grid-column:1/-1}
+#panel-performance .performance-controls{justify-content:flex-start}
+#panel-performance #playbook-live-match{color:#edce99;margin:0}
 #panel-playbook .performance-picker[hidden]{display:none}
 .matched-backtest-link{display:block;margin-top:4px}
 #panel-playbook #swing-definition-toggle[hidden],#panel-playbook #fa-guide-title[hidden],#panel-playbook #fa-guide-intro-text[hidden]{display:none}
