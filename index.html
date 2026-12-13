@@ -7529,3 +7529,62 @@ refresh();setInterval(refresh,20000);
  render();
 })();
 </script>
+
+<style>
+/* Performance shares the terminal palette, with gold reserved for selection and section headings. */
+main>#panel-performance{
+  --perf-text:#eaf0fb;--perf-muted:#b2bfd1;--perf-line:#a8bdda32;--perf-gold:#edce99;
+  --perf-surface:#15203470;
+  padding:clamp(8px,1.1vw,15px);
+  background:radial-gradient(ellipse at top right,#58467120,transparent 54%),transparent;
+  font-size:12px;line-height:1.4;
+}
+#panel-performance .performance-toolbar{
+  grid-template-columns:minmax(0,1fr);gap:5px;padding:0 0 7px
+}
+#panel-performance .performance-toolbar h2{
+  display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 9px;
+  font-size:clamp(16px,1.4vw,20px);letter-spacing:-.015em
+}
+#panel-performance #performance-asset-caption{color:var(--perf-gold);font-size:11px;letter-spacing:.015em}
+#panel-performance .performance-controls,#panel-performance #fa-panel-controls{gap:4px 7px}
+#panel-performance #fa-directional-days{flex-direction:row;align-items:center}
+#panel-performance :is(.performance-picker-label,#fa-directional-days-label,#fa-lookbacks legend,#fa-calendar label){color:var(--perf-muted);font-size:11px}
+#panel-performance :is(.performance-picker-toggle,#performance-selection,#fa-panel-controls button,#fa-lookbacks button,.fa-directional-day-options button){
+  min-height:27px;padding:2px 7px;font-size:11px;border-color:var(--perf-line);background:#1b263b9c
+}
+#panel-performance :is(#fa-lookbacks,.fa-directional-day-options) button[aria-pressed="true"],
+#panel-performance :is(.performance-picker-toggle,#fa-panel-controls button)[aria-expanded="true"]{
+  color:#ffe2b1;background:#edce9919;border-color:#edce9980
+}
+#panel-performance #fa-panel-controls button span{color:var(--perf-gold)}
+#panel-performance #fa-date-controls{margin:6px 0;padding:5px 7px;gap:4px 9px;background:var(--perf-surface)}
+#panel-performance #fa-calendar :is(button,input){min-height:27px;padding:2px 6px;font-size:11px}
+#panel-performance :is(#performance-scope,#fa-directional-status,#fa-date-note){margin:4px 0;color:var(--perf-muted);font-size:11px}
+#panel-performance :is(.fa-detail-panel,.fa-structure-card,.fa-equity,.fa-analysis,#fa-usd-results,#fa-directional-trend){
+  border-color:var(--perf-line);border-radius:8px;background:var(--perf-surface);box-shadow:none
+}
+#panel-performance :is(.fa-detail-panel,.fa-structure-card,#fa-usd-results,#fa-directional-trend){margin:6px 0;padding:6px 8px}
+#panel-performance :is(.fa-equity,.fa-analysis){padding:6px 8px}
+#panel-performance :is(.fa-detail-panel,.fa-scoreboard,#fa-directional-table,#fa-directional-trend) :is(h3,h4){
+  color:var(--perf-gold);font-size:13px;line-height:1.35
+}
+#panel-performance #fa-directional-trend figcaption p{margin:2px 0}
+#panel-performance #fa-directional-trend-svg{height:clamp(126px,18vw,205px)}
+#panel-performance #fa-equity-svg{height:156px}
+#panel-performance .fa-kpis{gap:4px;margin:5px 0}
+#panel-performance .fa-kpi{padding:4px 6px;border-radius:6px;background:#738fb014}
+#panel-performance .fa-kpi dt{font-size:10.5px;color:var(--perf-muted)}
+#panel-performance .fa-kpi dd{font-size:16px;margin:1px 0}
+#panel-performance .fa-structure-scroll{margin:3px 0}
+#panel-performance :is(.fa-structure-scroll,#fa-paper-results) :is(th,td){padding:3px 6px;font-size:11px}
+#panel-performance :is(.fa-structure-scroll,#fa-paper-results) thead th{color:#e0c89e;background:#caa77213}
+#panel-performance #fa-directional-table .fa-matrix-events{margin-top:8px}
+#panel-performance #fa-directional-table .fa-matrix-windows button{min-height:23px;padding:2px 4px}
+#panel-performance #fa-directional-history summary{margin:5px 0;color:var(--perf-gold)}
+@media(max-width:600px){
+  #panel-performance :is(.performance-picker-toggle,#performance-selection,#fa-panel-controls button,#fa-lookbacks button,.fa-directional-day-options button){min-height:32px}
+  #panel-performance .fa-structure-scroll{max-width:100%}
+  #panel-performance .performance-controls .performance-picker{max-width:100%}
+}
+</style>
