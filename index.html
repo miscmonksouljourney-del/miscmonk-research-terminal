@@ -1646,6 +1646,13 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
       </button>
       <div class="performance-picker-options" id="performance-playbook-choice-options" role="group" aria-labelledby="performance-playbook-label" hidden></div>
     </div>
+    <div class="performance-picker" id="fa-directional-event-picker" hidden>
+      <span class="performance-picker-label" id="fa-directional-event-label">Event</span>
+      <button type="button" class="performance-picker-toggle" id="fa-directional-event" aria-labelledby="fa-directional-event-label fa-directional-event-value" aria-expanded="false" aria-controls="fa-directional-event-options">
+        <span id="fa-directional-event-value">All events</span>
+      </button>
+      <div class="performance-picker-options" id="fa-directional-event-options" role="group" aria-labelledby="fa-directional-event-label" hidden></div>
+    </div>
     <button type="button" id="performance-selection">Open rulebook</button>
     <div id="fa-directional-days" role="group" aria-labelledby="fa-directional-days-label" hidden>
       <span id="fa-directional-days-label">Lookback</span>
@@ -6676,6 +6683,7 @@ const FAPaper=(()=>{
   ]}:g);
   const faIndividualGroups=eventGroups.map(group=>({...group,title:group.id==="retest"?"Former POC Retest · uses 1H close":group.title,events:group.events.filter(([id])=>id!=="all"&&!id.endsWith("-all")).map(([id,label,shortLabel])=>group.id==="retest"?[id,label.replace("· POC retest","· Former POC retest"),shortLabel]:[id,label,shortLabel])}));
   window.miscMonkFailedAuctionEventGroups=faIndividualGroups;
+  window.miscMonkMountEventPicker=mountPerformancePicker;
   function rulebookGroups(){
     if(rulebookName==="Failed Auction")return faIndividualGroups;
     if(rulebookName==="VWAP")return vwapGroups;
@@ -7419,6 +7427,19 @@ refresh();setInterval(refresh,20000);
  ];
  const frames=[[60,"1H"],[1,"1m"],[2,"2m"],[3,"3m"],[5,"5m"],[15,"15m"]];
  let active=true,bundle,loading,failed=false,limit=20,event="base",frame=60,dayCount=22;
+ const eventPicker=get("event-picker"),overallSection=table.querySelector(".fa-matrix-overall");
+ let eventFilter="all";
+ const syncDirectionalEvent=window.miscMonkMountEventPicker("fa-directional-event",[
+   {id:"overview",title:"Overview",events:[["all","All events"]]},
+   ...playbookGroups
+ ],id=>{
+   eventFilter=id;
+   event=id==="all"?"base":id;
+   limit=20;
+   syncDirectionalEvent(id);
+   render();
+ });
+ syncDirectionalEvent(eventFilter);
  const selectedDays=new Set(Array.from(days.querySelectorAll('button[aria-pressed="true"]'),button=>Number(button.dataset.days)));
  const sec=d=>Date.parse(d+"T00:00:00Z")/1000,date=t=>new Date(t*1000).toISOString().slice(0,10);
  const ist=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false});
@@ -7447,6 +7468,7 @@ refresh();setInterval(refresh,20000);
    const fa=book.value==="Failed Auction",show=fa&&active;
    view.hidden=!fa;view.textContent=active?"Show legacy research":"Show reviewed results";
    $("fa-legacy-note").hidden=!fa||active;panel.toggleAttribute("data-fa-directional",show);card.hidden=!show;days.hidden=!show||!!bundle&&!bundle.assets[asset.value];
+   eventPicker.hidden=days.hidden;
    if(!show||panel.hidden)return;
    if(!bundle&&!loading)loading=(async()=>{
       const bytes=Uint8Array.from(atob(get("bundle").textContent.trim()),c=>c.charCodeAt(0));
@@ -7465,17 +7487,16 @@ refresh();setInterval(refresh,20000);
    status.textContent=date(start)+" to "+bundle.through+" UTC · "+n+" of "+dayCount+" sessions eligible · trades grouped by entry date.";
    const read=(kind,study,tf,only,windowDays=dayCount)=> (only?[only]:directions).flatMap(d=>(tape[kind]["fa-"+study+"-"+d+":"+tf]??[]).filter(x=>x[0]>=startFor(windowDays)&&x[0]<end).map(x=>[...x,d]));
    const host=get("summary"),overall=get("overall"),focusKey=table.contains(document.activeElement)?document.activeElement.dataset.cell:null;
-   let selectedRows=[];
    const shown=groups;
    if(!shown.some(([,items])=>items.some(item=>item[0]===event)))event="base";
    const selected=shown.flatMap(([,items])=>items).find(item=>item[0]===event);
+   const selectedRows=read("directional",selected[2],frame,selected[3]);
    const row=([id,eventLabel,mode,only])=>{
       const tr=el("tr",""),th=el("th",eventLabel);th.scope="row";tr.append(th);
       for(const [tf,tfLabel] of frames){
         const td=el("td",""),stack=el("div","");stack.className="fa-matrix-windows";
         for(const windowDays of windows){
         const rows=read("directional",mode,tf,only,windowDays),chosen=event===id&&frame===tf&&dayCount===windowDays;
-        if(chosen)selectedRows=rows;
         const result=rows.length?r(sum(rows)):"—",btn=el("button",result);
         btn.type="button";btn.dataset.cell=id+":"+tf+":"+windowDays;btn.setAttribute("aria-pressed",String(chosen));
         btn.setAttribute("aria-label",eventLabel+", "+tfLabel+", "+windowDays+"D, "+(rows.length?result+" from "+rows.length+" resolved trades":"no resolved trades"));
@@ -7488,11 +7509,15 @@ refresh();setInterval(refresh,20000);
       }
       return tr;
    };
-   overall.replaceChildren(...shown[0][1].map(row));
+   const allEvents=eventFilter==="all";
+   overallSection.hidden=!allEvents;
+   overall.replaceChildren(...(allEvents?shown[0][1].map(row):[]));
    host.replaceChildren(...shown.slice(1).flatMap(([title,items])=>{
+      const visible=allEvents?items:items.filter(([id])=>id===eventFilter);
+      if(!visible.length)return [];
       const band=el("tr",""),heading=el("th",title);
       band.className="fa-matrix-band";heading.colSpan=7;band.append(heading);
-      return [band,...items.map(row)];
+      return [band,...visible.map(row)];
    }));
    if(focusKey)table.querySelector('button[data-cell="'+focusKey+'"]')?.focus({preventScroll:true});
    const label=selected[1]+" · "+frames.find(x=>x[0]===frame)[1]+" · "+dayCount+"D";
@@ -7588,3 +7613,5 @@ main>#panel-performance{
   #panel-performance .performance-controls .performance-picker{max-width:100%}
 }
 </style>
+
+<style>#panel-performance :is(#fa-directional-event-picker,.fa-matrix-overall)[hidden]{display:none}</style>
