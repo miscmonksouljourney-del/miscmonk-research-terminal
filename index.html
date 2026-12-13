@@ -1710,13 +1710,13 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 <p id="fa-directional-status" class="comparison-note" role="status"></p>
 <div id="fa-directional-charts" hidden>
 <section id="fa-directional-scorecard" aria-label="Backtest scorecard">
-<div class="fa-score-win" title="Share of all resolved trades with positive gross R"><span>Trade win rate</span><div class="fa-score-gauge" aria-hidden="true"><svg viewBox="0 0 108 58"><path d="M 6,54 A 48,48 0 0 1 102,54" pathLength="100"/><g id="fa-score-gauge-segments"></g></svg><strong id="fa-score-win-gauge"></strong></div><small id="fa-score-win-counts"></small></div>
-<div title="Total winning R divided by absolute total losing R"><span>Profit factor</span><strong id="fa-score-pf"></strong><small>Gross gains ÷ gross losses</small></div>
-<div title="Total gross R divided by all resolved trades"><span>Trade expectancy</span><strong id="fa-score-expectancy"></strong><small>Gross R per resolved trade</small></div>
-<div title="Average winning R divided by the absolute average losing R"><span>Avg. win / loss trade</span><strong id="fa-score-payoff"></strong><small id="fa-score-avg"></small></div>
-<div title="Total gross R before costs"><span>Gross P&amp;L</span><strong id="fa-score-pnl"></strong><small>Before costs · in R</small></div>
-<div title="Streak as of latest UTC exit day. Days without resolved trades are skipped. A flat day breaks the streak."><span>Day streak</span><strong id="fa-score-day"></strong><small id="fa-score-day-best"></small></div>
-<div title="Streak as of latest trade close. A breakeven breaks the streak."><span>Trade streak</span><strong id="fa-score-trade"></strong><small id="fa-score-trade-best"></small></div>
+<div class="fa-score-win"><span class="fa-metric-label">Trade win rate <button type="button" class="fa-metric-help" aria-label="About Trade win rate" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="The percentage of resolved trades with positive gross R. Breakeven trades count in the total but not as wins. W, BE and L are the win, breakeven and loss counts.">!</button></span><div class="fa-score-gauge" aria-hidden="true"><svg viewBox="0 0 108 58"><path d="M 6,54 A 48,48 0 0 1 102,54" pathLength="100"/><g id="fa-score-gauge-segments"></g></svg><strong id="fa-score-win-gauge"></strong></div><small id="fa-score-win-counts"></small></div>
+<div><span class="fa-metric-label">Profit factor <button type="button" class="fa-metric-help" aria-label="About Profit factor" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Total gross R from winning trades divided by the absolute gross R lost on losing trades. A value above 1 means gross gains exceeded gross losses. ∞ means there were gains and no losses.">!</button></span><strong id="fa-score-pf"></strong><small>Gross gains ÷ gross losses</small></div>
+<div><span class="fa-metric-label">Trade expectancy <button type="button" class="fa-metric-help" aria-label="About Trade expectancy" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Average gross R per resolved trade. Divide total gross R by the number of resolved trades, including breakevens. A value of +0.14R means an average gain of 0.14 times initial risk per trade before costs.">!</button></span><strong id="fa-score-expectancy"></strong><small>Gross R per resolved trade</small></div>
+<div><span class="fa-metric-label">Avg. win / loss trade <button type="button" class="fa-metric-help" aria-label="About Avg. win / loss trade" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Average winning trade divided by the absolute size of the average losing trade, both measured in R. The ratio requires at least one win and one loss.">!</button></span><strong id="fa-score-payoff"></strong><small id="fa-score-avg"></small></div>
+<div><span class="fa-metric-label">Gross P&amp;L <button type="button" class="fa-metric-help" aria-label="About Gross P&amp;L" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Sum of the resolved trades’ profit and loss before costs, expressed in R. For each trade, 1R is the risk from entry to its initial stop.">!</button></span><strong id="fa-score-pnl"></strong><small>Before costs · in R</small></div>
+<div><span class="fa-metric-label">Day streak <button type="button" class="fa-metric-help" aria-label="About Day streak" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Consecutive winning or losing UTC exit days, based on each day’s combined gross R. Days without resolved trades are skipped. A flat day breaks the streak. The line below shows the longest win and loss runs in the selected results.">!</button></span><strong id="fa-score-day"></strong><small id="fa-score-day-best"></small></div>
+<div><span class="fa-metric-label">Trade streak <button type="button" class="fa-metric-help" aria-label="About Trade streak" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Consecutive wins or losses in order of trade exit. A breakeven breaks the streak. The line below shows the longest win and loss runs in the selected results.">!</button></span><strong id="fa-score-trade"></strong><small id="fa-score-trade-best"></small></div>
 </section>
 <figure id="fa-directional-trend">
 <figcaption><div><h4>Cumulative gross R</h4><p id="fa-directional-trend-context" class="comparison-note" aria-live="polite"></p></div><strong id="fa-directional-trend-result"></strong></figcaption>
@@ -7813,3 +7813,77 @@ main>#panel-performance{
 }
 
 </style>
+
+<style>
+#panel-performance .fa-metric-label{display:inline-flex;align-items:center;gap:5px}
+#panel-performance .fa-metric-help{
+  display:inline-grid;place-items:center;flex:none;width:20px;min-height:20px;padding:0;
+  border:1px solid #edce9966;border-radius:50%;background:transparent;color:#edce99;
+  font:700 11px/1 system-ui;cursor:pointer
+}
+#panel-performance .fa-metric-help:is(:hover,[aria-expanded="true"]){background:#edce9920;border-color:#edce99}
+#panel-performance .fa-metric-help:focus-visible{outline:2px solid #edce99;outline-offset:2px}
+#fa-metric-info{
+  position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(290px,calc(100vw - 16px));
+  padding:8px 10px;border:1px solid #edce9955;border-radius:7px;
+  background:#171b28;color:#eef2fa;font:12px/1.45 system-ui;box-shadow:0 5px 18px #0005
+}
+@media(pointer:coarse){#panel-performance .fa-metric-help{width:24px;min-height:24px}}
+</style>
+<div id="fa-metric-info" popover="manual"></div>
+<script>
+(()=>{
+  const scorecard=document.getElementById("fa-directional-scorecard");
+  const info=document.getElementById("fa-metric-info");
+  let anchor=null,pinned=false,hideTimer;
+  function close(){
+    clearTimeout(hideTimer);
+    if(!anchor)return;
+    anchor.setAttribute("aria-expanded","false");
+    info.hidePopover();
+    anchor=null;
+    pinned=false;
+  }
+  function position(){
+    if(!anchor)return;
+    if(!anchor.getClientRects().length){close();return;}
+    const rect=anchor.getBoundingClientRect();
+    const width=info.offsetWidth,height=info.offsetHeight;
+    info.style.left=Math.max(8,Math.min(rect.left,document.documentElement.clientWidth-width-8))+"px";
+    info.style.top=Math.max(8,rect.bottom+6+height<=window.innerHeight-8?rect.bottom+6:rect.top-height-6)+"px";
+  }
+  function open(button){
+    clearTimeout(hideTimer);
+    if(anchor===button)return;
+    close();
+    anchor=button;
+    info.textContent=button.dataset.explanation;
+    button.setAttribute("aria-expanded","true");
+    info.showPopover();
+    position();
+  }
+  function dismissPreview(){
+    if(!pinned)hideTimer=setTimeout(close,140);
+  }
+  for(const button of scorecard.querySelectorAll(".fa-metric-help")){
+    button.addEventListener("pointerenter",event=>{if(event.pointerType==="mouse"&&!pinned)open(button);});
+    button.addEventListener("pointerleave",()=>{if(anchor===button)dismissPreview();});
+    button.addEventListener("focus",()=>{if(button.matches(":focus-visible")&&!pinned)open(button);});
+    button.addEventListener("blur",()=>{if(anchor===button)dismissPreview();});
+    button.addEventListener("click",()=>{
+      if(anchor===button&&pinned){close();return;}
+      open(button);
+      pinned=true;
+    });
+  }
+  info.addEventListener("pointerenter",()=>clearTimeout(hideTimer));
+  info.addEventListener("pointerleave",dismissPreview);
+  document.addEventListener("pointerdown",event=>{
+    if(anchor&&!info.contains(event.target)&&!event.target.closest(".fa-metric-help"))close();
+  });
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&anchor)close();});
+  document.addEventListener("scroll",position,true);
+  window.addEventListener("resize",position);
+  new MutationObserver(position).observe(document.getElementById("panel-performance"),{attributes:true,attributeFilter:["hidden","data-fa-directional"]});
+})();
+</script>
