@@ -948,11 +948,11 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 #panel-overview #live-chart-read>p:first-child{font-weight:650}
 #panel-overview #chart-read-setup{padding-top:6px;border-top:1px solid var(--terminal-line)}
 #panel-overview #chart-read-evidence{font-size:inherit;color:inherit;margin:0;max-width:36rem}
-#panel-overview #chart-read-evidence summary,#panel-overview #chart-read-setup strong{color:#edce99}
+#panel-overview #chart-read-evidence .review-history-heading,#panel-overview #chart-read-setup strong{color:#edce99}
 #panel-overview #chart-read-setup strong{display:inline;font-size:inherit;line-height:inherit}
 #panel-overview .chart-read-paths{margin:5px 0 0;padding-inline-start:17px}
 #panel-overview #chart-read-evidence h4{font-size:inherit;margin:8px 0 2px}
-#panel-overview #chart-read-evidence summary{font-size:inherit}
+#panel-overview #chart-read-evidence .review-history-heading{font-size:inherit;margin:0}
 #panel-overview #chart-read-evidence table{width:100%;min-width:0;margin:6px 0}
 #panel-overview #chart-read-evidence :is(td,th){font-size:inherit;padding:4px 3px;text-align:right}
 #panel-overview #chart-read-evidence :is(td,th):first-child{text-align:left}
@@ -1194,7 +1194,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
               <p id="chart-read-flow"></p>
               <div id="chart-read-setup" hidden></div>
               <p id="review-entry-decision" class="comparison-note" role="status">Wait · Checking rulebook setup evidence.</p>
-              <details id="chart-read-evidence" hidden></details>
+              <section id="chart-read-evidence" aria-label="Reviewed history" hidden></section>
             </div>
             <div class="chart-decision-heading">
               <p id="live-trade-status" class="live-trade-status" role="status">WAIT · confirming the hourly close</p>
@@ -4337,10 +4337,11 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
         chartReadTape=bundle;
       })().catch(()=>{chartReadTapeFailed=true;}).finally(()=>{chartReadTapePending=null;if(analyticsVisible())renderChartRead(Date.now());});
     }
-    if(!chartReadTape){evidence.replaceChildren(el("summary",chartReadTapeFailed?"Reviewed history unavailable":"Loading reviewed history…"));return;}
+    const historyHeading=text=>Object.assign(el("h3",text),{className:"review-history-heading"});
+    if(!chartReadTape){evidence.replaceChildren(historyHeading(chartReadTapeFailed?"Reviewed history unavailable":"Loading reviewed history…"));return;}
     const data=setup.paths.map(path=>({path,history:chartReadHistory(chartReadTape,activeSymbol,path)}));
     const coverage=data.find(result=>result.history)?.history.sessions;
-    evidence.replaceChildren(el("summary",coverage!==undefined?"Reviewed history · Compare "+data.length+" paths":"No reviewed history for this asset"));
+    evidence.replaceChildren(historyHeading(coverage!==undefined?"Reviewed history · Compare "+data.length+" paths":"No reviewed history for this asset"));
     if(coverage===undefined)return;
     for(const {path,history} of data){
       if(!history)continue;
