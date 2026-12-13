@@ -1702,11 +1702,23 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 <p id="performance-scope" class="comparison-note" role="status"></p>
 <section id="fa-directional-history" class="fa-detail-panel" aria-label="Failed Auction results" hidden>
 <p id="fa-directional-status" class="comparison-note" role="status"></p>
-<figure id="fa-directional-trend" hidden>
+<div id="fa-directional-charts" hidden>
+<figure id="fa-directional-trend">
 <figcaption><div><h4>Cumulative gross R</h4><p id="fa-directional-trend-context" class="comparison-note" aria-live="polite"></p></div><strong id="fa-directional-trend-result"></strong></figcaption>
 <svg id="fa-directional-trend-svg" role="img" aria-labelledby="fa-directional-trend-caption" viewBox="0 0 480 142"></svg>
 <p id="fa-directional-no-fills" class="comparison-note" hidden>No resolved trades for this selection.</p>
 </figure>
+<figure id="fa-directional-outcomes" aria-labelledby="fa-directional-outcomes-title">
+<figcaption><h4 id="fa-directional-outcomes-title">Trade outcomes</h4><p class="comparison-note">Based on gross R before costs</p></figcaption>
+<div class="fa-outcomes-body">
+<div class="fa-outcomes-ring" aria-hidden="true">
+<svg viewBox="0 0 100 100"><circle class="fa-outcomes-track" cx="50" cy="50" r="42"/><g id="fa-directional-outcome-segments" transform="rotate(-90 50 50)"></g></svg>
+<div><strong id="fa-directional-outcome-total">0</strong><small>Resolved trades</small></div>
+</div>
+<ul id="fa-directional-outcome-legend" aria-live="polite"></ul>
+</div>
+</figure>
+</div>
 <div id="fa-directional-table" hidden>
 <section class="fa-matrix-overall" aria-labelledby="fa-directional-overall-title">
 <h4 id="fa-directional-overall-title">Overall results</h4>
@@ -7446,6 +7458,30 @@ refresh();setInterval(refresh,20000);
  const r=x=>(x<0?"−":x>0?"+":"")+Math.abs(x).toFixed(2)+"R";
  const el=(tag,value)=>Object.assign(document.createElement(tag),{textContent:value});
  const sum=rows=>rows.reduce((a,x)=>a+x[3],0);
+ function outcomeCounts(rows){
+   return rows.reduce((acc,row)=>{const gross=row[3];acc[gross>0?0:gross<0?1:2]++;return acc;},[0,0,0]);
+ }
+ function plotOutcomes(rows){
+   const counts=outcomeCounts(rows),total=rows.length;
+   get("outcome-total").textContent=total.toLocaleString("en-IN");
+   const types=[["Winners","win"],["Losers","loss"],["Breakevens","even"]];
+   let offset=0;
+   get("outcome-segments").replaceChildren(...counts.flatMap((count,i)=>{
+     if(!count)return [];
+     const length=count/total*100;
+     const segment=document.createElementNS("http://www.w3.org/2000/svg","circle");
+     for(const [key,value] of Object.entries({cx:50,cy:50,r:42,pathLength:100,"stroke-dasharray":length+" "+(100-length),"stroke-dashoffset":-offset,class:"fa-outcome-"+types[i][1]}))segment.setAttribute(key,String(value));
+     offset+=length;
+     return [segment];
+   }));
+   get("outcome-legend").replaceChildren(...types.map(([label,kind],i)=>{
+     const item=el("li","");
+     item.className="fa-outcome-"+kind;
+     const key=el("span",label);key.className="fa-outcome-label";
+     item.append(key,el("strong",counts[i].toLocaleString("en-IN")),el("span",total?(counts[i]/total*100).toFixed(2)+"%":"—"));
+     return item;
+   }));
+ }
  function plot(rows,start,end,label){
    const svg=get("trend-svg"),empty=get("no-fills");
    svg.hidden=!rows.length;svg.style.display=rows.length?"":"none";empty.hidden=!!rows.length;
@@ -7477,7 +7513,7 @@ refresh();setInterval(refresh,20000);
       bundle=data;
    })().catch(()=>{failed=true;}).finally(render);
    const tape=bundle?.assets[asset.value];
-   table.hidden=fills.hidden=archive.hidden=get("trend").hidden=!tape;
+   table.hidden=fills.hidden=archive.hidden=get("charts").hidden=!tape;
    if(!tape){status.textContent=failed?"Reviewed results unavailable. Legacy research is separate.":bundle?"No reviewed Failed Auction backtest for this asset.":"Loading reviewed results…";return;}
    const startFor=d=>sec(bundle.through)-(d-1)*86400,end=sec(bundle.through)+86400;
    const start=startFor(dayCount),windows=[...selectedDays].sort((a,b)=>a-b);
@@ -7524,6 +7560,7 @@ refresh();setInterval(refresh,20000);
    get("trend-context").textContent=label+" · "+selectedRows.length+" resolved "+(selectedRows.length===1?"trade":"trades")+" · by exit time";
    get("trend-result").textContent=selectedRows.length?r(sum(selectedRows)):"—";
    plot(selectedRows,start,end,label);
+   plotOutcomes(selectedRows);
    if(archive.open){
      const previous=read("control",selected[2],frame,selected[3]),former=selected[2]==="close"?read("control","retest",frame,selected[3]):null;
      get("archive-copy").textContent=label+": "+(previous.length?r(sum(previous))+" gross across "+previous.length+" resolved trades":"no resolved trades under the previous rule")+(former?" · Former POC Retest: "+(former.length?r(sum(former))+" gross across "+former.length+" resolved trades":"no resolved trades"):"")+".";
@@ -7614,4 +7651,26 @@ main>#panel-performance{
 }
 </style>
 
-<style>#panel-performance :is(#fa-directional-event-picker,.fa-matrix-overall)[hidden]{display:none}</style>
+<style>
+#panel-performance :is(#fa-directional-event-picker,.fa-matrix-overall,#fa-directional-charts)[hidden]{display:none}
+#fa-directional-charts{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:8px}
+#fa-directional-charts #fa-directional-trend,#fa-directional-outcomes{margin:4px 0;min-width:0}
+#fa-directional-outcomes{padding:6px 8px;border:1px solid var(--perf-line);border-radius:8px;background:var(--perf-surface)}
+#fa-directional-outcomes h4{margin:0}
+#fa-directional-outcomes figcaption p{margin:2px 0}
+.fa-outcomes-body{display:grid;grid-template-columns:minmax(92px,128px) minmax(0,1fr);align-items:center;gap:10px;padding:8px 0}
+.fa-outcomes-ring{position:relative;aspect-ratio:1}
+.fa-outcomes-ring svg{display:block;width:100%;height:100%}
+.fa-outcomes-ring circle{fill:none;stroke-width:11;stroke:var(--outcome,#7488a63d)}
+.fa-outcomes-ring>div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.fa-outcomes-ring strong{font-size:clamp(17px,2.2vw,26px);line-height:1.12}
+.fa-outcomes-ring small{font-size:10px;color:var(--perf-muted)}
+.fa-outcome-win{--outcome:#4ac8a2}
+.fa-outcome-loss{--outcome:#f6808d}
+.fa-outcome-even{--outcome:#edce99}
+#fa-directional-outcome-legend{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:11px;font-variant-numeric:tabular-nums}
+#fa-directional-outcome-legend li{display:grid;grid-template-columns:minmax(0,1fr) 3ch 6ch;gap:6px;align-items:center}
+#fa-directional-outcome-legend li :not(:first-child){text-align:right}
+.fa-outcome-label::before{content:"";display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--outcome)}
+@media(max-width:720px){#fa-directional-charts{grid-template-columns:1fr}}
+</style>
