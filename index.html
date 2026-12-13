@@ -1805,7 +1805,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 <section id="reviewed-forward-results" class="fa-detail-panel" aria-label="Forward-Tested Results" hidden>
   <label class="reviewed-forward-filter">Event <select id="reviewed-forward-event"><option value="">All events</option></select></label>
   <p class="comparison-note" id="reviewed-forward-status"></p>
-  <p class="comparison-note">Paper only · Reviewed 1H Failed Auction. Reclaim to POC and full rotation are tracked as separate research variants. Keep Live Analytics open to capture new setups for the selected asset. Captured positions resume tracking after refresh in this browser.</p>
+  <p class="comparison-note">Paper only · Existing 1H pilot entries remain in this browser and continue to track their stops and targets. New entries are paused pending setup-level qualification.</p>
   <div id="reviewed-forward-chart-slot"></div>
   <div class="fa-structure-scroll"><table aria-label="Reviewed Failed Auction forward paper results">
     <thead><tr><th scope="col">Entry · IST</th><th scope="col">Asset</th><th scope="col">Event</th><th scope="col">Entry / stop / target</th><th scope="col">Outcome</th><th scope="col">Exit minute · IST</th><th scope="col">Gross R</th></tr></thead>
@@ -4298,7 +4298,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const reason=!setup?"Wait · No relevant Failed Auction path in the current chart read.":
       !trade?"Wait · A fresh trade price is unavailable.":
       setup.paths.some(path=>path.stage==="Setup confirmed")?
-        "Wait · Reclaim observed. Setup-level replay and entry selection criteria are pending.":
+        "Wait · Reclaim observed. The published history lacks paired setup records and an approved sample rule for qualifying an entry.":
         "Wait · No confirmed entry.";
     $("review-entry-decision").textContent=reason;
     if(!trade)return;
@@ -4329,7 +4329,6 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
 
   function renderChartSetup(now,trade){
     const setup=buildChartSetups(now,trade), host=$("chart-read-setup"), evidence=$("chart-read-evidence");
-    if(setup&&trade)document.dispatchEvent(new CustomEvent("miscmonk:review-paper-setup",{detail:{symbol:activeSymbol,setup,now}}));
     const key=JSON.stringify([activeSymbol,setup,!!trade,chartReadTape?.through,chartReadTapeFailed]);
     if(key===setupReadKey)return;
     setupReadKey=key;
@@ -7944,7 +7943,7 @@ main>#panel-performance{
       .map(row=>[row.entryAt,row.exitAt,row.outcome==="Target",row.grossR,row.side===1?"long":"short"]);
     const open=shown.filter(row=>!row.outcome).length;
     status.textContent=shown.length?open+" open · "+resolved.length+" scored · "+(shown.length-open-resolved.length)+" unscored":
-      "Waiting for a fresh qualifying 1H close for this asset.";
+      "No recorded paper entries for this asset.";
     if(!durable)status.textContent+=" Browser storage unavailable.";
     else if(delayed.has(asset))status.textContent+=" Awaiting verified minute data.";
     const end=Math.floor(Date.now()/1000);
@@ -7954,7 +7953,7 @@ main>#panel-performance{
     }}));
     rows.replaceChildren(...shown.map(row=>{
       const tr=document.createElement("tr");
-      for(const value of [ist.format(row.entryAt*1000),row.symbol+".P",row.path+" · 1H · reviewed", 
+      for(const value of [ist.format(row.entryAt*1000),row.symbol+".P",row.path+" · 1H pilot", 
         [row.entry,row.stop,row.target].map(x=>fmt.format(x)).join(" / "),row.outcome??"Open",
         row.exitAt==null?"—":ist.format(row.exitAt*1000),row.grossR==null?"—":row.grossR.toFixed(2)+"R"]){
         const td=document.createElement("td");td.textContent=value;tr.append(td);
@@ -8013,24 +8012,6 @@ main>#panel-performance{
       finally{pending.delete(symbol);render();}
     }));
   }
-  document.addEventListener("miscmonk:review-paper-setup",event=>{
-    const {symbol,setup,now}=event.detail;
-    let added=false;
-    for(const path of setup.paths){
-      if(path.stage!=="Setup confirmed"||!["base","rotation"].includes(path.mode))continue;
-      // Only collect fresh signals, not earlier entries inferred from a late dashboard visit.
-      if(!Number.isFinite(path.closeAt)||now<path.closeAt||now-path.closeAt>90000)continue;
-      const side=path.side==="long"?1:-1;
-      const stop=path.stop, entry=path.entry,target=path.target;
-      if(![entry,stop,target].every(Number.isFinite)||side*(entry-stop)<=0||side*(target-entry)<=0)continue;
-      const entryAt=path.closeAt/1000,track=[symbol,path.mode,path.side].join("|");
-      const id=track+"|"+entryAt;
-      if(records.has(id)||[...records.values()].some(row=>row.track===track&&!row.outcome))continue;
-      records.set(id,{id,track,symbol,side,path:path.title,entryAt,entry,stop,target,next:entryAt});
-      added=true;
-    }
-    if(added){persist();render();refresh();}
-  });
   document.addEventListener("miscmonk:forward-results-visible",render);
   get("reviewed-forward-event").addEventListener("change",render);
   get("asset").addEventListener("change",render);
