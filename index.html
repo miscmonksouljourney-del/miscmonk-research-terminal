@@ -1713,7 +1713,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 <section class="fa-matrix-events" aria-labelledby="fa-directional-events-title">
 <h4 id="fa-directional-events-title">Playbook events</h4>
 <div class="fa-structure-scroll"><table aria-label="Gross R by event and entry timeframe"><thead><tr><th scope="col">Events</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="fa-directional-summary"></tbody></table></div>
-<p class="comparison-note">Gross R before costs. Overall rows summarize each event family using the selected direction filter. Former POC Retest rows reuse the same 1H Close Return setups and are not counted again. Select a result to update the chart. A dash means no resolved trades.</p></section></div>
+<p class="comparison-note">Gross R before costs. Overall rows summarize each event family using the selected direction filter. Former POC Retest rows reuse the same 1H Close Return setups and are not counted again. Each lookback is calculated separately. Select a result to chart its window. A dash means no resolved trades.</p></section></div>
 <details id="fa-directional-fills" hidden><summary>Reviewed fills</summary><div class="fa-structure-scroll"><table aria-label="Resolved reviewed fills"><thead><tr><th>Entry · IST</th><th>Side</th><th>Exit · IST</th><th>Outcome</th><th>Gross R</th></tr></thead><tbody id="fa-directional-log"></tbody></table></div><button type="button" id="fa-directional-more" hidden>More fills</button></details>
 <details id="fa-directional-archive" hidden><summary>Previous-rule research</summary><p id="fa-directional-archive-copy" class="comparison-note"></p><p class="comparison-note">Replayed on the same sessions, stops and targets. Separate former POC Retest is not included in any reviewed result.</p></details>
 <p class="comparison-note">Open and ambiguous outcomes are unscored. The existing paper journal is unchanged and still uses the legacy rule.</p>
@@ -7387,6 +7387,11 @@ refresh();setInterval(refresh,20000);
 #panel-performance #fa-directional-days[hidden]{display:none}
 #fa-directional-days-label{color:#d2c2e4;font-size:11px}
 .fa-directional-day-options{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+#panel-performance #fa-directional-days{align-items:flex-start;flex-direction:column}
+#fa-directional-table .fa-matrix-windows{display:grid;gap:2px}
+#fa-directional-table.fa-matrix-multi .fa-matrix-windows button{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#fa-directional-table .fa-matrix-windows small{color:#d2c2e4;font-size:10px;white-space:nowrap}
+#fa-directional-table.fa-matrix-multi table{min-width:690px}
 #panel-performance .fa-directional-day-options button{width:auto;min-height:29px;padding:3px 7px;font-size:12px;font-variant-numeric:tabular-nums}
 #panel-performance .fa-directional-day-options button[aria-pressed="true"]{background:#392b55;border-color:#b493ee;color:#f2e8ff}
 #panel-performance .fa-directional-day-options button:focus-visible{outline:2px solid #b493ee;outline-offset:1px}
@@ -7419,6 +7424,7 @@ refresh();setInterval(refresh,20000);
  ];
  const frames=[[60,"1H"],[1,"1m"],[2,"2m"],[3,"3m"],[5,"5m"],[15,"15m"]];
  let active=true,bundle,loading,failed=false,limit=20,event="base",frame=60,dayCount=22;
+ const selectedDays=new Set([22]);
  const sec=d=>Date.parse(d+"T00:00:00Z")/1000,date=t=>new Date(t*1000).toISOString().slice(0,10);
  const ist=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false});
  const r=x=>(x<0?"−":x>0?"+":"")+Math.abs(x).toFixed(2)+"R";
@@ -7456,11 +7462,13 @@ refresh();setInterval(refresh,20000);
    const tape=bundle?.assets[asset.value];
    table.hidden=fills.hidden=archive.hidden=get("trend").hidden=!tape;get("filters").hidden=!!bundle&&!tape;
    if(!tape){status.textContent=failed?"Reviewed results unavailable. Legacy research is separate.":bundle?"No reviewed Failed Auction backtest for this asset.":"Loading reviewed results…";return;}
-   const start=sec(bundle.through)-(dayCount-1)*86400,end=sec(bundle.through)+86400;
+   const startFor=d=>sec(bundle.through)-(d-1)*86400,end=sec(bundle.through)+86400;
+   const start=startFor(dayCount),windows=[...selectedDays].sort((a,b)=>a-b);
+   table.classList.toggle("fa-matrix-multi",windows.length>1);
    const n=tape.coverage.filter(d=>sec(d)>=start&&sec(d)<end).length;
    const side=sidePick.value,directions=side==="all"?["long","short"]:[side];
    status.textContent=date(start)+" to "+bundle.through+" UTC · "+n+" of "+dayCount+" sessions eligible · trades grouped by entry date.";
-   const read=(kind,study,tf,only)=> (only?[only]:directions).flatMap(d=>(tape[kind]["fa-"+study+"-"+d+":"+tf]??[]).filter(x=>x[0]>=start&&x[0]<end).map(x=>[...x,d]));
+   const read=(kind,study,tf,only,windowDays=dayCount)=> (only?[only]:directions).flatMap(d=>(tape[kind]["fa-"+study+"-"+d+":"+tf]??[]).filter(x=>x[0]>=startFor(windowDays)&&x[0]<end).map(x=>[...x,d]));
    const host=get("summary"),overall=get("overall"),focusKey=table.contains(document.activeElement)?document.activeElement.dataset.cell:null;
    let selectedRows=[];
    const shown=groups.map(([title,items])=>[title,items.filter(item=>!item[3]||side==="all"||item[3]===side)]);
@@ -7469,14 +7477,19 @@ refresh();setInterval(refresh,20000);
    const row=([id,eventLabel,mode,only])=>{
       const tr=el("tr",""),th=el("th",eventLabel);th.scope="row";tr.append(th);
       for(const [tf,tfLabel] of frames){
-        const rows=read("directional",mode,tf,only),chosen=event===id&&frame===tf,td=el("td","");
+        const td=el("td",""),stack=el("div","");stack.className="fa-matrix-windows";
+        for(const windowDays of windows){
+        const rows=read("directional",mode,tf,only,windowDays),chosen=event===id&&frame===tf&&dayCount===windowDays;
         if(chosen)selectedRows=rows;
         const result=rows.length?r(sum(rows)):"—",btn=el("button",result);
-        btn.type="button";btn.dataset.cell=id+":"+tf;btn.setAttribute("aria-pressed",String(chosen));
-        btn.setAttribute("aria-label",eventLabel+", "+tfLabel+", "+(rows.length?result+" from "+rows.length+" resolved trades":"no resolved trades"));
+        btn.type="button";btn.dataset.cell=id+":"+tf+":"+windowDays;btn.setAttribute("aria-pressed",String(chosen));
+        btn.setAttribute("aria-label",eventLabel+", "+tfLabel+", "+windowDays+"D, "+(rows.length?result+" from "+rows.length+" resolved trades":"no resolved trades"));
         btn.className=rows.length?(sum(rows)<0?"fa-matrix-negative":sum(rows)>0?"fa-matrix-positive":""):"fa-matrix-missing";
-        btn.onclick=()=>{event=id;frame=tf;limit=20;render();};
-        td.append(btn);tr.append(td);
+        if(windows.length>1)btn.replaceChildren(el("small",windowDays+"D"),el("span",result));
+        btn.onclick=()=>{event=id;frame=tf;dayCount=windowDays;limit=20;render();};
+        stack.append(btn);
+        }
+        td.append(stack);tr.append(td);
       }
       return tr;
    };
@@ -7487,7 +7500,7 @@ refresh();setInterval(refresh,20000);
       return [band,...items.map(row)];
    }));
    if(focusKey)table.querySelector('button[data-cell="'+focusKey+'"]')?.focus({preventScroll:true});
-   const label=selected[1]+" · "+frames.find(x=>x[0]===frame)[1];
+   const label=selected[1]+" · "+frames.find(x=>x[0]===frame)[1]+" · "+dayCount+"D";
    get("trend-context").textContent=label+" · "+selectedRows.length+" resolved "+(selectedRows.length===1?"trade":"trades")+" · by exit time";
    get("trend-result").textContent=selectedRows.length?r(sum(selectedRows)):"—";
    plot(selectedRows,start,end,label);
@@ -7506,8 +7519,13 @@ refresh();setInterval(refresh,20000);
  for(const x of [asset,book,sidePick])x.addEventListener("change",()=>{limit=20;render();});
  const dayButtons=Array.from(days.querySelectorAll("button[data-days]"));
  for(const button of dayButtons)button.addEventListener("click",()=>{
-   dayCount=Number(button.dataset.days);
-   for(const option of dayButtons)option.setAttribute("aria-pressed",String(option===button));
+   const next=Number(button.dataset.days);
+   if(selectedDays.has(next)){
+     if(selectedDays.size===1)return;
+     selectedDays.delete(next);
+     if(dayCount===next)dayCount=[...selectedDays].at(-1);
+   }else{selectedDays.add(next);dayCount=next;}
+   for(const option of dayButtons)option.setAttribute("aria-pressed",String(selectedDays.has(Number(option.dataset.days))));
    limit=20;render();
  });
  archive.addEventListener("toggle",()=>{if(archive.open)render();});
