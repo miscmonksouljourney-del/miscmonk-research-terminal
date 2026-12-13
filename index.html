@@ -3159,10 +3159,12 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     timeOffset=priceOffset=0;
     refresh();
   }
+  // Keep part of the latest interval visible while allowing room to its right.
+  const boundTimeOffset=(offset,span,available)=>clamp(offset,-.75*span,available-span);
   function timeRange(first,last,defaultSpan,minSpan){
     const available=Math.max(last-first,minSpan);
     const span=clamp(defaultSpan*timeScale,minSpan,available);
-    const end=last-clamp(timeOffset,0,available-span);
+    const end=last-boundTimeOffset(timeOffset,span,available);
     geometry={first,last,defaultSpan,minSpan,available,span,end};
     return [end-span,end];
   }
@@ -3170,7 +3172,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const span=clamp(base.span*factor,base.minSpan,base.available);
     const end=base.end+(span-base.span)*(1-anchor);
     timeScale=span/base.defaultSpan;
-    timeOffset=clamp(base.last-end,0,base.available-span);
+    timeOffset=boundTimeOffset(base.last-end,span,base.available);
   }
   function zoomPrice(factor,anchor,base){
     priceScale=clamp(base.priceScale*factor,.03,12);
@@ -3212,7 +3214,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     }else if(g.mode==="time")zoomTime(Math.exp(-(a.x-g.a.x)/w*3),1,g);
     else if(g.mode==="price")zoomPrice(Math.exp((a.y-g.a.y)/h*3),.5,g);
     else{
-      timeOffset=clamp(g.last-g.end+(a.x-g.a.x)/w*g.span,0,g.available-g.span);
+      timeOffset=boundTimeOffset(g.last-g.end+(a.x-g.a.x)/w*g.span,g.span,g.available);
       priceOffset=clamp(g.priceOffset+(a.y-g.a.y)/h*g.priceScale,-10,10);
     }
     refresh();
@@ -3246,7 +3248,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       const factor=event.key==="-"?1.25:.8;
       zoomTime(factor,.5,g);
     }else if(event.key==="ArrowLeft"||event.key==="ArrowRight"){
-      timeOffset=clamp(g.last-g.end+(event.key==="ArrowLeft"?1:-1)*g.span*.15,0,g.available-g.span);
+      timeOffset=boundTimeOffset(g.last-g.end+(event.key==="ArrowLeft"?1:-1)*g.span*.15,g.span,g.available);
     }else if(event.key==="ArrowUp"||event.key==="ArrowDown"){
       priceOffset=clamp(priceOffset+(event.key==="ArrowUp"?1:-1)*priceScale*.12,-10,10);
     }else return;
