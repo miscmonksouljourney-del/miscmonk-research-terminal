@@ -1211,7 +1211,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
               <p id="live-trade-outlook"></p>
               <details class="live-gate-details"><summary>Latest research paper activity</summary><p id="live-paper-event-narrative" class="comparison-note"></p></details>
             </div>
-<section id="live-gate" aria-label="Live decision and paper execution">
+<section id="live-gate" aria-label="Live decision and paper execution" hidden>
   <div class="quant-head">
     <h3>Quant overview <span>Delta Exchange · paper research</span></h3>
     <button type="button" id="quant-journal-link">Forward-testing log</button>
@@ -4205,13 +4205,12 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       const pastTarget=target=>trade&&(down?trade.price<=v[target]:trade.price>=v[target]);
       paths.push({mode:"base",side,level:from,price:level,target:v.POC,
         stage:reclaim&&beforePoc?"Setup confirmed":proximity||"Level tested",
-        stop:activeSymbol==="XAUTUSD"?Number((level+(down ? .01 : -.01)).toFixed(2)):null,
         entry:reclaim&&beforePoc?bar.close:null,closeAt:reclaim&&beforePoc?cut:null,
         title:from+" → POC",
         status:reclaim&&beforePoc?(pastTarget("POC")?"1H reclaim observed; price now at or past POC":"1H reclaim observed"):
           "Watch · needs a "+color+" 1H reclaim "+(down?"above":"below")+" POC"});
       paths.push({mode:"rotation",side,level:from,price:level,target:v[to],
-        stage:reclaim?"Setup confirmed":proximity,stop:Number.isFinite(v[down?"PDH":"PDL"])?v[down?"PDH":"PDL"]:null,entry:reclaim?bar.close:null,closeAt:reclaim?cut:null,title:from+" → "+to,
+        stage:reclaim?"Setup confirmed":proximity,entry:reclaim?bar.close:null,closeAt:reclaim?cut:null,title:from+" → "+to,
         status:reclaim?(pastTarget(to)?"1H reclaim observed; price now at or past "+to:"1H reclaim observed"):
           "Watch · needs a "+color+" 1H reclaim inside value"});
     }
@@ -4269,9 +4268,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
           const line=document.createElement("p");
           const metrics=path.history?.stats.map(s=>(s.tf===60?"1H":s.tf+"m")+": "+(s.n===undefined?"—":s.n+" resolved"+(s.n?", "+(100*s.wins/s.n).toFixed(1)+"% wins, "+s.mean.toFixed(2)+"R/trade":""))).join(" · ");
           line.textContent=path.title+" · "+path.stage+(path.entry==null?"":" · 1H close "+formatPrice(path.entry))+
-            " · Stop "+(Number.isFinite(path.stop)?formatPrice(path.stop):"Unverified")+
-            " · Target "+formatPrice(path.target)+" · "+path.status+(metrics?" · "+metrics:"")+
-            (path.triggers?" · "+path.triggers.map(t=>(t.frame===60?"1H":t.frame+"m")+" "+t.status).join(" · "):"");
+            " · Target "+formatPrice(path.target)+" · "+path.status+(metrics?" · "+metrics:"");
           record.append(line);
         }
       }
@@ -4301,7 +4298,6 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     for(const level of levels){
       const previous=latest.get(level);
       const paths=setup.paths.filter(path=>path.level===level).map(path=>({...path,
-        triggers:[60,1,2,3,5,15].map(frame=>({frame,status:frame===60&&path.closeAt?"Reclaim close observed":frame===60?"Unconfirmed":"Unverified for this setup"})),
         history:chartReadTape?chartReadHistory(chartReadTape,activeSymbol,path):null
       }));
       if(previous?.reason===reason&&JSON.stringify(previous.paths)===JSON.stringify(paths))continue;
@@ -4354,11 +4350,11 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       const table=el("table","");
       table.setAttribute("aria-label","Reviewed results for "+path.title);
       const headings=table.createTHead().insertRow();
-      for(const label of ["Entry","Trigger","Resolved","Trade days","Won","Gross R/trade"]){const th=el("th",label);th.scope="col";headings.append(th);}
+      for(const label of ["Entry","Resolved","Trade days","Won","Gross R/trade"]){const th=el("th",label);th.scope="col";headings.append(th);}
       const body=table.createTBody();
       for(const {tf,n,wins,mean,days} of history.stats){
         const tr=body.insertRow(),th=el("th",tf===60?"1H close":tf+"m BOS/CHoCH");th.scope="row";tr.append(th);
-        for(const value of [tf===60&&path.closeAt?"Reclaim observed":tf===60?"Unconfirmed":"Unverified",n===undefined?"Not measured":n,days??"—",n?(100*wins/n).toFixed(1)+"%":"—",n?avg(mean):"—"])tr.append(el("td",value));
+        for(const value of [n===undefined?"Not measured":n,days??"—",n?(100*wins/n).toFixed(1)+"%":"—",n?avg(mean):"—"])tr.append(el("td",value));
       }
       evidence.append(table);
     }
@@ -7833,11 +7829,4 @@ main>#panel-performance{
 #panel-performance #fa-directional-table .fa-edge-row>th:first-child{box-shadow:inset 2px 0 #edce99;background:#edce990d}
 #panel-performance #fa-directional-table button.fa-edge-result{border-color:#edce9973;background:#edce9916;color:#ffe2b1}
 #panel-performance #fa-directional-table button.fa-edge-result[aria-pressed="true"]{border-color:#edce99;background:#edce9930}
-</style>
-
-<style>
-#review-entry-decision{margin:4px 0;color:#edce99}
-#review-entry-journal{margin:7px 0}
-#review-entry-log details{margin:4px 0;padding:4px 7px;border-inline-start:1px solid #edce9955}
-#review-entry-log p{margin:4px 0;font-size:11px}
 </style>
