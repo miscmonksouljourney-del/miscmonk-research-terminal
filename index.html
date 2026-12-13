@@ -943,6 +943,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 #panel-overview #live-chart-workspace > :is(.liq-chart-header,#panel-liquidity,#chart-context-menu),
 #panel-overview .chart-decision > :is(.chart-decision-heading,.chart-narrative:not(#live-chart-read)){display:none!important}
 #panel-overview #live-chart-read{gap:7px}
+#panel-performance :is(#fa-forward-toggle,#fa-forward-journal,#fa-matched-evidence){display:none!important}
 #panel-overview #live-chart-read>p{font-variant-numeric:tabular-nums}
 #panel-overview #live-chart-read>p:first-child{font-weight:650}
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace > :is(.chart-decision,.chart-detail-panel){display:none}
@@ -1458,6 +1459,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     const symbol=asset.value;
     const isFutures=Object.hasOwn(history,symbol);
     document.documentElement.dataset.assetKind=isFutures?"cme":"delta";
+    document.getElementById("live-gate-unsupported").hidden=!isFutures;
     document.getElementById("cme-sequence-note").hidden=!isFutures;
     if(isFutures){
       contract.value=symbol;
@@ -1491,7 +1493,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     <p><strong>BOS (break of structure):</strong> a completed candle closes through a confirmed swing in the same direction as the last structure break. A first break without an established direction is also labeled BOS for this study. <strong>CHoCH (change of character):</strong> the first completed break in the opposite direction from the last one.</p>
     <p><strong>Confirmation:</strong> a swing needs two candles on each side before it is known. Longs require a close above a confirmed swing high; shorts require a close below a confirmed swing low. A wick alone does not count.</p>
     <p><strong>Failed Auction entry test:</strong> after the completed 1H signal, wait for the first directional BOS or CHoCH on the selected 1m, 2m, 3m, 5m or 15m chart. Use the next minute's open for the simulated entry; keep the original stop and target. The POC-retest variant still requires the retest before the structure break. No entry if the target or stop is reached while waiting.</p>
-    <p>This explains the entry research. It does not add BOS or CHoCH as selectable Navigator steps or change forward testing.</p>
+    <p>This explains the entry research. It does not add BOS or CHoCH as selectable Navigator steps.</p>
   </details>
   <section class="manual-builder" aria-labelledby="manual-builder-title">
     <h3 id="manual-builder-title">Build your sequence</h3>
@@ -1758,7 +1760,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
     <div id="fa-panel-controls" role="group" aria-label="Performance details" hidden>
       <button type="button" id="fa-stats-toggle" aria-controls="fa-paper-stats" aria-expanded="false"><span aria-hidden="true">▥</span> Results &amp; stats</button>
       <button type="button" id="fa-log-toggle" aria-controls="fa-paper-log" aria-expanded="false"><span aria-hidden="true">☷</span> Logs &amp; fills</button>
-      <button type="button" id="fa-forward-toggle" aria-controls="fa-forward-journal" aria-expanded="false"><span aria-hidden="true">▸</span> Forward testing</button>
+      <button type="button" id="fa-forward-toggle" hidden disabled aria-controls="fa-forward-journal" aria-expanded="false"><span aria-hidden="true">▸</span> Forward testing</button>
       <button type="button" id="fa-monte-carlo-toggle" aria-controls="fa-monte-carlo" aria-expanded="false"><span aria-hidden="true">≈</span> Monte Carlo</button>
       <button type="button" id="outlier-events-toggle" aria-controls="outlier-events" aria-expanded="false">Outlier Events</button>
     </div>
@@ -1913,7 +1915,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
   <details id="journal-outliers" class="fa-structure-card">
     <summary>Daily outlier event log</summary><p id="journal-outlier-status" class="comparison-note" role="status"></p>
     <div class="fa-structure-scroll"><table aria-label="Outlier study statistics">
-      <thead><tr><th scope="col">Asset</th><th scope="col">Event</th><th scope="col">Original backtest</th><th scope="col">Rolling completed sessions</th><th scope="col">Forward paper</th></tr></thead><tbody id="journal-outlier-stats"></tbody>
+      <thead><tr><th scope="col">Asset</th><th scope="col">Event</th><th scope="col">Original backtest</th><th scope="col">Rolling completed sessions</th></tr></thead><tbody id="journal-outlier-stats"></tbody>
     </table></div>
     <div class="fa-structure-scroll"><table aria-label="Latest daily outlier occurrences">
       <thead><tr><th scope="col">Asset</th><th scope="col">Time · IST</th><th scope="col">Event</th><th scope="col">Study frame</th><th scope="col">Phase</th><th scope="col">Occurrence</th><th scope="col">Outcome</th></tr></thead><tbody id="journal-outlier-rows"></tbody>
@@ -4845,169 +4847,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
 #fa-paper-results summary{cursor:pointer;font-weight:600}
 #fa-paper-results .fa-table{overflow:auto}#fa-paper-results table{min-width:460px}
 #fa-paper-results th,#fa-paper-results td{padding:5px 8px}
-</style><style>.fa-paper-live{grid-column:1/-1}</style><script>
-
-/* FA→POC v2 paper only. One position across both directions. */
-/* Separate, paper-only simulations for both return-entry variants. */
-const MMStructureStudy=(()=>{
-
-function run(days,anchor,cut,activation){
- const minuteMap=new Map(),firsts=new Map(),rotation=new Map(),begin=anchor,until=cut;
- for(const day of days)for(const bar of day.b)minuteMap.set(bar.t,bar);
- for(let d=1;d<days.length;d++){
-   const p=days[d-1].p;let prior=days[d-1].b.at(-1)?.c;
-   if(!p||!Number.isFinite(prior)||![p.VAL,p.POC,p.VAH,p.PDH,p.PDL].every(Number.isFinite))throw Error("Missing prior session levels");
-   let lo=Infinity,hi=-Infinity;
-   for(let i=0;i<days[d].b.length;i++){
-     const x=days[d].b[i];lo=Math.min(lo,x.l);hi=Math.max(hi,x.h);
-     if((i+1)%60!==0)continue;
-     const t=x.t+60;
-     if(t>=activation&&x.c>p.VAL&&x.c<p.VAH){
-       const long=lo<p.VAL||prior<p.VAL,short=hi>p.VAH||prior>p.VAH;
-       const side=x.c<p.POC&&long?1:x.c>p.POC&&short?-1:0;
-       if(side)firsts.set(t,{p,side,entry:x.c,stop:side===1?p.VAL-.01:p.VAH+.01,target:p.POC});
-       if(long!==short)rotation.set(t,{p,side:long?1:-1,entry:x.c,stop:long?p.PDL:p.PDH,target:long?p.VAH:p.VAL});
-     }
-     prior=x.c;lo=Infinity;hi=-Infinity;
-   }
- }
-const up=(p,m)=>p.side*(m-p.target)>=0, down=(p,m)=>p.side*(m-p.stop)<=0;
-const between=(p,m)=>!up(p,m)&&!down(p,m);
-const touchedTarget=(p,b)=>up(p,p.side===1?b.h:b.l);
-const touchedStop=(p,b)=>down(p,p.side===1?b.l:b.h);
-
-function structure(n){
- const out=new Map(),step=n*60;
- let last=-1,q=[],hi=null,lo=null,state=0,prev=null;
- for(let t=begin;t+step<=until;t+=step){
-  let H=-Infinity,L=Infinity,C;
-  for(let u=t;u<t+step;u+=60){const b=minuteMap.get(u);if(!b){C=undefined;break;}C=b.c;H=Math.max(H,b.h);L=Math.min(L,b.l);}
-  if(C===undefined){q=[];hi=null;lo=null;state=0;prev=null;continue;}
-  const bar={h:H,l:L,c:C};q.push(bar);if(q.length>5)q.shift();
-  let side=0;
-  if(hi!=null&&C>hi&&prev<=hi){side=1;hi=null;}
-  else if(lo!=null&&C<lo&&prev>=lo){side=-1;lo=null;}
-  if(side){out.set(t+step,{side,kind:state&&state!==side?"CHoCH":"BOS"});state=side;}
-  if(q.length===5){
-   const p=q[2],others=[q[0],q[1],q[3],q[4]];
-   if(others.every(x=>p.h>x.h))hi=p.h;
-   if(others.every(x=>p.l<x.l))lo=p.l;
-  }
-  prev=C;
- }
- return out;
-}
-
-function simulate(mode,events){
- let pos=null,pending=null;
- const keep=[],flow={activated:0,stopBefore:0,targetBefore:0,bothBefore:0,replaced:0,gaps:0,atFill:0,ambiguous:0};
- const starts=mode==="rotation"?rotation:firsts, isReturn=mode==="close"||mode==="retest";
- function settle(key,t,intrabar){
-  const p=pos;pos=null;
-  if(p.scored)keep.push({...p,key,exitAt:t});
-  if(p.scored&&key==="ambiguous")flow.ambiguous++;
-  if(!p.scored&&key==="target"){
-   const side=-p.side;
-   pending={side,stage:"hour",poc:p.target,stop:side===1?p.p.VAL:p.p.VAH,target:side===1?p.p.VAH:p.p.VAL,earliest:t+(intrabar?60:1),isReturn:true};
-  }
- }
- function cancelWhy(p,b){
-  const s=touchedStop(p,b),g=touchedTarget(p,b);
-  return s&&g?"bothBefore":s?"stopBefore":g?"targetBefore":null;
- }
- function open(p,b,t,signal){
-  if(!between(p,b.o)){flow.atFill++;return;}
-  if(t<=p.armedAt)throw Error("Structure entry must follow setup confirmation");
-  pos={...p,t,entry:b.o,kind:signal.kind,scored:true};
- }
- for(let t=begin;t<=until;t+=60){
-  const b=minuteMap.get(t), prev=minuteMap.get(t-60),event=events.get(t);
-  if(!b){
-   if(t===until)break;
-   if(pos)settle("data_gap",t,false);
-   if(pending){pending=null;flow.gaps++;}continue;
-  }
-  if(pos){
-   const atOpen=down(pos,b.o)?"stop":up(pos,b.o)?"target":null;
-   if(atOpen)settle(atOpen,t,false);
-  }
-  if(!pos&&isReturn&&pending?.stage==="hour"&&t>=pending.earliest&&t%3600===0&&prev&&pending.side*(prev.c-pending.poc)>0){
-   if(!between(pending,prev.c)){pending=null;flow.targetBefore++;}
-   else{
-    pending={...pending,hourAt:t,stage:mode==="close"?"break":"retest",armedAt:t};
-    flow.activated++;
-   }
-  }
-  if(!pos&&pending?.stage==="break"&&event?.side===pending.side&&t>pending.armedAt){
-   const p=pending;pending=null;open(p,b,t,event);
-  }
-  if(!pos&&starts.has(t)){
-   const p=starts.get(t);
-   if(!isReturn||pending?.hourAt!==t){
-    if(pending)flow.replaced++;
-    pending=null;
-    if(isReturn)pos={...p,t,scored:false};
-    else{pending={...p,stage:"break",armedAt:t};flow.activated++;}
-   }
-  }
-  if(pos){
-   let result;
-   if(down(pos,b.o))result="stop";else if(up(pos,b.o))result="target";
-   else {const d=touchedStop(pos,b),u=touchedTarget(pos,b);result=d&&u?"ambiguous":d?"stop":u?"target":null;}
-   if(result)settle(result,t,!(down(pos,b.o)||up(pos,b.o)));
-  }else if(pending&&pending.stage!=="hour"){
-   const reason=cancelWhy(pending,b);
-   if(reason){flow[reason]++;pending=null;}
-   else if(pending.stage==="retest"&&(pending.side===1?b.l<=pending.poc:b.h>=pending.poc)){
-    pending={...pending,stage:"break",armedAt:t}; // Lower-TF candle needs to close after retest minute begins.
-   }
-  }
- }
- if(pos?.scored)keep.push({...pos,key:"open",exitAt:until});
- return {keep,flow};
-}
-
-const slippage=.0001,feeRate=.000118;
-function score(rows){
- let equity=300,peak=300,maxdd=0,grossR=0,netR=0,fees=0,n=0,w=0,netWins=0,unclear=0,open=0,bos=0,choch=0,skipped=0; const journal=new Map();
- for(const x of rows){
-  if(x.key==="open"){open++;continue;}
-  if(x.key!=="target"&&x.key!=="stop"){unclear++;continue;}
-  const side=x.side, R=side*(x.entry-x.stop), fill=x.entry*(1+side*slippage), planned=x.stop*(1-side*slippage);
-  const b=minuteMap.get(x.exitAt);
-  if(!between(x,fill)){skipped++;continue;}
-  const out=x.key==="target"?x.target:(side===1?Math.min(x.stop,b.o):Math.max(x.stop,b.o))*(1-side*slippage);
-  const cost=feeRate*(fill+out), budget=side*(fill-planned)+feeRate*(fill+planned);
-  const q=Math.floor(Math.min(equity*.01/budget,equity*.5*20/fill)/.001)*.001;
-  if(!q){skipped++;continue;}
-  const pnl=side*(out-fill)-cost;
-  n++;if(x.kind==="BOS")bos++;else choch++;
-  fees+=q*cost;
-  grossR+=x.key==="target"?side*(x.target-x.entry)/R:-1;
-  netR+=pnl/R;
-  if(x.key==="target")w++;if(pnl>0)netWins++;
-  equity+=q*pnl;peak=Math.max(peak,equity);maxdd=Math.max(maxdd,1-equity/peak);journal.set(x.t+':'+side,{units:q,notional:q*fill,netR:pnl/R,netUSD:q*pnl,equity});
- }
- return {n,w,netWins,equity,dd:maxdd,grossR,netR,fees,unclear,open,bos,choch,skipped,journal};
-}
-
-
- const tracks={};
- for(const m of [1,2,3,5,15]){
-   const signals=structure(m);
-   for(const mode of ["base","close","retest","rotation"]){
-     const {keep,flow}=simulate(mode,signals);
-     const stats={all:score(keep),long:score(keep.filter(x=>x.side===1)),short:score(keep.filter(x=>x.side===-1))};
-     tracks[mode+":"+m]={stats,flow,rows:keep.slice(-120).map(x=>({armed:x.armedAt,entryAt:x.t,side:x.side,trigger:x.kind,entry:x.entry,stop:x.stop,target:x.target,outcome:x.key,exitAt:x.key==="open"?null:x.exitAt,...stats.all.journal.get(x.t+":"+x.side)}))};
-   }
- }
- return {version:1,activation,verifiedThrough:cut,tracks};
-}
-
-return {run};
-})();
-
-(()=>{
+</style><style>.fa-paper-live{grid-column:1/-1}</style><script>(()=>{
 const hist={"base:1":{"200:1":[239.58269308435897,97,36,0.2614029654321153,-56.6997293458552,41,56],"200:-1":[288.64558141243987,103,52,0.09918498454627989,-27.79385491465286,51,52],"200:0":[230.56244466110977,200,88,0.3052801326091552,-84.49358426050802,92,108],"100:1":[273.5201405632898,49,18,0.15847613505687086,-30.099932710798456,20,29],"100:-1":[303.2091970783696,62,30,0.08992075899119711,-2.704791908246047,31,31],"100:0":[276.5281547707781,111,48,0.20151546170308332,-32.804724619044514,51,60],"55:1":[276.5087971315459,28,8,0.12965982577211488,-28.018122982893985,11,17],"55:-1":[300.7279465107247,28,12,0.05808681431105278,-2.82361755844151,18,10],"55:0":[277.16681295256575,56,20,0.1473408295592834,-30.841740541335497,29,27],"22:1":[299.1561660712048,8,2,0.05843940769291878,0.8041576951277289,3,5],"22:-1":[300.0520251280388,14,6,0.03616884785541152,-2.2388430573632596,10,4],"22:0":[299.2240982946521,22,8,0.07948632198780614,-1.4346853622355313,13,9]},"close:1":{"200:1":[280.50465912532326,39,24,0.08818878630455695,-5.968995225000898,7,32],"200:-1":[291.65216123081973,26,16,0.05498579920959301,-2.626712816729232,12,14],"200:0":[272.7390025257889,65,40,0.12393590773495256,-8.595708041730127,19,46],"100:1":[291.1260292949487,26,16,0.05843127230411749,-1.5261736757457094,5,21],"100:-1":[302.8618243256518,13,9,0.029542780934170287,1.5273074420448425,8,5],"100:0":[293.88729763982707,39,25,0.06511394545340488,0.0011337662991321995,13,26],"55:1":[297.14448692674125,14,8,0.029561695331747018,0.6973265174205514,2,12],"55:-1":[305.4545542205003,6,5,0.010127717223490373,2.4247094170985917,4,2],"55:0":[302.5585813242775,20,13,0.02354977856407292,3.1220359345191433,6,14],"22:1":[298.74523927531516,7,5,0.011234044908182472,-0.5177381869296309,2,5],"22:-1":[300.02060288109044,1,1,0,0.007511060199489034,1,0],"22:0":[298.76557801690444,8,6,0.011166249102884884,-0.5102271267301419,3,5]},"retest:1":{"200:1":[277.53794016478037,30,15,0.09293188990225476,-7.429904164570149,2,28],"200:-1":[297.9587621847042,19,10,0.04788501980238058,-0.0024475636237619725,1,18],"200:0":[275.65806304956504,49,25,0.11845569169879955,-7.43235172819391,3,46],"100:1":[288.39391254893565,20,10,0.06508300568194703,-2.620495818579724,1,19],"100:-1":[304.3988733299262,7,4,0.0295033464307749,2.1568556984494576,1,6],"100:0":[292.4964829053856,27,14,0.07607337736932096,-0.4636401201302651,2,25],"55:1":[296.3063738693347,13,7,0.029561695331747018,0.38645878178465637,1,12],"55:-1":[308.56532158031877,2,2,0,3.7001903565676066,0,2],"55:0":[304.77906223683084,15,9,0.023411478697700883,4.0866491383522625,1,14],"22:1":[298.7521348986009,7,5,0.011211059497230003,-0.5324696533696334,1,6],"22:-1":[300,0,0,0,0,0,0],"22:0":[298.7521348986009,7,5,0.011211059497230003,-0.5324696533696334,1,6]},"rotation:1":{"200:1":[305.51490686021924,89,46,0.08041779506963165,3.138935253610375,31,58],"200:-1":[287.57282910840206,95,51,0.14990175230502978,-2.4684294423234148,45,50],"200:0":[292.87444302780324,184,97,0.15789061508280233,0.6705058112869645,76,108],"100:1":[307.39093858479407,49,26,0.0802777353257591,3.2969929757199004,17,32],"100:-1":[326.4360884980461,51,31,0.051150749855654376,13.093801414862558,27,24],"100:0":[334.4049673965674,100,57,0.09216676203198104,16.390794390582464,44,56],"55:1":[291.4124292471514,27,15,0.0629237435504787,-4.682424503529504,10,17],"55:-1":[320.90810534406455,30,18,0.05118502270818015,12.518506571837523,18,12],"55:0":[311.7375621226787,57,33,0.09191683314904464,7.836082068308026,28,29],"22:1":[297.45701976658404,12,6,0.033274026716260896,-1.3182229991106396,4,8],"22:-1":[290.24676948393096,15,8,0.05112965954977022,-3.7360939566925717,10,5],"22:0":[287.82712467289826,27,14,0.059924047725469554,-5.054316955803212,14,13]},"base:2":{"200:1":[240.01675783935147,81,33,0.2510140255881491,-41.55407764468265,35,46],"200:-1":[289.4349754995656,83,41,0.09964915171809996,-24.61986915679236,42,41],"200:0":[231.4688245594731,164,74,0.2896975113975634,-66.17394680147498,77,87],"100:1":[257.47324913903105,46,17,0.18948080001139866,-24.118387199623086,18,28],"100:-1":[310.7010956609319,46,23,0.051432026012456,4.287139935909924,22,24],"100:0":[266.6564483699278,92,40,0.18069599799335945,-19.831247263713166,40,52],"55:1":[270.8899615913757,25,7,0.1304010277069112,-15.58666523851691,11,14],"55:-1":[302.2220099793091,21,9,0.0393802855990486,0.6293966015716639,13,8],"55:0":[272.9427438104862,46,16,0.13843008103245436,-14.957268636945244,24,22],"22:1":[293.351646033943,8,2,0.05838912801047225,-2.4725158068659985,6,2],"22:-1":[300.3981936801756,11,4,0.0360329188395897,-0.19827955935057912,8,3],"22:0":[293.7068817656251,19,6,0.07290859921256732,-2.6707953662165766,14,5]},"close:2":{"200:1":[291.74558317447855,33,22,0.05967105164128306,-1.3599666191129207,8,25],"200:-1":[290.72845566554565,24,15,0.050241350383780414,-3.4105899522851204,11,13],"200:0":[282.78448827884745,57,37,0.10664895552854481,-4.770556571398041,19,38],"100:1":[300.50925119527017,21,15,0.03462122170092685,2.0775865318591373,4,17],"100:-1":[299.67228138874214,13,9,0.02965889247684539,0.0921717052701481,7,6],"100:0":[300.2033605232937,34,24,0.0581667475977552,2.1697582371292863,11,23],"55:1":[307.7924881150432,10,8,0.01979528119788898,4.7203963800388165,1,9],"55:-1":[302.09329368487596,6,5,0.010329439055679068,0.9921053403321953,4,2],"55:0":[309.93098892105644,16,13,0.019811385727824038,5.7125017203710104,5,11],"22:1":[300.3649526734468,6,5,0.009974151087038141,0.12867571227279467,1,5],"22:-1":[300.02060288109044,1,1,0,0.007511060199489034,1,0],"22:0":[300.3852914150361,7,6,0.009974151087038141,0.13618677247228367,2,5]},"retest:2":{"200:1":[291.5322124965842,24,14,0.05824002275246687,-1.5167153922485974,3,21],"200:-1":[297.6144014535811,14,8,0.03078978166514368,-0.3994121219991702,0,14],"200:0":[289.2862904545529,38,22,0.08139436378742149,-1.9161275142477672,3,35],"100:1":[297.9639885170167,16,10,0.03770171154192736,1.1570017603327294,2,14],"100:-1":[300.14124195570486,7,4,0.029629097840604635,0.3487191700340295,0,7],"100:0":[298.118265274066,23,14,0.061281034320455396,1.5057209303667587,2,21],"55:1":[306.97982726161473,9,7,0.01984592174335853,4.448399066123626,1,8],"55:-1":[305.1957573216359,2,2,0.00010118945858739181,2.2081308260267267,0,2],"55:0":[312.3028927927717,11,9,0.00997708423232646,6.656529892150353,1,10],"22:1":[300.3649526734468,6,5,0.009974151087038141,0.12867571227279467,1,5],"22:-1":[300,0,0,0,0,0,0],"22:0":[300.3649526734468,6,5,0.009974151087038141,0.12867571227279467,1,5]},"rotation:2":{"200:1":[302.7586519427474,84,44,0.07310740304523555,1.4292329829970436,34,50],"200:-1":[287.68913127530755,91,51,0.1300034739288609,-3.712933914906259,32,59],"200:0":[290.3120848613959,175,95,0.13737801836287777,-2.283700931909213,66,109],"100:1":[301.68878316086005,45,24,0.06842354736048128,0.1228345341345013,23,22],"100:-1":[320.97260384260284,50,31,0.04986061285071097,9.357273095693738,19,31],"100:0":[322.70207834864266,95,55,0.09147511398639674,9.480107629828234,42,53],"55:1":[296.9449441825511,24,14,0.06199128744186155,-2.29629647226237,11,13],"55:-1":[313.7092317262952,30,18,0.049890986072669286,7.714622664101561,13,17],"55:0":[310.5713869239471,54,32,0.09124878399787073,5.418326191839191,24,30],"22:1":[298.5168126383064,11,6,0.03327645481458885,-1.0070289695551233,7,4],"22:-1":[291.12879111469965,15,8,0.049913036654410714,-3.352386466911056,8,7],"22:0":[289.8065644175068,26,14,0.055189405739483055,-4.359415436466182,15,11]},"base:3":{"200:1":[244.38973553503405,69,28,0.22141978394858386,-34.65356045742951,34,35],"200:-1":[301.9376219099647,64,33,0.07539468836628105,-17.06819448426588,32,32],"200:0":[245.95831439979239,133,61,0.22954366226519773,-51.721754941695416,66,67],"100:1":[262.05076330276523,41,16,0.16659844191011608,-22.189395258379786,18,23],"100:-1":[313.6287167873063,39,20,0.045307412599822516,6.196986365265856,19,20],"100:0":[273.89914748986484,80,36,0.14361467579769316,-15.992408893113943,37,43],"55:1":[274.8886645862652,21,6,0.10819213723627041,-13.682488837847377,8,13],"55:-1":[303.75092018391433,16,7,0.03898795485083573,0.6414980107903512,9,7],"55:0":[278.3190953512692,37,13,0.11220744289485252,-13.040990827057023,17,20],"22:1":[299.0876891095607,5,2,0.029650840716975435,-0.34684239307075493,2,3],"22:-1":[303.0283939840684,6,2,0.019846248385591014,1.2234972827122408,3,3],"22:0":[302.138346949548,11,4,0.038428461672605274,0.8766548896414859,5,6]},"close:3":{"200:1":[288.7429843817965,30,19,0.06540410045597744,-2.7818680424530826,6,24],"200:-1":[299.929255798417,18,12,0.020833980131667484,0.43431198034214047,6,12],"200:0":[288.65371406039947,48,31,0.07427654456422317,-2.3475560621109435,12,36],"100:1":[295.4972569442219,21,14,0.04477709397140528,-0.14974445128631914,4,17],"100:-1":[302.99155805554403,10,7,0.019844222285633983,1.33495245841876,4,6],"100:0":[298.38183463126705,31,21,0.05615651108278319,1.1852080071324416,8,23],"55:1":[303.70667470385956,10,7,0.019760868190343173,3.206487871340286,2,8],"55:-1":[302.5474489308807,4,3,0.009970014341261324,1.1512869578303264,2,2],"55:0":[306.27147467349533,14,10,0.019813797578181802,4.357774829170613,4,10],"22:1":[300.34739458269627,5,4,0.009958095954338941,0.1270951825034325,0,5],"22:-1":[300,0,0,0,0,0,0],"22:0":[300.34739458269627,5,4,0.009958095954338941,0.1270951825034325,0,5]},"retest:3":{"200:1":[290.10865312580273,23,13,0.06802098674892265,-2.359984185099011,4,19],"200:-1":[300.71037598344253,13,8,0.020603145961629044,0.760322352860304,2,11],"200:0":[290.79660659392914,36,21,0.07624550752726789,-1.599661832238707,6,30],"100:1":[293.8946285511527,16,9,0.04754439956586831,-0.7274040408589965,3,13],"100:-1":[303.28785163374454,6,4,0.019844222285633983,1.530527511852374,0,6],"100:0":[297.04991661522064,22,13,0.062251982823105956,0.8031234709933769,3,19],"55:1":[302.91214431150985,9,6,0.019811561929020782,2.934490557425097,2,7],"55:-1":[305.2029301149387,2,2,0,2.203332696229275,0,2],"55:0":[308.18411169271775,11,8,0.009968140206540799,5.137823253654372,2,9],"22:1":[300.34739458269627,5,4,0.009958095954338941,0.1270951825034325,0,5],"22:-1":[300,0,0,0,0,0,0],"22:0":[300.34739458269627,5,4,0.009958095954338941,0.1270951825034325,0,5]},"rotation:3":{"200:1":[308.15572618759506,75,39,0.05585619763648331,3.1587625099610404,31,44],"200:-1":[297.16170872229463,88,49,0.11541168646328848,0.0924616779985416,39,49],"200:0":[305.19217378521284,163,88,0.08459748326257144,3.2512241879595853,70,93],"100:1":[302.32223392861323,41,22,0.05585004160566365,0.12510773380566947,19,22],"100:-1":[316.1201511543265,49,30,0.048773488660119435,6.774470209902313,23,26],"100:0":[318.4539885096662,90,52,0.0697636763060564,6.8995779437079845,42,48],"55:1":[300.30144139730504,20,12,0.04463520004574484,-1.0855979315090116,8,12],"55:-1":[311.5160878083214,29,17,0.04887619921693809,6.024885655845809,12,17],"55:0":[311.82268675823605,49,29,0.06940345050984198,4.939287724336798,20,29],"22:1":[302.5230394474408,8,5,0.014042481604998103,0.388431202814946,2,6],"22:-1":[290.59051822354473,14,7,0.04876722721765825,-3.5260590835777395,4,10],"22:0":[293.02331111432545,22,12,0.050344605775589746,-3.1376278807627935,6,16]},"base:5":{"200:1":[251.94918100646163,59,25,0.1821865688888007,-30.719805020589007,35,24],"200:-1":[303.77695258524994,49,25,0.09465964151937056,-4.5820065513223405,22,27],"200:0":[255.12487714048146,108,50,0.1765809036319893,-35.30181157191136,57,51],"100:1":[266.44738961241165,33,13,0.13091053838610378,-19.714439520027824,20,13],"100:-1":[310.7661469069925,29,15,0.03654299758241697,-0.29493230786536123,11,18],"100:0":[275.97505617104696,62,28,0.1049771852216469,-20.009371827893187,31,31],"55:1":[278.25617509098083,16,4,0.08453764869903813,-11.739912785882048,8,8],"55:-1":[305.7343399445207,14,8,0.019888727939216477,1.3737087224831828,4,10],"55:0":[283.57581600709557,30,12,0.07236733714130383,-10.366204063398865,12,18],"22:1":[294.9300121081317,5,2,0.029690046166096495,-2.14789147073527,3,2],"22:-1":[300.5557243766791,6,3,0.019883597037417267,-0.7745313632594215,0,6],"22:0":[295.46066958985136,11,5,0.033461078959776236,-2.9224228339946907,3,8]},"close:5":{"200:1":[294.67084672435084,25,17,0.04987760894479165,-1.9156969769611298,3,22],"200:-1":[294.0172439152678,15,9,0.027347230046234516,-2.332377528088569,4,11],"200:0":[288.74463921934927,40,26,0.05981627003185508,-4.248074505049702,7,33],"100:1":[299.31955154783225,18,13,0.026621469275333043,-0.010375371061645183,3,15],"100:-1":[296.84808022798904,8,5,0.023922353782768413,-1.2213647594640742,2,6],"100:0":[296.2107427965246,26,18,0.04584689285729204,-1.231740130525719,5,21],"55:1":[305.40149286445995,9,7,0.01979505967086681,2.1811984520215817,2,7],"55:-1":[298.38727408789714,3,2,0.010080206434760486,-0.6635899789626495,1,2],"55:0":[303.7510269970953,12,9,0.02493588261727664,1.5176084730589317,3,9],"22:1":[300.44498535459644,5,4,0.009958095954338941,0.1597580199410478,1,4],"22:-1":[300,0,0,0,0,0,0],"22:0":[300.44498535459644,5,4,0.009958095954338941,0.1597580199410478,1,4]},"retest:5":{"200:1":[296.64110925112186,19,12,0.04189494707432728,-1.1478178199905593,2,17],"200:-1":[298.0740113276316,11,7,0.019827187089239584,-0.424409252621478,3,8],"200:0":[294.7371265054805,30,19,0.05229018274689301,-1.5722270726120384,5,25],"100:1":[298.39702404651104,14,9,0.02813911481491127,-0.3520163136635881,2,12],"100:-1":[298.6816768449023,6,4,0.019787745957004277,-0.4524702083867769,2,4],"100:0":[297.07551806543563,20,13,0.047351096726331754,-0.804486522050365,4,16],"55:1":[305.25500468626717,8,6,0.01980447894308024,2.1313866103755044,2,6],"55:-1":[301.39488396910696,2,2,0.00010118945858739181,0.5279975131720155,1,1],"55:0":[306.6544650938177,10,8,0.01516490612991217,2.6593841235475195,3,7],"22:1":[300.44498535459644,5,4,0.009958095954338941,0.1597580199410478,1,4],"22:-1":[300,0,0,0,0,0,0],"22:0":[300.44498535459644,5,4,0.009958095954338941,0.1597580199410478,1,4]},"rotation:5":{"200:1":[319.35173328484706,66,37,0.04113547411114271,7.158596562421465,29,37],"200:-1":[299.89808713984814,80,46,0.1047867474232752,3.5111843647393117,31,49],"200:0":[318.937087292885,146,83,0.08937577952724018,10.66978092716078,60,86],"100:1":[307.7472817952645,38,21,0.040824059810654956,2.5836560535710333,18,20],"100:-1":[324.95875161758187,45,28,0.03491369419153423,12.412108936311371,17,28],"100:0":[333.1893624524819,83,49,0.05548175053648663,14.995764989882408,35,48],"55:1":[298.3956482495298,20,12,0.04029365038695232,-1.9770090925407904,8,12],"55:-1":[323.13626359917373,26,16,0.030328108515353946,12.586641630424472,7,19],"55:0":[321.4589572331554,46,28,0.054505467009050124,10.60963253788368,15,31],"22:1":[300.37924447174646,8,5,0.013246029651501345,-0.18271466140091497,4,4],"22:-1":[297.1585161007171,12,7,0.03026479158307982,-1.0769193256104486,2,10],"22:0":[297.5300588806634,20,12,0.03423412547069404,-1.2596339870113638,6,14]},"base:15":{"200:1":[314.62721141721204,21,13,0.027499969622703846,2.5267645629278332,11,10],"200:-1":[305.89656004566706,22,12,0.038048118739888226,1.98832388514479,11,11],"200:0":[320.79679169788943,43,25,0.04659032269155772,4.515088448072622,22,21],"100:1":[313.44741576810316,13,8,0.02339042306832939,1.9468217598571504,9,4],"100:-1":[300.10331947393206,14,6,0.029708034983172316,-0.5635111544151492,7,7],"100:0":[313.57943966484,27,14,0.037973644012498586,1.3833106054420012,16,11],"55:1":[312.7396341420782,5,2,0.01988315286203357,5.796064945880769,4,1],"55:-1":[300.8341916572812,7,3,0.02970678891296674,-0.846956064267939,2,5],"55:0":[313.59399287364573,12,5,0.037971856620083955,4.94910888161283,6,6],"22:1":[309.6512250020645,2,1,0.009942273852596717,4.587103558150034,2,0],"22:-1":[297.4053664020111,4,2,0.019878295195454698,-1.3082421498285899,0,4],"22:0":[306.9694468574816,6,3,0.021279697908102135,3.2788614083214442,2,4]},"close:15":{"200:1":[297.9608487641481,12,7,0.03765893646788043,-0.6215306863262167,2,10],"200:-1":[299.4112219561217,11,8,0.019164371737003916,0.008189269960803769,2,9],"200:0":[297.37462853895073,23,15,0.04082870607512412,-0.6133414163654125,4,19],"100:1":[296.60471879861086,7,4,0.019844484696628917,-1.1275765128391542,1,6],"100:-1":[300.87326220533515,6,5,0.009982169909142802,0.34092553734663544,1,5],"100:0":[297.4844844043264,13,9,0.029617321491163917,-0.7866509754925188,2,11],"55:1":[302.137101348819,4,3,0.00993482724885797,0.8754655169728609,0,4],"55:-1":[301.34945839937524,2,2,0,0.5083439778731658,1,1],"55:0":[303.49264776557396,6,5,0.009981042326553613,1.3838094948460269,1,5],"22:1":[298.03376307012354,2,1,0.009978763209658514,-0.6953315612798685,0,2],"22:-1":[300,0,0,0,0,0,0],"22:0":[298.03376307012354,2,1,0.009978763209658514,-0.6953315612798685,0,2]},"retest:15":{"200:1":[297.9608487641481,12,7,0.03765893646788043,-0.6215306863262167,2,10],"200:-1":[299.06011586024977,9,6,0.019164371737003916,-0.1185736128725382,1,8],"200:0":[297.0296204076364,21,13,0.04082870607512412,-0.7401042991987545,3,18],"100:1":[296.60471879861086,7,4,0.019844484696628917,-1.1275765128391542,1,6],"100:-1":[300.5218623024812,4,3,0.009982169909142802,0.21416265451329353,0,4],"100:0":[297.1671950597056,11,7,0.029617321491163917,-0.9134138583258606,1,10],"55:1":[302.137101348819,4,3,0.00993482724885797,0.8754655169728609,0,4],"55:-1":[301.2959855286563,1,1,0,0.4883940225542863,0,1],"55:0":[303.439174894855,5,4,0.009982789734955477,1.3638595395271473,0,5],"22:1":[298.03376307012354,2,1,0.009978763209658514,-0.6953315612798685,0,2],"22:-1":[300,0,0,0,0,0,0],"22:0":[298.03376307012354,2,1,0.009978763209658514,-0.6953315612798685,0,2]},"rotation:15":{"200:1":[325.81955686839973,46,33,0.021199521411601863,9.44480703984364,21,25],"200:-1":[278.4422249092195,64,38,0.08318772760306947,-8.563412099130868,22,42],"200:0":[302.32824618311025,110,71,0.04978971568851065,0.8813949407127717,43,67],"100:1":[312.0963484843602,26,19,0.020822138706197646,4.350137263216219,14,12],"100:-1":[295.9127534023605,39,24,0.0491050556201128,-2.0223432972331397,13,26],"100:0":[307.7697232621694,65,43,0.04818407020421411,2.327793965983078,27,38],"55:1":[311.248463165475,13,11,0.01966671266648201,4.009558038137053,7,6],"55:-1":[299.219889888304,21,13,0.024837689516825967,-0.2210106337080096,4,17],"55:0":[310.3848956735139,34,24,0.029498725768293266,3.7885474044290435,11,23],"22:1":[309.4604163226911,5,5,0,3.2726098916224178,5,0],"22:-1":[296.57512916092946,10,6,0.02484939502752681,-1.2232628669305594,0,10],"22:0":[305.86357754937796,15,11,0.019813657604641488,2.049347024691858,5,10]}},base={"base:0:200":[102.43,408,0.6907],"base:1:200":[151.26,202,0.5374],"base:-1:200":[203.11,206,0.3871],"base:0:100":[209.01,213,0.4086],"base:1:100":[222.81,106,0.3497],"base:-1:100":[281.51,107,0.1557],"base:0:55":[243.62,111,0.2647],"base:1:55":[239.27,62,0.256],"base:-1:55":[305.41,49,0.0786],"base:0:22":[310.43,39,0.06309999999999999],"base:1:22":[300.73,15,0.065],"base:-1:22":[309.66,24,0.043899999999999995],"close:0:200":[263.84,73,0.1368],"close:1:200":[276.71,44,0.1007],"close:-1:200":[286.06,29,0.057],"close:0:100":[284.49,43,0.0704],"close:1:100":[288.11,28,0.0682],"close:-1:100":[296.23,15,0.0296],"close:0:55":[293.8,22,0.031400000000000004],"close:1:55":[296.24,14,0.0297],"close:-1:55":[297.52,8,0.0216],"close:0:22":[300.08,8,0.01],"close:1:22":[299.99,7,0.01],"close:-1:22":[300.1,1,0],"retest:0:200":[279.54,53,0.1263],"retest:1:200":[282.12,32,0.10099999999999999],"retest:-1:200":[297.4,21,0.053399999999999996],"retest:0:100":[294.42,30,0.08259999999999999],"retest:1:100":[292.01,21,0.0731],"retest:-1:100":[302.41,9,0.037000000000000005],"retest:0:55":[309.67,17,0.0297],"retest:1:55":[302.54,13,0.0296],"retest:-1:55":[307.05,4,0.0199],"retest:0:22":[302.49,7,0.01],"retest:1:22":[302.49,7,0.01],"retest:-1:22":[300,0,0],"rotate:0:200":[286.77,201,0.1603],"rotate:1:200":[306.23,95,0.096],"rotate:-1:200":[280.98,106,0.1685],"rotate:0:100":[324.01,111,0.0895],"rotate:1:100":[304.11,54,0.09570000000000001],"rotate:-1:100":[319.75,57,0.0557],"rotate:0:55":[303.31,63,0.08960000000000001],"rotate:1:55":[284.29,30,0.081],"rotate:-1:55":[320.14,33,0.0557],"rotate:0:22":[287.76,28,0.0604],"rotate:1:22":[296.56,12,0.0327],"rotate:-1:22":[291.17,16,0.0556]}, get=id=>document.getElementById(id);
 const frames=[1,2,3,5,15], choices=[
  ["base",1,"VAL → POC long"],["base",-1,"VAH → POC short"],
@@ -5020,10 +4860,8 @@ const date=t=>utcToIST.format(t*1000)+" IST";
 const usd=v=>Number.isFinite(v)?new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(v):"—";
 const pct=n=>Number.isFinite(n)?(100*n).toFixed(1)+"%":"—";
 const add=(host,tag,text)=>{const p=document.createElement(tag);p.textContent=text;host.append(p);return p;};
-let payload=null;
-const selectHistory=get("fa-structure-lookback"),historic=get("fa-structure-hist-rows"),forward=get("fa-structure-fw-rows"),log=get("fa-structure-log-rows"),status=get("fa-structure-status");
-const journalMode=get("fa-structure-track"),journalTF=get("fa-structure-frame");
-if(!selectHistory||!historic||!forward||!log)return;
+const selectHistory=get("fa-structure-lookback"),historic=get("fa-structure-hist-rows");
+if(!selectHistory||!historic)return;
 function numbers(cell,q){add(cell,"strong",usd(q[0]));add(cell,"small",q[1]+" closed");}
 function renderHistory(){
  if(!get("fa-structure-historical").open)return;
@@ -5038,427 +4876,7 @@ function renderHistory(){
   }
  }
 }
-function renderForward(){
- if(!get("fa-structure-forward").open)return;
- forward.replaceChildren();log.replaceChildren();
- if(!payload){status.textContent="Waiting for verified 1m history. No forward performance shown while unverified.";return;}
- const {activation,verifiedThrough,tracks}=payload;
- const began=verifiedThrough>activation;
- status.textContent=(began?"Collecting paper observations since "+date(activation):"Scheduled to begin "+date(activation))+" · candles verified through "+date(verifiedThrough)+".";
- for(const [mode,side,label] of choices){
-  const row=add(forward,"tr",""),h=add(row,"th",label);h.scope="row";
-  for(const m of frames){
-   const q=tracks[mode+":"+m].stats[side===1?"long":"short"],td=add(row,"td","");numbers(td,[q.equity,q.n]);
-   td.title=pct(q.dd)+" max drawdown · "+q.open+" open · "+q.unclear+" unscored";
-  }
- }
- const o=tracks[journalMode.value+":"+journalTF.value], all=o.stats.all;
- const info=get("fa-structure-log-note");
- info.textContent="Both directions: "+usd(all.equity)+" settled equity · "+all.n+" closed · "+all.open+" open · "+all.unclear+" unscored.";
- for(const x of o.rows.slice(-20).reverse()){
-  const row=add(log,"tr","");
-  for(const v of [date(x.entryAt),x.side===1?"Long":"Short",x.trigger,x.outcome,
-  x.entry.toFixed(2)+" / "+x.stop.toFixed(2)+" / "+x.target.toFixed(2),usd(x.netUSD)])add(row,"td",v);
- }
- if(!o.rows.length){const tr=add(log,"tr",""),td=add(tr,"td","No paper entries yet.");td.colSpan=6;}
-}
-selectHistory.addEventListener("change",renderHistory);
-get("fa-structure-historical").addEventListener("toggle",renderHistory);
-get("fa-structure-forward").addEventListener("toggle",renderForward);
-journalMode.addEventListener("change",renderForward);journalTF.addEventListener("change",renderForward);
-window.addEventListener("miscmonk-structure-study",event=>{payload=event.detail;renderForward();});
-renderHistory();renderForward();
-})();
-
-const FAReturn=(()=>{
-const validEntry=(x,p)=>p.side*(p.target-x)>0&&p.side*(x-p.stop)>0;
-const openExit=(p,o)=>p.side*(o-p.stop)<=0?"stop":p.side*(o-p.target)>=0?"target":null;
-const stopTouch=(p,b)=>p.side===1?b.l<=p.stop:b.h>=p.stop;
-const tpTouch=(p,b)=>p.side===1?b.h>=p.target:b.l<=p.target;
-function run(mode,minuteMap,firsts,start,until,activation){
- let pos=null,idea=null;
- const out={first:[],follow:[],skips:[],flow:{notConfirmedByCutoff:0,notFilledByCutoff:0,overwritten:0,confirmationPastTarget:0,targetBeforeRetest:0,confirmation:0,dataGap:0},pending:null};
- function close(key,t,intrabar){
-  const p=pos;
-  const risk=p.side*(p.entry-p.stop),rr=key==="target"?p.side*(p.target-p.entry)/risk:key==="stop"?-1:null;
-  (p.leg===1?out.first:out.follow).push({...p,key,exitAt:t,exitOpen:minuteMap.get(t)?.o,rr});
-  pos=null;
-  if(mode==="none"||mode==="rotation"||p.leg!==1||key!=="target"||t<activation)return;
-  const nextSide=-p.side;
-  idea={side:nextSide,poc:p.target,stop:nextSide===1?p.p.VAL:p.p.VAH,target:nextSide===1?p.p.VAH:p.p.VAL,parent:p.t,firstConfirmAfter:intrabar?t+60:t+1};
- }
- function expire(key,t){out.skips.push({...idea,leg:2,key,t,rr:null});idea=null;}
- function fillRetest(t){pos={...idea,leg:2,entry:idea.poc,t};idea=null;}
- for(let t=start;t<=until;t+=60){
-  const b=minuteMap.get(t),prior=minuteMap.get(t-60);
-  if(!b&&t<until){if(pos){close("data_gap",t,false);}if(idea){out.flow.dataGap++;expire("data_gap",t);}continue;}
-  if(pos&&b){const k=openExit(pos,b.o);if(k)close(k,t,false);}
-  let armNow=false;
-  if(!pos&&idea&&!idea.confirm&&t%3600===0&&prior&&t>=idea.firstConfirmAfter&&idea.side*(prior.c-idea.poc)>0){
-   out.flow.confirmation++;
-   if(!validEntry(prior.c,idea)){expire("confirmation_past_target",t);out.flow.confirmationPastTarget++;}
-   else if(mode==="close"){pos={...idea,leg:2,entry:prior.c,t,confirm:t};idea=null;}
-   else{idea.confirm=t;armNow=true;}
-  }
-  if(!pos&&idea?.confirm&&b){
-    if(idea.side*(b.o-idea.target)>=0){expire("target_before_retest",t);out.flow.targetBeforeRetest++;}
-    else if(idea.side*(b.o-idea.poc)<=0)fillRetest(t);
-  }
-  if(!pos&&!armNow&&firsts.has(t)){
-   if(idea){out.flow.overwritten++;expire("replaced_by_new_first_leg",t);}
-   const a=firsts.get(t);
-   if(a.side)pos={leg:1,t,side:a.side,entry:a.entry,target:a.target,stop:a.stop,p:a.p};
-  }
-  if(mode==="rotation"&&firsts.has(t)){
-    const a=firsts.get(t);
-    if(!a.side)out.skips.push({t,side:0,leg:1,key:"two_sided_reclaim"});
-    else if(pos&&pos.t<t)out.skips.push({t,side:a.side,leg:1,key:"position_open"});
-  }
-  if(!b)break;
-  if(pos){
-    const gap=openExit(pos,b.o),stop=stopTouch(pos,b),target=tpTouch(pos,b);
-    if(gap||stop||target)close(gap||(stop&&target?"ambiguous":stop?"stop":"target"),t,!gap);
-  }else if(idea?.confirm){
-    const fill=idea.side===1?b.l<=idea.poc:b.h>=idea.poc;
-    const target=tpTouch(idea,b);
-    if(target&&!fill){expire("target_before_retest",t);out.flow.targetBeforeRetest++;}
-    else if(fill){
-      fillRetest(t);
-      if(target)close("touch_order_unknown",t,true);
-      else if(stopTouch(pos,b))close("stop",t,true);
-    }
-  }
- }
- if(pos)(pos.leg===1?out.first:out.follow).push({...pos,key:"open",rr:null});
- if(idea){out.flow[idea.confirm?"notFilledByCutoff":"notConfirmedByCutoff"]++;out.pending=idea;}
- out.open=pos;
- return out;
-}
-
-function prepare(rows,rotationStart=Infinity){
- const minutes=new Map(),firsts=new Map(),rotations=new Map();
- for(let i=1;i<rows.length;i++){
-   const current=rows[i].b,previous=rows[i-1],p=previous.p;
-   if(!p||!previous.b.length)throw Error("Return-track prior profile missing");
-   const {VAL,POC,VAH}=p;let last=previous.b.at(-1).c;
-   let lo=Infinity,hi=-Infinity;
-   for(let n=0;n<current.length;n++){
-     const x=current[n];minutes.set(x.t,x);lo=Math.min(lo,x.l);hi=Math.max(hi,x.h);
-     if((n+1)%60!==0)continue;
-     if(x.c>VAL&&x.c<VAH){
-       const long=lo<VAL||last<VAL,short=hi>VAH||last>VAH;
-       const side=x.c<POC?(long?1:0):x.c>POC?(short?-1:0):0;
-       if(side)firsts.set(x.t+60,{p,side,entry:x.c,target:POC,stop:side===1?VAL-0.01:VAH+0.01});
-       if(x.t+60>=rotationStart&&(long||short)){
-         const {PDL,PDH}=p;
-         if(!Number.isFinite(PDL)||!Number.isFinite(PDH)||PDL>VAL||PDH<VAH)throw Error("Full rotation prior range missing");
-         if(long&&short)rotations.set(x.t+60,{side:0});
-         else rotations.set(x.t+60,{p,side:long?1:-1,entry:x.c,target:long?VAH:VAL,stop:long?PDL:PDH});
-       }
-     }
-     last=x.c;lo=Infinity;hi=-Infinity;
-   }
- }
- return {minutes,firsts,rotations};
-}
-
-return {run,prepare};
-})();
-
-/* Forward-only evidence screen. No order execution. */
-const FAEdge=(()=>{
-  const unit=86400, fees=.0001*1.18, slip=.0001;
-  const utcDate=t=>Math.floor((t-1)/unit);
-  function session(t){
-    const m=(t%unit)/60;
-    return m<390?"Asia":m<780?"London":"New York";
-  }
-  const id=(track,x)=>track+":"+x.t+":"+x.side;
-  function net(x){
-    if(x.key!=="target"&&x.key!=="stop")return null;
-    const risk=x.side*(x.entry-x.stop);
-    if(!(risk>0))return null;
-    const fill=x.entry*(1+x.side*slip);
-    const fair=x.key==="target"?x.target:x.stop;
-    const raw=x.key==="stop"&&Number.isFinite(x.exitOpen)?
-      (x.side===1?Math.min(fair,x.exitOpen):Math.max(fair,x.exitOpen)):fair;
-    const exit=x.key==="target"?raw:raw*(1-x.side*slip);
-    return (x.side*(exit-fill)-fees*(exit+fill))/risk;
-  }
-  function evaluate(history,side,when,activation,context){
-    const r=history.filter(x=>x.side===side&&x.t>=Math.max(activation,when-90*unit)&&x.exitAt<when&&(!context||session(x.t)===context)).map(x=>[utcDate(x.t),net(x)]).filter(x=>x[1]!==null);
-    const days=new Map();
-    let sum=0,wins=0;
-    for(const [d,v] of r){
-      const curr=days.get(d)??[0,0];curr[0]+=v;curr[1]++;days.set(d,curr);sum+=v;if(v>0)wins++;
-    }
-    const n=r.length,d=days.size,avg=n?sum/n:null;
-    if(n<30||d<20)return {n,d,avg,sum,wins,lower:null,status:"collecting"};
-    let seed=912677;
-    const clusters=[...days.entries()].sort((a,b)=>a[0]-b[0]).map(x=>x[1]),resampled=[];
-    for(let rep=0;rep<450;rep++){
-      let total=0,count=0;
-      for(let j=0;j<d;){
-        seed=(1664525*seed+1013904223)>>>0;
-        const start=Math.floor(seed/4294967296*d);
-        for(let b=0;b<3&&j<d;b++,j++){
-          const a=clusters[(start+b)%d];total+=a[0];count+=a[1];
-        }
-      }
-      resampled.push(total/count);
-    }
-    resampled.sort((a,b)=>a-b);const lower=resampled[Math.floor(.1*resampled.length)];
-    return {n,d,avg,sum,wins,lower,status:avg>0&&lower>0?"qualified":"no_edge"};
-  }
-  function board(tracks,cut,activation,context){
-    const cfg=[["base",tracks.base.first],["close",tracks.close.follow],["retest",tracks.retest.follow],["rotation",tracks.rotation.first]];
-    const cells=[],eligible=[],open=[];
-    for(const [track,h] of cfg)for(const side of [1,-1]){
-      cells.push({track,side,...evaluate(h,side,cut,activation,context)});
-      for(const x of h.filter(x=>x.side===side)){
-        if(x.key==="open")open.push(id(track,x));
-        if(x.t<activation||x.t>cut-60||x.t<cut-25*60)continue;
-        if(x.key==="ambiguous"||x.key==="touch_order_unknown"||x.key==="data_gap")continue;
-        const stats=evaluate(h,side,x.t,activation,session(x.t));
-        if(stats.status==="qualified")eligible.push({id:id(track,x),track,side,signal:x.t,session:session(x.t),entry:x.entry,stop:x.stop,target:x.target,outcome:x.key,...stats});
-      }
-    }
-    eligible.sort((a,b)=>b.lower-a.lower||b.avg-a.avg||a.signal-b.signal);
-    cells.sort((a,b)=>(b.status==="qualified")-(a.status==="qualified")||(b.avg??-Infinity)-(a.avg??-Infinity));
-    return {cells,best:eligible[0]??null,open};
-  }
-  return {board,evaluate,session,net,id};
-})();
-const FAPaper=(()=>{
-  const day=86400, tick=0.01;
-  const valid=(bars,start,n)=>bars.length===n&&bars.every((x,i)=>x.t===start+i*60&&[x.o,x.h,x.l,x.c,x.volume].every(Number.isFinite)&&x.l>0&&x.l<=Math.min(x.o,x.c)&&x.h>=Math.max(x.o,x.c)&&x.volume>=0);
-  const openExit=(p,x)=>p.side*(x.o-p.stop)<=0?"stop":p.side*(x.o-p.target)>=0?"target":null;
-  function barExit(p,x){
-    const open=openExit(p,x);
-    if(open)return open;
-    const s=p.side===1?x.l<=p.stop:x.h>=p.stop;
-    const t=p.side===1?x.h>=p.target:x.l<=p.target;
-    return s&&t?"ambiguous":s?"stop":t?"target":null;
-  }
-  const create=()=>({pos:null,last:null,note:null,journal:[]});
-  function scan(s,b,p,prevClose,nextFirst){
-    const {VAL,POC,VAH}=p;
-    if(!Number.isFinite(prevClose)||![VAL,POC,VAH].every(Number.isFinite)||!(VAL<POC&&POC<VAH))throw Error("Prior-day profile unavailable");
-    const settled=(key,t)=>{
-      const a=s.pos;s.last={...a,key,t,rr:key==="target"?a.side*(a.target-a.entry)/(a.side*(a.entry-a.stop)):key==="stop"?-1:null};s.pos=null;
-      if(s.closed)s.closed.push(s.last);
-      const opened=s.journal?.findLast(j=>j.type==="entry"&&j.signal===a.t);if(opened)Object.assign(opened,{outcome:key,closedAt:t,grossR:s.last.rr});
-    };
-    let low=Infinity,high=-Infinity;
-    for(let i=0;i<b.length;i++){
-      const x=b[i];low=Math.min(low,x.l);high=Math.max(high,x.h);
-      if(s.pos){const key=barExit(s.pos,x);if(key)settled(key,x.t);}
-      if((i+1)%60!==0)continue;
-      const t=x.t+60;
-      if(x.c>VAL&&x.c<VAH){
-        const long=low<VAL||prevClose<VAL,short=high>VAH||prevClose>VAH;
-        if(long||short){
-          const side=x.c<POC?(long?1:0):x.c>POC?(short?-1:0):0;
-          if(side){
-            const next=b[i+1]??nextFirst;
-            if(s.pos&&next&&next.t===t){const gap=openExit(s.pos,next);if(gap)settled(gap,t);}
-            if(s.pos){
-              s.note={why:"New 1H reclaim ignored while the original position was open.",t};
-              if(s.ignored)s.ignored.push({t,side});
-              s.journal?.push({type:"skip",signal:t,side,reason:"Position already open"});
-            }else{
-              s.pos={side,entry:x.c,stop:side===1?VAL-tick:VAH+tick,target:POC,t};
-              s.journal?.push({type:"entry",signal:t,side,entry:x.c,stop:s.pos.stop,target:POC,val:VAL,vah:VAH,regime:"back inside prior value",pattern:(side===1?prevClose<VAL:prevClose>VAH)?"outside close → reclaim":"wick sweep → reclaim",outcome:null});
-              s.note=null;
-            }
-          }else{ s.note={why:"Reclaim close is already at or beyond its POC target.",t}; s.journal?.push({type:"skip",signal:t,side:long===short?0:long?1:-1,reason:"POC not ahead"}); }
-        }
-      }
-      prevClose=x.c;low=Infinity;high=-Infinity;
-    }
-    return s;
-  }
-  return {day,valid,create,scan};
-})();
-
-(()=>{
-  const get=id=>document.getElementById(id),asset=get("asset"),panel=get("fa-paper-live"),result=get("fa-paper-results"),play=get("performance-playbook");
-  if(!asset||!panel||!result)return;
-  const {day,valid,create,scan}=FAPaper,anchor=Date.parse("2026-12-11T00:00:00Z")/1000;
-  const archive=new Map();
-  let seen=-1,active=null,gen=0;
-  const fmt=x=>x.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:3});
-  const clock=t=>new Date(t*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hour12:false});
-  const stamp=t=>new Date(t*1000).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hour12:false});
-  function show(label,line,cut){
-    const title=get("fa-paper-state"),text=get("fa-paper-why");
-    if(title.textContent!==label)title.textContent=label;
-    const content=line+(cut?" · as of "+clock(cut)+" IST":"");
-    if(text.textContent!==content)text.textContent=content;
-  }
-  function draw(s,cut){
-    if(s.pos){
-      const p=s.pos, ignored=s.note?.t>=p.t&&s.note.why.includes("ignored");
-      show("PAPER OPEN · "+(p.side===1?"Long":"Short"),"Entry "+fmt(p.entry)+" ("+stamp(p.t)+" IST) · stop "+fmt(p.stop)+" · POC "+fmt(p.target)+(ignored?" · re-entry ignored":" · no new entry until flat"),cut);
-    }else if(s.note&&s.note.t>(s.last?.t??-1)){
-      show("SKIP · Failed Auction (paper)",s.note.why,cut);
-    }else if(s.last&&s.last.t>=cut-day){
-      const p=s.last;
-      const outcome=p.key==="ambiguous"?"stop and target touched in the same minute; order unknown":p.key==="target"?"POC first":"stop first";
-      show("PAPER CLOSED · "+(p.side===1?"Long":"Short"),outcome+(p.rr===null?"":" · "+(p.rr>0?"+":"")+p.rr.toFixed(2)+"R gross")+" · waiting for next 1H reclaim",cut);
-    }else{
-      show("WAIT · Failed Auction (paper)","Flat. Waiting for a 1H close back inside prior VAL or VAH with POC still ahead.",cut);
-    }
-  }
-
-  const pilot=1796972400;
-  const forward=get("fa-forward-status"),forwardRows=get("fa-forward-rows"),snapshot=get("fa-paper-snapshot");
-  snapshot.hidden=new URLSearchParams(location.search).get("paper")==="forward-reader"?false:true;
-  function journalState(s,cut,ready){
-    snapshot.dataset.status=ready?"ready":"unverified";
-    const rows=ready?s.journal.filter(x=>x.signal>=pilot).slice(-120).reverse():[];
-    snapshot.textContent=JSON.stringify({schema:1,symbol:"XAUTUSD",playbook:"FA-POC-v2",pilotFrom:pilot,verifiedThrough:ready?cut:null,rows});
-    if(!ready){forward.textContent="Waiting for complete candle data. No alerts while state is unverified.";return;}
-    forward.textContent=(rows.length?rows.length+" recent journal events":"No paper entries or skips since pilot start")+" · verified through "+stamp(cut)+" IST";
-    forwardRows.replaceChildren();
-    for(const row of rows.slice(0,20)){
-      const edge=row.side===1?"VAL":row.side===-1?"VAH":"Value edge";
-      const counts=row.side===1?"60/207 POC first":row.side===-1?"74/215 POC first":"—";
-      const vals=row.type==="entry"?[row.entry,row.stop,row.target].map(fmt).join(" / "):"—";
-      const outcome=row.type==="skip"?row.reason:!row.outcome?"PAPER OPEN":row.outcome==="ambiguous"?"Exit order unknown":(row.outcome==="target"?"POC first":"Stop first")+" · "+(row.grossR>=0?"+":"")+row.grossR.toFixed(2)+"R";
-      const tr=document.createElement("tr");
-      for(const val of [stamp(row.signal),edge+(row.pattern?" · "+row.pattern:" reclaim"),outcome,vals,counts]){
-        const td=document.createElement("td");td.textContent=val;tr.append(td);
-      }
-      forwardRows.append(tr);
-    }
-  }
-
-
-  const returnStart=1796972400;
-  let returnTracks=null,forwardCut=null,latestBoard=null,combinedStructure=null;
-  window.miscMonkGoldFaJournal=()=>returnTracks?{symbol:"XAUTUSD",verifiedThrough:forwardCut,activation:returnStart,tracks:returnTracks,structure:combinedStructure?.verifiedThrough===forwardCut?combinedStructure:null}:null;
-  const edgeMode=get("fa-edge-mode"),edgeRows=get("fa-edge-rows"),edgeStatus=get("fa-edge-status");
-  const zone=FAEdge.session;
-  const eventLabel=(track,side)=>track==="rotation"?(side===1?"VAL → VAH · PDL stop":"VAH → VAL · PDH stop"):track==="base"?(side===1?"VAL → POC":"VAH → POC"):(side===1?"VAH → POC → VAH":"VAL → POC → VAL")+(track==="close"?" · 1H close":" · POC retest");
-  const showR=r=>Number.isFinite(r)?(r>=0?"+":"")+r.toFixed(2)+"R":"—";
-  function edgeRender(){
-    edgeRows.replaceChildren();
-    if(!returnTracks||!forwardCut){edgeStatus.textContent="WAIT · Forward data not verified.";return;}
-    const current=zone(forwardCut),all=edgeMode.value==="all",b=all?FAEdge.board(returnTracks,forwardCut,returnStart,null):latestBoard;
-    const eligible=latestBoard.best;
-    edgeStatus.textContent=eligible?"QUALIFIED FOR REVIEW · "+eventLabel(eligible.track,eligible.side)+" · "+eligible.session+" · "+showR(eligible.avg)+" net/trade":"WAIT · No fresh signal has cleared the edge screen · "+current+" session.";
-    for(const c of b.cells){
-      const tr=document.createElement("tr");
-      for(const v of [eventLabel(c.track,c.side),c.n+" / "+c.d,showR(c.avg),c.n?(100*c.wins/c.n).toFixed(1)+"%":"—",showR(c.lower),all?"Review only":c.status==="qualified"?"Eligible if signaled":c.status==="collecting"?"Collecting":"No confirmed edge"]){
-        const td=document.createElement("td");td.textContent=v;tr.append(td);
-      }
-      edgeRows.append(tr);
-    }
-  }
-  edgeMode.addEventListener("change",edgeRender);
-  const returnMode=get("fa-return-filter");
-  const modeLabel={close:"1H-close track",retest:"POC-retest track",rotation:"Full-rotation track"};
-  const verdict={target:"Target first",stop:"Stop first",ambiguous:"Exit order unknown",touch_order_unknown:"Retest/target order unknown",open:"Paper open",data_gap:"Unscored · data gap",confirmation_past_target:"Skip · close at or past target",target_before_retest:"Skip · target before retest",replaced_by_new_first_leg:"Skip · new first-leg setup",two_sided_reclaim:"Skip · both value edges qualified",position_open:"Skip · position already open"};
-  function trackStatus(o,mode){
-    if(o.open){const p=o.open;return "paper "+(p.side===1?"long":"short")+" open ("+(mode==="rotation"?"full rotation":p.leg===1?"first leg":"return leg")+")";}
-    if(o.pending)return o.pending.confirm?"confirmed; waiting for POC retest":"waiting for a 1H return confirmation";
-    return "flat; watching for a Failed Auction";
-  }
-  function trackRender(){
-    const table=get("fa-return-rows"),scope=get("fa-return-scope");table.replaceChildren();
-    if(!returnTracks){
-      for(const k of Object.keys(modeLabel))get("fa-return-status-"+k).textContent=modeLabel[k]+" · waiting for verified candles";
-      scope.textContent="No new paper event recorded while minute history is unverified.";return;
-    }
-    for(const k of Object.keys(modeLabel))get("fa-return-status-"+k).textContent=modeLabel[k]+" · "+trackStatus(returnTracks[k],k);
-    const o=returnTracks[returnMode.value]??returnTracks.close;
-    const rows=[...o.first,...o.follow,...o.skips].filter(x=>x.t>=returnStart).sort((a,b)=>b.t-a.t);
-    scope.textContent=rows.length?"Showing "+Math.min(rows.length,20)+" of "+rows.length+" paper decisions since "+stamp(returnStart)+" IST. Gross R excludes costs.":"No paper decisions in this track since "+stamp(returnStart)+" IST.";
-    for(const row of rows.slice(0,20)){
-      const tr=document.createElement("tr");
-      const event=returnMode.value==="rotation"?(row.side?eventLabel("rotation",row.side):"Full rotation") : row.leg===1?(row.side===1?"VAL → POC":"VAH → POC"):(row.side===1?"VAH → POC → VAH":"VAL → POC → VAL");
-      const label=(verdict[row.key]??row.key)+(Number.isFinite(row.rr)?" · "+(row.rr>=0?"+":"")+row.rr.toFixed(2)+"R":"");
-      for(const val of [stamp(row.t),event,label,row.entry==null?"—":[row.entry,row.stop,row.target].map(fmt).join(" / ")]){
-        const cell=document.createElement("td");cell.textContent=val;tr.append(cell);
-      }
-      table.append(tr);
-    }
-  }
-  const structureActivation=1796976000;
-  const showStructure=data=>window.dispatchEvent(new CustomEvent("miscmonk-structure-study",{detail:data}));
-  function trackRefresh(rows,cut){
-    try{
-      const {minutes,firsts,rotations}=FAReturn.prepare(rows,returnStart);
-      returnTracks={base:FAReturn.run("none",minutes,firsts,anchor,cut,returnStart),close:FAReturn.run("close",minutes,firsts,anchor,cut,returnStart),retest:FAReturn.run("retest",minutes,firsts,anchor,cut,returnStart),rotation:FAReturn.run("rotation",minutes,rotations,anchor,cut,returnStart)};
-      forwardCut=cut;latestBoard=FAEdge.board(returnTracks,cut,returnStart,zone(cut));
-      const payload=JSON.parse(snapshot.textContent);
-      payload.edge={version:1,screen:"forward-only",session:zone(cut),...latestBoard};
-      payload.forward=Object.fromEntries(Object.entries(returnTracks).map(([track,o])=>[track,[...o.first,...o.follow,...o.skips].filter(x=>x.t>=returnStart).sort((a,b)=>b.t-a.t).slice(0,120).map(x=>({signal:x.t,side:x.side,leg:x.leg,outcome:x.key,entry:x.entry,stop:x.stop,target:x.target,grossR:x.rr,netR:FAEdge.net(x)}))]));
-      try{payload.structureStudy=MMStructureStudy.run(rows,anchor,cut,structureActivation);combinedStructure=payload.structureStudy;showStructure(payload.structureStudy);}
-      catch(e){showStructure(null);}
-      snapshot.textContent=JSON.stringify(payload);
-    }catch(e){returnTracks=null;latestBoard=null;forwardCut=null;showStructure(null);}
-    trackRender();edgeRender();
-  }
-  returnMode?.addEventListener("change",trackRender);
-
-  const number=x=>x===null||x===undefined||x===""?NaN:Number(x);
-  async function load(d,end){
-    if(end===d+day&&archive.has(d))return archive.get(d);
-    const n=(end-d)/60;
-    const res=await fetch("https://api.india.delta.exchange/v2/history/candles?resolution=1m&symbol=XAUTUSD&start="+d+"&end="+(end-1),{cache:"no-store",signal:AbortSignal.timeout(15000)});
-    if(!res.ok)throw Error("Candle feed unavailable");
-    const j=await res.json();
-    if(!j.success||!Array.isArray(j.result))throw Error("Candle feed unavailable");
-    const b=j.result.map(x=>({t:number(x.time),o:number(x.open),h:number(x.high),l:number(x.low),c:number(x.close),volume:number(x.volume)})).filter(x=>x.t>=d&&x.t<end).sort((a,b)=>a.t-b.t);
-    if(!valid(b,d,n))throw Error("Incomplete minute history");
-    const p=n===1440?window.miscMonkProfileFromCandles(b.map(x=>({time:x.t,low:x.l,high:x.h,close:x.c,volume:x.volume})),d):null;
-    const row={b,p};
-    if(p)archive.set(d,row);
-    return row;
-  }
-  function combinedVisible(){return !get("fa-forward-journal").hidden&&!get("panel-performance").hidden;}
-  const needsGold=()=>asset.value==="XAUTUSD"||combinedVisible();
-  function selection(){result.hidden=asset.value!=="XAUTUSD"||!!(play&&play.value!=="Failed Auction");}
-  async function refresh(){
-    if(!needsGold()||active!==null)return;
-    const cut=Math.floor((Date.now()/1000-6)/60)*60;
-    if(cut<=anchor||seen===cut)return;
-    const n=gen;active=n;
-    try{
-      if(seen<0)show("WAIT · Failed Auction (paper)","Checking closed candles and carrying forward any open paper position.");
-      const dates=[];
-      for(let t=anchor-day;t<cut;t+=day)dates.push(t);
-      const rows=[];
-      for(let i=0;i<dates.length;i+=3){
-        rows.push(...await Promise.all(dates.slice(i,i+3).map(d=>load(d,Math.min(d+day,cut)))));
-        if(n!==gen||!needsGold())return;
-      }
-      const state=create();
-      for(let i=1;i<rows.length;i++)scan(state,rows[i].b,rows[i-1].p,rows[i-1].b.at(-1).c,rows[i+1]?.b[0]);
-      draw(state,cut);journalState(state,cut,true);trackRefresh(rows,cut);seen=cut;
-    }catch(e){if(n===gen){show("WAIT · Paper state unverified","Minute history is incomplete. No new paper entry until continuity is verified.");journalState(null,null,false);returnTracks=null;trackRender();edgeRender();showStructure(null);}}
-    finally{if(active===n)active=null;}
-  }
-  window.miscMonkGoldFaRefresh=refresh;
-  function change(){
-    ++gen;active=null;seen=-1;panel.hidden=asset.value!=="XAUTUSD";selection();journalState(null,null,false);returnTracks=null;trackRender();edgeRender();showStructure(null);
-    if(!panel.hidden)refresh();
-  }
-  get("fa-paper-link").addEventListener("click",()=>{
-    if(play&&play.value!=="Failed Auction"){play.value="Failed Auction";play.dispatchEvent(new Event("change",{bubbles:true}));}
-    selection();
-    get("tab-performance")?.click();
-    const stats=get("fa-stats-toggle");
-    if(stats.getAttribute("aria-expanded")==="false")stats.click();
-    result.scrollIntoView({block:"nearest"});
-  });
-  play?.addEventListener("change",selection);
-  asset.addEventListener("change",change);
-  setInterval(refresh,15000);
-  change();
-})();</script><script>
+selectHistory.addEventListener("change",renderHistory);get("fa-structure-historical").addEventListener("toggle",renderHistory);renderHistory();})();</script><script>
 (()=>{
   const byId=id=>document.getElementById(id),panel=byId("panel-performance"),asset=byId("asset");
   const playbook=byId("performance-playbook"),scope=byId("performance-scope");
@@ -7026,7 +6444,7 @@ const FAPaper=(()=>{
     if(!eligible)byId("fa-baseline-reference").hidden=true;
     byId("reversal-forward-content").hidden=!reversal;
     byId("catalog-liquidity-reference").hidden=catalog?.id!=="research-liquidity"||asset.value!=="XAUTUSD";
-    for(const button of detailButtons)button.hidden=button!==outlierButton&&button.id!=="fa-forward-toggle"&&unsupported;
+    for(const button of detailButtons)button.hidden=button.id==="fa-forward-toggle"||(button!==outlierButton&&unsupported);
     dateControls.hidden=unsupported;result.hidden=unsupported;panelControls.hidden=false;
     byId("mm-stop-unavailable").hidden=!unsupported;
     panel.toggleAttribute("data-crypto-paper",!!f||!!catalog);byId("delta-forward-content").hidden=!f;
@@ -7257,20 +6675,135 @@ main>#panel-playbook{background:transparent}
 </style><style>
 #panel-performance :is(#vwap-forward-content,#fa-forward-content,#vwap-more)[hidden]{display:none}
 #vwap-forward-content .scroll{max-height:400px;overflow:auto}
-</style><script src="vwap-panel.js?v=combined-1"></script>
+</style><script>(()=>{
+"use strict";
+const $=id=>document.getElementById(id),selector=$("performance-playbook"),asset=$("asset");
+const M=MMVwap,DAY=86400,ACTIVATION=Date.parse("2026-12-11T09:00:00Z")/1000;
+const fresh=$("vwap-fresh"),journal=$("vwap-journal"),snap=$("vwap-paper-snapshot");
+const date=t=>new Date(t*1000).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
+const utc=t=>new Date(t*1000).toISOString().slice(0,10);
+const signed=(v,n=2)=>(v>=0?"+":"")+v.toFixed(n);
+const status={target:"Target first",stop:"Stop first","session cutoff":"Session cutoff"};
+let historical=null,inFlight=false,backFailed=false,limit=25,lastAttempt=0;
+let forward=null,fetching=false,failure="";
+const dayCache=new Map();
+window.miscMonkVwapHistory={
+ read(id,frame,start,end){
+  const tape=historical?.tapes[id+":"+frame];
+  if(!tape)return null;
+  const inRange=row=>row[0]>=start&&row[0]<end;
+  return {rows:tape.rows.filter(inRange).map(row=>Object.fromEntries(historical.fields.map((key,i)=>[key,row[i]]))),skip:tape.skip.filter(inRange)};
+ },
+ coverage(start,end){return historical?.usable.filter(t=>t>=start&&t<end).length;},
+ failed(){return backFailed;}
+};
+async function history(){
+ if(historical||inFlight)return;
+ inFlight=true;backFailed=false;
+ try{
+  const res=await fetch(new URL("vwap-archive.txt",document.baseURI));if(!res.ok)throw Error("archive");
+  const zipped=Uint8Array.from(atob((await res.text()).trim()),x=>x.charCodeAt(0));
+  const data=await new Response(new Blob([zipped]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+  if(data.version!==1||M.keys().some(k=>!data.tapes[k]))throw Error("archive schema");
+  historical=data;
+ }catch(_){backFailed=true;}finally{inFlight=false;document.dispatchEvent(new Event("miscmonk:vwap-history"));}
+}
+function sync(){if(selector.value==="VWAP"&&asset.value==="XAUTUSD")history();}selector.addEventListener("change",sync);asset.addEventListener("change",sync);if(new URLSearchParams(location.search).get("study")==="vwap"){$("tab-performance")?.click();selector.value="VWAP";selector.dispatchEvent(new Event("change",{bubbles:true}));}sync();})();</script>
 <pre id="reversal-paper-snapshot" data-status="unverified" hidden aria-label="Order Flow Reversal paper verification"></pre>
-<script src="reversal-study.js?v=1"></script><script src="reversal-forward.js?v=combined-1"></script>
+<script src="reversal-study.js?v=1"></script>
 <pre id="extended-paper-snapshot" hidden aria-label="Additional paper track verification"></pre>
-<script src="extended-paper-study.js?v=1"></script><script src="extended-paper-forward.js?v=overview-2"></script><script src="extended-paper-panel.js?v=shared-1"></script>
+<script src="extended-paper-study.js?v=1"></script>
 <pre id="crypto-paper-snapshot" hidden aria-label="Other Delta asset paper verification"></pre>
 <script src="crypto-BTCUSD-engine.js?v=1"></script><script src="crypto-ETHUSD-engine.js?v=1"></script><script src="crypto-SOLUSD-engine.js?v=1"></script>
 <script src="crypto-BTCUSD-failed-engine.js?v=1"></script><script src="crypto-ETHUSD-failed-engine.js?v=1"></script><script src="crypto-SOLUSD-failed-engine.js?v=1"></script>
 <style>#panel-performance[data-crypto-paper] :is(.fa-usd-control,#fa-sizing-indicator,#fa-usd-results){display:none!important} #panel-performance[data-crypto-paper] #fa-paper-log :is(th,td):nth-child(n+6){display:none} #panel-performance[data-crypto-paper] #fa-event-comparison td:last-child,#panel-performance[data-crypto-paper] #fa-paper-stats .fa-table:nth-of-type(2) th:last-child{display:none}</style>
-<script src="crypto-paper-runner.js?v=3"></script><script src="crypto-event-logs.js?v=asset-parity-1"></script>
+<script>(()=>{
+"use strict";
+const $=id=>document.getElementById(id), asset=$("asset"),play=$("performance-playbook"), forwardPanel=$("fa-forward-journal");
+const ASSETS=["BTCUSD","ETHUSD","SOLUSD"],families={"Failed Auction":"failed","VWAP":"vwap","Order Flow Reversal":"reversal","Trend Continuation":"trend"},cache=new Map(),working=new Map(),fail=new Set();
+let lastKey="",limit=25;
+const key=(s,f)=>s+":"+f,show=t=>new Date(t*1000).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
+const number=n=>Number.isFinite(n)?n.toLocaleString("en-IN",{maximumFractionDigits:6}):"—";
+async function ensure(sym,fam){
+ const k=key(sym,fam);
+ if(!ASSETS.includes(sym)||!fam||cache.has(k)||working.has(k)||fail.has(k))return;
+ const p=(async()=>{
+  const r=await fetch("crypto-"+sym+"-"+fam+".txt");if(!r.ok)throw Error("archive");
+  const o=await new Response(new Blob([Uint8Array.from(atob((await r.text()).trim()),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+  if(o.version!==1||o.symbol!==sym||o.playbook!==fam||!Array.isArray(o.fields)||!Array.isArray(o.specs))throw Error("schema");
+  cache.set(k,o);
+ })();working.set(k,p);
+ try{await p;}catch(_){fail.add(k);}
+ finally{working.delete(k);document.dispatchEvent(new CustomEvent("miscmonk:crypto-history",{detail:{sym,fam}}));}
+}
+function adapter(sym,fam){
+ const k=key(sym,fam);
+ return {
+  failed:()=>fail.has(k),
+  coverage(a,b){return cache.get(k)?.usable.filter(t=>t>=a&&t<b).length;},
+  read(id,frame,a,b){
+   const d=cache.get(k),t=d?.tapes?.[id+":"+frame],inside=x=>x[0]>=a&&x[0]<b;
+   return t?{rows:t.rows.filter(inside).map(x=>Object.fromEntries(d.fields.map((n,i)=>[n,x[i]]))),skip:t.skip.filter(inside)}:null;
+  }
+ };
+}
+window.miscMonkCryptoHistory={ensure,adapter,read:(sym,fam)=>cache.get(key(sym,fam))};
+function sync(){const sel=window.miscMonkCryptoSelection?.();if(sel?.family)ensure(sel.symbol,sel.family);}asset.addEventListener("change",sync);play.addEventListener("change",sync);document.addEventListener("miscmonk:crypto-selection",sync);const params=new URLSearchParams(location.search);
+if(params.get("study")==="delta-logs"){
+ $("tab-performance").click();asset.value=ASSETS.includes(params.get("asset"))?params.get("asset"):"BTCUSD";asset.dispatchEvent(new Event("change",{bubbles:true}));
+ play.value=Object.hasOwn(families,params.get("playbook"))?params.get("playbook"):"VWAP";play.dispatchEvent(new Event("change",{bubbles:true}));
+ requestAnimationFrame(()=>{if(window.miscMonkCryptoSelection?.()?.family&&$("fa-paper-log").hidden)$("fa-log-toggle").click();});
+}
+sync();})();</script>
 <style>#outlook-paper-events{margin-top:8px}#outlook-paper-events .seq-head{align-items:center}#outlook-paper-events .scroll{max-height:250px;overflow:auto}#live-paper-event-narrative:empty{display:none}#playbook-journal-evidence .fa-structure-scroll{max-height:270px;overflow:auto}#playbook-journal-evidence th,#playbook-journal-evidence td{padding:4px 6px;vertical-align:top}</style>
 <pre id="catalog-paper-snapshot" hidden aria-label="Catalog paper verification"></pre>
 <script src="naked-poc-study-data.js?v=1"></script>
-<script src="catalog-journal.js?v=naked-poc-1"></script>
+<script>(() => {
+"use strict";
+const M=MMCatalog, byId=id=>document.getElementById(id), asset=byId("asset"), picker=byId("performance-playbook");
+const DAY=M.DAY, activation=Date.parse("2026-12-11T11:15:00Z")/1000, origin=Math.floor(activation/DAY)*DAY;
+// New Naked POC tracks start fresh on the first full UTC session after release.
+const nakedPOCActivation=Date.parse("2026-12-12T00:00:00Z")/1000;
+
+const snapshots=new Map(), busy=new Map(), tried=new Map(), history=new Map(), getting=new Map(), failed=new Set(), fullDays=new Map(), requests=new Map(), scored=new Map();
+const format=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false});
+const stamp=t=>Number.isFinite(t)?format.format(t*1000)+" IST":"—";
+const completeSet=Object.values(M.specs).flatMap(spec=>M.frames.map(frame=>spec.id+":"+frame));
+const event=name=>document.dispatchEvent(new Event("miscmonk:catalog-"+name));
+const within=(x,start,end)=>x>=start&&x<end;
+const selected=()=>window.miscMonkCatalogSelection?.();
+function ensure(symbol){
+ if(!M.assets[symbol]||history.has(symbol)||getting.has(symbol))return getting.get(symbol);
+ const task=(async()=>{
+  const r=await fetch("catalog-"+symbol+".txt");if(!r.ok)throw Error("Missing replay");
+  const bytes=Uint8Array.from(atob((await r.text()).trim()),x=>x.charCodeAt(0));
+  const a=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+  const extra=MMNakedPOCArchive[symbol];
+  if(a.version!==1||a.symbol!==symbol||!Array.isArray(a.usable)||!extra||a.start!==extra.start||a.end!==extra.end||
+    JSON.stringify(a.usable)!==JSON.stringify(extra.usable)||JSON.stringify(a.fields)!==JSON.stringify(M.fields))
+    throw Error("Invalid replay");
+  Object.assign(a.tapes,extra.tapes);
+  if(!completeSet.every(k=>a.tapes[k]))throw Error("Incomplete replay");
+  history.set(symbol,a);failed.delete(symbol);
+ })();
+ getting.set(symbol,task);
+ task.catch(()=>failed.add(symbol)).finally(()=>{getting.delete(symbol);event("history");});
+ return task;
+}
+function archive(symbol){
+ return {
+  failed:()=>failed.has(symbol),
+  coverage:(a,b)=>history.get(symbol)?.usable.filter(t=>within(t,a,b)).length,
+  read(id,frame,a,b){
+   const h=history.get(symbol),t=h?.tapes[id+":"+frame];
+   if(!t)return null;
+   const filter=rows=>rows.filter(x=>within(x[0],a,b));
+   return {rows:filter(t.rows).map(x=>Object.fromEntries(h.fields.map((f,i)=>[f,x[i]]))),
+    skip:filter(t.skip),observations:filter(t.observations)};
+  }
+ };
+}
+function sync(){if(M.assets[asset.value]&&M.books[picker.value])ensure(asset.value);}window.miscMonkCatalog={ensure,archive,history:s=>history.get(s)};for(const tab of ["tab-overview","tab-performance"])byId(tab).addEventListener("click",sync);asset.addEventListener("change",sync);picker.addEventListener("change",sync);document.addEventListener("miscmonk:catalog-selection",sync);sync();})();</script>
 <style>
 :is(#outlier-events,#combined-paper-log) .outlier-filters{display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center;margin-top:5px}
 :is(#outlier-events,#combined-paper-log) .outlier-filters label{display:flex;align-items:center;gap:5px;max-width:100%;font-size:12px}
@@ -7280,7 +6813,191 @@ main>#panel-playbook{background:transparent}
 #fa-panel-controls button[hidden]{display:none}
 </style>
 <script src="outlier-discovery.js?v=1"></script>
-<script src="outlier-events.js?v=combined-1"></script><style>
+<script>
+(() => {
+"use strict";
+const byId=id=>document.getElementById(id);
+const panel=byId("outlier-events"), mirror=byId("journal-outliers"), forwardPanel=byId("forward-outliers");
+const playbook=byId("performance-playbook"), asset=byId("asset");
+const pick=byId("outlier-playbook"), name=byId("outlier-event"), windowPick=byId("outlier-window");
+const assetLabel=()=>asset.selectedOptions[0]?.textContent??asset.value;
+const DAY=86400, lookbacks=[5,11,22,55,100,200];
+const clock=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false});
+const stamp=t=>clock.format(t*1000)+" IST";
+const utc=d=>Date.parse(d+"T00:00:00Z")/1000;
+const pct=(n,d)=>d?(100*n/d).toFixed(1)+"%":"—";
+const r=n=>(n>0?"+":"")+n.toFixed(2)+"R";
+let journal=null, failed=false, loading=false;
+for(const day of lookbacks)windowPick.add(new Option(day+"D",day));
+windowPick.value="22";
+const live=new Map(),pending=new Set(),profiles=new Map();
+const number=x=>x==null||x===""?NaN:Number(x);
+async function tape(symbol,day,count){
+ const q=new URLSearchParams({symbol,resolution:"1m",start:day,end:day+(count-1)*60});
+ const response=await fetch("https://api.india.delta.exchange/v2/history/candles?"+q,{cache:"no-store",signal:AbortSignal.timeout(15000)});
+ if(!response.ok)throw Error("Minute tape unavailable");
+ const reply=await response.json();
+ if(!reply.success||!Array.isArray(reply.result))throw Error("Minute tape unavailable");
+ const bars=reply.result.map(x=>({t:number(x.time),o:number(x.open),h:number(x.high),l:number(x.low),c:number(x.close),volume:number(x.volume)}))
+  .filter(x=>x.t>=day&&x.t<day+count*60).sort((a,b)=>a.t-b.t);
+ if(!MMCatalog.valid(bars,day,count))throw Error("Incomplete minute tape");
+ return bars;
+}
+async function refreshPreview(){
+ const symbol=asset.value;
+ if(!Object.hasOwn(MMCatalog.assets,symbol)||pending.has(symbol))return;
+ const cut=Math.floor((Date.now()/1000-6)/60)*60,day=Math.floor(cut/DAY)*DAY;
+ const viewed=active()||!byId("chart-statistics-panel").hidden;
+ const previous=live.get(symbol);
+ if(cut<=day||previous?.cut===cut||(!viewed&&previous&&Math.floor(previous.cut/3600)===Math.floor(cut/3600)))return;
+ pending.add(symbol);
+ try{
+  const profileKey=symbol+":"+day;
+  let profile=profiles.get(profileKey);
+  const current=tape(symbol,day,(cut-day)/60);
+  if(!profile){
+   const [previous,bars]=await Promise.all([tape(symbol,day-DAY,1440),current]);
+   profile=MMReversal.calculateProfile(previous.map(x=>({time:x.t,low:x.l,high:x.h,close:x.c,volume:x.volume})),day-DAY);
+   profiles.set(profileKey,profile);
+   live.set(symbol,{day,cut,...MMOutlierDiscovery.scan(bars,profile)});
+  }else live.set(symbol,{day,cut,...MMOutlierDiscovery.scan(await current,profile)});
+ }catch{
+  live.set(symbol,{day,cut,error:true});
+ }finally{
+  pending.delete(symbol);
+  if(asset.value===symbol){filter();document.dispatchEvent(new Event("miscmonk:outlier-journal"));}
+ }
+}
+function liveMatches(symbol,unknown){
+ const now=live.get(symbol);
+ if(!journal||!now||now.error||Math.floor(Date.now()/1000/DAY)*DAY!==now.day)return [];
+ const registered=new Set(Object.values(journal.assets[symbol]??{}).flatMap(x=>x.rows.map(r=>r[0])));
+ return now.matches.filter(({spec})=>registered.has(spec.id)!==unknown);
+}
+const active=()=>!(panel.hidden&&(!mirror.open||byId("fa-paper-log").hidden)&&(!forwardPanel.open||byId("fa-forward-journal").hidden));
+async function load(){
+ if(loading)return;
+ loading=true;failed=false;
+ try{
+  const response=await fetch("outlier-journal.json",{cache:"no-cache"});
+  if(!response.ok)throw Error("Journal unavailable");
+  const data=await response.json();
+  if(data.version!==1||!data.assets||!Array.isArray(data.specs))throw Error("Invalid journal");
+  const populate=!journal;
+  journal=data;
+  if(populate)for(const book of ["All playbooks",...new Set(data.specs.map(x=>x.playbook))])pick.add(new Option(book,book));
+  filter();
+  document.dispatchEvent(new Event("miscmonk:outlier-journal"));
+ }catch{failed=true;}finally{loading=false;render();}
+}
+function filter(){
+ const previous=name.value;
+ const specs=liveMatches(asset.value,true).map(x=>x.spec);
+ const selected=specs.filter(s=>pick.value==="All playbooks"||s.playbook===pick.value);
+ name.replaceChildren(new Option("All events",""),...selected.map(s=>new Option(s.label,s.id)));
+ if(selected.some(s=>s.id===previous))name.value=previous;
+ render();
+}
+function rowsFor(sessions,spec,frame){
+ const n=spec.catalog?frame:60;
+ const eligible=sessions.filter(([,x])=>(!spec.peer||x.paired)&&(!spec.vwapSide||x.eligibleVwap.includes(spec.vwapSide))&&
+  (!spec.discovered||x.anchors?.includes(spec.anchor)));
+ const events=eligible.flatMap(([day,x])=>x.rows.filter(r=>r[0]===spec.id&&r[1]===n).map(r=>({day,r})));
+ return {eligible:eligible.length,events};
+}
+function tradeStats(sample){
+ const fills=sample.events.map(x=>x.r[4]).filter(x=>Number.isFinite(x?.r));
+ return {fills:fills.length,wins:fills.filter(x=>x.r>0).length,targets:fills.filter(x=>x.outcome==="Target").length,
+  r:fills.reduce((sum,x)=>sum+x.r,0)};
+}
+function appendRows(body,rows){
+ body.replaceChildren();
+ for(const values of rows){
+  const tr=document.createElement("tr");
+  for(const value of values){
+   const td=document.createElement("td");td.textContent=value;tr.append(td);
+  }
+  body.append(tr);
+ }
+}
+function message(sessions,suffix){
+ return sessions.length?"Verified UTC sessions through "+sessions.at(-1)[0]+". "+suffix:"No verified sessions for this asset.";
+}
+function cutoff(sessions,w){
+ const latest=sessions.at(-1)?.[0];
+ const threshold=latest?utc(latest)-(w-1)*DAY:Infinity;
+ return sessions.filter(([d])=>utc(d)>=threshold);
+}
+function resultText(spec,sample){
+ if(!sample.eligible)return "No eligible sessions";
+ const observations=sample.events.length+"/"+sample.eligible+" sessions";
+ if(!spec.trade)return observations+" observed";
+ const t=tradeStats(sample);
+ if(!t.fills)return observations+" · 0 closed paper trades";
+ return observations+" · "+t.wins+"/"+t.fills+" net wins ("+pct(t.wins,t.fills)+") · "+t.targets+"/"+t.fills+" targets · "+r(t.r)+" net";
+}
+function log(sessions,specs,frame,lookback){
+ const history=sessions.filter(([day])=>day<journal.pilotFrom),rolling=cutoff(history,lookback),all=[];
+ const stats=specs.flatMap(spec=>{
+   const past=rowsFor(history,spec,frame);
+   if(!past.events.length)return [];
+   for(const event of past.events)all.push({spec,...event});
+   return [[assetLabel(),spec.label,resultText(spec,past),resultText(spec,rowsFor(rolling,spec,frame))]];
+ });
+ byId("journal-outlier-status").textContent=history.length?message(history,"Historical outlier replay through "+history.at(-1)[0]+" UTC."):"No archived historical outlier sessions for this asset.";
+ appendRows(byId("journal-outlier-stats"),stats);
+ all.sort((a,b)=>b.r[2]-a.r[2]||a.spec.label.localeCompare(b.spec.label));
+ appendRows(byId("journal-outlier-rows"),all.slice(0,40).map(({spec,r:record})=>{
+   const [,frame,time,detail,fill]=record;
+   return [assetLabel(),stamp(time),spec.label,frame===60?"1H":frame+"m","Backtest",detail,
+     fill?fill.outcome+(fill.ambiguous?" · both touched":"")+(Number.isFinite(fill.r)?" · "+r(fill.r):""):"Observation"];
+ }));
+}
+function render(){
+ if(!active())return;
+ const status=failed?"Outlier journal unavailable.":"Loading the daily outlier journal…";
+ if(!journal){
+  for(const id of ["outlier-event-coverage","journal-outlier-status","forward-outlier-status"])byId(id).textContent=status;
+  return;
+ }
+ const sessions=Object.entries(journal.assets[asset.value]??{});
+ const w=Number(windowPick.value),group=MMCatalog.books[playbook.value]?.name??playbook.value;
+ const journalSpecs=journal.specs.filter(s=>s.playbook===group);
+ const frame=window.miscMonkCatalogSelection?.()?.frame??60;
+ if(!panel.hidden){
+  const now=live.get(asset.value);
+  const recent=now?sessions.filter(([date])=>utc(date)>=now.day-(w-1)*DAY&&utc(date)<now.day):[];
+  const pendingRows=liveMatches(asset.value,true).filter(({spec})=>(pick.value==="All playbooks"||spec.playbook===pick.value)&&(!name.value||spec.id===name.value))
+   .map(({spec,row})=>({spec,row,eligible:1+recent.filter(([,x])=>x.anchors?.includes(spec.anchor)).length}))
+   .sort((a,b)=>a.eligible-b.eligible||b.row[2]-a.row[2]);
+  appendRows(byId("outlier-event-rows"),pendingRows.map(({spec,row,eligible})=>[assetLabel(),spec.playbook,spec.label,stamp(row[2]),"1/"+eligible,pct(1,eligible)]));
+  let note="Waiting for verified closed minute candles.";
+  if(!Object.hasOwn(MMCatalog.assets,asset.value))note="No discovery feed for this asset.";
+  else if(now?.error)note="Minute history could not be verified. The preview will retry on the next candle.";
+  else if(now)note="Scanned through "+stamp(now.cut)+". "+
+   (pendingRows.length?pendingRows.length+" new pattern"+(pendingRows.length===1?"":"s")+" awaiting the daily log. Rates include today’s open session.":"No unlogged patterns for these filters.");
+  byId("outlier-event-coverage").textContent=note;
+ }
+ if(mirror.open&&!byId("fa-paper-log").hidden)log(sessions,journalSpecs,frame,w);
+
+}
+for(const el of [mirror,forwardPanel])el.addEventListener("toggle",render);
+const observer=new MutationObserver(render);
+for(const el of [panel,byId("fa-paper-log"),byId("fa-forward-journal")])observer.observe(el,{attributes:true,attributeFilter:["hidden"]});
+pick.addEventListener("change",filter);
+for(const el of [name,windowPick,playbook])el.addEventListener("change",render);
+asset.addEventListener("change",()=>{filter();refreshPreview();});
+const previewObserver=new MutationObserver(refreshPreview);
+for(const el of [panel,byId("chart-statistics-panel"),byId("fa-paper-log"),byId("fa-forward-journal")]){
+ previewObserver.observe(el,{attributes:true,attributeFilter:["hidden"]});
+}
+setInterval(refreshPreview,25000);
+document.addEventListener("miscmonk:catalog-selection",render);
+load();refreshPreview();
+setInterval(load,15*60*1000);
+})();
+
+</script><style>
 #live-gate{grid-column:1/-1;margin:3px 0;padding:6px 7px;background:#19263b;border:1px solid #3b506d;border-radius:6px}
 #live-gate[hidden]{display:none}#live-gate h3{margin:0;font-size:12px}
 #live-gate .live-gate-head{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
@@ -7305,192 +7022,9 @@ main>#panel-playbook{background:transparent}
 #live-gate .live-gate-head{margin-top:7px}
 @media(max-width:640px){#live-gate .quant-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#live-gate .quant-head span{display:block;margin:0}}
 </style>
-<script src="live-paper-gate.js?v=quant-overview-1"></script><script src="paper-event-link.js?v=event-tags-1"></script>
+
 <style>#combined-paper-log .fa-structure-scroll{max-height:390px;overflow:auto}#combined-paper-log th{position:sticky;top:0;background:#201a2e;z-index:1}#combined-paper-log :is(td,th){vertical-align:top}#combined-paper-log td:is(:nth-child(1),:nth-child(4),:nth-child(5),:nth-child(8),:nth-child(9)){white-space:nowrap}</style>
-<script>
-(()=>{
-"use strict";
-const $=id=>document.getElementById(id), panel=$("fa-forward-journal");
-const a=$("combined-paper-asset"), b=$("combined-paper-playbook"), e=$("combined-paper-event"),
- timeframe=$("combined-paper-frame"), type=$("combined-paper-type"), more=$("combined-paper-more");
-const symbols=Object.keys(MMCatalog.assets), assets=Object.fromEntries([...$("asset").options].map(x=>[x.value,x.textContent]));
-const families={failed:"Failed Auction",vwap:"VWAP",reversal:"Order Flow Reversal",trend:"Trend Continuation"};
-const names={long:"VAL → POC",short:"VAH → POC","rotate-long":"VAL → VAH","rotate-short":"VAH → VAL",
- "close-long":"VAH → POC → VAH · 1H close","close-short":"VAL → POC → VAL · 1H close",
- "retest-long":"VAH → POC → VAH · POC retest","retest-short":"VAL → POC → VAL · POC retest"};
-const verdict={target:"Target first",stop:"Stop first",open:"Paper open","session cutoff":"Session cutoff",ambiguous:"Unscored · both touched",touch_order_unknown:"Unscored · touch order unknown",data_gap:"Unscored · data gap"};
-const clock=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false});
-const stamp=t=>Number.isFinite(t)?clock.format(t*1000)+" IST":"—";
-const number=n=>Number.isFinite(n)?n.toLocaleString("en-IN",{maximumFractionDigits:5}):"—";
-const frame=f=>f===0||f===60?"1H / event rule":f+"m";
-const visible=()=>!panel.hidden&&!$("panel-performance").hidden;
-const opts=(el,all,choices)=>{
- const old=el.value, next=[[ "",all],...choices], sig=JSON.stringify(next);
- if(el.dataset.options!==sig){
-  el.replaceChildren(...next.map(([key,label])=>new Option(label,key)));
-  if(next.some(([key])=>key===old))el.value=old;
-  el.dataset.options=sig;
- }
-};
-opts(a,"All assets",Object.entries(assets));
-let limit=30;
-function snapshot(id){
- const el=$(id);
- if(!["ready","partial"].includes(el.dataset.status))return null;
- try{return JSON.parse(el.textContent);}catch{return null;}
-}
-function collect(now){
- const records=new Map(), eligible=new Map(), coverage=new Map();
- const fresh=p=>Number.isFinite(p?.verifiedThrough)&&p.verifiedThrough<=now&&now-p.verifiedThrough<=300;
- const register=(symbol,book,id,label)=>{eligible.set([symbol,book,id].join("|"),{symbol,book,id,label});};
- for(const symbol of symbols){
-  for(const [id,label] of Object.entries(names))register(symbol,families.failed,id,label);
-  for(const [family,sets] of Object.entries({vwap:[typeof MMVwap==="undefined"?[]:MMVwap.specs],reversal:[window.miscMonkReversal?.specs],trend:[window.miscMonkTrend?.specs]}))
-   for(const specs of sets)for(const {id,label} of specs??[])register(symbol,families[family],id,label);
-  for(const spec of Object.values(MMCatalog.specs))
-   register(symbol,MMCatalog.books[spec.group].name,spec.id,spec.label);
- }
- function add(symbol,book,id,label,f,t,kind,decision,x){
-  if(!Number.isFinite(t)||t>now)return;
-  register(symbol,book,id,label);
-  const key=[symbol,book,id,f,t,kind,kind==="fill"?"":decision].join("|");
-  const previous=records.get(key);
-  if(previous&&previous.decision!=="Paper open"&&decision==="Paper open")return;
-  records.set(key,{symbol,book,id,label,f,t,kind,decision,x});
- }
- function tape(symbol,family,key,track,through,historySpecs){
-  if(!track)return;
-  const [id,raw]=key.split(":"),f=+raw,spec=family==="catalog"?MMCatalog.specs[id]:null;
-  const book=spec?MMCatalog.books[spec.group]?.name:families[family];
-  if(!book)return;
-  const label=spec?.label??eligible.get([symbol,book,id].join("|"))?.label??historySpecs?.find(s=>s.id===id)?.label??id;
-  const put=(t,k,d,x)=>{if(t<=through)add(symbol,book,id,label,f,t,k,d,x);};
-  const fill=(x,outcome)=>put(x.entryAt??x.signal,"fill",(verdict[outcome]??outcome??"Unscored")+(x.amb?" · same candle":""),x);
-  if(track.open)fill(track.open,"open");
-  for(const x of track.rows??[])fill(x,x.outcome);
-  for(const [t,d,why] of track.skip??[])put(d??t,"skip","Skip · "+why);
-  for(const [t,,what] of track.observations??[])put(t,"observation","Observed · "+what);
- }
- const cover=(symbol,family,p)=>{
-  if(!fresh(p)||p.symbol!==symbol)return false;
-  coverage.set(symbol+":"+family,{t:p.verifiedThrough,partial:!!p.gaps?.length||(family==="catalog"&&!!MMCatalog.peers[symbol]&&!p.paired)});
-  return true;
- };
- for(const symbol of symbols){
-  const cat=window.miscMonkCatalog?.get(symbol);
-  if(cover(symbol,"catalog",cat)){
-   for(const [key,tr] of Object.entries(cat.tracks))if(!key.startsWith("ict-smt:")||cat.paired)tape(symbol,"catalog",key,tr,cat.verifiedThrough);
-  }
-  if(symbol==="XAUTUSD")continue;
-  for(const family of Object.keys(families)){
-   const api=window.miscMonkCryptoForward,p=api?.get(symbol,family);
-   if(!["ready","partial"].includes(api?.status(symbol,family))||!cover(symbol,family,p))continue;
-   const specs=window.miscMonkCryptoEngine?.[symbol]?.[family]?.flatMap(m=>m.specs)??[];
-   for(const [key,tr] of Object.entries(p.tapes))tape(symbol,family,key,tr,p.verifiedThrough,specs);
-  }
- }
- const gold="XAUTUSD", fa=window.miscMonkGoldFaJournal?.();
- if(cover(gold,"failed",fa)){
-  const put=(mode,f,x,leg)=>{
-   if(!["base","rotation","close","retest"].includes(mode))return;
-   const side=x.side===1?"long":x.side===-1?"short":"both";
-   const id=(mode==="base"?"":(mode==="rotation"?"rotate":mode)+"-")+side;
-   const label=names[id]??(mode==="rotation"?"Full rotation · both sides":"Both value edges");
-   const filled=Number.isFinite(x.entry),outcome=x.outcome??x.key;
-   const t=x.entryAt??x.t;
-   if(t<=fa.verifiedThrough)add(gold,families.failed,id,label,f,t,filled?"fill":"skip",filled?
-    verdict[outcome]??outcome:"Skip · "+String(outcome).replaceAll("_"," "),filled?{...x,netR:x.netR??(f===0?FAEdge.net(x):null)}:null);
-  };
-  for(const [mode,tr] of Object.entries(fa.tracks))
-   for(const x of (mode==="close"||mode==="retest"?[...tr.follow,...tr.skips.filter(x=>x.leg===2)]:[...tr.first,...tr.skips]))
-    if(x.t>=fa.activation)put(mode,0,x);
-  for(const [key,tr] of Object.entries(fa.structure?.tracks??{})){
-   const [mode,f]=key.split(":");for(const x of tr.rows??[])put(mode,+f,x);
-  }
- }
- for(const [id,family,k] of [["vwap-paper-snapshot","vwap","tapes"],["reversal-paper-snapshot","reversal","tracks"]]){
-  const p=snapshot(id);
-  if(cover(gold,family,p))for(const [key,tr] of Object.entries(p[k]??{}))tape(gold,family,key,tr,p.verifiedThrough);
- }
- const ext=snapshot("extended-paper-snapshot");
- if(fresh(ext)&&ext.symbol===gold){
-  for(const [family,keys] of Object.entries(ext.playbooks??{})){
-   if(!ext.available?.[family]||ext.playbookThrough?.[family]!==ext.verifiedThrough)continue;
-   const current=coverage.get(gold+":"+family);
-   coverage.set(gold+":"+family,{t:Math.min(current?.t??ext.verifiedThrough,ext.verifiedThrough),
-    partial:(family!=="trend"&&!current)||current?.partial||ext.gaps?.some(x=>x.playbooks.includes(family))});
-   for(const key of keys)tape(gold,family,key,ext.tracks[key],ext.verifiedThrough);
-  }
- }
- for(const symbol of symbols)for(const {spec,record} of window.miscMonkOutlierJournal?.forwardRecords(symbol)??[]){
-  const [,f,t,detail,fill]=record;
-  if(fill?.entryAt)add(symbol,spec.playbook,spec.id,spec.label,f,fill.entryAt,"fill",
-    fill.outcome+(fill.ambiguous?" · both touched":""),{...fill,netR:fill.r});
-  else add(symbol,spec.playbook,spec.id,spec.label,f,t,"observation","Observed · "+detail);
- }
- return {records:[...records.values()],eligible:[...eligible.values()],coverage};
-}
-function render(){
- if(!visible())return;
- const {records,eligible,coverage}=collect(Date.now()/1000);
- const pool=eligible.filter(x=>!a.value||x.symbol===a.value);
- const books=[...new Set(pool.map(x=>x.book))].sort();
- opts(b,"All playbooks",books.map(x=>[x,x]));
- const choices=new Map();
- for(const x of pool)if(!b.value||x.book===b.value)choices.set(x.book+"|"+x.id,b.value?x.label:x.book+" · "+x.label);
- opts(e,"All events",[...choices].sort((x,y)=>x[1].localeCompare(y[1])));
- const matching=records.filter(x=>(!a.value||x.symbol===a.value)&&(!b.value||x.book===b.value)&&(!e.value||x.book+"|"+x.id===e.value));
- const frames=[...new Set(matching.map(x=>x.f))].sort((x,y)=>x-y);
- opts(timeframe,"All timeframes",frames.map(f=>[String(f),frame(f)]));
- const rows=matching.filter(x=>(!timeframe.value||String(x.f)===timeframe.value)&&(!type.value||x.kind===type.value))
-  .sort((x,y)=>y.t-x.t||x.symbol.localeCompare(y.symbol)||x.label.localeCompare(y.label)||x.f-y.f);
- const selected=a.value?[a.value]:symbols, supported=selected.filter(s=>symbols.includes(s));
- const scope=supported.flatMap(s=>[...Object.keys(families),"catalog"].map(f=>coverage.get(s+":"+f)));
- const verified=scope.filter(Boolean), partial=verified.filter(x=>x.partial).length;
- $("combined-paper-status").textContent=(!supported.length?"No paper forward-test feed for "+(assets[a.value]??a.value)+".":
-  verified.length?rows.length+" records match · "+verified.length+"/"+scope.length+" source groups current"+
-   (partial?" ("+partial+" partial)":"")+" · oldest verified through "+stamp(Math.min(...verified.map(x=>x.t)))+".":"Waiting for verified paper feeds.")+
-  (!rows.length&&verified.length?" No records match these filters.":"");
- const body=$("combined-paper-rows"), fragments=document.createDocumentFragment();
- for(const x of rows.slice(0,limit)){
-  const tr=document.createElement("tr");
-  const v=x.x;
-  for(const value of [assets[x.symbol]??x.symbol,x.book,x.label,frame(x.f),stamp(x.t),x.decision,
-    v&&Number.isFinite(v.entry)?[v.entry,v.stop,v.target].map(number).join(" / "):"—",stamp(v?.exitAt),Number.isFinite(v?.netR)?v.netR.toFixed(3)+"R":"—"]){
-   const td=document.createElement("td");td.textContent=value;tr.append(td);
-  }
-  fragments.append(tr);
- }
- body.replaceChildren(fragments);more.hidden=rows.length<=limit;
- more.textContent="Show more ("+Math.min(limit,rows.length)+" of "+rows.length+")";
-}
-function refresh(){
- if(!visible())return;
- const crypto=window.miscMonkCryptoForward;
- for(const symbol of symbols){
-  if(symbol!=="XAUTUSD")for(const family of Object.keys(families))crypto?.refresh(symbol,family);
-  window.miscMonkCatalog?.refresh?.(symbol);
- }
- window.miscMonkExtendedPaper?.refresh();
- window.miscMonkGoldFaRefresh?.();
- window.miscMonkGoldVwapRefresh?.();
- window.miscMonkGoldReversalRefresh?.();
- render();
-}
-for(const el of [a,b,e,timeframe,type])el.addEventListener("change",()=>{limit=30;render();});
-more.addEventListener("click",()=>{limit+=30;render();});
-const defer=()=>{clearTimeout(defer.id);defer.id=setTimeout(render,50);};
-for(const event of ["miscmonk:crypto-forward","miscmonk:catalog-forward","miscmonk:extended-paper","miscmonk:outlier-journal"])document.addEventListener(event,defer);
-const observed=new MutationObserver(defer);
-for(const id of ["fa-paper-snapshot","vwap-paper-snapshot","reversal-paper-snapshot"])observed.observe($(id),{childList:true,attributes:true,attributeFilter:["data-status"]});
-const visibility=new MutationObserver(refresh);
-for(const el of [panel,$("panel-performance")])visibility.observe(el,{attributes:true,attributeFilter:["hidden"]});
-if(new URLSearchParams(location.search).get("study")==="forward-log"){
- $("tab-performance").click();if(panel.hidden)$("fa-forward-toggle").click();
-}
-refresh();setInterval(refresh,20000);
-})();
-</script>
+
 <script>
 (()=>{
  const by=id=>document.getElementById(id),tab=by("tab-research-chat"),panel=by("panel-research-chat"),
