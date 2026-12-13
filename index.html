@@ -1693,12 +1693,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
   <p id="fa-date-note" aria-live="polite"></p>
 </div>
 <p id="performance-scope" class="comparison-note" role="status"></p>
-<section id="fa-directional-history" class="fa-detail-panel" aria-labelledby="fa-directional-title" hidden>
-<h3 id="fa-directional-title">Failed Auction · Reviewed results</h3>
-<div class="outlier-filters" id="fa-directional-filters">
-<label>Direction <select id="fa-directional-side"><option value="all">Both</option><option value="long">Long</option><option value="short">Short</option></select></label>
-
-</div>
+<section id="fa-directional-history" class="fa-detail-panel" aria-label="Failed Auction results" hidden>
 <p id="fa-directional-status" class="comparison-note" role="status"></p>
 <figure id="fa-directional-trend" hidden>
 <figcaption><div><h4>Cumulative gross R</h4><p id="fa-directional-trend-context" class="comparison-note" aria-live="polite"></p></div><strong id="fa-directional-trend-result"></strong></figcaption>
@@ -1713,7 +1708,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 <section class="fa-matrix-events" aria-labelledby="fa-directional-events-title">
 <h4 id="fa-directional-events-title">Playbook events</h4>
 <div class="fa-structure-scroll"><table aria-label="Gross R by event and entry timeframe"><thead><tr><th scope="col">Events</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="fa-directional-summary"></tbody></table></div>
-<p class="comparison-note">Gross R before costs. Overall rows summarize each event family using the selected direction filter. Former POC Retest rows reuse the same 1H Close Return setups and are not counted again. Each lookback is calculated separately. Select a result to chart its window. A dash means no resolved trades.</p></section></div>
+<p class="comparison-note">Gross R before costs. Overall rows combine both directions per event family. Former POC Retest rows reuse the same 1H Close Return setups and are not counted again. Each lookback is calculated separately. Select a result to chart its window. A dash means no resolved trades.</p></section></div>
 <details id="fa-directional-fills" hidden><summary>Reviewed fills</summary><div class="fa-structure-scroll"><table aria-label="Resolved reviewed fills"><thead><tr><th>Entry · IST</th><th>Side</th><th>Exit · IST</th><th>Outcome</th><th>Gross R</th></tr></thead><tbody id="fa-directional-log"></tbody></table></div><button type="button" id="fa-directional-more" hidden>More fills</button></details>
 <details id="fa-directional-archive" hidden><summary>Previous-rule research</summary><p id="fa-directional-archive-copy" class="comparison-note"></p><p class="comparison-note">Replayed on the same sessions, stops and targets. Separate former POC Retest is not included in any reviewed result.</p></details>
 <p class="comparison-note">Open and ambiguous outcomes are unscored. The existing paper journal is unchanged and still uses the legacy rule.</p>
@@ -7413,7 +7408,7 @@ refresh();setInterval(refresh,20000);
 (()=>{
  const $=id=>document.getElementById(id),book=$("performance-playbook"),asset=$("asset"),panel=$("panel-performance");
  const get=name=>$("fa-directional-"+name);
- const days=get("days"),view=get("view"),card=get("history"),table=get("table"),fills=get("fills"),status=get("status"),more=get("more"),archive=get("archive"),sidePick=get("side");
+ const days=get("days"),view=get("view"),card=get("history"),table=get("table"),fills=get("fills"),status=get("status"),more=get("more"),archive=get("archive");
  const groupMap={base:"base",rotate:"rotation",close:"close",retest:"close"};
  const playbookGroups=window.miscMonkFailedAuctionEventGroups??[];
  const groups=[
@@ -7460,18 +7455,18 @@ refresh();setInterval(refresh,20000);
       bundle=data;
    })().catch(()=>{failed=true;}).finally(render);
    const tape=bundle?.assets[asset.value];
-   table.hidden=fills.hidden=archive.hidden=get("trend").hidden=!tape;get("filters").hidden=!!bundle&&!tape;
+   table.hidden=fills.hidden=archive.hidden=get("trend").hidden=!tape;
    if(!tape){status.textContent=failed?"Reviewed results unavailable. Legacy research is separate.":bundle?"No reviewed Failed Auction backtest for this asset.":"Loading reviewed results…";return;}
    const startFor=d=>sec(bundle.through)-(d-1)*86400,end=sec(bundle.through)+86400;
    const start=startFor(dayCount),windows=[...selectedDays].sort((a,b)=>a-b);
    table.classList.toggle("fa-matrix-multi",windows.length>1);
    const n=tape.coverage.filter(d=>sec(d)>=start&&sec(d)<end).length;
-   const side=sidePick.value,directions=side==="all"?["long","short"]:[side];
+   const directions=["long","short"];
    status.textContent=date(start)+" to "+bundle.through+" UTC · "+n+" of "+dayCount+" sessions eligible · trades grouped by entry date.";
    const read=(kind,study,tf,only,windowDays=dayCount)=> (only?[only]:directions).flatMap(d=>(tape[kind]["fa-"+study+"-"+d+":"+tf]??[]).filter(x=>x[0]>=startFor(windowDays)&&x[0]<end).map(x=>[...x,d]));
    const host=get("summary"),overall=get("overall"),focusKey=table.contains(document.activeElement)?document.activeElement.dataset.cell:null;
    let selectedRows=[];
-   const shown=groups.map(([title,items])=>[title,items.filter(item=>!item[3]||side==="all"||item[3]===side)]);
+   const shown=groups;
    if(!shown.some(([,items])=>items.some(item=>item[0]===event)))event="base";
    const selected=shown.flatMap(([,items])=>items).find(item=>item[0]===event);
    const row=([id,eventLabel,mode,only])=>{
@@ -7516,7 +7511,7 @@ refresh();setInterval(refresh,20000);
  }
  view.addEventListener("click",()=>{active=!active;render();});
  document.addEventListener("miscmonk:fa-legacy",()=>{active=false;render();});
- for(const x of [asset,book,sidePick])x.addEventListener("change",()=>{limit=20;render();});
+ for(const x of [asset,book])x.addEventListener("change",()=>{limit=20;render();});
  const dayButtons=Array.from(days.querySelectorAll("button[data-days]"));
  for(const button of dayButtons)button.addEventListener("click",()=>{
    const next=Number(button.dataset.days);
