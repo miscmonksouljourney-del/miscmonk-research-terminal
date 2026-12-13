@@ -1524,10 +1524,11 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     <p id="mm-stop-status" class="comparison-note" role="status"></p>
     <div id="mm-stop-controls">
       <label>Path <select id="mm-stop-path"><option value="base">Value edge → POC</option><option value="rotate">Value edge → opposite edge</option></select></label>
-      <label>Sample <select id="mm-stop-sample"><option value="test">Later validation</option><option value="train">Earlier research</option></select></label>
+      <label id="mm-stop-frame-control" hidden>Entry timeframe <select id="mm-stop-frame"><option value="60">1H close</option><option value="1">1m BOS/CHoCH</option><option value="2">2m BOS/CHoCH</option><option value="3">3m BOS/CHoCH</option><option value="5">5m BOS/CHoCH</option><option value="15">15m BOS/CHoCH</option></select></label>
+      <label id="mm-stop-sample-control">Sample <select id="mm-stop-sample"><option value="test">Later validation</option><option value="train">Earlier research</option></select></label>
       <label>Side <select id="mm-stop-side"><option value="all">Both</option><option value="long">Long</option><option value="short">Short</option></select></label>
     </div>
-    <div class="fa-structure-scroll" id="mm-stop-wrap" hidden><table aria-label="Matched objective-stop results"><thead><tr><th scope="col">Stop rule</th><th scope="col">Scored / eligible</th><th scope="col">Target first</th><th scope="col">Gross R / setup</th><th scope="col">Δ vs paired baseline</th><th scope="col">Drawdown</th></tr></thead><tbody id="mm-stop-rows"></tbody></table></div>
+    <div class="fa-structure-scroll" id="mm-stop-wrap" hidden><table aria-label="Matched objective-stop results"><thead><tr><th scope="col">Stop rule</th><th scope="col">Scored / eligible</th><th scope="col" id="mm-stop-target-col">Target first</th><th scope="col">Gross R / resolved trade</th><th scope="col">Δ vs paired baseline</th><th scope="col">Drawdown</th></tr></thead><tbody id="mm-stop-rows"></tbody></table></div>
     <details id="mm-stop-method" hidden><summary>How the stops were compared</summary>
       <p>Same historical 1H entry and target, with each stop simulated independently per signal. Includes recorded signals skipped by the original shared position limit. The study exits unresolved trades at 24 hours and excludes incomplete 24-hour paths. This is not the original portfolio replay.</p>
       <p>Earlier research estimates the 50th, 75th and 90th percentiles of adverse excursion on unambiguous target touches, scaled by the prior UTC day’s range and fitted separately for longs and shorts. Distances are frozen before the later sample. All eligible paths, including target misses, are scored. Oct 12 is excluded to keep earlier outcomes out of the later sample. Later validation is a chronological historical split, not live or prospective evidence.</p>
@@ -1873,7 +1874,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 <script src="trend-data.js?v=hourly-1"></script>
 <script src="hourly-close-data.js?v=1"></script>
 <script src="structure-backtest-data.js?v=20261211-1"></script>
-<script src="objective-stop-study.js?v=2"></script>
+<script src="objective-stop-study.js"></script>
 <p id="mm-stop-unavailable" class="comparison-note" hidden>No verified stop comparison yet for this asset and playbook.</p>
 <section id="fa-paper-results" aria-label="Historical Failed Auction backtests" hidden>
 <section class="fa-scoreboard" id="fa-scoreboard" aria-labelledby="fa-score-title">
@@ -6207,9 +6208,44 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   }
   const stopsSample=byId("mm-stop-sample"),stopsSide=byId("mm-stop-side");
   const stopsPath=byId("mm-stop-path"),stopsWrap=byId("mm-stop-wrap"),stopsRows=byId("mm-stop-rows"),stopsMethod=byId("mm-stop-method");
+  const stopsFrame=byId("mm-stop-frame");
   function renderStops(){
     const mode=stopsPath.value;
-    const supported=asset.value==="XAUTUSD";
+    const daily=window.miscMonkDailyObjectiveStops;
+    const latest=daily?.version===1?daily.assets[asset.value]:null;
+    const archived=asset.value==="XAUTUSD";
+    byId("mm-stop-frame-control").hidden=!latest;
+    byId("mm-stop-sample-control").hidden=!!latest;
+    byId("mm-stop-target-col").hidden=!!latest;
+    if(latest){
+      stopsSample.disabled=false;
+      stopsPath.disabled=stopsSide.disabled=false;
+      stopsMethod.hidden=true;
+      stopsRows.replaceChildren();
+      const sides=stopsSide.value==="all"?["long","short"]:[stopsSide.value];
+      const kind=mode==="rotate"?"rotation":"base";
+      const labels={"rulebook":"Rulebook stop","value-edge-plus-tick":"Value edge + one tick","prior-day-extreme":"Prior-day high / low","prior-day-extreme-plus-tick":"Prior-day extreme + one tick"};
+      for(const side of sides){
+        const track=latest.tracks["fa-"+kind+"-"+side+":"+stopsFrame.value];
+        if(!track)continue;
+        for(const [key,name] of Object.entries(labels)){
+          if(!track[key])continue;
+          const [fills,resolved,paired,total,delta,drawdown]=track[key];
+          const row=add(stopsRows,"tr",""),head=add(row,"th",name+" · "+side);
+          head.scope="row";
+          if(key==="rulebook")head.className="mm-stop-baseline";
+          for(const value of [resolved+" / "+fills,resolved?rText(total/resolved):"—",
+            key!=="rulebook"&&paired?rText(delta/paired)+" ("+paired+")":"—",
+            resolved?drawdown.toFixed(2)+"R":"—"])add(row,"td",value);
+        }
+      }
+      stopsWrap.hidden=!stopsRows.children.length;
+      byId("mm-stop-status").textContent=(latest.through?"Verified archive through "+latest.through+" UTC. ":"No verified sessions. ")+
+        (stopsWrap.hidden?"No modeled fills for this selection. ":"Drawdown uses daily results grouped by entry date. ")+
+        "Research only · gross R · fixed entries and targets.";
+      return;
+    }
+    const supported=archived;
     const source=window.miscMonkObjectiveStops;
     const study=supported&&source?.version===1&&source.symbol==="XAUTUSD"?source.books[mode]:null;
     const status=byId("mm-stop-status");
@@ -6218,7 +6254,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     stopsWrap.hidden=true;
     stopsRows.replaceChildren();
     if(!study){
-      status.textContent=supported?"Stop study data is unavailable.":"Historical stop comparisons are currently available for XAUTUSD Failed Auction 1H.";
+      status.textContent=supported?"Stop study data is unavailable.":"Awaiting the first published daily stop comparison for this asset.";
       return;
     }
     const side=stopsSide.value;
@@ -6246,6 +6282,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
         scored?dd.toFixed(2)+"R":"—"])add(row,"td",v);
     }
   }
+  stopsFrame.addEventListener("change",renderStops);
   stopsPath.addEventListener("change",renderStops);
   asset.addEventListener("change",renderStops);
   stopsSample.addEventListener("change",renderStops);
