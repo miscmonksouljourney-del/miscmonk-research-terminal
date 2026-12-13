@@ -941,7 +941,10 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 #panel-overview #panel-footprint>.overview-explanation{display:none!important}
 #panel-overview #live-chart-workspace>.chart-decision{grid-template-columns:minmax(0,1fr)}
 #panel-overview #live-chart-workspace > :is(.liq-chart-header,#panel-liquidity,#chart-context-menu),
-#panel-overview #live-trade-outlook{display:none!important}
+#panel-overview .chart-decision > :is(.chart-decision-heading,.chart-narrative:not(#live-chart-read)){display:none!important}
+#panel-overview #live-chart-read{gap:7px}
+#panel-overview #live-chart-read>p{font-variant-numeric:tabular-nums}
+#panel-overview #live-chart-read>p:first-child{font-weight:650}
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace > :is(.chart-decision,.chart-detail-panel){display:none}
 #panel-heatmap #live-chart-workspace:has(>.workspace-footprint:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(230px,24%)}
 #panel-heatmap #live-chart-workspace .workspace-footprint{overflow:auto;max-height:calc(100dvh - 105px)}
@@ -1171,7 +1174,14 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
             </details>
           </div>
           </header>
-          <div class="chart-decision" aria-label="Current trade decision">
+          <div class="chart-decision" aria-label="Live chart read">
+            <div id="live-chart-read" class="chart-narrative">
+              <p id="chart-read-price">Loading the selected chart…</p>
+              <p id="chart-read-levels"></p>
+              <p id="chart-read-depth"></p>
+              <p id="chart-read-candle"></p>
+              <p id="chart-read-flow"></p>
+            </div>
             <div class="chart-decision-heading">
               <p id="live-trade-status" class="live-trade-status" role="status">WAIT · confirming the hourly close</p>
               <span id="live-decision-price" class="chart-decision-price"></span>
@@ -3426,7 +3436,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     layout(left,right,top,bottom,axis=right){Object.assign(geometry,{left,right,top,bottom,axis});}
   };
 };
-</script><script src="footprint.js?v=shared-chart-reference-1"></script><script>
+</script><script src="footprint.js?v=descriptive-chart-read-1"></script><script>
 (()=>{
   "use strict";
   const get=id=>document.getElementById(id);
@@ -3784,7 +3794,9 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   const onHeatmap=()=>!heatmapPanel.hidden;
   const candlesEnabled=()=>onHeatmap()&&heatmapMode.value!=="heat";
   const depthView=()=>onHeatmap()&&activeSymbol===asset.value&&supportedDepth(activeSymbol);
-  const enabled=()=>depthView()&&!document.hidden;
+  const analyticsPanel=$("panel-overview");
+  const analyticsVisible=()=>!analyticsPanel.hidden;
+  const enabled=()=>(onHeatmap()||analyticsVisible())&&activeSymbol===asset.value&&supportedDepth(activeSymbol)&&!document.hidden;
   function syncChartView(){
     const showDepth=depthView();
     const showFootprint=showDepth&&heatmapMode.value==="heat-footprint";
@@ -4137,6 +4149,71 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       "All approaches and hours pooled. Touches in the same recorded moment are unresolved. Through "+historyIndex.end+" UTC. Counts in displayed order: "+r.counts.join(", ")+" of "+r.eligible+"."+
       (r.eligible<20?" Small sample.":"");
   }
+
+  function renderChartRead(now){
+    if(!analyticsVisible())return;
+    const write=(id,value)=>{const el=$("chart-read-"+id);if(el.textContent!==value)el.textContent=value;};
+    const ids=["price","levels","depth","candle","flow"];
+    if(!supportedDepth(activeSymbol)){ids.forEach(id=>write(id,""));return;}
+    const trade=window.miscMonkChartTrade.recent(activeSymbol,now);
+    const marks=guides();
+    const byName=name=>marks.find(l=>l.name===name);
+    const where=(price,level)=>price===level.price?"at "+level.name:price>level.price?"above "+level.name:"below "+level.name;
+    let top=activeSymbol+".P · "+(trade?"Last traded "+formatPrice(trade.price)+" at "+time.format(trade.stamp)+" IST.":"No recent last-traded price.");
+    const topLevels=[];
+    if(trade){
+      const val=byName("VAL"),vah=byName("VAH"),vwap=byName("VWAP");
+      if(val&&vah)topLevels.push(trade.price>vah.price?"above prior value":trade.price<val.price?"below prior value":
+        trade.price===vah.price?"at prior VAH":trade.price===val.price?"at prior VAL":"inside prior value");
+      if(vwap)topLevels.push(where(trade.price,vwap)+" ("+formatPrice(vwap.price)+")");
+    }
+    if(topLevels.length)top+=" Price is "+topLevels.join(" and ")+".";
+    write("price",top);
+    const name=l=>l.name+" "+formatPrice(l.price);
+    const lo=trade?marks.filter(l=>l.price<trade.price).sort((a,b)=>b.price-a.price)[0]:null;
+    const hi=trade?marks.filter(l=>l.price>trade.price).sort((a,b)=>a.price-b.price)[0]:null;
+    const at=trade?marks.filter(l=>l.price===trade.price):[];
+    const levels=[lo?"Below: "+name(lo):"",at.length?"At price: "+at.map(name).join(", "):"",hi?"Above: "+name(hi):""].filter(Boolean);
+    write("levels",levels.length?"Nearest chart levels · "+levels.join(" · ")+".":"");
+    const book=lastBook&&gold.dataset.stale!=="true"&&Math.abs(now-lastBook.stamp)<=30000?lastBook:null;
+    const displayedBook=checked("show-bids")||checked("show-asks");
+    const bid=book&&checked("show-bids")?rankResting(book.bids,true)[0]:null;
+    const ask=book&&checked("show-asks")?rankResting(book.asks,false)[0]:null;
+    const depthParts=[bid?"largest displayed bid "+exactContracts.format(bid.size)+" contracts at "+formatPrice(bid.price):"",
+      ask?"largest displayed ask "+exactContracts.format(ask.size)+" at "+formatPrice(ask.price):""].filter(Boolean);
+    write("depth",!displayedBook?"":depthParts.length?"Order book at "+time.format(book.stamp)+" IST: "+depthParts.join("; ")+". These are resting orders, not fills.":
+      "Order book: no fresh snapshot.");
+    let candleText="";
+    if(heatmapMode.value!=="heat"){
+      const frame=chartFrame.value,span=candleSpans[frame], c=heatmapCandles(now,span);
+      const closed=c.bars.findLast(bar=>bar.t===c.current-span);
+      const forming=c.bars.find(bar=>bar.t===c.current);
+      const dir=r=>r.close>r.open?"up":r.close<r.open?"down":"flat";
+      const range=r=>formatPrice(r.low)+"–"+formatPrice(r.high);
+      const pieces=[];
+      if(!c.error&&closed)pieces.push(frame.toUpperCase()+" candle closed "+dir(closed)+" at "+formatPrice(closed.close)+
+        " ("+candleTime.format(closed.t+span)+" IST); range "+range(closed)+".");
+      if(!c.error&&forming)pieces.push("Current candle is forming"+(forming.partial?" (partial capture)":"")+
+        ", "+dir(forming)+" from its observed open; range "+range(forming)+".");
+      candleText=pieces.join(" ")||frame.toUpperCase()+" candle: latest data unavailable.";
+    }
+    write("candle",candleText);
+    let flowText="";
+    if(heatmapMode.value==="heat-footprint"){
+      const f=window.miscMonkChartFootprint?.(activeSymbol,now);
+      flowText=f?f.frame+" footprint (forming"+(f.partial?", partial capture":"")+") · "+
+        exactContracts.format(f.total)+" traded contracts; delta "+(f.delta>0?"+":"")+exactContracts.format(f.delta)+
+        " ("+(f.delta>0?"+":"")+(100*f.delta/f.total).toFixed(1)+"%).":"Footprint: no trades captured in the current window.";
+    }
+    if(checked("trades")){
+      const nearOnly=$("liq-print-scope").value==="near";
+      const fill=bubbles.filter(x=>now-x.stamp>=0&&now-x.stamp<=60000&&
+        (!nearOnly||x.refs.some(l=>printLevelEnabled(l.name)))).sort((a,b)=>b.size-a.size||b.stamp-a.stamp)[0];
+      if(fill)flowText+=(flowText?" ":"")+"Large print at "+time.format(fill.stamp)+" IST: "+
+        exactContracts.format(fill.size)+" "+(fill.buy?"buyer":"seller")+"-initiated contracts at "+formatPrice(fill.price)+".";
+    }
+    write("flow",flowText);
+  }
   function renderGuide(){
     const levels=guides();
     const now=Date.now();
@@ -4149,7 +4226,8 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       if(checked("vwap")||[1,2,3].some(n=>checked("sigma"+n)))context.push(levels.some(l=>l.multiple!==undefined)?
         "VWAP/bands through "+time.format(guide.series.cut)+" IST · 1m estimates · 05:30 IST reset":"Awaiting session VWAP");
     overlayNote.textContent=context.join(" | ");
-    drawHeat();
+    renderChartRead(now);
+    if(onHeatmap())drawHeat();
   }
   function heatColor(ratio,ramp){
     const j=Math.max(0,Math.min(1,ratio))*3,i=Math.min(2,Math.floor(j)),f=j-i;
@@ -4186,7 +4264,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     return {frame,bars,count};
   }
   function refreshCandleChart(now){
-    if(!enabled()||!candlesEnabled()||candleRequest||now<candleRetry)return;
+    if(!enabled()||heatmapMode.value==="heat"||candleRequest||now<candleRetry)return;
     const frame=chartFrame.value,span=candleSpans[frame],current=Math.floor(now/span)*span;
     if(!span)return;
     const controller=new AbortController(),req=candleRequest={controller,frame};
@@ -4685,15 +4763,16 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       overlayNote.textContent="";canvas.title="";
       $("liq-heat-count").textContent="";
       $("liq-print-status").textContent="";
+      renderChartRead(Date.now());
       priorPocNear=false;lastPocDisplay="";
       gold.dataset.stale="false";
     }
     syncChartView();
     if(enabled()){
-      updateChartMode();
+      if(onHeatmap())updateChartMode();
       if(!timer){sample();timer=setInterval(sample,every);}
       else refreshCandleChart(Date.now());
-      drawHeat();
+      if(onHeatmap())drawHeat();else renderChartRead(Date.now());
     }else stopDepth();
   }
   for(const name of [...priorNames.map(n=>"key-"+n.toLowerCase()),"vwap","nodes","sigma1","sigma2","sigma3","fit"])
@@ -4705,7 +4784,12 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     candleRequest?.controller.abort();candleRequest=null;candleRetry=0;
     sync();
   }
-  setInterval(()=>{if(enabled()){const now=Date.now();importSharedPrints(now);updateCandleTimer();drawHeat();}},1000);
+  setInterval(()=>{
+    if(!enabled())return;
+    const now=Date.now();importSharedPrints(now);
+    if(onHeatmap()){updateCandleTimer();drawHeat();}
+    else renderChartRead(now);
+  },1000);
   for(const key of ["bids","asks","last","mid","ladder"])$("liq-show-"+key).addEventListener("change",drawHeat);
   for(const id of ["liq-depth-levels","liq-fit-depth"])$(id).addEventListener("change",drawHeat);
   chartFrame.addEventListener("change",switchLiquidityChart);
@@ -4749,6 +4833,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   asset.addEventListener("change",sync);
   const tabObserver=new MutationObserver(sync);
   tabObserver.observe(heatmapPanel,{attributeFilter:["hidden"]});
+  tabObserver.observe(analyticsPanel,{attributeFilter:["hidden"]});
   document.addEventListener("visibilitychange",sync);
   sync();
 })();</script>
