@@ -59,8 +59,43 @@ jobs:
             fi
             git push origin "$commit:$ref"
           fi
+      - name: Verify Delta Exchange India fees daily
+        env:
+          GIT_AUTHOR_NAME: MiscMonk Research
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: MiscMonk Research
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          ref=refs/heads/delta-fee-journal
+          seed=$(mktemp)
+          cp delta-fee-snapshot.js "$seed"
+          parent=
+          set +e
+          remote=$(git ls-remote --exit-code origin "$ref")
+          status=$?
+          set -e
+          if [ "$status" = 0 ]; then
+            git fetch --no-tags --depth=1 origin "$ref"
+            parent=$(git rev-parse FETCH_HEAD)
+            git show "$parent:delta-fee-snapshot.js" > "$seed"
+          elif [ "$status" != 2 ]; then
+            exit "$status"
+          fi
+          if ! node research/refresh-delta-fees.cjs "$seed" delta-fee-snapshot.js; then
+            echo "::warning::Delta fee verification failed. Publishing last verified fee snapshot."
+            cp "$seed" delta-fee-snapshot.js
+          elif [ -z "$parent" ] || ! cmp -s "$seed" delta-fee-snapshot.js; then
+            blob=$(git hash-object -w delta-fee-snapshot.js)
+            tree=$(printf '100644 blob %s\tdelta-fee-snapshot.js\n' "$blob" | git mktree)
+            if [ -n "$parent" ]; then
+              commit=$(git commit-tree "$tree" -p "$parent" -m "Verify daily Delta fee snapshot")
+            else
+              commit=$(git commit-tree "$tree" -m "Initialize Delta fee snapshot")
+            fi
+            git push origin "$commit:$ref"
+          fi
       - uses: actions/configure-pages@v5
-      - run: mkdir site && cp index.html latest.json event-statistics.json live-events.json daily-research.js research-chat.js footprint.js failed-auction-replay.js failed-auction-replay.json structure-backtest-data.js vwap-study.js vwap-panel.js vwap-archive.txt reversal-data.js reversal-archive.txt reversal-study.js reversal-forward.js trend-data.js trend-archive.json hourly-close-data.js hourly-close-archive.txt outlier-events.js live-paper-gate.js paper-event-link.js extended-paper-study.js extended-paper-forward.js extended-paper-panel.js crypto-paper-runner.js crypto-event-logs.js crypto-BTCUSD-engine.js crypto-BTCUSD-vwap.txt crypto-BTCUSD-reversal.txt crypto-BTCUSD-trend.txt crypto-ETHUSD-engine.js crypto-ETHUSD-vwap.txt crypto-ETHUSD-reversal.txt crypto-ETHUSD-trend.txt crypto-SOLUSD-engine.js crypto-SOLUSD-vwap.txt crypto-SOLUSD-reversal.txt crypto-SOLUSD-trend.txt crypto-BTCUSD-failed.txt crypto-ETHUSD-failed.txt crypto-SOLUSD-failed.txt crypto-BTCUSD-failed-engine.js crypto-ETHUSD-failed-engine.js crypto-SOLUSD-failed-engine.js catalog-study.js catalog-journal.js naked-poc-study-data.js catalog-XAUTUSD.txt catalog-BTCUSD.txt catalog-ETHUSD.txt catalog-SOLUSD.txt outlier-journal.json outlier-discovery.js objective-stop-study.js site/
+      - run: mkdir site && cp index.html latest.json event-statistics.json live-events.json daily-research.js research-chat.js footprint.js failed-auction-replay.js failed-auction-replay.json structure-backtest-data.js vwap-study.js vwap-panel.js vwap-archive.txt reversal-data.js reversal-archive.txt reversal-study.js reversal-forward.js trend-data.js trend-archive.json hourly-close-data.js hourly-close-archive.txt outlier-events.js live-paper-gate.js paper-event-link.js extended-paper-study.js extended-paper-forward.js extended-paper-panel.js crypto-paper-runner.js crypto-event-logs.js crypto-BTCUSD-engine.js crypto-BTCUSD-vwap.txt crypto-BTCUSD-reversal.txt crypto-BTCUSD-trend.txt crypto-ETHUSD-engine.js crypto-ETHUSD-vwap.txt crypto-ETHUSD-reversal.txt crypto-ETHUSD-trend.txt crypto-SOLUSD-engine.js crypto-SOLUSD-vwap.txt crypto-SOLUSD-reversal.txt crypto-SOLUSD-trend.txt crypto-BTCUSD-failed.txt crypto-ETHUSD-failed.txt crypto-SOLUSD-failed.txt crypto-BTCUSD-failed-engine.js crypto-ETHUSD-failed-engine.js crypto-SOLUSD-failed-engine.js catalog-study.js catalog-journal.js naked-poc-study-data.js catalog-XAUTUSD.txt catalog-BTCUSD.txt catalog-ETHUSD.txt catalog-SOLUSD.txt outlier-journal.json outlier-discovery.js objective-stop-study.js delta-fee-snapshot.js site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
