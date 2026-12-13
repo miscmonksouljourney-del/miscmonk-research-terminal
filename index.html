@@ -1514,11 +1514,16 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     </div>
     <button type="button" id="performance-chart-toggle" aria-controls="performance-chart" aria-expanded="false">Show event chart</button>
     <div class="performance-picker">
-      <span class="performance-picker-label" id="rulebook-event-label">Event</span>
+      <span class="performance-picker-label" id="rulebook-event-label">Setup</span>
       <button type="button" class="performance-picker-toggle" id="rulebook-event" aria-labelledby="rulebook-event-label rulebook-event-value" aria-expanded="false" aria-controls="rulebook-event-options" disabled>
         <span id="rulebook-event-value">Loading events…</span>
       </button>
       <div class="performance-picker-options" id="rulebook-event-options" role="group" aria-labelledby="rulebook-event-label" hidden></div>
+    </div>
+    <div class="performance-picker performance-picker-compact" id="rulebook-return-picker" hidden>
+      <span class="performance-picker-label" id="rulebook-return-label">Return entry</span>
+      <button type="button" class="performance-picker-toggle" id="rulebook-return-choice" aria-labelledby="rulebook-return-label rulebook-return-choice-value" aria-expanded="false" aria-controls="rulebook-return-choice-options"><span id="rulebook-return-choice-value">1H close</span></button>
+      <div class="performance-picker-options" id="rulebook-return-choice-options" role="group" aria-labelledby="rulebook-return-label" hidden></div>
     </div>
     <div class="performance-picker performance-picker-compact" data-picker="timeframe">
       <span class="performance-picker-label" id="rulebook-entry-label">Entry timeframe</span>
@@ -1690,7 +1695,9 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 <h3 id="fa-directional-title">Failed Auction · Directional confirmation</h3>
 <p class="comparison-note">Green 1H close for longs, red for shorts. The control uses the same replay without the candle-color rule.</p>
 <div class="outlier-filters" id="fa-directional-filters">
-<label>Event <select id="fa-directional-event"></select></label>
+<label>Setup <select id="fa-directional-event"><option value="base">Reclaim → POC</option><option value="rotation">Full value rotation</option><option value="return">Return from POC</option></select></label>
+<label id="fa-directional-return-wrap" hidden>Return entry <select id="fa-directional-return"><option value="close">1H close</option><option value="retest">POC retest</option></select></label>
+<label>Direction <select id="fa-directional-side"><option value="all">Both</option><option value="long">Long</option><option value="short">Short</option></select></label>
 <label>Entry timeframe <select id="fa-directional-frame"><option value="60">1H candle close</option><option value="1">1m BOS / CHoCH</option><option value="2">2m BOS / CHoCH</option><option value="3">3m BOS / CHoCH</option><option value="5">5m BOS / CHoCH</option><option value="15">15m BOS / CHoCH</option></select></label>
 <label>Lookback <select id="fa-directional-days"><option value="5">5D</option><option value="11">11D</option><option value="22" selected>22D</option><option value="55">55D</option><option value="100">100D</option><option value="200">200D</option></select></label>
 </div>
@@ -5521,7 +5528,7 @@ const FAPaper=(()=>{
     const view=frame+":"+(side??"both");
     if(faRuleView===view)return;
     faRuleView=view;
-    faGuideTitle.textContent=side==="short"?"Short · VAH → POC":side==="long"?"Long · VAL → POC":"Both sides · 1H reclaim → POC";
+    faGuideTitle.textContent=side==="short"?"Short · VAH → POC":side==="long"?"Long · VAL → POC":"Reclaim → POC";
     faGuideLongHead.hidden=side==="short";
     faGuideShortHead.hidden=side==="long";
     if(!frame){
@@ -5653,7 +5660,7 @@ const FAPaper=(()=>{
     const long=faVariantGuide(variant,"long",frame),short=faVariantGuide(variant,"short",frame);
     const active=side==="short"?short:long,rotate=variant==="rotate",retest=variant==="retest";
     const ltf=frameLabel(frame);
-    faGuideTitle.textContent=registry.find(([key])=>key===id)[1];
+    faGuideTitle.textContent=side?registry.find(([key])=>key===id)[1]:rotate?"Full value rotation":"Return from POC · "+(retest?"POC retest":"1H close");
     faGuideLongHead.textContent=rotate?"Long: VAL → VAH":"Long: VAH → POC → VAH";
     faGuideShortHead.textContent=rotate?"Short: VAH → VAL":"Short: VAL → POC → VAL";
     faGuideLongHead.hidden=side==="short";faGuideShortHead.hidden=side==="long";
@@ -5917,10 +5924,10 @@ const FAPaper=(()=>{
     }
     definitionText.textContent=intro;
     const catalogEvent=MMCatalog.books[rulebookName]?.specs.find(e=>e.id===rulebookEvent);
-    const selectedEvent=rulebookGroups().flatMap(group=>group.events).find(([id])=>id===rulebookEvent)?.[1];
+    const selectedEvent=rulebookGroups().flatMap(group=>group.events).find(([id])=>id===rulebookSetup())?.[1];
     const context=byId("performance-guide-event");
     context.hidden=!selectedEvent;
-    context.textContent=selectedEvent?"Selected event · "+selectedEvent:"";
+    context.textContent=selectedEvent?"Selected "+(rulebookName==="Failed Auction"?"setup":"event")+" · "+selectedEvent:"";
     const failed=rulebookName==="Failed Auction";
     const guide=failed?parseFaGuide(rulebookEvent):null;
     const reclaimGuide=guide?.variant==="base",variantGuide=!!guide&&!reclaimGuide;
@@ -6630,10 +6637,15 @@ const FAPaper=(()=>{
   const cryptoGroups=f=>f==="failed"?cryptoFaGroup:f==="vwap"?vwapGroups:f==="reversal"?reversalGroups:trendGroups;
   const catalogGroups=Object.values(MMCatalog.books).map(book=>({id:book.id,title:book.name,events:book.specs.map(e=>[e.id,e.label])}));
   // The rulebook selects definitions and schematic examples, not an asset or archive.
-  let rulebookName="Failed Auction",rulebookEvent="all",rulebookTiming="original";
+  let rulebookName="Failed Auction",rulebookEvent="all",rulebookTiming="original",rulebookReturn="close";
   const rulebookSelections=new Map();
+  const faSetupGroups=[{id:"fa-setups",title:"Failed Auction setups",events:[
+    ["all","Reclaim → POC"],["rotate-all","Full value rotation"],["fa-return","Return from POC"]
+  ]}];
+  const faReturnGroup=[{id:"return-entry",title:"Return entry",events:[["close","1H close"],["retest","POC retest"]]}];
+  const rulebookSetup=()=>rulebookName==="Failed Auction"&&/^(close|retest)-all$/.test(rulebookEvent)?"fa-return":rulebookEvent;
   function rulebookGroups(){
-    if(rulebookName==="Failed Auction")return eventGroups;
+    if(rulebookName==="Failed Auction")return faSetupGroups;
     if(rulebookName==="VWAP")return vwapGroups;
     if(rulebookName==="Order Flow Reversal")return reversalGroups;
     if(rulebookName==="Trend Continuation")return trendGroups;
@@ -6646,8 +6658,12 @@ const FAPaper=(()=>{
     [rulebookEvent,rulebookTiming]=rulebookSelections.get(value)??[rulebookGroups()[0]?.events[0]?.[0],"original"];
     refreshRulebook();
   });
-  const syncRulebookEvent=mountPerformancePicker("rulebook-event",[...eventGroups,...vwapGroups,...reversalGroups,...trendGroups,...catalogGroups],value=>{
-    rulebookEvent=value;refreshRulebook();
+  const syncRulebookEvent=mountPerformancePicker("rulebook-event",[...faSetupGroups,...vwapGroups,...reversalGroups,...trendGroups,...catalogGroups],value=>{
+    rulebookEvent=value==="fa-return"?rulebookReturn+"-all":value;refreshRulebook();
+  });
+  const syncRulebookReturn=mountPerformancePicker("rulebook-return-choice",faReturnGroup,value=>{
+    if(rulebookSetup()!=="fa-return")return;
+    rulebookReturn=value;rulebookEvent=value+"-all";refreshRulebook();
   });
   const syncRulebookTiming=mountPerformancePicker("rulebook-entry-choice",[{id:"guide-frames",title:"Entry timeframe",events:entryOptions}],value=>{
     rulebookTiming=value;refreshRulebook();
@@ -6656,7 +6672,11 @@ const FAPaper=(()=>{
     const groups=rulebookGroups(),hasEvent=groups.some(group=>group.events.length>0);
     const study=!!MMCatalog.books[rulebookName];
     syncRulebookName(rulebookName);
-    syncRulebookEvent(rulebookEvent,!hasEvent,hasEvent?"":"Definition only",eventTracks(groups));
+    const setup=rulebookSetup(),isReturn=rulebookName==="Failed Auction"&&setup==="fa-return";
+    byId("rulebook-event-label").textContent=rulebookName==="Failed Auction"?"Setup":"Event";
+    syncRulebookEvent(setup,!hasEvent,hasEvent?"":"Definition only",eventTracks(groups));
+    byId("rulebook-return-picker").hidden=!isReturn;
+    syncRulebookReturn(rulebookReturn,!isReturn);
     byId("rulebook-entry-choice").parentElement.hidden=study||!hasEvent;
     syncRulebookTiming(rulebookTiming,study||!hasEvent);
     chartButton.disabled=!hasEvent;
@@ -7315,6 +7335,7 @@ refresh();setInterval(refresh,20000);
 #panel-performance[data-fa-directional] .performance-controls :is(.performance-picker:has(#performance-event),.performance-picker:has(#performance-entry-choice)){display:none}
 #panel-performance :is(#fa-directional-view,#fa-legacy-note){justify-self:start}
 #panel-performance :is(#fa-directional-view,#fa-legacy-note,#fa-directional-table,#fa-directional-fills,#fa-directional-more,#fa-directional-filters)[hidden]{display:none}
+#fa-directional-return-wrap[hidden]{display:none}
 #fa-directional-history summary{cursor:pointer;color:var(--perf-text);margin:8px 0;font-size:12px}
 #fa-directional-history tbody th{text-align:left;color:#edce99}
 </style>
@@ -7324,15 +7345,7 @@ refresh();setInterval(refresh,20000);
  const $=id=>document.getElementById(id),book=$("performance-playbook"),asset=$("asset"),panel=$("panel-performance");
  const get=name=>$("fa-directional-"+name);
  const event=get("event"),frame=get("frame"),days=get("days"),view=get("view"),card=get("history"),table=get("table"),fills=get("fills"),status=get("status"),more=get("more");
- const modes=[
-  ["base","Reclaim → POC","VAL → POC","VAH → POC"],["rotation","Full value rotation","VAL → VAH","VAH → VAL"],
-  ["close","Return · 1H close","VAH → POC → VAH","VAL → POC → VAL"],["retest","Return · POC retest","VAH → POC → VAH","VAL → POC → VAL"]
- ];
- for(const [mode,title,long,short] of modes){
-   const g=document.createElement("optgroup");g.label=title;
-   for(const [d,n] of [["all","Both sides · "+title],["long","Long · "+long+(mode==="close"?" · 1H close":mode==="retest"?" · POC retest":"")],["short","Short · "+short+(mode==="close"?" · 1H close":mode==="retest"?" · POC retest":"")]])g.append(new Option(n,mode+":"+d));
-   event.append(g);
- }
+ const sidePick=get("side"),returnPick=get("return"),returnWrap=get("return-wrap");
  let active=true,bundle,loading,failed=false,limit=20;
  const sec=d=>Date.parse(d+"T00:00:00Z")/1000,date=t=>new Date(t*1000).toISOString().slice(0,10);
  const ist=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false});
@@ -7354,7 +7367,9 @@ refresh();setInterval(refresh,20000);
    if(!tape){status.textContent=failed?"Directional replay unavailable. Legacy results are separate.":bundle?"No directional confirmation backtest for this asset.":"Loading the directional replay…";return;}
    const start=sec(bundle.through)-(Number(days.value)-1)*86400,end=sec(bundle.through)+86400;
    const n=tape.coverage.filter(d=>sec(d)>=start&&sec(d)<end).length;
-   const [mode,side]=event.value.split(":"),directions=side==="all"?["long","short"]:[side];
+   const isReturn=event.value==="return";
+   returnWrap.hidden=!isReturn;
+   const mode=isReturn?returnPick.value:event.value,side=sidePick.value,directions=side==="all"?["long","short"]:[side];
    status.textContent=date(start)+" to "+bundle.through+" UTC · "+n+" of "+days.value+" sessions eligible · grouped by entry date."+(mode==="retest"?(frame.value==="60"?" Entry is at the qualifying 1H close after the POC retest, not on touch.":" Structure confirmation must follow the directional 1H close after the POC retest."):"");
    const read=kind=>directions.flatMap(d=>(tape[kind]["fa-"+mode+"-"+d+":"+frame.value]??[]).filter(x=>x[0]>=start&&x[0]<end).map(x=>[...x,d])).sort((a,b)=>b[0]-a[0]);
    const control=read("control"),newRows=read("directional"),host=get("summary");host.replaceChildren();
@@ -7369,7 +7384,7 @@ refresh();setInterval(refresh,20000);
  }
  view.addEventListener("click",()=>{active=!active;render();});
  document.addEventListener("miscmonk:fa-legacy",()=>{active=false;render();});
- for(const x of [asset,book,event,frame,days])x.addEventListener("change",()=>{limit=20;render();});
+ for(const x of [asset,book,event,sidePick,returnPick,frame,days])x.addEventListener("change",()=>{limit=20;render();});
  more.addEventListener("click",()=>{limit+=20;render();});
  new MutationObserver(render).observe(panel,{attributes:true,attributeFilter:["hidden"]});
  render();
