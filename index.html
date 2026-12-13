@@ -1742,7 +1742,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 <section class="fa-matrix-events" aria-labelledby="fa-directional-events-title">
 <h4 id="fa-directional-events-title">Playbook events</h4>
 <div class="fa-structure-scroll"><table aria-label="Gross R by event and entry timeframe"><thead><tr><th scope="col">Events</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="fa-directional-summary"></tbody></table></div>
-<p class="comparison-note">Gross R before costs. Overall rows combine both directions per event family. Former POC Retest rows reuse the same 1H Close Return setups and are not counted again. Each lookback is calculated separately. Select a result to chart its window. A dash means no resolved trades.</p></section></div>
+<p class="comparison-note">Gross R before costs. Overall rows combine both directions per event family. Former POC Retest rows reuse the same 1H Close Return setups and are not counted again. Each lookback is calculated separately. Select a result to chart its window. A dash means no resolved trades. Gold marks an event result with at least 30 resolved trades, gross expectancy of +0.20R per trade or higher, gross profit factor of 1.25 or higher, and maximum gross drawdown of 10R or less.</p></section></div>
 <details id="fa-directional-fills" hidden><summary>Reviewed fills</summary><div class="fa-structure-scroll"><table aria-label="Resolved reviewed fills"><thead><tr><th>Entry · IST</th><th>Side</th><th>Exit · IST</th><th>Outcome</th><th>Gross R</th></tr></thead><tbody id="fa-directional-log"></tbody></table></div><button type="button" id="fa-directional-more" hidden>More fills</button></details>
 <details id="fa-directional-archive" hidden><summary>Previous-rule research</summary><p id="fa-directional-archive-copy" class="comparison-note"></p><p class="comparison-note">Replayed on the same sessions, stops and targets. Separate former POC Retest is not included in any reviewed result.</p></details>
 <p class="comparison-note">Open and ambiguous outcomes are unscored. The existing paper journal is unchanged and still uses the legacy rule.</p>
@@ -7479,6 +7479,25 @@ refresh();setInterval(refresh,20000);
  const r=x=>(x<0?"−":x>0?"+":"")+Math.abs(x).toFixed(2)+"R";
  const el=(tag,value)=>Object.assign(document.createElement(tag),{textContent:value});
  const sum=rows=>rows.reduce((a,x)=>a+x[3],0);
+ function qualifiesForHighlight(rows,gross){
+   // These results are gross. Use exit order and group simultaneous exits for drawdown.
+   if(rows.length<30||gross/rows.length<.20)return false;
+   let gains=0,losses=0;
+   const exits=new Map();
+   for(const [,exit,,result] of rows){
+     if(result>0)gains+=result;
+     else losses-=result;
+     exits.set(exit,(exits.get(exit)??0)+result);
+   }
+   if(gains<1.25*losses)return false;
+   let equity=0,peak=0;
+   for(const [,result] of [...exits].sort((a,b)=>a[0]-b[0])){
+     equity+=result;
+     peak=Math.max(peak,equity);
+     if(peak-equity>10)return false;
+   }
+   return true;
+ }
  function outcomeCounts(rows){
    return rows.reduce((acc,row)=>{const gross=row[3];acc[gross>0?0:gross<0?1:2]++;return acc;},[0,0,0]);
  }
@@ -7610,10 +7629,16 @@ refresh();setInterval(refresh,20000);
         const td=el("td",""),stack=el("div","");stack.className="fa-matrix-windows";
         for(const windowDays of windows){
         const rows=read("directional",mode,tf,only,windowDays),chosen=event===id&&frame===tf&&dayCount===windowDays;
-        const result=rows.length?r(sum(rows)):"—",btn=el("button",result);
+        const gross=sum(rows),result=rows.length?r(gross):"—",btn=el("button",result);
         btn.type="button";btn.dataset.cell=id+":"+tf+":"+windowDays;btn.setAttribute("aria-pressed",String(chosen));
         btn.setAttribute("aria-label",eventLabel+", "+tfLabel+", "+(customRange?rangeLabel:windowDays+"D")+", "+(rows.length?result+" from "+rows.length+" resolved trades":"no resolved trades"));
-        btn.className=rows.length?(sum(rows)<0?"fa-matrix-negative":sum(rows)>0?"fa-matrix-positive":""):"fa-matrix-missing";
+        btn.className=rows.length?(gross<0?"fa-matrix-negative":gross>0?"fa-matrix-positive":""):"fa-matrix-missing";
+        if(qualifiesForHighlight(rows,gross)){
+          tr.classList.add("fa-edge-row");
+          btn.classList.add("fa-edge-result");
+          btn.title="Meets the gross performance screen";
+          btn.setAttribute("aria-label",btn.getAttribute("aria-label")+", meets the gross performance screen");
+        }
         if(windows.length>1)btn.replaceChildren(el("small",windowDays+"D"),el("span",result));
         btn.onclick=()=>{event=id;frame=tf;dayCount=windowDays;limit=20;render();};
         stack.append(btn);
@@ -7887,3 +7912,9 @@ main>#panel-performance{
   new MutationObserver(position).observe(document.getElementById("panel-performance"),{attributes:true,attributeFilter:["hidden","data-fa-directional"]});
 })();
 </script>
+
+<style>
+#panel-performance #fa-directional-table .fa-edge-row>th:first-child{box-shadow:inset 2px 0 #edce99;background:#edce990d}
+#panel-performance #fa-directional-table button.fa-edge-result{border-color:#edce9973;background:#edce9916;color:#ffe2b1}
+#panel-performance #fa-directional-table button.fa-edge-result[aria-pressed="true"]{border-color:#edce99;background:#edce9930}
+</style>
