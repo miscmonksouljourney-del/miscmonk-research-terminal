@@ -1663,7 +1663,6 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
         <button type="submit">Apply dates</button>
         <button type="button" id="fa-directional-clear-dates" hidden>Clear dates</button>
       </form>
-      <label class="fa-cost-input">Costs / trade (R) <input id="fa-directional-cost" type="number" min="0" step="any" placeholder="R" aria-describedby="fa-net-method"></label>
     </div>
     <div class="performance-picker">
       <span class="performance-picker-label" id="performance-event-label">Backtested event</span>
@@ -1713,7 +1712,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 <section id="fa-directional-scorecard" aria-label="Backtest scorecard">
 <div class="fa-score-win"><span class="fa-metric-label">Trade win rate <button type="button" class="fa-metric-help" aria-label="About Trade win rate" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="The percentage of resolved trades with positive gross R. Breakeven trades count in the total but not as wins. W, BE and L are the win, breakeven and loss counts.">!</button></span><div class="fa-score-gauge" aria-hidden="true"><svg viewBox="0 0 108 58"><path d="M 6,54 A 48,48 0 0 1 102,54" pathLength="100"/><g id="fa-score-gauge-segments"></g></svg><strong id="fa-score-win-gauge"></strong></div><small id="fa-score-win-counts"></small></div>
 <div><span class="fa-metric-label">Profit factor <button type="button" class="fa-metric-help" aria-label="About Profit factor" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Total gross R from winning trades divided by the absolute gross R lost on losing trades. A value above 1 means gross gains exceeded gross losses. ∞ means there were gains and no losses.">!</button></span><strong id="fa-score-pf"></strong><small>Gross gains ÷ gross losses</small></div>
-<div><span class="fa-metric-label">Trade expectancy <button type="button" class="fa-metric-help" aria-label="About Trade expectancy" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Average gross R per resolved trade. Divide total gross R by the number of resolved trades, including breakevens. A value of +0.14R means an average gain of 0.14 times initial risk per trade before costs.">!</button></span><strong id="fa-score-expectancy"></strong><small>Gross R per resolved trade</small><small id="fa-score-net-expectancy" aria-live="polite">Net unavailable</small></div>
+<div><span class="fa-metric-label">Trade expectancy <button type="button" class="fa-metric-help" aria-label="About Trade expectancy" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Average gross R per resolved trade. Divide total gross R by the number of resolved trades, including breakevens. A value of +0.14R means an average gain of 0.14 times initial risk per trade before costs.">!</button></span><strong id="fa-score-expectancy"></strong><small>Gross R per resolved trade</small></div>
 <div><span class="fa-metric-label">Avg. win / loss trade <button type="button" class="fa-metric-help" aria-label="About Avg. win / loss trade" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Average winning trade divided by the absolute size of the average losing trade, both measured in R. The ratio requires at least one win and one loss.">!</button></span><strong id="fa-score-payoff"></strong><small id="fa-score-avg"></small></div>
 <div><span class="fa-metric-label">Gross P&amp;L <button type="button" class="fa-metric-help" aria-label="About Gross P&amp;L" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Sum of the resolved trades’ profit and loss before costs, expressed in R. For each trade, 1R is the risk from entry to its initial stop.">!</button></span><strong id="fa-score-pnl"></strong><small>Before costs · in R</small></div>
 <div><span class="fa-metric-label">Day streak <button type="button" class="fa-metric-help" aria-label="About Day streak" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Consecutive winning or losing UTC exit days, based on each day’s combined gross R. Days without resolved trades are skipped. A flat day breaks the streak. The line below shows the longest win and loss runs in the selected results.">!</button></span><strong id="fa-score-day"></strong><small id="fa-score-day-best"></small></div>
@@ -1743,7 +1742,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 <section class="fa-matrix-events" aria-labelledby="fa-directional-events-title">
 <h4 id="fa-directional-events-title">Playbook events</h4>
 <div class="fa-structure-scroll"><table aria-label="Gross R by event and entry timeframe"><thead><tr><th scope="col">Events</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="fa-directional-summary"></tbody></table></div>
-<p class="comparison-note">Gross R before costs. Overall rows combine both directions per event family. Former POC Retest rows reuse the same 1H Close Return setups and are not counted again. Each lookback is calculated separately. Select a result to chart its window. A dash means no resolved trades. <span id="fa-net-method">Enter estimated round-trip fees and slippage in R per trade to show modeled net expectancy. The archive stores gross R and has no fill prices.</span> <span id="fa-net-screen"></span></p></section></div>
+<p class="comparison-note">Gross R before costs. Overall rows combine both directions per event family. Former POC Retest rows reuse the same 1H Close Return setups and are not counted again. Each lookback is calculated separately. Select a result to chart its window. A dash means no resolved trades. Gold marks an event result with at least 30 resolved trades, gross expectancy of +0.20R per trade or higher, gross profit factor of 1.25 or higher, and maximum gross drawdown of 10R or less.</p></section></div>
 <details id="fa-directional-fills" hidden><summary>Reviewed fills</summary><div class="fa-structure-scroll"><table aria-label="Resolved reviewed fills"><thead><tr><th>Entry · IST</th><th>Side</th><th>Exit · IST</th><th>Outcome</th><th>Gross R</th></tr></thead><tbody id="fa-directional-log"></tbody></table></div><button type="button" id="fa-directional-more" hidden>More fills</button></details>
 <details id="fa-directional-archive" hidden><summary>Previous-rule research</summary><p id="fa-directional-archive-copy" class="comparison-note"></p><p class="comparison-note">Replayed on the same sessions, stops and targets. Separate former POC Retest is not included in any reviewed result.</p></details>
 <p class="comparison-note">Open and ambiguous outcomes are unscored. The existing paper journal is unchanged and still uses the legacy rule.</p>
@@ -7480,13 +7479,12 @@ refresh();setInterval(refresh,20000);
  const r=x=>(x<0?"−":x>0?"+":"")+Math.abs(x).toFixed(2)+"R";
  const el=(tag,value)=>Object.assign(document.createElement(tag),{textContent:value});
  const sum=rows=>rows.reduce((a,x)=>a+x[3],0);
- const costInput=get("cost"),costByAsset=new Map();
- function qualifiesForHighlight(rows,gross,cost=0){
-   if(rows.length<30||gross/rows.length-cost<.20)return false;
+ function qualifiesForHighlight(rows,gross){
+   // These results are gross. Use exit order and group simultaneous exits for drawdown.
+   if(rows.length<30||gross/rows.length<.20)return false;
    let gains=0,losses=0;
    const exits=new Map();
-   for(const [,exit,,grossR] of rows){
-     const result=grossR-cost;
+   for(const [,exit,,result] of rows){
      if(result>0)gains+=result;
      else losses-=result;
      exits.set(exit,(exits.get(exit)??0)+result);
@@ -7625,11 +7623,6 @@ refresh();setInterval(refresh,20000);
    if(!shown.some(([,items])=>items.some(item=>item[0]===event)))event="base";
    const selected=shown.flatMap(([,items])=>items).find(item=>item[0]===event);
    const selectedRows=read("directional",selected[2],frame,selected[3]);
-   const cost=costByAsset.get(asset.value);
-   const basis=cost===undefined?"gross":"modeled net";
-   const netLabel=(gross,n)=>n&&cost!==undefined?r(gross/n-cost)+"/trade net":"Net —";
-   $("fa-net-screen").textContent="Gold screen ("+basis+"): 30+ trades, expectancy ≥ +0.20R/trade, profit factor ≥ 1.25, drawdown ≤ 10R.";
-   $("fa-score-net-expectancy").textContent=netLabel(sum(selectedRows),selectedRows.length);
    const row=([id,eventLabel,mode,only])=>{
       const tr=el("tr",""),th=el("th",eventLabel);th.scope="row";tr.append(th);
       for(const [tf,tfLabel] of frames){
@@ -7640,18 +7633,13 @@ refresh();setInterval(refresh,20000);
         btn.type="button";btn.dataset.cell=id+":"+tf+":"+windowDays;btn.setAttribute("aria-pressed",String(chosen));
         btn.setAttribute("aria-label",eventLabel+", "+tfLabel+", "+(customRange?rangeLabel:windowDays+"D")+", "+(rows.length?result+" from "+rows.length+" resolved trades":"no resolved trades"));
         btn.className=rows.length?(gross<0?"fa-matrix-negative":gross>0?"fa-matrix-positive":""):"fa-matrix-missing";
-        if(qualifiesForHighlight(rows,gross,cost)){
+        if(qualifiesForHighlight(rows,gross)){
           tr.classList.add("fa-edge-row");
           btn.classList.add("fa-edge-result");
-          btn.title="Meets the "+basis+" performance screen";
-          btn.setAttribute("aria-label",btn.getAttribute("aria-label")+", "+btn.title);
+          btn.title="Meets the gross performance screen";
+          btn.setAttribute("aria-label",btn.getAttribute("aria-label")+", meets the gross performance screen");
         }
-        const value=el("span",result);
-        if(cost!==undefined){
-          const net=el("small",netLabel(gross,rows.length));net.className="fa-net-result";value.append(net);
-          btn.setAttribute("aria-label",btn.getAttribute("aria-label")+", "+net.textContent);
-        }
-        btn.replaceChildren(...(windows.length>1?[el("small",windowDays+"D")]:[]),value);
+        if(windows.length>1)btn.replaceChildren(el("small",windowDays+"D"),el("span",result));
         btn.onclick=()=>{event=id;frame=tf;dayCount=windowDays;limit=20;render();};
         stack.append(btn);
         }
@@ -7693,16 +7681,7 @@ refresh();setInterval(refresh,20000);
    calendar.reset();
    toDate.setCustomValidity("");
  }
- for(const x of [asset,book])x.addEventListener("change",()=>{
-   costInput.value=costByAsset.get(asset.value)??"";
-   clearRange();limit=20;render();
- });
- costInput.addEventListener("input",()=>{
-   if(!costInput.validity.valid)return;
-   if(costInput.value==="")costByAsset.delete(asset.value);
-   else costByAsset.set(asset.value,costInput.valueAsNumber);
-   render();
- });
+ for(const x of [asset,book])x.addEventListener("change",()=>{clearRange();limit=20;render();});
  for(const input of [fromDate,toDate])input.addEventListener("input",()=>toDate.setCustomValidity(""));
  calendar.addEventListener("submit",e=>{
    e.preventDefault();
@@ -7939,5 +7918,3 @@ main>#panel-performance{
 #panel-performance #fa-directional-table button.fa-edge-result{border-color:#edce9973;background:#edce9916;color:#ffe2b1}
 #panel-performance #fa-directional-table button.fa-edge-result[aria-pressed="true"]{border-color:#edce99;background:#edce9930}
 </style>
-
-<style>#panel-performance .fa-cost-input{display:inline-flex;align-items:center;gap:5px;font-size:11px}#panel-performance #fa-directional-cost{width:6ch;min-height:27px;padding:2px 5px;background:transparent;color:var(--perf-text);border:1px solid var(--perf-line);border-radius:6px}#panel-performance #fa-directional-table .fa-net-result{display:block;color:var(--perf-muted);font-size:10px}</style>
