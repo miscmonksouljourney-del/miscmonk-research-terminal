@@ -1828,6 +1828,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 <div><span class="fa-metric-label">Trade expectancy <button type="button" class="fa-metric-help" aria-label="About Trade expectancy" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Average gross R per resolved trade. Divide total gross R by the number of resolved trades, including breakevens. A value of +0.14R means an average gain of 0.14 times initial risk per trade before costs.">!</button></span><strong id="fa-score-expectancy"></strong><small>Gross R per resolved trade</small></div>
 <div><span class="fa-metric-label">Avg. win / loss trade <button type="button" class="fa-metric-help" aria-label="About Avg. win / loss trade" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Average winning trade divided by the absolute size of the average losing trade, both measured in R. The ratio requires at least one win and one loss.">!</button></span><strong id="fa-score-payoff"></strong><small id="fa-score-avg"></small></div>
 <div><span class="fa-metric-label">Gross P&amp;L <button type="button" class="fa-metric-help" aria-label="About Gross P&amp;L" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Sum of the resolved trades’ profit and loss before costs, expressed in R. For each trade, 1R is the risk from entry to its initial stop.">!</button></span><strong id="fa-score-pnl"></strong><small>Before costs · in R</small></div>
+<div><span class="fa-metric-label">Max drawdown <button type="button" class="fa-metric-help" aria-label="About Max drawdown" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Largest peak-to-trough decline in cumulative gross R for this selection, measured from zero and updated at resolved trade exits. Trades sharing an exit timestamp are combined.">!</button></span><strong id="fa-score-drawdown"></strong><small>Peak to trough · gross R</small></div>
 <div><span class="fa-metric-label">Day streak <button type="button" class="fa-metric-help" aria-label="About Day streak" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Consecutive winning or losing UTC exit days, based on each day’s combined gross R. Days without resolved trades are skipped. A flat day breaks the streak. The line below shows the longest win and loss runs in the selected results.">!</button></span><strong id="fa-score-day"></strong><small id="fa-score-day-best"></small></div>
 <div><span class="fa-metric-label">Trade streak <button type="button" class="fa-metric-help" aria-label="About Trade streak" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Consecutive wins or losses in order of trade exit. A breakeven breaks the streak. The line below shows the longest win and loss runs in the selected results.">!</button></span><strong id="fa-score-trade"></strong><small id="fa-score-trade-best"></small></div>
 </section>
@@ -7337,18 +7338,25 @@ setInterval(load,15*60*1000);
  }
  function scoreMetrics(rows){
    const ordered=rows.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
-   const daily=new Map(),gross=ordered.map(row=>row[3]),counts=outcomeCounts(rows);
+   const daily=new Map(),exits=new Map(),gross=ordered.map(row=>row[3]),counts=outcomeCounts(rows);
    let gain=0,loss=0;
    for(const [entry,exit,target,value] of ordered){
      if(value>0)gain+=value;
      if(value<0)loss-=value;
+     exits.set(exit,(exits.get(exit)??0)+value);
      const day=Math.floor(exit/86400);
      daily.set(day,(daily.get(day)??0)+Math.round(value*1e6));
    }
-   return {gain,loss,counts,trade:streakStats(gross),day:streakStats(daily.values())};
+   let equity=0,peak=0,drawdown=0;
+   for(const value of exits.values()){
+     equity+=value;
+     peak=Math.max(peak,equity);
+     drawdown=Math.max(drawdown,peak-equity);
+   }
+   return {gain,loss,counts,drawdown,trade:streakStats(gross),day:streakStats(daily.values())};
  }
  function plotScorecard(rows){
-   const {gain,loss,counts,trade,day}=scoreMetrics(rows),[wins,losses,even]=counts,total=rows.length;
+   const {gain,loss,counts,drawdown,trade,day}=scoreMetrics(rows),[wins,losses,even]=counts,total=rows.length;
    const set=(key,value)=>{$("fa-score-"+key).textContent=value;};
    const decimal=value=>value.toFixed(2);
    const rate=total?decimal(wins/total*100)+"%":"—";
@@ -7368,6 +7376,7 @@ setInterval(load,15*60*1000);
    set("payoff",wins&&losses?decimal((gain/wins)/(loss/losses))+"×":"—");
    set("avg",(wins?r(gain/wins):"—")+" avg win / "+(losses?r(-loss/losses):"—")+" avg loss");
    set("pnl",total?r(sum(rows)):"—");
+   set("drawdown",total?decimal(drawdown)+"R":"—");
    for(const [key,v] of [["day",day],["trade",trade]]){
      set(key,!total?"—":!v.last?"Flat":v.current+" "+(key==="day"?"day":"trade")+(v.current===1?"":"s")+" "+(v.last>0?"winning":"losing"));
      set(key+"-best",total?"Longest: "+v.winning+" W · "+v.losing+" L":"No resolved trades");
@@ -7664,7 +7673,7 @@ main>#panel-performance{
 #panel-performance #fa-directional-clear-dates[hidden]{display:none}
 #fa-directional-outcome-legend li :not(:first-child){text-align:right}
 .fa-outcome-label::before{content:"";display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--outcome)}
-#fa-directional-scorecard{grid-column:1/-1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;border-block:1px solid var(--perf-line)}
+#fa-directional-scorecard{grid-column:1/-1;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:0;border-block:1px solid var(--perf-line)}
 #fa-directional-scorecard>div{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:5px 8px;border-inline-end:1px solid var(--perf-line);min-width:0}
 #fa-directional-scorecard>div:last-child{border-inline-end:0}
 #panel-performance #fa-directional-scorecard,#panel-performance #fa-directional-scorecard>div{background:transparent;box-shadow:none}
@@ -7678,7 +7687,6 @@ main>#panel-performance{
 .fa-score-gauge strong{position:absolute;inset:auto 0 0;text-align:center}
 @media(max-width:950px){
   #fa-directional-scorecard{grid-template-columns:repeat(4,minmax(0,1fr))}
-  #fa-directional-scorecard>.fa-score-win{grid-row:span 2}
   #fa-directional-scorecard>div:nth-child(n+5){border-block-start:1px solid var(--perf-line)}
 }
 @media(max-width:620px){
