@@ -4343,21 +4343,27 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const coverage=data.find(result=>result.history)?.history.sessions;
     evidence.replaceChildren(historyHeading(coverage!==undefined?"Reviewed history · Compare "+data.length+" paths":"No reviewed history for this asset"));
     if(coverage===undefined)return;
+    const grid=Object.assign(el("div",""),{className:"review-history-grid"});
+    evidence.append(grid);
     for(const {path,history} of data){
       if(!history)continue;
-      const baseline=history.stats[0];
       const avg=mean=>(mean>0?"+":"")+mean.toFixed(2)+"R";
-      evidence.append(el("h4",path.title+(baseline.n?" · 1H: "+avg(baseline.mean)+"/trade ("+baseline.n+")":"")));
+      const card=Object.assign(el("div",""),{className:"review-history-card"});
+      card.append(el("h4",path.title));
+      grid.append(card);
       const table=el("table","");
       table.setAttribute("aria-label","Reviewed results for "+path.title);
       const headings=table.createTHead().insertRow();
-      for(const label of ["Entry","Resolved","Trade days","Won","Gross R/trade"]){const th=el("th",label);th.scope="col";headings.append(th);}
+      for(const label of ["Entry","Trades","Trade days","Win rate","Gross R/trade"]){const th=el("th",label);th.scope="col";headings.append(th);}
       const body=table.createTBody();
       for(const {tf,n,wins,mean,days} of history.stats){
         const tr=body.insertRow(),th=el("th",tf===60?"1H close":tf+"m BOS/CHoCH");th.scope="row";tr.append(th);
-        for(const value of [n===undefined?"Not measured":n,days??"—",n?(100*wins/n).toFixed(1)+"%":"—",n?avg(mean):"—"])tr.append(el("td",value));
+        for(const value of [n??"—",days??"—",n?(100*wins/n).toFixed(1)+"%":"—"])tr.append(el("td",value));
+        const result=el("td",n?avg(mean):"—");
+        if(n)result.dataset.result=mean>0?"positive":mean<0?"negative":"flat";
+        tr.append(result);
       }
-      evidence.append(table);
+      card.append(table);
     }
     evidence.append(el("small",coverage+" eligible UTC sessions · "+data.find(x=>x.history).history.from+" to "+chartReadTape.through+
       ". Won = positive gross R on resolved trades. Results use each path’s own stop and target. These are not odds from the current price or live entry signals."));
@@ -7830,4 +7836,31 @@ main>#panel-performance{
 #panel-performance #fa-directional-table .fa-edge-row>th:first-child{box-shadow:inset 2px 0 #edce99;background:#edce990d}
 #panel-performance #fa-directional-table button.fa-edge-result{border-color:#edce9973;background:#edce9916;color:#ffe2b1}
 #panel-performance #fa-directional-table button.fa-edge-result[aria-pressed="true"]{border-color:#edce99;background:#edce9930}
+</style>
+
+<style>
+#panel-overview #chart-read-evidence{
+  --review-gold:#edce99;--review-muted:#adbbce;--review-line:#a7bbd52e;
+  max-width:none;min-width:0;padding:8px 0 2px;border-block-start:1px solid var(--review-line);
+  background:transparent;color:#e7edf6;font-size:12px
+}
+#panel-overview #chart-read-evidence .review-history-heading{
+  color:var(--review-gold);font-size:13px;font-weight:700;letter-spacing:.015em;margin:0 0 7px
+}
+#panel-overview .review-history-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:7px
+}
+#panel-overview .review-history-card{
+  min-width:0;padding:6px 8px;border:1px solid var(--review-line);border-radius:8px;background:transparent
+}
+#panel-overview #chart-read-evidence h4{margin:0 0 4px;color:var(--review-gold);font-size:12px;font-weight:650}
+#panel-overview #chart-read-evidence table{margin:0;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#panel-overview #chart-read-evidence :is(td,th){padding:3px 4px;border-bottom:1px solid var(--review-line);line-height:1.3}
+#panel-overview #chart-read-evidence thead th{background:#edce990b;color:var(--review-muted);font-size:10.5px;font-weight:650;white-space:normal}
+#panel-overview #chart-read-evidence tbody th{color:#d9e5f1;font-weight:550}
+#panel-overview #chart-read-evidence tbody tr:last-child>*{border-bottom:0}
+#panel-overview #chart-read-evidence td[data-result]{font-weight:650;white-space:nowrap}
+#panel-overview #chart-read-evidence td[data-result="positive"]{color:#91dac0}
+#panel-overview #chart-read-evidence td[data-result="negative"]{color:#f5a0ac}
+#panel-overview #chart-read-evidence>small{display:block;margin-top:6px;color:var(--review-muted);font-size:11px}
 </style>
