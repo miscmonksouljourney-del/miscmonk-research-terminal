@@ -1196,10 +1196,13 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
               <p id="review-entry-decision" class="comparison-note" role="status">Wait · Checking rulebook setup evidence.</p>
               <ol class="review-checks" aria-label="Entry qualification checks">
                 <li><strong>Historical qualification</strong> <span id="review-history-check">Waiting for a matching path.</span>
-                  <small>Match the asset, event, direction and rule version. Compare conservative gross R per eligible setup, sample size, stability across periods, sensitivity to the biggest winner, and drawdown. Count valid skips as 0R and leave missing or ambiguous results unscored.</small>
+                  <small>Use resolved trades, distinct trade days and historical gross expectancy from the matching asset, event, direction and rule version. Rank by one score predicting gross R per original opportunity on later data. Valid non-triggers count as 0R. Missing and ambiguous outcomes stay unscored.</small>
+                </li>
+                <li><strong>Objective stop</strong> <span id="review-stop-check">Waiting for a confirmed setup.</span>
+                  <small>Use a stop validated in Event Sequence Navigator for this setup and timeframe. Keep the rulebook entry and target.</small>
                 </li>
                 <li><strong>Live qualification</strong> <span id="review-trigger-check">Waiting for a verified setup.</span>
-                  <small>Require a fresh trigger for the selected timeframe, an untouched rulebook stop and target, and a planned entry inside that bracket.</small>
+                  <small>Select the highest positive score among fresh triggers with an untouched objective stop and rulebook target and a planned entry inside the bracket.</small>
                 </li>
               </ol>
               <section id="chart-read-evidence" aria-label="Reviewed history" hidden></section>
@@ -4124,8 +4127,8 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       const key="fa-"+mode+"-"+side+":"+tf;
       const rows=tape.directional[key]?.filter(row=>row[0]<end);
       if(!rows)return {tf};
-      const n=rows.length, wins=rows.filter(row=>row[3]>0).length, gross=rows.reduce((s,row)=>s+row[3],0);
-      return {tf,n,wins,mean:n?gross/n:null,days:new Set(rows.map(row=>Math.floor(row[0]/86400))).size};
+      const n=rows.length, gross=rows.reduce((s,row)=>s+row[3],0);
+      return {tf,n,mean:n?gross/n:null,days:new Set(rows.map(row=>Math.floor(row[0]/86400))).size};
     });
     return {sessions,stats,from:tape.coverage.reduce((first,date)=>date<first?date:first,bundle.through),through:bundle.through};
   }
@@ -4175,13 +4178,16 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const reason=!setup?"Wait · No relevant Failed Auction path in the current chart read.":
       !trade?"Wait · A fresh trade price is unavailable.":
       setup.paths.some(path=>path.stage==="Setup confirmed")?
-        "Wait · Reclaim observed. The published history lacks paired setup records and an approved sample rule for qualifying an entry.":
+        "Wait · Reclaim observed. Entry score and objective stop validation are pending.":
         "Wait · No confirmed entry.";
     $("review-entry-decision").textContent=reason;
     const confirmed=setup?.paths.some(path=>path.stage==="Setup confirmed");
     $("review-history-check").textContent=!setup?"Waiting for a matching path.":
-      chartReadTape?.assets[activeSymbol]?"Pending · Paired setup evidence and a minimum sample rule.":
+      chartReadTape?.assets[activeSymbol]?"Pending · Dated, paired replay outcomes are needed to validate the entry score.":
       chartReadTapeFailed||chartReadTape?"Pending · Reviewed history unavailable.":"Pending · Loading reviewed history.";
+    $("review-stop-check").textContent=confirmed?
+      "Pending · No validated stop policy is available for paper entry.":
+      "Waiting for a confirmed setup.";
     $("review-trigger-check").textContent=!trade?"Wait · A fresh price is unavailable.":
       confirmed?"Reclaim observed · Entry trigger and bracket still need verification.":
       "Wait · No confirmed entry.";
@@ -4254,11 +4260,11 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       const table=el("table","");
       table.setAttribute("aria-label","Reviewed results for "+path.title);
       const headings=table.createTHead().insertRow();
-      for(const label of ["Entry","Trades","Trade days","Win rate","Gross R/trade"]){const th=el("th",label);th.scope="col";headings.append(th);}
+      for(const label of ["Entry","Resolved trades","Trade days","Gross expectancy"]){const th=el("th",label);th.scope="col";headings.append(th);}
       const body=table.createTBody();
-      for(const {tf,n,wins,mean,days} of history.stats){
+      for(const {tf,n,mean,days} of history.stats){
         const tr=body.insertRow(),th=el("th",tf===60?"1H close":tf+"m BOS/CHoCH");th.scope="row";tr.append(th);
-        for(const value of [n??"—",days??"—",n?(100*wins/n).toFixed(1)+"%":"—"])tr.append(el("td",value));
+        for(const value of [n??"—",days??"—"])tr.append(el("td",value));
         const result=el("td",n?avg(mean):"—");
         if(n)result.dataset.result=mean>0?"positive":mean<0?"negative":"flat";
         tr.append(result);
@@ -4266,7 +4272,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       card.append(table);
     }
     evidence.append(el("small",coverage+" eligible UTC sessions · "+data.find(x=>x.history).history.from+" to "+chartReadTape.through+
-      ". Won = positive gross R on resolved trades. Results use each path’s own stop and target. These are not odds from the current price or live entry signals."));
+      ". Gross expectancy is historical gross R per resolved trade. Entry scores require a later paired replay."));
   }
 
   function renderChartRead(now){
