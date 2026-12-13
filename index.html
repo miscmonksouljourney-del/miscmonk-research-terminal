@@ -1657,6 +1657,12 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     <div id="fa-directional-days" role="group" aria-labelledby="fa-directional-days-label" hidden>
       <span id="fa-directional-days-label">Lookback</span>
       <div class="fa-directional-day-options"><button type="button" data-days="5" aria-pressed="true">5D</button><button type="button" data-days="11" aria-pressed="true">11D</button><button type="button" data-days="22" aria-pressed="true">22D</button><button type="button" data-days="55" aria-pressed="true">55D</button><button type="button" data-days="100" aria-pressed="true">100D</button><button type="button" data-days="200" aria-pressed="true">200D</button></div>
+      <form id="fa-directional-calendar">
+        <label>From <input id="fa-directional-from" type="date" required></label>
+        <label>To <input id="fa-directional-to" type="date" aria-label="End date (optional)"></label>
+        <button type="submit">Apply dates</button>
+        <button type="button" id="fa-directional-clear-dates" hidden>Clear dates</button>
+      </form>
     </div>
     <div class="performance-picker">
       <span class="performance-picker-label" id="performance-event-label">Backtested event</span>
@@ -7452,7 +7458,8 @@ refresh();setInterval(refresh,20000);
  ...playbookGroups.map(({id,title,events})=>[title,events.map(([key,label])=>[key,label,groupMap[id],key.endsWith("long")?"long":"short"])])
  ];
  const frames=[[60,"1H"],[1,"1m"],[2,"2m"],[3,"3m"],[5,"5m"],[15,"15m"]];
- let active=true,bundle,loading,failed=false,limit=20,event="base",frame=60,dayCount=22;
+ let active=true,bundle,loading,failed=false,limit=20,event="base",frame=60,dayCount=55,customRange=null;
+ const calendar=get("calendar"),fromDate=get("from"),toDate=get("to"),clearDates=get("clear-dates");
  const eventPicker=get("event-picker"),overallSection=table.querySelector(".fa-matrix-overall");
  let eventFilter="all";
  const syncDirectionalEvent=window.miscMonkMountEventPicker("fa-directional-event",[
@@ -7578,12 +7585,19 @@ refresh();setInterval(refresh,20000);
    const tape=bundle?.assets[asset.value];
    table.hidden=fills.hidden=archive.hidden=get("charts").hidden=!tape;
    if(!tape){status.textContent=failed?"Reviewed results unavailable. Legacy research is separate.":bundle?"No reviewed Failed Auction backtest for this asset.":"Loading reviewed results…";return;}
-   const startFor=d=>sec(bundle.through)-(d-1)*86400,end=sec(bundle.through)+86400;
-   const start=startFor(dayCount),windows=[...selectedDays].sort((a,b)=>a-b);
+   const availableFrom=tape.coverage.reduce((first,d)=>d<first?d:first,bundle.through);
+   for(const input of [fromDate,toDate]){input.min=availableFrom;input.max=bundle.through;}
+   const lastDay=customRange?.to??bundle.through;
+   const startFor=d=>customRange?sec(customRange.from):sec(bundle.through)-(d-1)*86400;
+   const end=sec(lastDay)+86400, start=startFor(dayCount);
+   const windows=customRange?[dayCount]:[...selectedDays].sort((a,b)=>a-b);
+   clearDates.hidden=!customRange;
+   for(const button of dayButtons)button.setAttribute("aria-pressed",String(!customRange&&selectedDays.has(Number(button.dataset.days))));
+   const rangeLabel=customRange?(customRange.from===lastDay?lastDay:customRange.from+" to "+lastDay)+" UTC":dayCount+"D";
    table.classList.toggle("fa-matrix-multi",windows.length>1);
    const n=tape.coverage.filter(d=>sec(d)>=start&&sec(d)<end).length;
    const directions=["long","short"];
-   status.textContent=date(start)+" to "+bundle.through+" UTC · "+n+" of "+dayCount+" sessions eligible · trades grouped by entry date.";
+   status.textContent=date(start)+(date(start)===lastDay?"":" to "+lastDay)+" UTC · "+n+" of "+((end-start)/86400)+" sessions eligible · trades grouped by entry date.";
    const read=(kind,study,tf,only,windowDays=dayCount)=> (only?[only]:directions).flatMap(d=>(tape[kind]["fa-"+study+"-"+d+":"+tf]??[]).filter(x=>x[0]>=startFor(windowDays)&&x[0]<end).map(x=>[...x,d]));
    const host=get("summary"),overall=get("overall"),focusKey=table.contains(document.activeElement)?document.activeElement.dataset.cell:null;
    const shown=groups;
@@ -7598,7 +7612,7 @@ refresh();setInterval(refresh,20000);
         const rows=read("directional",mode,tf,only,windowDays),chosen=event===id&&frame===tf&&dayCount===windowDays;
         const result=rows.length?r(sum(rows)):"—",btn=el("button",result);
         btn.type="button";btn.dataset.cell=id+":"+tf+":"+windowDays;btn.setAttribute("aria-pressed",String(chosen));
-        btn.setAttribute("aria-label",eventLabel+", "+tfLabel+", "+windowDays+"D, "+(rows.length?result+" from "+rows.length+" resolved trades":"no resolved trades"));
+        btn.setAttribute("aria-label",eventLabel+", "+tfLabel+", "+(customRange?rangeLabel:windowDays+"D")+", "+(rows.length?result+" from "+rows.length+" resolved trades":"no resolved trades"));
         btn.className=rows.length?(sum(rows)<0?"fa-matrix-negative":sum(rows)>0?"fa-matrix-positive":""):"fa-matrix-missing";
         if(windows.length>1)btn.replaceChildren(el("small",windowDays+"D"),el("span",result));
         btn.onclick=()=>{event=id;frame=tf;dayCount=windowDays;limit=20;render();};
@@ -7619,7 +7633,7 @@ refresh();setInterval(refresh,20000);
       return [band,...visible.map(row)];
    }));
    if(focusKey)table.querySelector('button[data-cell="'+focusKey+'"]')?.focus({preventScroll:true});
-   const label=selected[1]+" · "+frames.find(x=>x[0]===frame)[1]+" · "+dayCount+"D";
+   const label=selected[1]+" · "+frames.find(x=>x[0]===frame)[1]+" · "+rangeLabel;
    get("trend-context").textContent=label+" · "+selectedRows.length+" resolved "+(selectedRows.length===1?"trade":"trades")+" · by exit time";
    get("trend-result").textContent=selectedRows.length?r(sum(selectedRows)):"—";
    plot(selectedRows,start,end,label);
@@ -7637,11 +7651,31 @@ refresh();setInterval(refresh,20000);
  }
  view.addEventListener("click",()=>{active=!active;render();});
  document.addEventListener("miscmonk:fa-legacy",()=>{active=false;render();});
- for(const x of [asset,book])x.addEventListener("change",()=>{limit=20;render();});
+ function clearRange(){
+   customRange=null;
+   calendar.reset();
+   toDate.setCustomValidity("");
+ }
+ for(const x of [asset,book])x.addEventListener("change",()=>{clearRange();limit=20;render();});
+ for(const input of [fromDate,toDate])input.addEventListener("input",()=>toDate.setCustomValidity(""));
+ calendar.addEventListener("submit",e=>{
+   e.preventDefault();
+   const from=fromDate.value,to=toDate.value||from;
+   if(to<from){
+     toDate.setCustomValidity("Choose an end date on or after the start date.");
+     toDate.reportValidity();
+     return;
+   }
+   customRange={from,to};
+   limit=20;
+   render();
+ });
+ clearDates.addEventListener("click",()=>{clearRange();limit=20;render();});
  const dayButtons=Array.from(days.querySelectorAll("button[data-days]"));
  for(const button of dayButtons)button.addEventListener("click",()=>{
    const next=Number(button.dataset.days);
-   if(selectedDays.has(next)){
+   if(customRange){clearRange();selectedDays.add(next);dayCount=next;}
+   else if(selectedDays.has(next)){
      if(selectedDays.size===1)return;
      selectedDays.delete(next);
      if(dayCount===next)dayCount=[...selectedDays].at(-1);
@@ -7744,7 +7778,13 @@ main>#panel-performance{
 .fa-outcome-loss{--outcome:#f6808d}
 .fa-outcome-even{--outcome:#edce99}
 #fa-directional-outcome-legend{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:11px;font-variant-numeric:tabular-nums}
-#fa-directional-outcome-legend li{display:grid;grid-template-columns:minmax(0,1fr) 3ch 6ch;gap:6px;align-items:center}
+#fa-directional-outcome-legend li{display:grid;grid-template-columns:minmax(0,1fr) minmax(4ch,max-content) 7ch;gap:8px;align-items:baseline}
+#panel-performance #fa-directional-outcome-legend strong{font-size:12px;line-height:1.25;color:var(--perf-text);font-weight:650}
+#panel-performance #fa-directional-outcome-total{font-size:15px;color:var(--perf-text);font-weight:650}
+#panel-performance #fa-directional-calendar{display:flex;align-items:center;gap:4px 6px;flex-wrap:wrap;margin:0}
+#panel-performance #fa-directional-calendar label{display:flex;align-items:center;gap:4px;font-size:11px}
+#panel-performance #fa-directional-calendar :is(input,button){width:auto;max-width:100%;min-height:27px;padding:2px 6px;font-size:11px;color-scheme:dark;border:1px solid var(--perf-line);border-radius:6px;background:transparent;color:var(--perf-text)}
+#panel-performance #fa-directional-clear-dates[hidden]{display:none}
 #fa-directional-outcome-legend li :not(:first-child){text-align:right}
 .fa-outcome-label::before{content:"";display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--outcome)}
 #fa-directional-scorecard{grid-column:1/-1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;border-block:1px solid var(--perf-line)}
