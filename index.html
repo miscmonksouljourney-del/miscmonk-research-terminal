@@ -1798,6 +1798,15 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
   <p id="fa-date-note" aria-live="polite"></p>
 </div>
 <p id="performance-scope" class="comparison-note" role="status"></p>
+<details id="reviewed-forward-results" class="fa-detail-panel">
+  <summary>Forward-Tested Results</summary>
+  <p class="comparison-note" id="reviewed-forward-status"></p>
+  <p class="comparison-note">Paper only · Reviewed 1H Failed Auction. Reclaim to POC and full rotation are tracked as separate research variants. Keep Live Analytics open to capture new setups for the selected asset. Captured positions resume tracking after refresh in this browser.</p>
+  <div class="fa-structure-scroll"><table aria-label="Reviewed Failed Auction forward paper results">
+    <thead><tr><th scope="col">Entry · IST</th><th scope="col">Asset</th><th scope="col">Event</th><th scope="col">Entry / stop / target</th><th scope="col">Outcome</th><th scope="col">Exit minute · IST</th><th scope="col">Gross R</th></tr></thead>
+    <tbody id="reviewed-forward-rows"></tbody>
+  </table></div>
+</details>
 <section id="fa-directional-history" class="fa-detail-panel" aria-label="Failed Auction results" hidden>
 <p id="fa-directional-status" class="comparison-note" role="status"></p>
 <div id="fa-directional-charts" hidden>
@@ -4313,6 +4322,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
 
   function renderChartSetup(now,trade){
     const setup=buildChartSetups(now,trade), host=$("chart-read-setup"), evidence=$("chart-read-evidence");
+    if(setup&&trade)document.dispatchEvent(new CustomEvent("miscmonk:review-paper-setup",{detail:{symbol:activeSymbol,setup,now}}));
     const key=JSON.stringify([activeSymbol,setup,!!trade,chartReadTape?.through,chartReadTapeFailed]);
     if(key===setupReadKey)return;
     setupReadKey=key;
@@ -7864,3 +7874,122 @@ main>#panel-performance{
 #panel-overview #chart-read-evidence td[data-result="negative"]{color:#f5a0ac}
 #panel-overview #chart-read-evidence>small{display:block;margin-top:6px;color:var(--review-muted);font-size:11px}
 </style>
+
+<style>
+#panel-performance #reviewed-forward-results summary{cursor:pointer;color:var(--perf-gold);font-weight:650}
+</style>
+<script>
+(()=>{
+  const get=id=>document.getElementById(id);
+  const storageKey="miscmonk.reviewed-forward.v1";
+  const records=new Map(), pending=new Set(), delayed=new Set();
+  const ist=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"short",timeStyle:"short"});
+  const fmt=new Intl.NumberFormat("en-IN",{maximumFractionDigits:8});
+  const panel=get("reviewed-forward-results"), rows=get("reviewed-forward-rows"), status=get("reviewed-forward-status");
+  let durable=true;
+  try{
+    for(const row of JSON.parse(localStorage.getItem(storageKey)??"[]"))records.set(row.id,row);
+  }catch{durable=false;}
+  function persist(){
+    if(durable)try{localStorage.setItem(storageKey,JSON.stringify([...records.values()]));}catch{durable=false;}
+  }
+  function render(){
+    const shown=[...records.values()].filter(row=>row.symbol===get("asset").value).sort((a,b)=>b.entryAt-a.entryAt);
+    status.textContent=(shown.length?shown.length+" paper entries for this asset.":"Waiting for a fresh qualifying 1H close for this asset.")+
+      (!durable?" Browser storage unavailable.":delayed.size?" Some open entries are awaiting verified minute data.":"");
+    if(!panel.open)return;
+    rows.replaceChildren(...shown.map(row=>{
+      const tr=document.createElement("tr");
+      for(const value of [ist.format(row.entryAt*1000),row.symbol+".P",row.path+" · 1H · reviewed", 
+        [row.entry,row.stop,row.target].map(x=>fmt.format(x)).join(" / "),row.outcome??"Open",
+        row.exitAt==null?"—":ist.format(row.exitAt*1000),row.grossR==null?"—":row.grossR.toFixed(2)+"R"]){
+        const td=document.createElement("td");td.textContent=value;tr.append(td);
+      }
+      return tr;
+    }));
+  }
+  // Use the opening print to resolve a gap. A double touch after the open is ambiguous.
+  function resolve(row,bar){
+    const {open,high,low}=bar,{side,stop,target,entry}=row;
+    const stopHit=side===1?low<=stop:high>=stop;
+    const targetHit=side===1?high>=target:low<=target;
+    const exit=(outcome,price)=>({outcome,grossR:side*(price-entry)/Math.abs(entry-stop)});
+    if(side*(open-stop)<=0)return exit("Stop",open);
+    if(side*(open-target)>=0)return exit("Target",target);
+    if(stopHit&&targetHit)return {outcome:"Ambiguous · unscored",grossR:null};
+    if(stopHit)return exit("Stop",stop);
+    if(targetHit)return exit("Target",target);
+    return null;
+  }
+  async function refresh(){
+    const cut=Math.floor((Date.now()/1000-6)/60)*60;
+    const bySymbol=new Map();
+    for(const row of records.values())if(!row.outcome&&row.next<cut){
+      if(!bySymbol.has(row.symbol))bySymbol.set(row.symbol,[]);
+      bySymbol.get(row.symbol).push(row);
+    }
+    await Promise.all([...bySymbol].map(async ([symbol,positions])=>{
+      if(pending.has(symbol))return;
+      pending.add(symbol);
+      try{
+        const start=Math.min(...positions.map(row=>row.next)),end=Math.min(cut,start+360*60);
+        const url=new URL("https://api.india.delta.exchange/v2/history/candles");
+        url.search=new URLSearchParams({symbol,resolution:"1m",start,end:end-1});
+        const response=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(12000)});
+        if(!response.ok)throw Error("Minute feed unavailable");
+        const data=await response.json();
+        if(!data.success||!Array.isArray(data.result))throw Error("Invalid minute feed");
+        const bars=data.result.map(x=>({time:Number(x.time),open:Number(x.open),high:Number(x.high),low:Number(x.low)}))
+          .filter(x=>x.time>=start&&x.time<end).sort((a,b)=>a.time-b.time);
+        let expected=start;
+        for(const bar of bars){
+          if(bar.time!==expected||![bar.open,bar.high,bar.low].every(v=>Number.isFinite(v)&&v>0)||bar.low>bar.open||bar.high<bar.open)break;
+          expected+=60;
+          for(const row of positions){
+            if(row.outcome||bar.time!==row.next)continue;
+            const resolved=resolve(row,bar);
+            row.next=expected;
+            if(resolved)Object.assign(row,resolved,{exitAt:bar.time});
+          }
+        }
+        if(expected===end||positions.every(row=>row.outcome))delayed.delete(symbol);
+        else delayed.add(symbol);
+        persist();
+      }catch{delayed.add(symbol);}
+      finally{pending.delete(symbol);render();}
+    }));
+  }
+  document.addEventListener("miscmonk:review-paper-setup",event=>{
+    const {symbol,setup,now}=event.detail;
+    let added=false;
+    for(const path of setup.paths){
+      if(path.stage!=="Setup confirmed"||!["base","rotation"].includes(path.mode))continue;
+      // Only collect fresh signals, not earlier entries inferred from a late dashboard visit.
+      if(!Number.isFinite(path.closeAt)||now<path.closeAt||now-path.closeAt>90000)continue;
+      const side=path.side==="long"?1:-1;
+      const stop=path.stop, entry=path.entry,target=path.target;
+      if(![entry,stop,target].every(Number.isFinite)||side*(entry-stop)<=0||side*(target-entry)<=0)continue;
+      const entryAt=path.closeAt/1000,track=[symbol,path.mode,path.side].join("|");
+      const id=track+"|"+entryAt;
+      if(records.has(id)||[...records.values()].some(row=>row.track===track&&!row.outcome))continue;
+      records.set(id,{id,track,symbol,side,path:path.title,entryAt,entry,stop,target,next:entryAt});
+      added=true;
+    }
+    if(added){persist();render();refresh();}
+  });
+  panel.addEventListener("toggle",render);
+  get("asset").addEventListener("change",render);
+  window.addEventListener("storage",event=>{
+    if(event.key!==storageKey||!event.newValue)return;
+    try{
+      for(const row of JSON.parse(event.newValue)){
+        const current=records.get(row.id);
+        if(!current||(!current.outcome&&(row.outcome||row.next>current.next)))records.set(row.id,row);
+      }
+      render();
+    }catch{}
+  });
+  render();refresh();
+  setInterval(refresh,15000);
+})();
+</script>
