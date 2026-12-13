@@ -1531,26 +1531,6 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
       <p>One tick is added beyond the reclaim wick or prior-day extreme; the full-rotation baseline is at the prior-day extreme. Price-only, before costs. If a candle’s open does not establish the order of a same-minute stop and target, the row is unscored for that stop. Wrong-side levels are ineligible. Deltas compare only jointly scored setups. Drawdown uses cumulative gross R at daily intervals grouped by UTC entry day, not portfolio equity.</p>
     </details>
   </section>
-  <details id="navigator-structure-guide" class="overview-explanation">
-    <summary>How BOS and CHoCH confirm an entry</summary>
-    <p><strong>BOS (break of structure):</strong> a completed candle closes through a confirmed swing in the same direction as the last structure break. A first break without an established direction is also labeled BOS for this study. <strong>CHoCH (change of character):</strong> the first completed break in the opposite direction from the last one.</p>
-    <p><strong>Confirmation:</strong> a swing needs two candles on each side before it is known. Longs require a close above a confirmed swing high; shorts require a close below a confirmed swing low. A wick alone does not count.</p>
-    <p><strong>Failed Auction entry test:</strong> after the completed 1H signal, wait for the first directional BOS or CHoCH on the selected 1m, 2m, 3m, 5m or 15m chart. Use the next minute's open for the simulated entry; keep the original stop and target. The POC-retest variant still requires the retest before the structure break. No entry if the target or stop is reached while waiting.</p>
-    <p>This explains the entry research. It does not add BOS or CHoCH as selectable Navigator steps.</p>
-  </details>
-  <section class="manual-builder" aria-labelledby="manual-builder-title">
-    <h3 id="manual-builder-title">Build your sequence</h3>
-    <p>Start with any event. Add, reorder, or repeat steps to test the path you want.</p>
-    <form id="manual-form">
-      <label for="manual-event">Event</label>
-      <select id="manual-event" required></select>
-      <button type="submit">Add step</button>
-      <button type="button" id="manual-clear" disabled>Clear sequence</button>
-    </form>
-    <ol id="manual-sequence"></ol>
-  </section>
-  <p id="manual-status"></p>
-  <div id="manual-results" aria-live="polite"></div>
   <details class="overview-explanation">
     <summary>How the sequence is matched</summary>
     <p>Each day counts once. Steps must occur in order on different minute candles, and other events can occur in between. The first completed match anchors the later-event stats.</p>
@@ -3133,120 +3113,7 @@ setInterval(refreshPriceConditioned,15000);
   }else if(linkedDetail){
     showChartPanel(linkedDetail.detail);
   }
-})();</script><script src="research-chat.js?v=target-study-1"></script><script>(()=>{
-  const index=window.miscMonkDailyResearch?.["index"] ?? null;
-  const {alphabet,analyze}=window.miscMonkSequences??{};
-  const asset=document.getElementById("delta-asset");
-  const get=id=>document.getElementById("manual-"+id);
-  const session=get("session"),history=get("history"),event=get("event"),sequence=get("sequence");
-  const results=get("results"),status=get("status"),clear=get("clear");
-  if(!index||!analyze){status.textContent="Daily research data is unavailable.";event.disabled=true;get("form").querySelector("button").disabled=true;return}
-  const chosen=[];
-  const name=code=>index.events[alphabet.indexOf(code)];
-  function add(parent,tag,text){
-    const node=document.createElement(tag);
-    node.textContent=text;
-    parent.append(node);
-    return node;
-  }
-  const groupSizes=[4,4,25,index.events.length-33];
-  const groupNames=["Opening location","Hourly auction","Key-level events","Follow-through"];
-  let cursor=0;
-  for(let i=0;i<groupNames.length;i++){
-    const group=document.createElement("optgroup");
-    group.label=groupNames[i];
-    for(let stop=cursor+groupSizes[i];cursor<stop;cursor++){
-      group.append(new Option(index.events[cursor],alphabet[cursor]));
-    }
-    event.append(group);
-  }
-  function writeRate(hits,total){
-    return total?(100*hits/total).toFixed(1)+"% ("+hits+"/"+total+")":"No eligible history";
-  }
-  function renderResults(){
-    results.replaceChildren();
-    const days=Number(history.value);
-    const stats=analyze(index.symbols[asset.value]||[],index.windows.indexOf(days),session.value,chosen);
-    status.textContent=asset.selectedOptions[0].textContent+" · "+stats.eligible+" eligible days in the "+days+"D lookback · Through "+index.end+" UTC";
-    if(!chosen.length){add(results,"p","Add an event to see its historical frequency, then add another to build your sequence.");return}
-    const completed=stats.stages.at(-1);
-    const summary=add(results,"div","");
-    summary.className="manual-result-summary";
-    add(summary,"h3","Full sequence matched");
-    add(summary,"strong",writeRate(completed,stats.eligible));
-    add(summary,"span",completed&&completed<20?"Small matched sample":"Days that completed all selected steps");
-    const table=add(results,"table","");
-    const header=table.createTHead().insertRow();
-    for(const text of ["Selected step","After the previous steps","Across all eligible days"])
-      add(header,"th",text).scope="col";
-    const body=table.createTBody();
-    chosen.forEach((key,i)=>{
-      const row=body.insertRow();
-      add(row,"td",(i+1)+". "+name(key));
-      add(row,"td",i?writeRate(stats.stages[i],stats.stages[i-1]):"Starting event");
-      add(row,"td",writeRate(stats.stages[i],stats.eligible));
-    });
-    if(!completed){add(results,"p","No eligible day completed this sequence in the selected window.");return}
-    add(results,"h3","What followed the full sequence");
-    const ranked=[...stats.followers].sort((a,b)=>b[1]-a[1]||name(a[0]).localeCompare(name(b[0])));
-    if(!ranked.length){add(results,"p","No tracked event followed before the selected cutoff.");return}
-    add(results,"p","Each rate is measured across the "+completed+" matching days. More than one later event can occur on a day.");
-    const later=add(results,"ul","");
-    later.className="manual-followers";
-    for(const [key,hits] of ranked.slice(0,6)){
-      const card=add(later,"li","");
-      add(card,"span",name(key));
-      add(card,"strong",writeRate(hits,completed));
-      const button=add(card,"button","Add to sequence");
-      button.type="button";
-      button.setAttribute("aria-label","Add "+name(key)+" to sequence");
-      button.onclick=()=>appendStep(key);
-    }
-  }
-  function renderSequence(focusIndex,action){
-    sequence.replaceChildren();
-    chosen.forEach((code,i)=>{
-      const item=add(sequence,"li","");
-      add(item,"span",name(code));
-      const buttons=add(item,"div","");
-      buttons.className="manual-step-buttons";
-      for(const [key,label,disabled] of [["up","Move up",i===0],["down","Move down",i===chosen.length-1],["remove","Remove",false]]){
-        const button=add(buttons,"button",label);
-        button.type="button";
-        button.disabled=disabled;
-        button.dataset.action=key;
-        button.setAttribute("aria-label",label+" step "+(i+1)+": "+name(code));
-        button.onclick=()=>{
-          if(key==="remove"){
-            chosen.splice(i,1);
-            renderSequence(Math.min(i,chosen.length-1),"remove");
-          }else{
-            const next=i+(key==="up"?-1:1);
-            [chosen[i],chosen[next]]=[chosen[next],chosen[i]];
-            renderSequence(next,key);
-          }
-        };
-      }
-    });
-    clear.disabled=!chosen.length;
-    renderResults();
-    if(focusIndex!==undefined){
-      const item=sequence.children[focusIndex];
-      (item?.querySelector('[data-action="'+action+'"]:not(:disabled)')||item?.querySelector('[data-action="remove"]')||event).focus();
-    }
-  }
-  function appendStep(key){
-    chosen.push(key);
-    renderSequence();
-    event.focus();
-  }
-  get("form").addEventListener("submit",e=>{e.preventDefault();appendStep(event.value)});
-  clear.onclick=()=>{chosen.splice(0);renderSequence(-1,"remove")};
-  session.onchange=renderResults;
-  history.onchange=renderResults;
-  asset.addEventListener("change",renderResults);
-  renderSequence();
-})();</script>
+})();</script><script src="research-chat.js?v=target-study-1"></script>
 <script>
 const chartContextMenu=(()=>{
   const menu=document.getElementById("chart-context-menu");
