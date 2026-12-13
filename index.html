@@ -1647,6 +1647,10 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
       <div class="performance-picker-options" id="performance-playbook-choice-options" role="group" aria-labelledby="performance-playbook-label" hidden></div>
     </div>
     <button type="button" id="performance-selection">Open rulebook</button>
+    <div id="fa-directional-days" role="group" aria-labelledby="fa-directional-days-label" hidden>
+      <span id="fa-directional-days-label">Lookback</span>
+      <div class="fa-directional-day-options"><button type="button" data-days="5" aria-pressed="false">5D</button><button type="button" data-days="11" aria-pressed="false">11D</button><button type="button" data-days="22" aria-pressed="true">22D</button><button type="button" data-days="55" aria-pressed="false">55D</button><button type="button" data-days="100" aria-pressed="false">100D</button><button type="button" data-days="200" aria-pressed="false">200D</button></div>
+    </div>
     <div class="performance-picker">
       <span class="performance-picker-label" id="performance-event-label">Backtested event</span>
       <button type="button" class="performance-picker-toggle" id="performance-event" aria-labelledby="performance-event-label performance-event-value" aria-expanded="false" aria-controls="performance-event-options" disabled>
@@ -1693,7 +1697,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 <h3 id="fa-directional-title">Failed Auction · Reviewed results</h3>
 <div class="outlier-filters" id="fa-directional-filters">
 <label>Direction <select id="fa-directional-side"><option value="all">Both</option><option value="long">Long</option><option value="short">Short</option></select></label>
-<label>Lookback <select id="fa-directional-days"><option value="5">5D</option><option value="11">11D</option><option value="22" selected>22D</option><option value="55">55D</option><option value="100">100D</option><option value="200">200D</option></select></label>
+
 </div>
 <p id="fa-directional-status" class="comparison-note" role="status"></p>
 <figure id="fa-directional-trend" hidden>
@@ -7379,6 +7383,13 @@ refresh();setInterval(refresh,20000);
 #fa-directional-trend-svg .fa-matrix-zero{stroke-opacity:.46;stroke-dasharray:4 4}
 #fa-directional-table table{width:100%;min-width:520px;font-variant-numeric:tabular-nums}
 #fa-directional-table h4{margin:0 0 6px;color:var(--perf-text);font-size:13px}
+#panel-performance #fa-directional-days{display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;min-width:0}
+#panel-performance #fa-directional-days[hidden]{display:none}
+#fa-directional-days-label{color:#d2c2e4;font-size:11px}
+.fa-directional-day-options{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+#panel-performance .fa-directional-day-options button{width:auto;min-height:29px;padding:3px 7px;font-size:12px;font-variant-numeric:tabular-nums}
+#panel-performance .fa-directional-day-options button[aria-pressed="true"]{background:#392b55;border-color:#b493ee;color:#f2e8ff}
+#panel-performance .fa-directional-day-options button:focus-visible{outline:2px solid #b493ee;outline-offset:1px}
 #fa-directional-table > :is(.fa-matrix-overall,.fa-matrix-events){background:transparent;box-shadow:none}
 #fa-directional-table .fa-matrix-events{margin-top:15px}
 #fa-directional-table th:first-child{text-align:left;white-space:nowrap}
@@ -7407,7 +7418,7 @@ refresh();setInterval(refresh,20000);
  ...playbookGroups.map(({id,title,events})=>[title,events.map(([key,label])=>[key,label,groupMap[id],key.endsWith("long")?"long":"short"])])
  ];
  const frames=[[60,"1H"],[1,"1m"],[2,"2m"],[3,"3m"],[5,"5m"],[15,"15m"]];
- let active=true,bundle,loading,failed=false,limit=20,event="base",frame=60;
+ let active=true,bundle,loading,failed=false,limit=20,event="base",frame=60,dayCount=22;
  const sec=d=>Date.parse(d+"T00:00:00Z")/1000,date=t=>new Date(t*1000).toISOString().slice(0,10);
  const ist=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false});
  const r=x=>(x<0?"−":x>0?"+":"")+Math.abs(x).toFixed(2)+"R";
@@ -7434,7 +7445,7 @@ refresh();setInterval(refresh,20000);
  function render(){
    const fa=book.value==="Failed Auction",show=fa&&active;
    view.hidden=!fa;view.textContent=active?"Show legacy research":"Show reviewed results";
-   $("fa-legacy-note").hidden=!fa||active;panel.toggleAttribute("data-fa-directional",show);card.hidden=!show;
+   $("fa-legacy-note").hidden=!fa||active;panel.toggleAttribute("data-fa-directional",show);card.hidden=!show;days.hidden=!show||!!bundle&&!bundle.assets[asset.value];
    if(!show||panel.hidden)return;
    if(!bundle&&!loading)loading=(async()=>{
       const bytes=Uint8Array.from(atob(get("bundle").textContent.trim()),c=>c.charCodeAt(0));
@@ -7445,10 +7456,10 @@ refresh();setInterval(refresh,20000);
    const tape=bundle?.assets[asset.value];
    table.hidden=fills.hidden=archive.hidden=get("trend").hidden=!tape;get("filters").hidden=!!bundle&&!tape;
    if(!tape){status.textContent=failed?"Reviewed results unavailable. Legacy research is separate.":bundle?"No reviewed Failed Auction backtest for this asset.":"Loading reviewed results…";return;}
-   const start=sec(bundle.through)-(Number(days.value)-1)*86400,end=sec(bundle.through)+86400;
+   const start=sec(bundle.through)-(dayCount-1)*86400,end=sec(bundle.through)+86400;
    const n=tape.coverage.filter(d=>sec(d)>=start&&sec(d)<end).length;
    const side=sidePick.value,directions=side==="all"?["long","short"]:[side];
-   status.textContent=date(start)+" to "+bundle.through+" UTC · "+n+" of "+days.value+" sessions eligible · trades grouped by entry date.";
+   status.textContent=date(start)+" to "+bundle.through+" UTC · "+n+" of "+dayCount+" sessions eligible · trades grouped by entry date.";
    const read=(kind,study,tf,only)=> (only?[only]:directions).flatMap(d=>(tape[kind]["fa-"+study+"-"+d+":"+tf]??[]).filter(x=>x[0]>=start&&x[0]<end).map(x=>[...x,d]));
    const host=get("summary"),overall=get("overall"),focusKey=table.contains(document.activeElement)?document.activeElement.dataset.cell:null;
    let selectedRows=[];
@@ -7492,7 +7503,13 @@ refresh();setInterval(refresh,20000);
  }
  view.addEventListener("click",()=>{active=!active;render();});
  document.addEventListener("miscmonk:fa-legacy",()=>{active=false;render();});
- for(const x of [asset,book,sidePick,days])x.addEventListener("change",()=>{limit=20;render();});
+ for(const x of [asset,book,sidePick])x.addEventListener("change",()=>{limit=20;render();});
+ const dayButtons=Array.from(days.querySelectorAll("button[data-days]"));
+ for(const button of dayButtons)button.addEventListener("click",()=>{
+   dayCount=Number(button.dataset.days);
+   for(const option of dayButtons)option.setAttribute("aria-pressed",String(option===button));
+   limit=20;render();
+ });
  archive.addEventListener("toggle",()=>{if(archive.open)render();});
  more.addEventListener("click",()=>{limit+=20;render();});
  new MutationObserver(render).observe(panel,{attributes:true,attributeFilter:["hidden"]});
