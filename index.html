@@ -949,7 +949,9 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 #panel-overview #chart-read-setup{padding-top:6px;border-top:1px solid var(--terminal-line)}
 #panel-overview #chart-read-evidence{font-size:inherit;color:inherit;margin:0;max-width:36rem}
 #panel-overview #chart-read-evidence summary,#panel-overview #chart-read-setup strong{color:#edce99}
-#panel-overview #chart-read-evidence table{width:100%;margin:6px 0}
+#panel-overview #chart-read-setup strong{display:inline;font-size:inherit;line-height:inherit}
+#panel-overview #chart-read-evidence summary{font-size:inherit}
+#panel-overview #chart-read-evidence table{width:100%;min-width:0;margin:6px 0}
 #panel-overview #chart-read-evidence :is(td,th){font-size:inherit;padding:4px 3px;text-align:right}
 #panel-overview #chart-read-evidence :is(td,th):first-child{text-align:left}
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace > :is(.chart-decision,.chart-detail-panel){display:none}
