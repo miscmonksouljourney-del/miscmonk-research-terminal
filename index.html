@@ -997,6 +997,22 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 @media(max-width:650px){
   :is(#panel-chart,#panel-heatmap) #live-chart-workspace.chart-fullscreen .liq-chart-header{right:8px}
 }
+#panel-heatmap #live-chart-workspace .liq-chart-header,
+#panel-heatmap #live-chart-workspace.chart-fullscreen .liq-chart-header{position:relative;inset:auto;width:auto;max-width:none;padding:4px 6px}
+#panel-heatmap #live-chart-workspace.chart-fullscreen #panel-liquidity canvas.chart-interactive{height:max(310px,calc(100dvh - 84px))!important}
+#live-chart-workspace :is(#chart-pan-tool,.liq-chart-settings summary){
+  width:auto;min-height:24px;padding:2px 6px;border:1px solid #74839f68;border-radius:5px;
+  background:transparent;color:#e3edf9;font-size:11px;line-height:18px
+}
+#live-chart-workspace #chart-pan-tool[aria-pressed="true"]{background:#213a47;border-color:#77b4c9;color:#c8f4ff}
+#live-chart-workspace .liq-chart-settings[open]{padding-top:3px}
+#live-chart-workspace .liq-chart-settings :is(.liq-tools label,.liq-legend label,select){font-size:11px}
+#live-chart-workspace .liq-chart-settings .liq-tools label{min-height:24px;padding:2px 5px}
+#live-chart-workspace .liq-chart-settings input[type="checkbox"]{width:13px;height:13px}
+#liq-analysis-tools{border:0;padding:0}
+#liq-analysis-tools fieldset{margin:3px 0 0;padding:2px 0;border:0;gap:3px 6px}
+#liq-analysis-tools p{font-size:11px;flex:1 1 160px}
+#liq-analysis-tools p[hidden]{display:none}
 .chart-viewport-controls{display:flex;align-items:center;gap:8px;margin:4px 0}
 .chart-viewport-controls button{width:auto;min-height:28px;padding:3px 8px}
 .chart-viewport-controls [role=separator]{flex:1;min-height:26px;display:grid;place-items:center;cursor:ns-resize;touch-action:none}
@@ -1078,17 +1094,21 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
             <label><input id="liq-show-mid" type="checkbox" checked><i class="liq-line-key" aria-hidden="true"></i>Book midpoint</label>
             <label><input id="liq-show-ladder" type="checkbox" checked>Right depth bars</label>
               </div>
+            </details>
+            <button type="button" id="chart-pan-tool" aria-pressed="true" title="Drag the chart to pan">Pan</button>
+            <details id="liq-drawing-settings" class="liq-chart-settings">
+              <summary>Drawing tools</summary>
               <div id="liq-analysis-tools">
-                <fieldset><legend>Draw on chart</legend>
+                <fieldset aria-label="Draw on chart">
                   <label>Tool <select id="chart-drawing-tool">
-                    <option value="pan">Pan</option><option value="fib">Fibonacci retracement</option>
+                    <option value="pan" hidden>Choose drawing</option><option value="fib">Fibonacci retracement</option>
                     <option value="horizontal">Horizontal line</option><option value="ray">Horizontal ray</option>
                     <option value="rectangle">Rectangle</option><option value="long">Long position</option>
                     <option value="short">Short position</option><option value="profile" hidden disabled>Fixed-range volume profile</option>
                   </select></label>
                   <label>Color <input id="chart-drawing-color" type="color" value="#ffd38b"></label>
-                  <button id="chart-drawing-undo" type="button" disabled>Undo drawing</button>
-                  <button id="chart-drawing-clear" type="button" disabled>Clear drawings</button>
+                  <button id="chart-drawing-undo" type="button" disabled>Undo</button>
+                  <button id="chart-drawing-clear" type="button" disabled>Clear</button>
                   <p id="chart-drawing-status" role="status">Choose a tool, then use the plot.</p>
                 </fieldset>
                 <!-- Volume and delta profiles are paused for incremental development. -->
@@ -3279,6 +3299,10 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   const get=id=>document.getElementById(id);
   const canvas=get("liq-heat-canvas");
   const tool=get("chart-drawing-tool"),edit=get("profile-edit"),status=get("chart-drawing-status");
+  const pan=get("chart-pan-tool");
+  const drawings=get("liq-drawing-settings"), overlays=get("liq-chart-settings");
+  drawings.addEventListener("toggle",()=>{if(drawings.open)overlays.open=false;});
+  overlays.addEventListener("toggle",()=>{if(overlays.open)drawings.open=false;});
   const undo=get("chart-drawing-undo"),clear=get("chart-drawing-clear");
   const profilesEnabled=!get("chart-profile-settings").hidden;
   const number=new Intl.NumberFormat("en-US",{maximumFractionDigits:4});
@@ -3302,7 +3326,10 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       rectangle:"Drag between opposite corners.",long:"Select entry, stop below entry, then target above entry.",
       short:"Select entry, stop above entry, then target below entry.",profile:"Drag over the time range to profile."};
     status.textContent=edit.value==="none"?messages[tool.value]:"Select a profile on the chart to edit its boundaries.";
-    canvas.toggleAttribute("data-drawing",tool.value!=="pan"||edit.value!=="none");
+    const panning=tool.value==="pan"&&edit.value==="none";
+    pan.setAttribute("aria-pressed",String(panning));
+    status.hidden=panning;
+    canvas.toggleAttribute("data-drawing",!panning);
   }
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
   function point(event){
@@ -3365,7 +3392,11 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     if(event.key!=="Escape")return;
     tool.value="pan";edit.value="none";gesture=null;position=[];instruction();redraw();
   });
-  tool.addEventListener("change",()=>{edit.value="none";gesture=null;position=[];instruction();});
+  pan.addEventListener("click",()=>{
+    tool.value="pan";edit.value="none";gesture=null;position=[];
+    instruction();redraw();
+  });
+  tool.addEventListener("change",()=>{edit.value="none";gesture=null;position=[];instruction();redraw();});
   edit.addEventListener("change",()=>{tool.value="pan";gesture=null;position=[];instruction();});
   undo.onclick=()=>{if(plot){market(plot.symbol).drawings.pop();redraw();}};
   clear.onclick=()=>{if(plot){market(plot.symbol).drawings.length=0;redraw();}};
