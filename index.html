@@ -1564,6 +1564,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
       </tbody>
     </table></div>
     <p class="comparison-note" id="fa-both-notes"><strong>Two details matter:</strong> A wick beyond the edge can qualify; an earlier 1H close outside isn’t required. Both sides means one shared position slot, not two independent trades. If a position is already open, a fresh reclaim is skipped.</p>
+    <button type="button" id="fa-open-close-return" hidden>Open 1H Close Return (no retest)</button>
     <p class="comparison-note" id="fa-both-eligibility"><strong>If the reclaim candle closes at or past POC, there’s no entry.</strong> The reclaim can still be valid as a market event, but the target is no longer ahead.</p>
   </section>
   <details class="fa-guide-assumptions"><summary>Exact rules and fill assumptions</summary>
@@ -5617,8 +5618,8 @@ const FAPaper=(()=>{
       candle(.31,.24,.17,.27,.34,.42,.49);
       step("Complete the first leg","First POC touch","The original <strong>"+target+" → POC</strong> leg exits at POC. Only then can the return leg arm.");
       candle(.51,.54,.53,.42);
-      step(!frame&&!retest?"Confirm and enter":"Confirm the return",!frame&&!retest?(down?"Red 1H entry":"Green 1H entry"):(down?"Red 1H confirms":"Green 1H confirms"),
-        "The first eligible <strong>"+body+" 1H close "+(down?"below":"above")+" POC</strong>, with "+target+" still ahead"+(!frame&&!retest?"; "+(down?"sell":"buy")+" at that close":""));
+      step(!frame&&!retest?"Confirm and enter":"Confirm the return",!frame&&!retest?(down?"Red 1H close · Entry":"Green 1H close · Entry"):(down?"Red 1H confirms":"Green 1H confirms"),
+        "The first eligible <strong>"+body+" 1H close "+(down?"below":"above")+" POC</strong>, with "+target+" still ahead"+(!frame&&!retest?"; "+(down?"sell":"buy")+" at that close. No POC retest required.":""));
       if(retest){
         candle(.449,.468,.424);
         wicks[path.length-1]=[.407,.492];
@@ -5657,7 +5658,7 @@ const FAPaper=(()=>{
       ?"A failed push past "+origin+" sets up a full rotation across prior value toward "+target+"."
       :"The first leg ends at POC. The "+side+" return leg targets "+target+".";
     return {steps,explain,target,stop,stopIndex,model:{example:side,variant,frame,down,path,levels:labels,points,
-      title:(down?"Short":"Long")+" example · "+(rotate?origin+" → "+target:target+" → POC → "+target),
+      title:(down?"Short":"Long")+" example · "+(rotate?origin+" → "+target:target+" → POC → "+target+" · "+(retest?"POC Retest Return":"1H Close Return")),
       structure,stopStep:stopIndex+1,stopBar,extraBeatAt:points[stopIndex],
       markerBars:mark.map(m=>m.bar),markerPrices:mark.map(m=>m.price),markerOffsets:mark.map(m=>m.offset),wicks,
       shortLabels:steps.map(s=>s.short),rules:steps.map(s=>s.short)}};
@@ -5680,7 +5681,8 @@ const FAPaper=(()=>{
     faBothEligibility.innerHTML=frame
       ?(retest?"<strong>No entry on the 1H close.</strong> Enter at the later BOS/CHoCH candle’s close, strictly inside the stop–target bracket.":"<strong>No entry on the 1H close.</strong> Enter only if the next minute open remains strictly between stop and target.")
       :retest?"<strong>A POC touch is not a fill.</strong> Enter at the close of the qualifying 1H wick candle."
-      :"<strong>Only one position at a time.</strong> Skip new entries while a position is open.";
+      :rotate?"<strong>Only one position at a time.</strong> Skip new entries while a position is open."
+      :"<strong>Step 2 is the entry.</strong> Enter at the qualifying 1H close. No retest or second confirmation candle is required.";
     const button=(who,i,copy,name)=>'<button type="button" data-fa-example="'+who+'" data-fa-step="'+(i+1)+'" aria-label="Replay '+who+' through '+name+'">'+copy+'</button>';
     faBothBody.innerHTML=active.steps.map((s,i)=>{
       const cell=(who,guide)=>i===active.stopIndex
@@ -5952,6 +5954,7 @@ const FAPaper=(()=>{
     shortRules.hidden=!shortOnly;
     byId("fa-baseline-rules").hidden=!both||!!guideFrame;
     byId("fa-variant-rules").hidden=!variantGuide;
+    byId("fa-open-close-return").hidden=guide?.variant!=="retest";
     byId("vwap-guide-rules").hidden=rulebookName!=="VWAP";
     byId("reversal-guide-rules").hidden=rulebookName!=="Order Flow Reversal";
     byId("trend-guide-rules").hidden=rulebookName!=="Trend Continuation";
@@ -6679,6 +6682,13 @@ const FAPaper=(()=>{
   const syncRulebookTiming=mountPerformancePicker("rulebook-entry-choice",[{id:"guide-frames",title:"Entry timeframe",events:entryOptions}],value=>{
     rulebookTiming=value;refreshRulebook();
   });
+  byId("fa-open-close-return").addEventListener("click",()=>{
+    const guide=parseFaGuide(rulebookEvent);
+    if(rulebookName!=="Failed Auction"||guide.variant!=="retest")return;
+    rulebookEvent="close-"+(guide.side??"all");
+    refreshRulebook();
+    byId("rulebook-event").focus();
+  });
   function refreshRulebook(){
     const groups=rulebookGroups(),hasEvent=groups.some(group=>group.events.length>0);
     const study=!!MMCatalog.books[rulebookName];
@@ -6986,7 +6996,8 @@ main>#panel-playbook{background:transparent}
 #panel-playbook #performance-chart .fa-guide-figure{width:min(100%,1120px);margin:2px auto 4px}
 #panel-playbook #performance-chart-canvas{display:block;width:100%;height:clamp(240px,39vw,440px);background:transparent}
 #panel-playbook #performance-chart #fa-both-sides-summary{order:0;min-width:0;margin:0;padding:8px 0;border-top:1px solid var(--perf-line);background:transparent}
-#panel-playbook #fa-both-sides-summary[hidden]{display:none}
+#panel-playbook #fa-both-sides-summary[hidden],#panel-playbook #fa-open-close-return[hidden]{display:none}
+#panel-playbook #fa-open-close-return{margin:2px 0;font-size:11px}
 #panel-playbook #performance-chart:has(>#fa-both-sides-summary:not([hidden]))>.fa-guide-steps{display:none}
 #panel-playbook #fa-both-sides-fill-copy{display:none}
 #panel-playbook #performance-chart:has(>#fa-both-sides-summary:not([hidden])) #fa-both-sides-fill-copy{display:block}
