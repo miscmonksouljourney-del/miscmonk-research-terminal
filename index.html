@@ -4212,13 +4212,15 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       if(reclaim)notes.push("The "+candleTime.format(cut)+" IST "+color+" 1H close returned inside value from "+(down?"above ":"below ")+from+".");
       else notes.push(proximity+" prior "+from+" "+formatPrice(level)+". Without an excursion and a "+color+" 1H close inside value, neither Failed Auction path is confirmed.");
       const pastTarget=target=>trade&&(down?trade.price<=v[target]:trade.price>=v[target]);
-      paths.push({mode:"base",side,level:from,price:level,target:v.POC,
+      const tick=MMCatalog.assets[activeSymbol]?.[0];
+      const baseStop=Number.isFinite(tick)?Number((level+(down?tick:-tick)).toFixed(8)):null;
+      paths.push({mode:"base",side,level:from,price:level,target:v.POC,stop:baseStop,
         stage:reclaim&&beforePoc?"Setup confirmed":proximity||"Level tested",
         entry:reclaim&&beforePoc?bar.close:null,closeAt:reclaim&&beforePoc?cut:null,
         title:from+" → POC",
         status:reclaim&&beforePoc?(pastTarget("POC")?"1H reclaim observed; price now at or past POC":"1H reclaim observed"):
           "Watch · needs a "+color+" 1H reclaim "+(down?"above":"below")+" POC"});
-      paths.push({mode:"rotation",side,level:from,price:level,target:v[to],
+      paths.push({mode:"rotation",side,level:from,price:level,target:v[to],stop:v[down?"PDH":"PDL"]??null,
         stage:reclaim?"Setup confirmed":proximity,entry:reclaim?bar.close:null,closeAt:reclaim?cut:null,title:from+" → "+to,
         status:reclaim?(pastTarget(to)?"1H reclaim observed; price now at or past "+to:"1H reclaim observed"):
           "Watch · needs a "+color+" 1H reclaim inside value"});
