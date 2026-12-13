@@ -5455,7 +5455,15 @@ const FAPaper=(()=>{
   for(const id of ["ict-raid","ict-sb-3","ict-sb-10","ict-sb-14"])catalogIllustrations[id]=raidIllustration;
   function chartModel(book,event,frame,catalogEvent){
     if(book==="research-profile"&&profileEdgeDrafts.has(event)){
-      const down=event.endsWith("-short"),edge=down?"VAH":"VAL";
+      const down=event.endsWith("-short"),edge=down?"VAH":"VAL",target=down?"VAL":"VAH";
+      if(event.startsWith("guide-vp-rotate-"))return {
+        down,path:[.45,.49,.557,.50,.45,.39,.33,.27,.215],levels:[[.21,"Prior "+target],[.39,"Prior POC"],[.62,"Prior "+edge]],
+        points:[2,3,5,8],wick:{anchor:2,price:.62},rules:[
+          "Price approaches "+edge+" from inside prior value and touches it without trading beyond it.",
+          "Price rejects inward. A prior excursion outside value is not required.",
+          "POC is an intermediate level, not the outcome being measured.",
+          "Research question: is the opposite edge, prior "+target+", touched before price breaks through "+edge+"?"
+        ]};
       return {down,path:[.42,.49,.557,.50,.45,.38,.31],levels:[[.30,"Prior POC"],[.62,"Prior "+edge]],
         points:[2,3,6],wick:{anchor:2,price:.62},rules:[
         "From inside prior value, price touches "+edge+" without trading beyond it.",
@@ -5982,7 +5990,7 @@ const FAPaper=(()=>{
       playback={signature,model,cursor:displayStatic?Infinity:1,playing:!displayStatic,complete:displayStatic};
       identifyExample(model);
       const rules=model.rules.map(rule=>rule.replace("$0.01 beyond","one instrument tick beyond"));
-      let labels=edgeDraft?["Touch the value edge from inside","Reject back inside value","Watch for a POC touch"]:eventStepLabels[catalogEvent?.id]??rules;
+      let labels=edgeDraft?(rulebookEvent.startsWith("guide-vp-rotate-")?["Touch the edge from inside","Reject back inside value","Pass through POC","Reach the opposite value edge"]:["Touch the value edge from inside","Reject back inside value","Watch for a POC touch"]):eventStepLabels[catalogEvent?.id]??rules;
       if(!catalogEvent&&rules.length!==model.points.length){
         if(rules.length<model.points.length){
           labels=["Close outside the prior-day range","Reclaim the prior-day range",...rules.slice(1)];
@@ -6655,7 +6663,9 @@ const FAPaper=(()=>{
   const rulebookSelections=new Map();
   const profileEdgeDrafts=new Map([
     ["guide-vp-edge-long","Long · VAL edge rejection → POC"],
-    ["guide-vp-edge-short","Short · VAH edge rejection → POC"]
+    ["guide-vp-edge-short","Short · VAH edge rejection → POC"],
+    ["guide-vp-rotate-long","Long · VAL → VAH · Inside-value rotation"],
+    ["guide-vp-rotate-short","Short · VAH → VAL · Inside-value rotation"]
   ]);
   const rulebookCatalogGroups=catalogGroups.map(g=>g.id==="research-profile"?{...g,events:[...profileEdgeDrafts,...g.events]}:g);
   const orderedRulebookGroups=playbookGroups.map(g=>g.id==="day"?{...g,events:[
