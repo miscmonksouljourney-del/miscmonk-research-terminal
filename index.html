@@ -1582,7 +1582,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
       <p><strong>Position and exit order.</strong> This is the short subset of the shared-position replay, not a separate short-only portfolio. An open position in either direction blocks new entries, including overnight. There is no forced session exit. Check the minute open first. If stop and target both trade later in the same minute and order is unknown, leave it unscored, as with unresolved gaps or positions still open at the cutoff.</p>
       <p><strong>Fill model.</strong> <span data-fa-short-model></span> No footprint filter or minimum risk–reward is applied in these archived tests.</p>
     </div>
-    <div id="fa-structure-guide-rules" hidden><p>Directional structure must break on a completed candle using a swing confirmed by two bars on each side. Enter at the next minute open. Cancel if the original target or stop trades before entry. Multiple entries cannot overlap within the same backtest portfolio. Unknown fills are not scored.</p></div>
+    <div id="fa-variant-rules" hidden></div>
     <div id="fa-baseline-rules"><div class="fa-baseline-copy"><p>The fixed levels use the prior completed UTC session's 70% volume profile estimated from one-minute candles. A wick outside value or a previous completed hourly close outside can qualify the reclaim. Skip entries already at or beyond POC.</p>
     <p>One position across both directions, even overnight. No 2m trigger, footprint filter, minimum R:R, prior-touch filter or time exit. Stops and targets are modeled at their stated levels before fees and slippage. A same-minute stop/target tie is not scored. No orders are submitted.</p></div>
     <div id="fa-both-sides-fill-copy">
@@ -1591,8 +1591,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
       <p><strong>Exit order.</strong> If a 1m candle opens at or beyond either level, the open determines which was hit first. If the open does not settle the order and both levels trade in the same minute, leave the outcome unscored. See Performance for asset-specific fills, gaps and costs.</p>
       <p><strong>Position and scoring.</strong> One position across both directions, including overnight. No 2m trigger, footprint filter, minimum R:R, prior-touch filter or forced time exit. Trades still open at the test cutoff or unresolved due to missing data are not counted as wins or losses. These are paper rules. No orders are submitted.</p>
     </div>
-</div><div id="fa-return-rules" hidden><p>The original leg follows the 1H-reclaim rule. The completed original leg anchors the prior-session profile for the return. Each entry variant runs separately and holds at most one position at a time, including overnight. This event measures the return leg only.</p><p>See Performance for the selected asset’s fill model. Unordered intraminute fills/exits and gaps are not scored. A move to target without the retest is not counted as a trade.</p></div>
-    <div id="fa-rotate-rules" hidden><p>Use the prior completed UTC session’s estimated 70% volume profile and its fixed PDH and PDL. A wick or the previous hourly close beyond one value edge can qualify the 1H reclaim. If both qualify on the same close, skip.</p><p>One open position across both directions, including overnight; no 2m trigger, partial at POC, breakeven move, or time exit. Unverified exits due to missing data or unknown intraminute order are not scored. See Performance for the selected asset’s fill model.</p></div></details>
+</div></details>
 </div>
 </section><section id="panel-performance" class="market-panel" role="tabpanel" aria-labelledby="tab-performance" hidden>
   <header class="performance-toolbar"><h2>Playbook performance <span id="performance-asset-caption" class="comparison-note"></span></h2><button type="button" id="performance-selection">Open rulebook</button>
@@ -5416,33 +5415,7 @@ const FAPaper=(()=>{
     if(book==="Trend Continuation")return trendChartModel(trendSpecs.find(x=>x.id===event),frame);
     if(book==="Order Flow Reversal")return reversalChartModel(reversalSpecs.find(x=>x.id===event),frame);
     if(book==="VWAP")return vwapChartModel(vwapSpecs.find(x=>x.id===event),frame);
-    const [a,b]=event.split("-"),mode=b?a:null,side=b||a;
-    const down=side==="short";
-    if(mode==="rotate"){
-      const origin=down?"VAH":"VAL",target=down?"VAL":"VAH",stop=down?"PDH":"PDL";
-      return {down,levels:[[.22,target],[.46,"POC"],[.59,origin],[.87,stop]],points:[1,3,6],path:[.49,.74,.65,.55,.43,.30,.22],rules:[
-        (side==="all"?"The illustration shows the long; the short mirrors it. ":"")+"Price tests beyond prior "+origin+".",
-        "Enter at the completed 1H close back inside prior value, if flat. If both edges qualify on the same close, skip it.",
-        "Target prior "+target+" on its first touch; no partial or exit at POC. Stop at prior "+stop+"."
-      ]};
-    }
-    if(mode){
-      const target=down?"VAL":"VAH",stop=down?"VAH":"VAL";
-      const retest=mode==="retest";
-      return {down,levels:[[.22,target],[.53,"POC"],[.82,stop]],
-        points:retest?[1,2,3,5]:[1,2,3],path:retest?[.31,.53,.40,.53,.34,.22]:[.31,.53,.40,.22],rules:[
-        "The original Failed Auction from "+target+" reaches POC and closes. The return leg is a separate "+(down?"short":"long")+".",
-        "A completed 1H candle closes "+(down?"below":"above")+" POC while "+target+" is still ahead.",
-        retest?"Wait for a subsequent POC retest to fill. Cancel if "+target+" trades first or a new first leg replaces the waiting idea.":"Enter at that confirming 1H close.",
-        "Take profit at the first touch of "+target+". Stop at the opposite value edge ("+stop+"). Both levels stay fixed."
-      ]};
-    }
-    const edge=down?"VAH":"VAL";
-    return {down,levels:[[.61,edge],[.31,"POC"],[.63,"Stop beyond "+edge]],points:[1,3,5],path:[.49,.77,.69,.55,.43,.31],rules:[
-      side==="all"?"Price trades below prior VAL or above prior VAH. The illustration shows the long; the short mirrors it.":"Price trades "+(down?"above":"below")+" prior "+edge+".",
-      "A completed 1H candle closes strictly inside value. Enter at that close only if flat and POC is still ahead: the close must be below POC for a long or above POC for a short.",
-      "Target prior POC. Stop $0.01 beyond the tested value edge: below VAL for a long or above VAH for a short. Ignore new signals while a position is open."
-    ]};
+    throw new Error("Missing rulebook chart: "+book+" / "+event);
   }
   const eventStepLabels={
     "liq-reclaim":["Sweep PDL","Reclaim prior range","Touch PDH"],
@@ -5562,9 +5535,120 @@ const FAPaper=(()=>{
       points:[3,6,7,15],path:[.46,.51,.57,.64,.68,.65,.56,.53,.50,.525,.46,.415,.38,.343,.33],
       shortLabels:["Excursion","1H entry","Objective stop","POC touch"],rules:faStepLabels};
   }
+  const parseFaGuide=id=>{
+    const [variant,side]=id.split("-");
+    return side?{variant,side:side==="all"?null:side}:{variant:"base",side:variant==="all"?null:variant};
+  };
+  function faVariantGuide(variant,side,frame){
+    const down=side==="short",rotate=variant==="rotate",retest=variant==="retest";
+    const origin=down?"VAH":"VAL",target=down?"VAL":"VAH",stop=rotate?(down?"PDH":"PDL"):origin;
+    const f=frameLabel(frame),steps=[],path=[],wicks={},mark=[],labels=[];
+    const candle=(...prices)=>path.push(...prices);
+    const step=(name,short,cell,price=path.at(-1),offset=-23)=>{
+      steps.push({name,short,cell});
+      mark.push({bar:path.length-1,price,offset});
+    };
+    if(rotate){
+      candle(.43,.48,.53,.60,.68);
+      step("Excursion","Excursion","Price trades "+(down?"above":"below")+" prior <strong>"+origin+"</strong>");
+      candle(.66,.62,.52);
+      step(frame?"Reclaim and arm":"Reclaim and enter",frame?"1H arm":"1H entry",
+        "A completed 1H closes strictly inside value"+(frame?" and arms the "+side:"; "+(down?"sell":"buy")+" at that close if flat"));
+    }else{
+      candle(.31,.24,.17,.27,.34,.42,.49);
+      step("Complete the first leg","First POC touch","The original <strong>"+target+" → POC</strong> leg exits at POC. Only then can the return leg arm.");
+      candle(.51,.48,.46,.42);
+      step(!frame&&!retest?"Confirm and enter":"Confirm the return",!frame&&!retest?"1H entry":"1H confirms",
+        "A later eligible <strong>1H close "+(down?"below":"above")+" POC</strong>, with "+target+" still ahead"+(!frame&&!retest?"; "+(down?"sell":"buy")+" at that close":""));
+      if(retest){
+        if(frame){
+          candle(.444,.457,.447);wicks[path.length-1]=[.432,.492];
+          step("Wait for POC retest","POC retest","Price returns to <strong>POC</strong> after the 1H confirmation. The retest arms structure; it does not fill the trade.",.49,23);
+        }else{
+          candle(.449,.48,.49);
+          step("Enter on the retest","POC fill","Model the "+side+" fill <strong>at POC</strong> on a subsequent retest, if the target has not traded first.",.49,23);
+        }
+      }
+    }
+    let structure=null;
+    if(frame){
+      const base=path.at(-1),pivot=base-.06;
+      candle(base-.026,base-.046,base-.036,pivot,base-.024,base-.015,base-.027,pivot-.031);
+      const bar=path.length-1;
+      wicks[bar-4]=[pivot-.008,pivot+.034];wicks[bar]=[pivot-.042,pivot+.008];
+      structure={bar,from:bar-4,price:pivot-.008};
+      step("Confirm structure",f+" break",f+" closes <strong>"+(down?"below a confirmed swing low":"above a confirmed swing high")+"</strong> on a fresh directional BOS or CHoCH");
+      candle(pivot-.048);
+      step("Enter","Entry",(down?"Sell":"Buy")+" at the <strong>next minute open</strong> only if it is still inside the stop–target bracket",path.at(-2),23);
+    }
+    const stopPrice=rotate?.83:.78;
+    step("Stop<br><strong>Valid Objective Level</strong>","Objective stop","Objective Stop",stopPrice,23);
+    const stopIndex=steps.length-1,stopBar=path.length-1;
+    candle(.31,.339,.285,.25,.221);
+    wicks[path.length-1]=[.21,.26];
+    step("Target",target+" touch","First post-entry touch of <strong>prior "+target+"</strong>",.21);
+    const points=mark.map(({bar},i)=>bar+(i>=stopIndex?1:0));
+    labels.push([.21,target],[rotate?.39:.49,"POC"]);
+    if(rotate)labels.push([.57,origin]);
+    labels.push([stopPrice,"Stop · "+stop,points[stopIndex]]);
+    const explain=rotate
+      ?"A failed push past "+origin+" sets up a full rotation across prior value toward "+target+"."
+      :"The first leg ends at POC. The "+side+" return leg targets "+target+".";
+    return {steps,explain,target,stop,stopIndex,model:{example:side,variant,frame,down,path,levels:labels,points,
+      title:(down?"Short":"Long")+" example · "+(rotate?origin+" → "+target:target+" → POC → "+target),
+      structure,stopStep:stopIndex+1,stopBar,extraBeatAt:points[stopIndex],
+      markerBars:mark.map(m=>m.bar),markerPrices:mark.map(m=>m.price),markerOffsets:mark.map(m=>m.offset),wicks,
+      shortLabels:steps.map(s=>s.short),rules:steps.map(s=>s.short)}};
+  }
+  function applyFaVariantRules(id,variant,side,frame){
+    const view=id+":"+frame;
+    if(faRuleView===view)return;
+    faRuleView=view;
+    const long=faVariantGuide(variant,"long",frame),short=faVariantGuide(variant,"short",frame);
+    const active=side==="short"?short:long,rotate=variant==="rotate",retest=variant==="retest";
+    const ltf=frameLabel(frame);
+    faGuideTitle.textContent=registry.find(([key])=>key===id)[1];
+    faGuideLongHead.textContent=rotate?"Long: VAL → VAH":"Long: VAH → POC → VAH";
+    faGuideShortHead.textContent=rotate?"Short: VAH → VAL":"Short: VAL → POC → VAL";
+    faGuideLongHead.hidden=side==="short";faGuideShortHead.hidden=side==="long";
+    faBothIntro.textContent=(side?active.explain:rotate?"The setup trades from one reclaimed value edge toward the other.":"A completed first leg to POC can set up a separate trade back toward its originating value edge.")+" Select a step to replay the chart.";
+    faBothNotes.innerHTML=rotate
+      ?"<strong>No exit at POC.</strong> The target is the opposite value edge; the backtested stop is the prior-day extreme."
+      :"<strong>The return leg is separate.</strong> A first-leg stop does not qualify it; only a first-leg target at POC does.";
+    faBothEligibility.innerHTML=frame
+      ?"<strong>No entry on the 1H close.</strong> "+(retest?"Require the POC retest before the structure break. ":"")+"Enter only if the next minute open remains strictly between stop and target."
+      :retest?"<strong>No entry on the 1H close.</strong> It arms the return; the next qualifying POC retest models the fill."
+      :"<strong>Only one position at a time.</strong> Skip new entries while a position is open.";
+    const button=(who,i,copy,name)=>'<button type="button" data-fa-example="'+who+'" data-fa-step="'+(i+1)+'" aria-label="Replay '+who+' through '+name+'">'+copy+'</button>';
+    faBothBody.innerHTML=active.steps.map((s,i)=>{
+      const cell=(who,guide)=>i===active.stopIndex
+        ?'<td><a class="fa-objective-link" href="#objective-stops">Objective Stop · '+guide.stop+'</a></td>'
+        :'<td>'+button(who,i,guide.steps[i].cell,s.short)+'</td>';
+      return '<tr><th scope="row">'+button("current",i,(i+1)+". "+s.name,s.short)+'</th>'+
+        (side==="short"?"":cell("long",long))+(side==="long"?"":cell("short",short))+'</tr>';
+    }).join("");
+    const references=rotate
+      ?"Freeze the prior completed UTC session’s estimated 70% value area and high/low. A wick beyond the tested edge or a preceding hourly close beyond it can qualify. Require a completed 1H close strictly inside value. Skip if both sides qualify on the same close."
+      :"The first leg must be a qualifying 1H reclaim → POC with a confirmed target touch. Keep that leg’s prior-session profile for the return. After the POC touch, require an eligible 1H close on the target side of POC, strictly inside the bracket.";
+    const entries=frame
+      ?(retest?"After the eligible 1H close, wait for price to touch POC. Only a structure break after the retest can qualify. ":"The eligible 1H close arms the setup. ")+
+        "Require a fresh "+ltf+" close beyond a confirmed swing in the trade direction, with the previous close not already beyond it. A pivot needs two completed candles on either side. Model the next minute open only inside the bracket. Cancel if stop or target trades while awaiting entry."
+      :rotate?"Model the completed 1H reclaim close as entry. No lower-timeframe confirmation."
+      :retest?"The eligible 1H close arms the order. Model a POC-price fill on the next qualifying retest, not at the 1H close. If the target trades first, no entry."
+      :"Model the confirming 1H close as the return entry. Do not wait for a POC retest.";
+    const stops=side?"Stop at prior "+active.stop+" and target the first post-entry touch of prior "+active.target+"."
+      :rotate?"Long: stop at prior PDL, target prior VAH. Short: stop at prior PDH, target prior VAL."
+      :"Long: stop at prior VAL, target prior VAH. Short: stop at prior VAH, target prior VAL.";
+    const score="One position per variant, including overnight. "+(rotate?"No partial at POC. ":"A newer eligible first leg can replace a waiting idea. Only the return trade is scored. ")+
+      "Check the minute open first. Unresolved stop–target order, missing data and positions open at the cutoff are not scored as wins or losses. "+
+      (retest&&!frame?"When a POC fill and target touch happen in the same minute and their order is unknown, leave it unscored. ":"")+
+      "See Performance for the selected asset’s fill and cost model.";
+    byId("fa-variant-rules").innerHTML=[["Reference levels and setup.",references],["Entry and fill.",entries],["Objective Stop and target.",stops+" The illustrated stop is the tested reference, not a newly selected stop."],["Position and scoring.",score]].map(([label,text])=>"<p><strong>"+label+"</strong> "+text+"</p>").join("");
+  }
+
   function identifyExample(model){
     chartLabel.textContent=model.example
-      ? "Illustrated event chart · "+(model.down?"Short example · VAH → POC":"Long example · VAL → POC")+(model.frame?" · 1H setup → "+frameLabel(model.frame)+" confirmation":"")+" · Schematic candles · Baseline stop shown"
+      ? "Illustrated event chart · "+(model.title??(model.down?"Short example · VAH → POC":"Long example · VAL → POC"))+(model.frame?" · 1H setup → "+frameLabel(model.frame)+" confirmation":"")+" · Schematic candles · Baseline stop shown"
       : schematicTitle;
   }
   faSummary.addEventListener("click",event=>{
@@ -5572,7 +5656,8 @@ const FAPaper=(()=>{
     if(!button||faSummary.hidden||!playback?.model.example)return;
     const step=Number(button.dataset.faStep),side=button.dataset.faExample==="current"?playback.model.example:button.dataset.faExample;
     if(!Number.isInteger(step)||step<1||step>playback.model.points.length||!["long","short"].includes(side))return;
-    const model=faExample(side,playback.model.frame??0),limit=model.points[step-1]+1, motion=reducedEventMotion.matches;
+    const chart=playback.model;
+    const model=chart.variant?faVariantGuide(chart.variant,side,chart.frame??0).model:faExample(side,chart.frame??0),limit=model.points[step-1]+1, motion=reducedEventMotion.matches;
     playback={...playback,model,limit,cursor:motion?limit:1,playing:!motion,complete:motion};
     identifyExample(model);
     syncPlayback();
@@ -5669,20 +5754,21 @@ const FAPaper=(()=>{
     for(let i=0;i<labels.length;i++)labels[i].line=Math.max(labels[i].at,(labels[i-1]?.line??0)+15);
     const overflow=Math.max(0,labels.at(-1).line-(height-10));
     for(const {price,label,anchor,at,line} of labels){
-      if((anchor!==undefined&&anchor>playback.anchor)||(model.example&&label.startsWith("Stop")&&step<(model.frame?5:3)))continue;
+      if((anchor!==undefined&&anchor>playback.anchor)||(model.example&&label.startsWith("Stop")&&step<(model.stopStep??(model.frame?5:3))))continue;
       const color=/POC|VWAP|σ/.test(label)?"#e4c68f":/Stop/.test(label)?"#f0a0ae":"#aebed7";
       ctx.strokeStyle=color;ctx.globalAlpha=.5;ctx.setLineDash([4,5]);
-      ctx.beginPath();ctx.moveTo(x(model.frame&&label.startsWith("Stop")?12:(anchor??0)*perLeg),y(price));ctx.lineTo(plotRight+4,at);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(x(label.startsWith("Stop")&&model.stopBar!=null?model.stopBar:model.frame&&label.startsWith("Stop")?12:(anchor??0)*perLeg),y(price));ctx.lineTo(plotRight+4,at);ctx.stroke();
       ctx.setLineDash([]);ctx.beginPath();ctx.moveTo(plotRight+4,at);ctx.lineTo(plotRight+12,line-overflow);ctx.stroke();
       ctx.globalAlpha=1;ctx.fillStyle=color;
       ctx.fillText(label,plotRight+15,line-overflow,labelSpace-11);
     }
-    if(model.frame&&playback.anchor>=10){
+    const structure=model.structure??(model.frame&&!model.variant?{from:8,bar:11,price:.494}:null);
+    if(structure&&playback.anchor>=(model.variant?structure.bar:10)){
       ctx.strokeStyle="#93bde5";ctx.globalAlpha=.8;ctx.setLineDash([3,3]);
-      ctx.beginPath();ctx.moveTo(x(8),y(.494));ctx.lineTo(x(Math.min(11,playback.anchor)),y(.494));ctx.stroke();
+      ctx.beginPath();ctx.moveTo(x(structure.from),y(structure.price));ctx.lineTo(x(Math.min(structure.bar,playback.anchor)),y(structure.price));ctx.stroke();
       ctx.globalAlpha=1;ctx.setLineDash([]);
       ctx.save();ctx.font=(width<500?"9":"11")+"px system-ui";ctx.fillStyle="#b9d8f3";ctx.textAlign="right";
-      ctx.fillText("BOS/CHoCH",x(8)-5,y(.494)+(model.down?10:-10));ctx.restore();
+      ctx.fillText("BOS/CHoCH",x(structure.from)-5,y(structure.price)+(model.down?10:-10));ctx.restore();
     }
     const body=Math.max(1.5,Math.min(9,(plotRight-left)/closes.length*.62));
     closes.slice(0,paintedCount).forEach((close,i)=>{
@@ -5790,27 +5876,27 @@ const FAPaper=(()=>{
     context.hidden=!selectedEvent;
     context.textContent=selectedEvent?"Selected event · "+selectedEvent:"";
     const failed=rulebookName==="Failed Auction";
-    const both=failed&&rulebookEvent==="all";
-    const longOnly=failed&&rulebookEvent==="long";
-    const shortOnly=failed&&rulebookEvent==="short";
-    const singleSide=longOnly?"long":shortOnly?"short":null;
-    const reclaimGuide=both||!!singleSide;
+    const guide=failed?parseFaGuide(rulebookEvent):null;
+    const reclaimGuide=guide?.variant==="base",variantGuide=!!guide&&!reclaimGuide;
+    const singleSide=guide?.side??null;
+    const both=reclaimGuide&&!singleSide,longOnly=reclaimGuide&&singleSide==="long",shortOnly=reclaimGuide&&singleSide==="short";
     const frame=rulebookTiming==="original"?60:Number(rulebookTiming);
-    const guideFrame=reclaimGuide&&frame!==60?frame:0;
-    faSummary.hidden=!reclaimGuide;
+    const guideFrame=frame===60?0:frame;
+    faSummary.hidden=!failed;
     byId("fa-both-structure-rules").hidden=!(both&&guideFrame);
     const longRules=byId("fa-long-rules"),shortRules=byId("fa-short-rules");
     longRules.hidden=!longOnly;
     shortRules.hidden=!shortOnly;
     byId("fa-baseline-rules").hidden=!both||!!guideFrame;
-    byId("fa-structure-guide-rules").hidden=!failed||reclaimGuide||frame===60;
-    byId("fa-return-rules").hidden=!failed||!/^close-|^retest-/.test(rulebookEvent)||frame!==60;
-    byId("fa-rotate-rules").hidden=!failed||!/^rotate-/.test(rulebookEvent)||frame!==60;
+    byId("fa-variant-rules").hidden=!variantGuide;
     byId("vwap-guide-rules").hidden=rulebookName!=="VWAP";
     byId("reversal-guide-rules").hidden=rulebookName!=="Order Flow Reversal";
     byId("trend-guide-rules").hidden=rulebookName!=="Trend Continuation";
     byId("catalog-guide-rules").hidden=!catalogEvent;
+    if(variantGuide)applyFaVariantRules(rulebookEvent,guide.variant,singleSide,guideFrame);
     if(reclaimGuide){
+      faGuideLongHead.textContent="Long: VAL → POC";
+      faGuideShortHead.textContent="Short: VAH → POC";
       applyFaRuleFrame(guideFrame,singleSide);
       if(singleSide){
         const rules=shortOnly?shortRules:longRules;
@@ -5822,7 +5908,7 @@ const FAPaper=(()=>{
       syncPlayback();
       return;
     }
-    const model=faSummary.hidden?chartModel(rulebookName,rulebookEvent,frame,catalogEvent):faExample(singleSide??"long",guideFrame);
+    const model=variantGuide?faVariantGuide(guide.variant,singleSide??"long",guideFrame).model:reclaimGuide?faExample(singleSide??"long",guideFrame):chartModel(rulebookName,rulebookEvent,frame,catalogEvent);
     const signature=[rulebookName,rulebookEvent,catalogEvent?"study":rulebookTiming].join("|");
     if(playback?.signature!==signature){
       const displayStatic=reducedEventMotion.matches;
@@ -5844,9 +5930,6 @@ const FAPaper=(()=>{
       extra.replaceChildren();
       if(catalogEvent)for(const rule of rules)add(extra,"p",rule);
       else if(rules.length<model.points.length)add(extra,"p",rules[0]);
-      if(failed&&!reclaimGuide&&frame!==60){
-        add(extra,"p","Entry confirmation · After the 1H setup, require a directional "+frameLabel(frame)+" BOS or CHoCH before the modeled next-minute entry. The candles show the price sequence schematically.");
-      }
     }
     syncPlayback();
   }
@@ -6834,9 +6917,9 @@ main>#panel-playbook{background:transparent}
 #panel-playbook #fa-both-sides-fill-copy{display:none}
 #panel-playbook #performance-chart:has(>#fa-both-sides-summary:not([hidden])) #fa-both-sides-fill-copy{display:block}
 #panel-playbook #performance-chart:has(>#fa-both-sides-summary:not([hidden])) .fa-baseline-copy{display:none}
-#panel-playbook #performance-chart :is(#fa-both-sides-fill-copy,#fa-both-structure-rules,#fa-long-rules,#fa-short-rules) p,
+#panel-playbook #performance-chart :is(#fa-both-sides-fill-copy,#fa-both-structure-rules,#fa-long-rules,#fa-short-rules,#fa-variant-rules) p,
 #panel-playbook #fa-both-sides-summary .comparison-note{margin:4px 0;color:var(--perf-muted);font:400 11px/1.45 system-ui}
-#panel-playbook :is(#fa-both-sides-fill-copy,#fa-both-structure-rules,#fa-long-rules,#fa-short-rules) strong{color:#edce99;font-size:inherit;font-weight:600}
+#panel-playbook :is(#fa-both-sides-fill-copy,#fa-both-structure-rules,#fa-long-rules,#fa-short-rules,#fa-variant-rules) strong{color:#edce99;font-size:inherit;font-weight:600}
 #panel-playbook #performance-chart:has(>#fa-both-sides-summary:not([hidden]))>.fa-guide-assumptions>summary{color:#eee4ff;font:650 13px/1.35 system-ui}
 #panel-playbook #fa-both-sides-summary table{min-width:0;width:100%;table-layout:fixed;color:#ded4ec;font-size:11px;line-height:1.4}
 #panel-playbook #fa-both-sides-summary :is(th,td){position:static;padding:5px 8px;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere;background:transparent;border-bottom:1px solid var(--perf-line);font-size:inherit}
