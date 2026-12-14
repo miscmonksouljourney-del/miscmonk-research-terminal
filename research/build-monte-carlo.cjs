@@ -46,8 +46,10 @@ function build(tape,source){
       selections.push(['vp-edge',side,60]);
       for(const tf of FRAMES)if(t.valueRejection.rotations?.[side]?.[tf])selections.push(['vp-rotation',side,tf]);
     }
+    if(t.valueMigration?.version===1)for(const tf of FRAMES)if(t.valueMigration.frames[tf])for(const side of SIDES)selections.push(['vp-migrate',side,tf]);
     for(const [mode,side,tf] of selections){
-      const rows=mode==='vp-edge'?t.valueRejection[side].rows:mode==='vp-rotation'?t.valueRejection.rotations[side][tf].rows:
+      const rows=mode==='vp-migrate'?t.valueMigration.frames[tf].rows.filter(row=>side==='both'||row[4]===side):
+        mode==='vp-edge'?t.valueRejection[side].rows:mode==='vp-rotation'?t.valueRejection.rotations[side][tf].rows:
         (side==='both'?['long','short']:[side]).flatMap(dir=>t.directional['fa-'+mode+'-'+dir+':'+tf]??[]);
       const out=output.results[[asset,mode,side,tf].join('|')]={n:rows.length,sessions:dates.length};
       if(rows.length<10){out.reason='At least 10 resolved trades are needed.';continue;}
