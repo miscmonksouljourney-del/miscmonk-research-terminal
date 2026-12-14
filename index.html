@@ -7736,7 +7736,7 @@ window.miscMonkSimulateBlocks=(()=>{
       for(const [tf,tfLabel] of frames){
         const td=el("td",""),stack=el("div","");stack.className="fa-matrix-windows";
         const rows=read("directional",mode,tf,only),chosen=event===id&&frame===tf;
-        const gross=sum(rows),result=rows.length?r(gross):"—",btn=el("button",result);
+        const gross=sum(rows),result=rows.length?r(gross):"—",btn=el("button","");
         btn.type="button";btn.dataset.cell=id+":"+tf;btn.setAttribute("aria-pressed",String(chosen));
         btn.setAttribute("aria-label",eventLabel+", "+tfLabel+", full sample, "+(rows.length?result+" from "+rows.length+" resolved trades":"no resolved trades"));
         btn.className=rows.length?"":"fa-matrix-missing";
