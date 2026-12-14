@@ -4226,7 +4226,8 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
 
   function renderChartSetup(now,trade){
     const setup=buildChartSetups(now,trade), host=$("chart-read-setup"), evidence=$("chart-read-evidence");
-    const key=JSON.stringify([activeSymbol,setup,!!trade,chartReadTape?.through,chartReadTapeFailed]);
+    const fresh=setup?.paths.some(path=>Number.isFinite(path.closeAt)&&now>=path.closeAt&&now-path.closeAt<=90000);
+    const key=JSON.stringify([activeSymbol,setup,!!trade,!!fresh,chartReadTape?.through,chartReadTapeFailed]);
     if(key===setupReadKey)return;
     setupReadKey=key;
     host.hidden=evidence.hidden=!setup;
