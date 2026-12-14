@@ -7340,16 +7340,20 @@ setInterval(load,15*60*1000);
  let active=true,bundle,loading,failed=false,limit=20,event="base",frame=60;
  const eventPicker=get("event-picker"),overallSection=table.querySelector(".fa-matrix-overall");
  let eventFilter="all";
+ const families=groups[0][1];
+ const familyGroup=new Map([["base","base"],["rotation","rotate"],["close","close"]]);
  const syncDirectionalEvent=window.miscMonkMountEventPicker("fa-directional-event",[
-   {id:"overview",title:"Overview",events:[["all","All events"]]},
+   {id:"overview",title:"Overview",events:[["all","All events"],...families.map(([id,label])=>[id,label])]},
    ...playbookGroups
- ],id=>{
+ ],id=>selectEvent(id));
+ function selectEvent(id,tf=frame){
    eventFilter=id;
    event=id==="all"?"base":id;
+   frame=tf;
    limit=20;
    syncDirectionalEvent(id);
    render();
- });
+ }
  syncDirectionalEvent(eventFilter);
  const sec=d=>Date.parse(d+"T00:00:00Z")/1000,date=t=>new Date(t*1000).toISOString().slice(0,10);
  const ist=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false});
@@ -7585,17 +7589,20 @@ setInterval(load,15*60*1000);
         btn.className=rows.length?"":"fa-matrix-missing";
         btn.append(el("span",result));
         if(rows.length)btn.append(el("small",rows.length+" "+(rows.length===1?"trade":"trades")));
-        btn.onclick=()=>{event=id;frame=tf;limit=20;render();};
+        btn.onclick=()=>selectEvent(id,tf);
         stack.append(btn);
         td.append(stack);tr.append(td);
       }
       return tr;
    };
    const allEvents=eventFilter==="all";
-   overallSection.hidden=!allEvents;
-   overall.replaceChildren(...(allEvents?shown[0][1].map(row):[]));
-   host.replaceChildren(...shown.slice(1).flatMap(([title,items])=>{
-      const visible=allEvents?items:items.filter(([id])=>id===eventFilter);
+   const family=familyGroup.get(eventFilter);
+   const overallRows=allEvents?families:families.filter(([id])=>id===eventFilter);
+   overallSection.hidden=!overallRows.length;
+   overall.replaceChildren(...overallRows.map(row));
+   host.replaceChildren(...shown.slice(1).flatMap(([title,items],index)=>{
+      const visible=allEvents||(family&&playbookGroups[index].id===family)
+        ?items:items.filter(([id])=>id===eventFilter);
       if(!visible.length)return [];
       const band=el("tr",""),heading=el("th",title);
       band.className="fa-matrix-band";heading.colSpan=7;band.append(heading);
