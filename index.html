@@ -4117,6 +4117,73 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
 
   // This is a read of the chart and the reviewed historical tape, not a signal or journal.
   let chartReadTape, chartReadTapeFailed=false, chartReadTapePending, setupReadKey="";
+  let chartReturnFeed;
+  function scanSameDayReturn(rows,start,cut,v){
+    // Reconstruct only the ordered current-UTC-day sequence. No assumption about prior-day open trades.
+    if(![v.VAL,v.VAH,v.POC,v.PDH,v.PDL].every(Number.isFinite))return null;
+    const byTime=new Map(rows.map(row=>[row.t,row]));
+    for(let at=start-60;at<cut;at+=60)if(!byTime.has(at))return null;
+    let pos=null,idea=null,trigger=null,previous=byTime.get(start-60).c;
+    const bracket=(side,price,stop,target)=>side*(price-stop)>0&&side*(target-price)>0;
+    const atOpen=(p,b)=>p.side*(b.o-p.stop)<=0?"stop":p.side*(b.o-p.target)>=0?"target":"";
+    const settle=(outcome,t,intrabar)=>{
+      const p=pos;pos=null;
+      if(p.leg!==1||outcome!=="target")return;
+      const side=-p.side;
+      idea={side,stop:side===1?v.VAL:v.VAH,target:side===1?v.VAH:v.VAL,after:t+(intrabar?60:1)};
+    };
+    let lo=Infinity,hi=-Infinity;
+    for(let at=start;at<=cut;at+=60){
+      const b=byTime.get(at);
+      if(pos&&b){const hit=atOpen(pos,b);if(hit)settle(hit,at,false);}
+      if(at>start&&at%3600===0){
+        const last=byTime.get(at-60),open=byTime.get(at-3600).o;
+        if(!pos&&idea&&at>=idea.after&&idea.side*(last.c-v.POC)>0){
+          if(!bracket(idea.side,last.c,idea.stop,idea.target))idea=null;
+          else if(idea.side*(last.c-open)>0){
+            pos={...idea,leg:2};idea=null;
+            if(at===cut)trigger={...pos,entry:last.c};
+          }
+        }
+        if(!pos&&last.c>v.VAL&&last.c<v.VAH){
+          const side=last.c<v.POC&&last.c>open&&(lo<v.VAL||previous<v.VAL)?1:
+            last.c>v.POC&&last.c<open&&(hi>v.VAH||previous>v.VAH)?-1:0;
+          const stop=side===1?v.PDL:v.PDH;
+          if(side&&bracket(side,last.c,stop,v.POC)){idea=null;pos={side,stop,target:v.POC,leg:1};}
+        }
+        previous=last.c;lo=Infinity;hi=-Infinity;
+      }
+      if(!b)break;
+      if(pos){
+        const gap=atOpen(pos,b), stop=pos.side===1?b.l<=pos.stop:b.h>=pos.stop;
+        const target=pos.side===1?b.h>=pos.target:b.l<=pos.target;
+        if(gap||stop||target)settle(gap||(stop?"stop":"target"),at,!gap);
+      }
+      lo=Math.min(lo,b.l);hi=Math.max(hi,b.h);
+    }
+    return {trigger,idea,first:pos?.leg===1?pos.side:0};
+  }
+  function liveReturnFeed(symbol,start,cut){
+    const key=[symbol,start,cut].join("|"), now=Date.now();
+    if(chartReturnFeed?.key===key&&(chartReturnFeed.busy||chartReturnFeed.rows||now-chartReturnFeed.checked<20000))return chartReturnFeed;
+    const state=chartReturnFeed={key,busy:true,checked:now,rows:null};
+    const begin=start-60,end=cut-60;
+    const url="https://api.india.delta.exchange/v2/history/candles?resolution=1m&symbol="+encodeURIComponent(symbol)+"&start="+begin+"&end="+end;
+    (async()=>{
+      const response=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(12000)});
+      if(!response.ok)throw Error("Minute series unavailable");
+      const raw=await response.json(), rows=raw.result;
+      if(!raw.success||!Array.isArray(rows))throw Error("Minute series unavailable");
+      const values=rows.filter(x=>Number(x.time)>=begin&&Number(x.time)<=end)
+        .map(x=>[x.time,x.open,x.high,x.low,x.close].map(v=>v==null||v===""?NaN:Number(v))).sort((a,b)=>a[0]-b[0]);
+      if(values.length!==(cut-begin)/60||!values.every(([t,o,h,l,c],i)=>t===begin+i*60&&[o,h,l,c].every(Number.isFinite)&&l>0&&l<=Math.min(o,c)&&h>=Math.max(o,c)))throw Error("Incomplete minute series");
+      state.rows=values.map(([t,o,h,l,c])=>({t,o,h,l,c}));
+    })().catch(()=>{}).finally(()=>{
+      state.busy=false;
+      if(chartReturnFeed===state&&analyticsVisible())renderChartRead(Date.now());
+    });
+    return state;
+  }
 
   function buildChartSetups(now,trade){
     const a=window.miscMonkAuctionRead?.(), utcDay=Math.floor(now/day)*day;
@@ -4136,8 +4203,11 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     for(const side of ["short","long"]){
       const down=side==="short", from=down?"VAH":"VAL", to=down?"VAL":"VAH", level=v[from];
       const excursion=valid&&(down?bar.high>level||bar.previous>level:bar.low<level||bar.previous<level);
-      const dual=valid&&bar.high>v.VAH&&bar.low<v.VAL;
-      const reclaim=excursion&&!dual&&bar.close>v.VAL&&bar.close<v.VAH&&(down?bar.close<bar.open:bar.close>bar.open);
+      const dual=valid&&(bar.high>v.VAH||bar.previous>v.VAH)&&(bar.low<v.VAL||bar.previous<v.VAL);
+      const stop=v[down?"PDH":"PDL"];
+      const stopValid=valid&&Number.isFinite(stop)&&(down?bar.close<stop:bar.close>stop);
+      const reclaim=excursion&&stopValid&&bar.close>v.VAL&&bar.close<v.VAH&&(down?bar.close<bar.open:bar.close>bar.open);
+      const rotation=reclaim&&!dual;
       const beforePoc=valid&&(down?bar.close>v.POC:bar.close<v.POC);
       const proximity=at(level)?"Level tested":near(level)?"Approaching":"";
       if(!reclaim&&!proximity)continue;
@@ -4153,35 +4223,53 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
         status:reclaim&&beforePoc?(pastTarget("POC")?"1H reclaim observed; price now at or past POC":"1H reclaim observed"):
           "Watch · needs a "+color+" 1H reclaim "+(down?"above":"below")+" POC"});
       paths.push({mode:"rotation",side,level:from,price:level,target:v[to],stop:v[down?"PDH":"PDL"]??null,extremeStop:v[down?"PDH":"PDL"]??null,
-        stage:reclaim?"Setup confirmed":proximity,entry:reclaim?bar.close:null,closeAt:reclaim?cut:null,title:from+" → "+to,
-        status:reclaim?(pastTarget(to)?"1H reclaim observed; price now at or past "+to:"1H reclaim observed"):
+        stage:rotation?"Setup confirmed":proximity||"Level tested",entry:rotation?bar.close:null,closeAt:rotation?cut:null,title:from+" → "+to,
+        status:rotation?(pastTarget(to)?"1H reclaim observed; price now at or past "+to:"1H reclaim observed"):
+          reclaim&&dual?"Watch · both value edges were breached; no full rotation confirmation":
           "Watch · needs a "+color+" 1H reclaim inside value"});
     }
-    if(at(v.POC)||near(v.POC)){
-      notes.push((at(v.POC)?"POC tested":"Near prior POC")+". A return leg needs a completed qualifying first leg into POC; proximity alone does not establish it.");
-      paths.push({mode:"close",side:"long",level:"POC",price:v.POC,stage:at(v.POC)?"Level tested":"Approaching",target:v.VAH,stop:v.VAL,title:"VAH → POC → VAH",status:"Conditional · after the VAH first leg reaches POC, needs a green 1H close above POC"});
-      paths.push({mode:"close",side:"short",level:"POC",price:v.POC,stage:at(v.POC)?"Level tested":"Approaching",target:v.VAL,stop:v.VAH,title:"VAL → POC → VAL",status:"Conditional · after the VAL first leg reaches POC, needs a red 1H close below POC"});
+    const returnFeed=valid?liveReturnFeed(activeSymbol,utcDay/1000,cut/1000):null;
+    if(returnFeed?.rows){
+      const profileKey=[v.VAL,v.POC,v.VAH,v.PDL,v.PDH].join("|");
+      if(returnFeed.profileKey!==profileKey){
+        returnFeed.profileKey=profileKey;
+        returnFeed.sequence=scanSameDayReturn(returnFeed.rows,utcDay/1000,cut/1000,v);
+      }
+    }
+    const sequence=returnFeed?.sequence;
+    if(at(v.POC)||near(v.POC)||sequence?.trigger||sequence?.idea){
+      const observed=sequence?.trigger?"Same-session first leg reached POC before its stop; the return candle also qualified.":sequence?.idea?"Same-session first leg reached POC before its stop; the return still needs its qualifying hourly close.":
+        (at(v.POC)?"POC tested. ":"Near prior POC. ")+"A touch alone does not confirm a return leg.";
+      notes.push(observed);
+      for(const side of ["long","short"]){
+        const up=side==="long",sign=up?1:-1, edge=up?"VAH":"VAL", adverse=up?"VAL":"VAH";
+        const trigger=sequence?.trigger?.side===sign?sequence.trigger:null;
+        if(!trigger&&sequence?.trigger)continue;
+        if(!trigger&&sequence?.idea&&sequence.idea.side!==sign&&!at(v.POC)&&!near(v.POC))continue;
+        paths.push({mode:"close",side,level:"POC",price:v.POC,target:v[edge],stop:v[adverse],
+          stage:trigger?"Setup confirmed":at(v.POC)?"Level tested":"Approaching",entry:trigger?.entry??null,closeAt:trigger?cut:null,
+          title:edge+" → POC → "+edge,
+          status:trigger?"Ordered same-session return confirmed by the "+candleTime.format(cut)+" IST close":
+            "Watch · needs the qualifying "+edge+" first leg into POC, then a "+(up?"green close above":"red close below")+" POC"});
+      }
     }
     return paths.length?{notes,paths}:null;
   }
-  function chartReadHistory(bundle,symbol,{mode,side}){
+  function chartReadHistory(bundle,symbol,{mode,side},shared){
     const tape=bundle.assets[symbol];
-    if(!tape)return null;
-    const last=Date.parse(bundle.through+"T00:00:00Z")/1000;
-    const end=last+86400;
+    if(!tape||bundle.stopPolicy!=="objective-level-v1"||!shared)return null;
     const sessions=tape.coverage.length;
     const stats=[60,1,2,3,5,15].map(tf=>{
-      const key="fa-"+mode+"-"+side+":"+tf;
-      const rows=tape.directional[key]?.filter(row=>row[0]<end);
-      if(!rows)return {tf};
-      const n=rows.length, gross=rows.reduce((s,row)=>s+row[3],0);
-      return {tf,n,mean:n?gross/n:null,days:new Set(rows.map(row=>Math.floor(row[0]/86400))).size};
+      const rows=shared.rows(tape,mode,tf,side);
+      const n=rows.length,gross=shared.gross(rows);
+      const {counts,drawdown}=shared.metrics(rows);
+      return {tf,rows,n,gross,mean:n?gross/n:null,wins:counts[0],drawdown};
     });
-    return {sessions,stats,from:tape.coverage.reduce((first,date)=>date<first?date:first,bundle.through),through:bundle.through};
+    return {sessions,coverage:tape.coverage,stats,from:tape.coverage.reduce((first,date)=>date<first?date:first,bundle.through),through:bundle.through};
   }
   function renderChartSetup(now,trade){
     const setup=buildChartSetups(now,trade), host=$("chart-read-setup"), evidence=$("chart-read-evidence");
-    const key=JSON.stringify([activeSymbol,setup,!!trade,chartReadTape?.through,chartReadTapeFailed]);
+    const key=JSON.stringify([activeSymbol,setup,!!trade,chartReadTape?.through,chartReadTapeFailed,!!window.miscMonkPerformanceEvidence]);
     if(key===setupReadKey)return;
     setupReadKey=key;
     host.hidden=evidence.hidden=!setup;
@@ -4206,7 +4294,8 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     }
     const historyHeading=text=>Object.assign(el("h3",text),{className:"review-history-heading"});
     if(!chartReadTape){evidence.replaceChildren(historyHeading(chartReadTapeFailed?"Reviewed history unavailable":"Loading reviewed history…"));return;}
-    const data=setup.paths.map(path=>({path,history:chartReadHistory(chartReadTape,activeSymbol,path)}));
+    const shared=window.miscMonkPerformanceEvidence,symbol=activeSymbol;
+    const data=setup.paths.map(path=>({path,history:chartReadHistory(chartReadTape,symbol,path,shared)}));
     const coverage=data.find(result=>result.history)?.history.sessions;
     evidence.replaceChildren(historyHeading(coverage!==undefined?"Reviewed history · Compare "+data.length+" paths":"No reviewed history for this asset"));
     if(coverage===undefined)return;
@@ -4214,26 +4303,66 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     evidence.append(grid);
     for(const {path,history} of data){
       if(!history)continue;
-      const avg=mean=>(mean>0?"+":"")+mean.toFixed(2)+"R";
+      const avg=mean=>(mean<0?"−":mean>0?"+":"")+Math.abs(mean).toFixed(2)+"R";
+      const pct=(n,d)=>d?(100*n/d).toFixed(1)+"%":"—";
+      const confirmed=path.stage==="Setup confirmed";
       const card=Object.assign(el("div",""),{className:"review-history-card"});
-      card.append(el("h4",path.title));
+      card.append(el("h4",path.title+" · "+path.stage));
+      if(confirmed){
+        const {n,wins,mean,drawdown}=history.stats[0];
+        const copy="1H close "+formatPrice(path.entry)+" · objective stop "+formatPrice(path.stop)+" · target "+formatPrice(path.target)+". "+
+          (n?"Historically, "+wins+" of "+n+" resolved 1H trades won ("+pct(wins,n)+"). Average "+avg(mean)+" per trade before costs; maximum historical drawdown "+drawdown.toFixed(2)+"R.":"No resolved 1H history.");
+        card.append(el("p",copy));
+      }
       grid.append(card);
       const table=el("table","");
       table.setAttribute("aria-label","Reviewed results for "+path.title);
       const headings=table.createTHead().insertRow();
-      for(const label of ["Entry","Resolved trades","Trade days","Gross expectancy"]){const th=el("th",label);th.scope="col";headings.append(th);}
+      for(const label of ["Entry","Trades","Win rate","Gross R","R / trade"]){const th=el("th",label);th.scope="col";headings.append(th);}
       const body=table.createTBody();
-      for(const {tf,n,mean,days} of history.stats){
+      for(const {tf,n,mean,gross,wins} of history.stats){
         const tr=body.insertRow(),th=el("th",tf===60?"1H close":tf+"m BOS/CHoCH");th.scope="row";tr.append(th);
-        for(const value of [n??"—",days??"—"])tr.append(el("td",value));
+        for(const value of [String(n),pct(wins,n),n?avg(gross):"—"])tr.append(el("td",value));
         const result=el("td",n?avg(mean):"—");
         if(n)result.dataset.result=mean>0?"positive":mean<0?"negative":"flat";
         tr.append(result);
       }
       card.append(table);
+      if(confirmed){
+        const details=el("details",""),summary=el("summary","Monte Carlo questions · "+path.title);
+        const overview=el("p","Checking matching simulation…"),questions=el("div","");
+        details.className="chart-read-mc";
+        details.append(summary,overview,questions);
+        card.append(details);
+        const selection=el("select","");
+        selection.setAttribute("aria-label","Historical entry timeframe for "+path.title);
+        for(const {tf} of history.stats){const option=el("option",tf===60?"1H close · live setup match":tf+"m BOS/CHoCH · historical comparison only");option.value=String(tf);selection.append(option);}
+        details.insertBefore(selection,overview);
+        let version=0;
+        function showMonteCarlo(){
+          const frame=Number(selection.value),stat=history.stats.find(x=>x.tf===frame),request=++version;
+          overview.textContent="Checking matching simulation…";
+          shared.attachQuestions(questions,stat.rows,history.coverage,
+            "No independent validation is shown here. Historical results and simulations are not validation.");
+          shared.loadMonteCarloOverview().then(mc=>{
+            if(request!==version||!overview.isConnected)return;
+            const result=mc?.results[[symbol,path.mode,path.side,frame].join("|")];
+            if(!mc||!result||result.n!==stat.n||!result.m){
+              overview.textContent=result?.n===stat.n&&result.reason?result.reason:"Matching 20,000-session results unavailable.";
+              return;
+            }
+            const m=result.m;
+            overview.textContent="20,000-session stress test · median "+avg(m.end[1])+" · middle 80% "+avg(m.end[0])+" to "+avg(m.end[2])+
+              " · finished at a loss "+pct(m.negative,1)+" · 90th-percentile drawdown "+m.draw.toFixed(2)+"R.";
+          });
+        }
+        selection.onchange=showMonteCarlo;
+        details.addEventListener("toggle",()=>{if(details.open&&!version)showMonteCarlo();});
+      }
     }
-    evidence.append(el("small",coverage+" eligible UTC sessions · "+data.find(x=>x.history).history.from+" to "+chartReadTape.through+
-      ". Gross expectancy is historical gross R per resolved trade, not a prediction or live fill."));
+    const study=data.find(x=>x.history).history;
+    evidence.append(el("small",coverage+" eligible UTC sessions · "+study.from+" to "+study.through+
+      ". Matches Performance’s reviewed Failed Auction sample. Lower timeframes are historical comparisons, not live confirmations. Results are before costs and do not signal a trade."));
   }
 
   function renderChartRead(now){
@@ -7574,15 +7703,18 @@ setInterval(load,15*60*1000);
  }
  const selectedMC=$("fa-selection-mc");
  let mcData,mcLoad,mcFailed=false;
- function plotMonteCarloOverview(rows,label,key){
-   if(!mcLoad)mcLoad=(async()=>{
+ function loadMonteCarloOverview(){
+   return mcLoad??=(async()=>{
      const response=await fetch("monte-carlo-fixed.json?v=20000-block-v3",{cache:"no-store"});
      if(!response.ok)throw Error("Monte Carlo results unavailable");
      const data=await response.json(),source=get("bundle").textContent.trim();
      if(data.version!==3||data.horizon!==20000||data.block!==5||data.step!==200||data.review!==30||data.goal!==5||
         data.source!==[source.length,source.slice(0,32),source.slice(-32)].join(":"))throw Error("Monte Carlo dataset mismatch");
-     mcData=data;
-   })().catch(()=>{mcFailed=true;}).finally(render);
+     return mcData=data;
+   })().catch(()=>{mcFailed=true;return null;}).finally(render);
+ }
+ function plotMonteCarloOverview(rows,label,key){
+   loadMonteCarloOverview();
    const result=mcData?.results[key]??{reason:mcFailed?"Simulation unavailable for this release.":mcData?"No simulation for this selection.":"Loading simulation…"};
    if(result.n!=null&&rows.length!==result.n){$("fa-selection-mc-body").hidden=true;$("fa-selection-mc-context").textContent=label+" · Overview dataset mismatch";return;}
    selectedMC.hidden=false;
@@ -7610,9 +7742,7 @@ setInterval(load,15*60*1000);
    svg("text",{x:27,y:139},"Start");
    svg("text",{x:420,y:139,"text-anchor":"end"},h.toLocaleString("en-IN")+" sessions");
  }
- function plotSelectionMC(rows,label,coverage){
-
-   const picker=$("fa-mc-question"), horizon=$("fa-mc-horizon"), output=$("fa-mc-answer");
+ function makeMonteCarloAnswers(rows,coverage,validationCopy){
    let samples;
    const ordered=rows.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
    const wins=ordered.filter(t=>t[3]>0), losses=ordered.filter(t=>t[3]<0);
@@ -7661,20 +7791,7 @@ setInterval(load,15*60*1000);
      }
      return [Array.from({length:1500},()=>path(true)),Array.from({length:1500},()=>path(false))];
    }
-   function display(){
-     const q=Number(picker.value);
-     horizon.hidden=q<4||q>6;
-     output.replaceChildren();
-     const note=copy=>output.append(el("p",copy));
-     const line=(label,value)=>{
-       const item=el("div","");
-       item.className="fa-mc-answer-row";
-       const title=el("span",label), result=el("span",value);
-       title.className="fa-mc-answer-label";
-       result.className="fa-mc-answer-value";
-       item.append(title,result);
-       output.append(item);
-     };
+   return function answer(q,horizonIndex,line,note){
      if(!rows.length){note("No resolved trades for this selection.");return;}
      if(q===1){
        line("Estimated gross win probability",pct(wins.length/rows.length));
@@ -7697,12 +7814,12 @@ setInterval(load,15*60*1000);
        line("Resolved trades / distinct UTC exit sessions",n+" / "+distinct);
        line("Gross win rate · approximate 95% interval",pct(center-margin)+" to "+pct(center+margin));
        note("The Wilson interval treats trades as independent. Clustering may widen uncertainty.");
-       note($("fa-validation-summary").textContent);
+       note(validationCopy);
        return;
      }
      if(samples===undefined)samples=simulate();
      if(!samples){note("Simulation needs at least 10 resolved trades, verified exit dates, and three five-session blocks.");return;}
-     const paths=samples[q===3?1:Number(horizon.querySelector("select").value)];
+     const paths=samples[q===3?1:horizonIndex===1?1:0];
      const targets=paths.filter(p=>p.first==="target"),limits=paths.filter(p=>p.first==="limit"),neither=paths.filter(p=>!p.first);
      if(q===3){
        const counts=paths.map(p=>p.winning);
@@ -7727,6 +7844,48 @@ setInterval(load,15*60*1000);
        line("Longest losing run observed",Math.max(...paths.map(p=>p.streak))+" trades");
      }
      note("1,500 gross-R paths · five-session historical blocks · "+(paths===samples[0]?"30 sessions, including eligible quiet days. Boundaries checked at session close.":"30 resolved trades. Boundaries checked at trade exit. Empty blocks are skipped.")+" Open-trade excursions and costs are outside this dataset.");
+   }
+ }
+ function renderMonteCarloAnswer(output,answer,q,horizonIndex){
+   output.replaceChildren();
+   answer(q,horizonIndex,(label,value)=>{
+     const item=el("div","");item.className="fa-mc-answer-row";
+     const title=el("span",label),result=el("span",value);
+     title.className="fa-mc-answer-label";result.className="fa-mc-answer-value";
+     item.append(title,result);output.append(item);
+   },copy=>output.append(el("p",copy)));
+ }
+ const reviewedRows=(tape,kind,mode,tf,only)=>(only?[only]:["long","short"])
+   .flatMap(d=>(tape[kind]["fa-"+mode+"-"+d+":"+tf]??[]).map(x=>[...x,d]));
+ window.miscMonkPerformanceEvidence=Object.freeze({
+   rows:(tape,mode,tf,side)=>reviewedRows(tape,"directional",mode,tf,side),
+   metrics:scoreMetrics,
+   gross:sum,
+   loadMonteCarloOverview,
+   attachQuestions(host,rows,coverage,validationCopy){
+     const group=$("fa-mc-question").closest(".fa-mc-selectors").cloneNode(true);
+     const [picker,horizonPicker]=group.querySelectorAll("select"), horizon=horizonPicker.parentElement;
+     for(const x of [picker,horizon])x.removeAttribute("id");
+     const output=el("div","");output.className="fa-live-mc-answer";output.setAttribute("aria-live","polite");
+     const answer=makeMonteCarloAnswers(rows,coverage,validationCopy);
+     function display(){
+       const q=Number(picker.value);
+       horizon.hidden=q<4||q>6;
+       renderMonteCarloAnswer(output,answer,q,Number(horizonPicker.value));
+     }
+     picker.value="1";horizonPicker.value="0";
+     picker.onchange=horizonPicker.onchange=display;
+     host.replaceChildren(group,output);
+     display();
+   }
+ });
+ function plotSelectionMC(rows,label,coverage){
+   const picker=$("fa-mc-question"), horizon=$("fa-mc-horizon"), output=$("fa-mc-answer");
+   const answer=makeMonteCarloAnswers(rows,coverage,$("fa-validation-summary").textContent);
+   function display(){
+     const q=Number(picker.value);
+     horizon.hidden=q<4||q>6;
+     renderMonteCarloAnswer(output,answer,q,Number(horizon.querySelector("select").value));
    }
    picker.onchange=horizon.querySelector("select").onchange=display;
    display();
@@ -7763,9 +7922,8 @@ setInterval(load,15*60*1000);
    const firstDay=tape.coverage.reduce((first,d)=>d<first?d:first,bundle.through);
    const lastDay=tape.coverage.reduce((last,d)=>d>last?d:last,firstDay);
    const start=sec(firstDay),end=sec(lastDay)+86400,n=new Set(tape.coverage).size,span=(end-start)/86400;
-   const directions=["long","short"];
    status.textContent="Full sample · "+firstDay+(firstDay===lastDay?"":" to "+lastDay)+" UTC · "+n+" available "+(n===1?"session":"sessions")+(n<span?" out of "+span:"")+".";
-   const read=(kind,study,tf,only)=> (only?[only]:directions).flatMap(d=>(tape[kind]["fa-"+study+"-"+d+":"+tf]??[]).map(x=>[...x,d]));
+   const read=(kind,study,tf,only)=>reviewedRows(tape,kind,study,tf,only);
    const host=get("summary"),overall=get("overall"),focusKey=table.contains(document.activeElement)?document.activeElement.dataset.cell:null;
    const shown=groups;
    if(!shown.some(([,items])=>items.some(item=>item[0]===event)))event="base";
@@ -8080,6 +8238,16 @@ main>#panel-performance{
 #panel-overview #chart-read-evidence thead th{background:#edce990b;color:var(--review-muted);font-size:10.5px;font-weight:650;white-space:normal}
 #panel-overview #chart-read-evidence tbody th{color:#d9e5f1;font-weight:550}
 #panel-overview #chart-read-evidence tbody tr:last-child>*{border-bottom:0}
+#panel-overview #chart-read-evidence .review-history-card>p{margin:5px 0;color:var(--review-muted);font-size:11px}
+#panel-overview .chart-read-mc{margin-top:6px;padding-top:6px;border-top:1px solid var(--review-line);background:transparent}
+#panel-overview .chart-read-mc summary{color:var(--review-gold);cursor:pointer;font-weight:650}
+#panel-overview .chart-read-mc p{margin:4px 0;color:var(--review-muted);font-size:11px}
+#panel-overview .chart-read-mc :is(select,label){min-width:0;max-width:100%;font-size:11px}
+#panel-overview .chart-read-mc select{margin-top:3px;width:100%}
+#panel-overview .chart-read-mc label[hidden]{display:none}
+#panel-overview .chart-read-mc .fa-mc-selectors{display:grid;gap:5px}
+#panel-overview .chart-read-mc .fa-mc-answer-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,44%);gap:5px;padding:4px 0;border-bottom:1px solid var(--review-line)}
+#panel-overview .chart-read-mc .fa-mc-answer-value{color:var(--review-gold);text-align:right;overflow-wrap:anywhere}
 #panel-overview #chart-read-evidence td[data-result]{font-weight:650;white-space:nowrap}
 #panel-overview #chart-read-evidence td[data-result="positive"]{color:#91dac0}
 #panel-overview #chart-read-evidence td[data-result="negative"]{color:#f5a0ac}
