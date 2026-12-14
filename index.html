@@ -1811,9 +1811,10 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 </div>
 <p id="performance-scope" class="comparison-note" role="status"></p>
 <section id="reviewed-forward-results" class="fa-detail-panel" aria-label="Forward-Tested Results" hidden>
+  <label class="reviewed-forward-filter">Track <select id="reviewed-forward-track"><option value="baseline">1H baseline pilot</option><option value="legacy">Earlier pilot archive</option></select></label>
   <label class="reviewed-forward-filter">Event <select id="reviewed-forward-event"><option value="">All events</option></select></label>
   <p class="comparison-note" id="reviewed-forward-status"></p>
-  <p class="comparison-note">Paper only · Existing 1H pilot entries remain in this browser and continue to track their stops and targets. New entries are paused pending setup-level qualification.</p>
+  <p class="comparison-note">Paper only · The 1H baseline uses the rulebook stop and target, without the qualification score. Keep Live Analytics open on a Delta asset to capture fresh closes. Results are stored in this browser. Qualified entries remain off.</p>
   <div id="reviewed-forward-chart-slot"></div>
   <div class="fa-structure-scroll"><table aria-label="Reviewed Failed Auction forward paper results">
     <thead><tr><th scope="col">Entry · IST</th><th scope="col">Asset</th><th scope="col">Event</th><th scope="col">Entry / stop / target</th><th scope="col">Outcome</th><th scope="col">Exit minute · IST</th><th scope="col">Gross R</th></tr></thead>
@@ -4221,6 +4222,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
 
   function renderChartSetup(now,trade){
     const setup=buildChartSetups(now,trade), host=$("chart-read-setup"), evidence=$("chart-read-evidence");
+    if(setup&&trade&&!document.hidden)document.dispatchEvent(new CustomEvent("miscmonk:baseline-paper-close",{detail:{symbol:activeSymbol,paths:setup.paths,now}}));
     const key=JSON.stringify([activeSymbol,setup,!!trade,chartReadTape?.through,chartReadTapeFailed]);
     if(key===setupReadKey)return;
     setupReadKey=key;
@@ -7849,22 +7851,32 @@ main>#panel-performance{
 <script>
 (()=>{
   const get=id=>document.getElementById(id);
-  const storageKey="miscmonk.reviewed-forward.v1";
+  const storageKey="miscmonk.reviewed-forward.v1", cohort="baseline-2026-12-14";
+  const startedAt=Date.now(), symbols=new Set(["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"]);
   const records=new Map(), pending=new Set(), delayed=new Set();
   const ist=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"short",timeStyle:"short"});
   const fmt=new Intl.NumberFormat("en-IN",{maximumFractionDigits:8});
   const panel=get("reviewed-forward-results"), rows=get("reviewed-forward-rows"), status=get("reviewed-forward-status");
   let durable=true;
-  try{
-    for(const row of JSON.parse(localStorage.getItem(storageKey)??"[]"))records.set(row.id,row);
-  }catch{durable=false;}
+  function mergeSaved(raw){
+    for(const row of JSON.parse(raw??"[]")){
+      const old=records.get(row.id);
+      if(!old||(!old.outcome&&(row.outcome||row.next>old.next)))records.set(row.id,row);
+    }
+  }
+  try{mergeSaved(localStorage.getItem(storageKey));}catch{durable=false;}
   function persist(){
-    if(durable)try{localStorage.setItem(storageKey,JSON.stringify([...records.values()]));}catch{durable=false;}
+    if(durable)try{
+      mergeSaved(localStorage.getItem(storageKey));
+      localStorage.setItem(storageKey,JSON.stringify([...records.values()]));
+    }catch{durable=false;}
   }
   function render(){
     if(panel.hidden||get("panel-performance").hidden)return;
     const asset=get("asset").value, picker=get("reviewed-forward-event");
-    const available=[...records.values()].filter(row=>row.symbol===asset);
+    const baseline=get("reviewed-forward-track").value==="baseline";
+    const trackName=baseline?"1H baseline pilot":"Earlier pilot";
+    const available=[...records.values()].filter(row=>row.symbol===asset&&(baseline?row.cohort===cohort:!row.cohort));
     const paths=[...new Set(available.map(row=>row.path))].sort();
     const selection=paths.includes(picker.value)?picker.value:"";
     if(JSON.stringify(paths)!==picker.dataset.paths){
@@ -7876,17 +7888,17 @@ main>#panel-performance{
       .map(row=>[row.entryAt,row.exitAt,row.outcome==="Target",row.grossR,row.side===1?"long":"short"]);
     const open=shown.filter(row=>!row.outcome).length;
     status.textContent=shown.length?open+" open · "+resolved.length+" scored · "+(shown.length-open-resolved.length)+" unscored":
-      "No recorded paper entries for this asset.";
+      (baseline&&symbols.has(asset)?"Waiting for a fresh 1H baseline entry for this asset.":"No recorded paper entries for this track and asset.");
     if(!durable)status.textContent+=" Browser storage unavailable.";
     else if(delayed.has(asset))status.textContent+=" Awaiting verified minute data.";
     const end=Math.floor(Date.now()/1000);
     document.dispatchEvent(new CustomEvent("miscmonk:forward-results-summary",{detail:{
       resolved,start:Math.min(shown.at(-1)?.entryAt??end-60,end-60),end,
-      label:(selection||"All recorded events")+" · 1H paper",bracketCount:shown.length
+      label:(selection||"All recorded events")+" · "+trackName,bracketCount:shown.length
     }}));
     rows.replaceChildren(...shown.map(row=>{
       const tr=document.createElement("tr");
-      for(const value of [ist.format(row.entryAt*1000),row.symbol+".P",row.path+" · 1H pilot", 
+      for(const value of [ist.format(row.entryAt*1000),row.symbol+".P",row.path+" · "+trackName, 
         [row.entry,row.stop,row.target].map(x=>fmt.format(x)).join(" / "),row.outcome??"Open",
         row.exitAt==null?"—":ist.format(row.exitAt*1000),row.grossR==null?"—":row.grossR.toFixed(2)+"R"]){
         const td=document.createElement("td");td.textContent=value;tr.append(td);
@@ -7945,7 +7957,37 @@ main>#panel-performance{
       finally{pending.delete(symbol);render();}
     }));
   }
+  // This track observes the baseline only; it does not use or enable qualified-entry logic.
+  function baselineRows({symbol,paths,now},observedSince,book){
+    if(!symbols.has(symbol)||!Number.isFinite(now)||!Array.isArray(paths))return [];
+    const out=[];
+    for(const path of paths){
+      if(path.stage!=="Setup confirmed"||!["base","rotation"].includes(path.mode)||
+         !["long","short"].includes(path.side))continue;
+      const {entry,stop,target,closeAt}=path, side=path.side==="long"?1:-1;
+      if(![entry,stop,target,closeAt].every(Number.isFinite)||closeAt%3600000!==0||
+         closeAt<observedSince||now<closeAt||now-closeAt>90000||
+         side*(entry-stop)<=0||side*(target-entry)<=0)continue;
+      const entryAt=closeAt/1000,track=[cohort,symbol,path.mode].join("|"),id=track+"|"+entryAt;
+      if(book.has(id)||[...book.values(),...out].some(row=>row.track===track&&!row.outcome))continue;
+      out.push({id,track,cohort,symbol,side,path:path.title,entryAt,entry,stop,target,next:entryAt,observedAt:now});
+    }
+    return out;
+  }
+  function captureBaseline(detail){
+    if(!durable||document.hidden||get("panel-overview").hidden||get("asset").value!==detail?.symbol)return;
+    try{mergeSaved(localStorage.getItem(storageKey));}catch{durable=false;render();return;}
+    const added=baselineRows(detail,startedAt,records);
+    for(const row of added)records.set(row.id,row);
+    if(added.length){persist();render();refresh();}
+  }
+  document.addEventListener("miscmonk:baseline-paper-close",event=>{
+    if(typeof navigator.locks?.request==="function"){
+      navigator.locks.request("miscmonk-baseline-paper",()=>captureBaseline(event.detail)).catch(()=>{});
+    }else captureBaseline(event.detail);
+  });
   document.addEventListener("miscmonk:forward-results-visible",render);
+  get("reviewed-forward-track").addEventListener("change",render);
   get("reviewed-forward-event").addEventListener("change",render);
   get("asset").addEventListener("change",render);
   new MutationObserver(render).observe(get("panel-performance"),{attributes:true,attributeFilter:["hidden"]});
