@@ -1853,6 +1853,13 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
       <div><dt>Large drawdown (90th percentile)</dt><dd id="fa-selection-mc-drawdown"></dd></div>
     </dl>
     <svg id="fa-selection-mc-chart" role="img" aria-label="Monte Carlo: middle 80 percent of simulated paths and their median by session" viewBox="0 0 430 144"></svg>
+    <section class="fa-selection-mc-risk" aria-labelledby="fa-selection-mc-risk-title">
+      <h5 id="fa-selection-mc-risk-title">Which happens first: target or drawdown limit?</h5>
+      <p id="fa-selection-mc-risk-context" class="comparison-note"></p>
+      <div class="fa-structure-scroll"><table aria-labelledby="fa-selection-mc-risk-title"><thead><tr><th scope="col">Drawdown limit</th><th scope="col">Limit first</th><th scope="col">Target first</th><th scope="col">Neither</th></tr></thead><tbody id="fa-selection-mc-risk-rows"></tbody></table></div>
+      <p class="comparison-note" id="fa-selection-mc-underwater"></p>
+      <p class="comparison-note">Illustrative limits, not prop-firm rules. Measured at session close in gross R before costs, so intraday breaches are not captured.</p>
+    </section>
   </div>
   <details><summary>How to read this</summary><p>The model builds 1,500 paths of 2,000 sessions each by repeatedly drawing five consecutive sessions from the selected setup’s full backtest. Eligible no-trade sessions count as zero; gaps break a block.</p><p>The same historical sessions can repeat, so this is a long-horizon stress test, not 2,000 days of observed data or a forecast. Results are gross R before costs, with no compounding.</p></details>
 </section>
@@ -7601,10 +7608,10 @@ setInterval(load,15*60*1000);
  let mcData,mcLoad,mcFailed=false;
  function plotSelectionMC(rows,label,key){
    if(!mcLoad)mcLoad=(async()=>{
-     const response=await fetch("monte-carlo-fixed.json?v=2000-block-v1",{cache:"no-store"});
+     const response=await fetch("monte-carlo-fixed.json?v=2000-block-v2",{cache:"no-store"});
      if(!response.ok)throw Error("Monte Carlo results unavailable");
      const data=await response.json(),source=get("bundle").textContent.trim();
-     if(data.version!==1||data.horizon!==2000||data.block!==5||data.step!==20||
+     if(data.version!==2||data.horizon!==2000||data.block!==5||data.step!==20||data.review!==30||data.goal!==5||
         data.source!==[source.length,source.slice(0,32),source.slice(-32)].join(":"))throw Error("Monte Carlo dataset mismatch");
      mcData=data;
    })().catch(()=>{mcFailed=true;}).finally(render);
@@ -7622,6 +7629,14 @@ setInterval(load,15*60*1000);
    $("fa-selection-mc-range").textContent=r(m.end[0])+" to "+r(m.end[2]);
    $("fa-selection-mc-loss").textContent=(100*m.negative).toFixed(1)+"%";
    $("fa-selection-mc-drawdown").textContent=m.draw.toFixed(2)+"R";
+   $("fa-selection-mc-risk-context").textContent="First "+mcData.review+" simulated sessions · +"+mcData.goal+"R target from start · drawdown from the running high";
+   const pct=n=>(100*n/mcData.paths).toFixed(1)+"%";
+   $("fa-selection-mc-risk-rows").replaceChildren(...m.races.map(row=>{
+     const tr=el("tr",""), th=el("th",row.limit+"R");th.scope="row";
+     tr.append(th,el("td",pct(row.stop)),el("td",pct(row.target)),el("td",pct(row.neither)));
+     return tr;
+   }));
+   $("fa-selection-mc-underwater").textContent="Time below peak (90th percentile): longest stretch of "+m.underwater90.toLocaleString("en-IN")+" sessions over the full 2,000-session run. A stretch still open at the end is counted up to that point.";
    const svg=(tag,attrs,copy)=>{const node=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));if(copy)node.textContent=copy;chart.append(node);};
    const lo=Math.min(-.01,...m.series.map(q=>q[0])),hi=Math.max(.01,...m.series.map(q=>q[2]));
    const x=i=>27+393*i/(m.series.length-1),y=v=>122-112*(v-lo)/(hi-lo);
@@ -8410,6 +8425,12 @@ main>#panel-performance{
 #fa-selection-mc-body dt,#fa-selection-mc details{color:var(--perf-muted);font-size:10px;line-height:1.35}
 #fa-selection-mc-body dd{margin:2px 0 0;color:var(--perf-text);font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}
 #fa-selection-mc-chart{width:100%;height:auto;display:block;max-height:150px}
+.fa-selection-mc-risk{grid-column:1/-1;border-top:1px solid var(--perf-line);padding-top:7px;min-width:0}
+#fa-selection-mc .fa-selection-mc-risk h5{margin:0;color:var(--perf-gold);font-size:12px}
+#fa-selection-mc .fa-selection-mc-risk p{margin:4px 0}
+#fa-selection-mc .fa-selection-mc-risk table{width:100%;font-size:11px;font-variant-numeric:tabular-nums}
+#fa-selection-mc .fa-selection-mc-risk :is(td,th){padding:3px 6px;text-align:right}
+#fa-selection-mc .fa-selection-mc-risk th:first-child{text-align:left}
 #fa-selection-mc-chart text{fill:var(--perf-muted);font:11px system-ui}
 #fa-selection-mc summary{cursor:pointer}
 #fa-selection-mc details p{margin:3px 0}
