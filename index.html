@@ -1835,11 +1835,16 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
     #fa-selection-mc .fa-mc-selectors label{display:grid;gap:3px;min-width:0}
     #fa-selection-mc .fa-mc-selectors label:first-child{flex:1 1 220px}
     #fa-selection-mc .fa-mc-selectors select{width:100%;max-width:100%;min-width:0;font-size:12px;line-height:1.35}
-    #fa-mc-horizon[hidden]{display:none}
-    #fa-mc-answer{margin-top:6px;font-size:12px;line-height:1.4}
-    #fa-mc-answer div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:3px 0;border-bottom:1px solid var(--perf-line)}
-    #fa-mc-answer strong{color:var(--perf-gold);text-align:end;font-weight:650;font-variant-numeric:tabular-nums}
-    #fa-mc-answer p{margin:5px 0 0;color:var(--perf-muted);font-size:11px;line-height:1.45}
+    #panel-performance #fa-selection-mc #fa-mc-horizon[hidden]{display:none}
+    #panel-performance #fa-selection-mc #fa-mc-answer{margin-top:6px;font-size:12px;line-height:1.4}
+    #panel-performance #fa-selection-mc .fa-mc-answer-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 10px;padding:4px 0;border-bottom:1px solid var(--perf-line)}
+    #panel-performance #fa-selection-mc .fa-mc-answer-label{color:var(--perf-text);overflow-wrap:anywhere}
+    #panel-performance #fa-selection-mc .fa-mc-answer-value{color:var(--perf-gold);text-align:end;font-size:12px;font-weight:650;line-height:inherit;font-variant-numeric:tabular-nums}
+    #panel-performance #fa-selection-mc #fa-mc-answer p{margin:5px 0 0;color:var(--perf-muted);font-size:11px;line-height:1.45}
+    @media(max-width:420px){
+      #panel-performance #fa-selection-mc .fa-mc-answer-row{grid-template-columns:minmax(0,1fr) minmax(0,45%)}
+      #panel-performance #fa-selection-mc .fa-mc-answer-value{overflow-wrap:anywhere}
+    }
   </style>
   <div id="fa-selection-mc-body" hidden>
     <dl class="fa-selection-mc-kpis">
@@ -1849,15 +1854,8 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
       <div><dt>Large drawdown (90th percentile)</dt><dd id="fa-selection-mc-drawdown"></dd></div>
     </dl>
     <svg id="fa-selection-mc-chart" role="img" aria-label="Monte Carlo: middle 80 percent of simulated paths and their median by session" viewBox="0 0 430 144"></svg>
-    <section class="fa-selection-mc-risk" aria-labelledby="fa-selection-mc-risk-title">
-      <h5 id="fa-selection-mc-risk-title">Which happens first: target or drawdown limit?</h5>
-      <p id="fa-selection-mc-risk-context" class="comparison-note"></p>
-      <div class="fa-structure-scroll"><table aria-labelledby="fa-selection-mc-risk-title"><thead><tr><th scope="col">Drawdown limit</th><th scope="col">Limit first</th><th scope="col">Target first</th><th scope="col">Neither</th></tr></thead><tbody id="fa-selection-mc-risk-rows"></tbody></table></div>
-      <p class="comparison-note" id="fa-selection-mc-underwater"></p>
-      <p class="comparison-note">Illustrative limits, not prop-firm rules. Measured at session close in gross R before costs, so intraday breaches are not captured.</p>
-    </section>
   </div>
-  <details><summary>How to read this</summary><p>The model builds 1,500 paths of 20,000 sessions each by repeatedly drawing five consecutive sessions from the selected setup’s full backtest. Eligible no-trade sessions count as zero; gaps break a block.</p><p>The same historical sessions can repeat, so this is a long-horizon stress test, not 20,000 days of observed data or a forecast. Results are gross R before costs, with no compounding.</p></details>
+  <details><summary>How to read this</summary><p id="fa-selection-mc-underwater"></p><p>The model builds 1,500 paths of 20,000 sessions each by repeatedly drawing five consecutive sessions from the selected setup’s full backtest. Eligible no-trade sessions count as zero; gaps break a block.</p><p>The same historical sessions can repeat, so this is a long-horizon stress test, not 20,000 days of observed data or a forecast. Results are gross R before costs, with no compounding.</p></details>
   <div class="fa-mc-selectors">
     <label>Question<select id="fa-mc-question"><option value="1">1. Next qualifying trade win probability</option><option value="2">2. Reward-to-risk and winners</option><option value="3">3. Expected winners in the next 30 trades</option><option value="4" selected>4. Which happens first?</option><option value="5">5. If neither happens, where do we finish?</option><option value="6">6. Time to outcome and losing streaks</option><option value="7">7. How much confidence should we place in the results?</option></select></label>
     <label id="fa-mc-horizon">Horizon<select><option value="0">30 sessions</option><option value="1">30 trades</option></select></label>
@@ -7599,13 +7597,6 @@ setInterval(load,15*60*1000);
    $("fa-selection-mc-range").textContent=r(m.end[0])+" to "+r(m.end[2]);
    $("fa-selection-mc-loss").textContent=(100*m.negative).toFixed(1)+"%";
    $("fa-selection-mc-drawdown").textContent=m.draw.toFixed(2)+"R";
-   $("fa-selection-mc-risk-context").textContent="First "+mcData.review+" simulated sessions · +"+mcData.goal+"R target from start · drawdown from the running high";
-   const pct=n=>(100*n/mcData.paths).toFixed(1)+"%";
-   $("fa-selection-mc-risk-rows").replaceChildren(...m.races.map(row=>{
-     const tr=el("tr",""), th=el("th",row.limit+"R");th.scope="row";
-     tr.append(th,el("td",pct(row.stop)),el("td",pct(row.target)),el("td",pct(row.neither)));
-     return tr;
-   }));
    $("fa-selection-mc-underwater").textContent="Time below peak (90th percentile): longest stretch of "+m.underwater90.toLocaleString("en-IN")+" sessions over the full 20,000-session run. A stretch still open at the end is counted up to that point.";
    const svg=(tag,attrs,copy)=>{const node=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));if(copy)node.textContent=copy;chart.append(node);};
    const lo=Math.min(-.01,...m.series.map(q=>q[0])),hi=Math.max(.01,...m.series.map(q=>q[2]));
@@ -7675,12 +7666,20 @@ setInterval(load,15*60*1000);
      horizon.hidden=q<4||q>6;
      output.replaceChildren();
      const note=copy=>output.append(el("p",copy));
-     const line=(label,value)=>{const item=el("div","");item.append(el("span",label),el("strong",value));output.append(item);};
+     const line=(label,value)=>{
+       const item=el("div","");
+       item.className="fa-mc-answer-row";
+       const title=el("span",label), result=el("span",value);
+       title.className="fa-mc-answer-label";
+       result.className="fa-mc-answer-value";
+       item.append(title,result);
+       output.append(item);
+     };
      if(!rows.length){note("No resolved trades for this selection.");return;}
      if(q===1){
        line("Estimated gross win probability",pct(wins.length/rows.length));
        line("Gross expectancy",fmt(mean(rows.map(t=>t[3]))));
-       note("Matched historical baseline · "+wins.length+" wins in "+rows.length+" resolved trades. See question 7 for uncertainty.");
+       note("Historical baseline · "+wins.length+" wins / "+rows.length+" resolved trades. See question 7 for the uncertainty range.");
        return;
      }
      if(q===2){
