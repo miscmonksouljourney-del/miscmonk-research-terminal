@@ -5245,9 +5245,11 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   const playbook=byId("performance-playbook"),scope=byId("performance-scope");
   const catalogBook=()=>MMCatalog.assets[asset.value]?MMCatalog.books[playbook.value]:null;
   const catalogKeys={};
+  const visibleCatalogEvent=spec=>!!spec&&spec.id!=="vp-no-value";
   let livePlaybookEvents=null;
   const catalogCurrent=()=>{
-    const book=catalogBook();return book?.specs.find(e=>e.id===catalogKeys[book.id])??book?.specs[0];
+    const book=catalogBook(),visible=book?.specs.filter(visibleCatalogEvent);
+    return visible?.find(e=>e.id===catalogKeys[book.id])??visible?.[0];
   };
   const playbookPanel=byId("panel-playbook"),performanceSelection=byId("performance-selection");
   performanceSelection.addEventListener("click",()=>{
@@ -6803,7 +6805,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   ].map(([mode,title])=>({id:"trend-"+mode,title,events:trendSpecs.filter(x=>x.mode===mode).map(x=>[x.id,x.label])}));
   const cryptoFaGroup=[{id:"crypto-failed",title:"Failed Auction",events:faCryptoSpecs.map(x=>[x.id,x.label])}];
   const cryptoGroups=f=>f==="failed"?cryptoFaGroup:f==="vwap"?vwapGroups:f==="reversal"?reversalGroups:trendGroups;
-  const catalogGroups=Object.values(MMCatalog.books).map(book=>({id:book.id,title:book.name,events:book.specs.map(e=>[e.id,e.label])}));
+  const catalogGroups=Object.values(MMCatalog.books).map(book=>({id:book.id,title:book.name,events:book.specs.filter(visibleCatalogEvent).map(e=>[e.id,e.label])}));
   // The rulebook selects definitions and schematic examples, not an asset or archive.
   let rulebookName="Failed Auction",rulebookEvent="long",rulebookTiming="original";
   const rulebookSelections=new Map();
@@ -6901,7 +6903,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     if(event.symbol!==asset.value)return false;
     const name=eventBook(event);
     if(!name)return false;
-    if(event.family==="catalog")return !!MMCatalog.assets[event.symbol]&&[1,2,3,5,15,60].includes(event.frame);
+    if(event.family==="catalog")return visibleCatalogEvent(MMCatalog.specs[event.id])&&!!MMCatalog.assets[event.symbol]&&[1,2,3,5,15,60].includes(event.frame);
     const gold=event.symbol==="XAUTUSD";
     if(!gold&&!["BTCUSD","ETHUSD","SOLUSD"].includes(event.symbol))return false;
     if(!(gold&&event.family==="failed"?[0,1,2,3,5,15]:[1,2,3,5,15,60]).includes(event.frame))return false;
