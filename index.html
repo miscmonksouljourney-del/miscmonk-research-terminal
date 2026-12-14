@@ -1833,7 +1833,6 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 <section id="fa-directional-history" class="fa-detail-panel" aria-label="Failed Auction results" hidden>
 <p id="fa-directional-status" class="comparison-note" role="status"></p>
 <div id="fa-directional-charts" hidden>
-<div id="fa-research-call" class="comparison-note" role="status"><strong id="fa-research-title"></strong><span id="fa-research-reason"></span></div>
 <section id="fa-directional-scorecard" aria-label="Backtest scorecard">
 <div class="fa-score-win"><span class="fa-metric-label">Trade win rate <button type="button" class="fa-metric-help" aria-label="About Trade win rate" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="The percentage of resolved trades with positive gross R. Breakeven trades count in the total but not as wins. W, BE and L are the win, breakeven and loss counts.">!</button></span><div class="fa-score-gauge" aria-hidden="true"><svg viewBox="0 0 108 58"><path d="M 6,54 A 48,48 0 0 1 102,54" pathLength="100"/><g id="fa-score-gauge-segments"></g></svg><strong id="fa-score-win-gauge"></strong></div><small id="fa-score-win-counts"></small><small id="fa-score-break-even"></small><small id="fa-score-win-gap"></small></div>
 <div><span class="fa-metric-label">Profit factor <button type="button" class="fa-metric-help" aria-label="About Profit factor" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Total gross R from winning trades divided by the absolute gross R lost on losing trades. A value above 1 means gross gains exceeded gross losses. ∞ means there were gains and no losses.">!</button></span><strong id="fa-score-pf"></strong><small>Gross gains ÷ gross losses</small></div>
@@ -7463,10 +7462,6 @@ setInterval(load,15*60*1000);
  }
  function plotScorecard(rows){
    const stats=scoreMetrics(rows),{gain,loss,counts,drawdown,trade,day}=stats,[wins,losses,even]=counts,total=rows.length;
-   const verdict=researchVerdict(rows,sum(rows),stats),call=$("fa-research-call");
-   call.dataset.review=verdict.tone;
-   $("fa-research-title").textContent=(verdict.icon?verdict.icon+" ":"")+verdict.title;
-   $("fa-research-reason").textContent=verdict.reason+" Net expectancy is not shown: full trading costs are not modeled for this replay.";
    const set=(key,value)=>{$("fa-score-"+key).textContent=value;};
    const decimal=value=>value.toFixed(2);
    const rate=total?decimal(wins/total*100)+"%":"—";
@@ -7892,8 +7887,6 @@ main>#panel-performance{
 #panel-performance [data-review="green"]{--research-color:#a5e9c2;--research-fill:#a5e9c216;--research-border:#a5e9c25e}
 #panel-performance [data-review="yellow"]{--research-color:#ffe1a5;--research-fill:#f4c57215;--research-border:#f4c57265}
 #panel-performance [data-review="red"]{--research-color:#ffb3ad;--research-fill:#ff9f9418;--research-border:#ff9f9461}
-#fa-research-call{display:flex;flex-wrap:wrap;gap:4px 9px;grid-column:1/-1;margin:0 0 5px;padding:6px 8px;border:1px solid var(--research-border,var(--perf-line));border-radius:7px;background:var(--research-fill,transparent)}
-#fa-research-title{color:var(--research-color,var(--perf-text))}
 #fa-score-break-even{font-weight:650;color:#f3eeff}
 #fa-score-win-gap{color:var(--perf-muted)}
 #panel-performance .fa-research-legend{display:flex;flex-wrap:wrap;gap:4px 9px;align-items:center}
@@ -8292,8 +8285,6 @@ main>#panel-performance{
 :is(#panel-performance,#panel-playbook,#panel-monte-carlo,#sequence-visible,#panel-overview) .comparison-note{
   color:var(--reading-muted);font-size:12px;line-height:1.4;margin-block:4px 6px;
 }
-#panel-performance #fa-research-call{align-items:baseline;padding:6px 9px;margin-bottom:2px}
-#panel-performance #fa-research-call strong{font-size:14px;line-height:1.25}
 #panel-performance #fa-directional-charts{gap:8px 12px}
 #panel-performance #fa-directional-scorecard{padding:0;border-color:var(--reading-line);border-radius:8px}
 #panel-performance #fa-directional-scorecard>div{padding:6px 8px;gap:2px}
