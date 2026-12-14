@@ -1832,6 +1832,12 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 <figcaption><div><h4>Cumulative gross R</h4><p id="fa-directional-trend-context" class="comparison-note" aria-live="polite"></p></div><strong id="fa-directional-trend-result"></strong></figcaption>
 <svg id="fa-directional-trend-svg" role="img" aria-labelledby="fa-directional-trend-caption" viewBox="0 0 480 142"></svg>
 <p id="fa-directional-no-fills" class="comparison-note" hidden>No resolved trades for this selection.</p>
+<section id="fa-underwater" aria-labelledby="fa-underwater-title" hidden>
+<h4 id="fa-underwater-title">Historical drawdown</h4>
+<dl><div><dt>Current drawdown</dt><dd id="fa-dd-current"></dd></div><div><dt>Max drawdown</dt><dd id="fa-dd-max"></dd></div><div><dt>Longest below peak</dt><dd id="fa-dd-run"></dd></div></dl>
+<svg id="fa-dd-plot" role="img" viewBox="0 0 480 106"></svg>
+<p class="comparison-note">Gross R by exit time. Duration counts consecutive eligible UTC session closes below the peak.</p>
+</section>
 </figure>
 <figure id="fa-directional-outcomes" aria-labelledby="fa-directional-outcomes-title">
 <figcaption><h4 id="fa-directional-outcomes-title">Trade outcomes</h4><p class="comparison-note">Based on gross R before costs</p></figcaption>
@@ -7466,13 +7472,36 @@ setInterval(load,15*60*1000);
      return item;
    }));
  }
- function plot(rows,start,end,label){
+ function historicalDrawdown(exits,start,last,days){
+   const points=[[start,0]],daily=new Map();
+   let equity=0,peak=0,depth=0,max=0;
+   for(const [at,value] of exits){
+     points.push([at,depth]);
+     equity+=value;peak=Math.max(peak,equity);depth=peak-equity;
+     max=Math.max(max,depth);
+     points.push([at,depth]);
+     daily.set(Math.floor(at/86400)*86400,depth);
+   }
+   points.push([last,depth]);
+   let longest=0,run=0,previous=null,closeDepth=0;
+   for(const day of days.map(sec).filter(t=>t>=start&&t<last).sort((a,b)=>a-b)){
+     if(previous!==null&&day-previous!==86400)run=0;
+     closeDepth=daily.get(day)??closeDepth;
+     run=closeDepth>1e-9?run+1:0;
+     longest=Math.max(longest,run);previous=day;
+   }
+   return {points,depth,max,longest,ongoing:run>0&&run===longest&&depth>1e-9};
+ }
+ function plot(rows,start,end,label,days){
    const svg=get("trend-svg"),empty=get("no-fills");
    svg.hidden=!rows.length;svg.style.display=rows.length?"":"none";empty.hidden=!!rows.length;
-   if(!rows.length){svg.replaceChildren();return;}
+   $("fa-underwater").hidden=!rows.length;
+   if(!rows.length){svg.replaceChildren();$("fa-dd-plot").replaceChildren();return;}
    const node=(tag,attrs={},copy)=>{const x=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))x.setAttribute(k,String(v));if(copy!=null)x.textContent=copy;return x;};
-   const ordered=rows.slice().sort((a,b)=>a[1]-b[1]),pts=[[start,0]];let level=0;
-   for(const x of ordered){const at=Math.max(start,x[1]);pts.push([at,level],[at,level+=x[3]]);}
+   const ordered=rows.slice().sort((a,b)=>a[1]-b[1]),pts=[[start,0]],exits=new Map();
+   let level=0;
+   for(const row of ordered){const at=Math.max(start,row[1]);exits.set(at,(exits.get(at)??0)+row[3]);}
+   for(const [at,value] of exits)pts.push([at,level],[at,level+=value]);
    const last=Math.max(end,ordered.at(-1)[1]);pts.push([last,level]);
    const values=pts.map(x=>x[1]),top=Math.max(0,...values),bottom=Math.min(0,...values),pad=Math.max((top-bottom)*.08,.05);
    const x=t=>54+410*(t-start)/(last-start),y=v=>14+101*(top+pad-v)/(top-bottom+2*pad);
@@ -7483,6 +7512,21 @@ setInterval(load,15*60*1000);
    children.push(node("text",{x:54,y:135},date(start).slice(5)),node("text",{x:464,y:135,"text-anchor":"end"},date(last===end?end-1:last).slice(5)),
    node("polyline",{points:pts.map(([t,v])=>x(t).toFixed(2)+","+y(v).toFixed(2)).join(" "),class:"fa-matrix-line"}),
    node("circle",{cx:464,cy:y(level),r:3,class:"fa-matrix-end"}));svg.replaceChildren(...children);
+   const dd=historicalDrawdown(exits,start,last,days);
+   $("fa-dd-current").textContent=dd.depth.toFixed(2)+"R";
+   $("fa-dd-max").textContent=dd.max.toFixed(2)+"R";
+   $("fa-dd-run").textContent=dd.longest+" "+(dd.longest===1?"session":"sessions")+(dd.ongoing?" · ongoing":"");
+   const chart=$("fa-dd-plot"),dy=v=>12+66*v/Math.max(dd.max,.01);
+   const points=dd.points.map(([t,v])=>x(t).toFixed(2)+","+dy(v).toFixed(2)).join(" ");
+   chart.setAttribute("aria-label",label+" historical drawdown, maximum "+dd.max.toFixed(2)+"R");
+   chart.replaceChildren(
+     node("line",{x1:54,x2:464,y1:12,y2:12,stroke:"#80768c","stroke-dasharray":"4 4"}),
+     node("text",{x:48,y:15,"text-anchor":"end"},"0R"),
+     ...(dd.max>0?[node("text",{x:48,y:dy(dd.max)+3,"text-anchor":"end"},"−"+formatAxis(dd.max))]:[]),
+     node("polygon",{points:"54,12 "+points+" 464,12",fill:"#f19b8d22"}),
+     node("polyline",{points,fill:"none",stroke:"#f19b8d","stroke-width":1.5}),
+     node("text",{x:54,y:100},date(start).slice(5)),
+     node("text",{x:464,y:100,"text-anchor":"end"},date(last===end?end-1:last).slice(5)));
  }
  const selectedMC=$("fa-selection-mc");
  let mcData,mcLoad,mcFailed=false;
@@ -7614,7 +7658,7 @@ setInterval(load,15*60*1000);
    const label=selected[1]+" · "+tfLabel+" · Full sample";
    get("trend-context").textContent=label+" · "+selectedRows.length+" resolved "+(selectedRows.length===1?"trade":"trades")+" · by exit time";
    get("trend-result").textContent=selectedRows.length?r(sum(selectedRows)):"—";
-   plot(selectedRows,start,end,label);
+   plot(selectedRows,start,end,label,tape.coverage);
    plotOutcomes(selectedRows);
    plotScorecard(selectedRows);
    plotSelectionMC(selectedRows,label,[asset.value,selected[2],selected[3]??"both",frame].join("|"));
@@ -8072,4 +8116,14 @@ main>#panel-performance{
 #fa-validation details{color:var(--perf-muted);font-size:11px}
 #fa-validation summary{cursor:pointer}
 #fa-validation details p{margin:3px 0}
+</style>
+
+<style>
+#fa-underwater[hidden]{display:none}
+#fa-underwater{margin-top:6px;padding-top:7px;border-top:1px solid var(--perf-line)}
+#fa-underwater dl{display:flex;flex-wrap:wrap;gap:5px 15px;margin:5px 0 2px}
+#fa-underwater dt{font-size:11px;color:var(--perf-muted)}
+#fa-underwater dd{margin:1px 0 0;color:#f4d8a5;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}
+#fa-dd-plot{display:block;width:100%;height:clamp(88px,10vw,125px)}
+#fa-dd-plot text{fill:currentColor;font:10px system-ui}
 </style>
