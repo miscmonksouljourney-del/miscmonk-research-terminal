@@ -1785,7 +1785,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
       <div class="performance-picker-options performance-picker-timeframes" id="performance-entry-choice-options" role="group" aria-labelledby="performance-entry-label" hidden></div>
     </div>
   </div>
-    <p class="comparison-note" id="playbook-live-match" hidden></p><button type="button" id="fa-directional-view" hidden>Show legacy research</button><button type="button" id="vp-reviewed-toggle" hidden>Show other Volume Profile research</button><label id="vp-reviewed-side-label" hidden>Event <select id="vp-reviewed-side"><option value="vp-edge|long">Long · VAL Rejection → POC</option><option value="vp-edge|short">Short · VAH Rejection → POC</option><option value="vp-rotation|long">Long · VAL → VAH inside-value rotation</option><option value="vp-rotation|short">Short · VAH → VAL inside-value rotation</option><option value="vp-migrate|both">Developing Value Migrates</option></select></label>
+    <p class="comparison-note" id="playbook-live-match" hidden></p><button type="button" id="fa-directional-view" hidden>Show legacy research</button><label id="vp-reviewed-side-label" hidden>Event <select id="vp-reviewed-side"><option value="vp-edge|long">Long · VAL Rejection → POC</option><option value="vp-edge|short">Short · VAH Rejection → POC</option><option value="vp-rotation|long">Long · VAL → VAH inside-value rotation</option><option value="vp-rotation|short">Short · VAH → VAL inside-value rotation</option><option value="vp-migrate|both">Developing Value Migrates</option></select></label>
       <label id="vp-reviewed-frame-label" hidden>Entry timeframe <select id="vp-reviewed-frame"><option value="60">1H close</option><option value="1">1m BOS/CHoCH</option><option value="2">2m BOS/CHoCH</option><option value="3">3m BOS/CHoCH</option><option value="5">5m BOS/CHoCH</option><option value="15">15m BOS/CHoCH</option></select></label><p class="comparison-note" id="fa-legacy-note" hidden>Legacy Failed Auction research: no 1H candle-color requirement. The old POC-retest variant can fill on touch.</p>
     <div id="fa-panel-controls" role="group" aria-label="Performance details" hidden>
       <button type="button" id="fa-stats-toggle" aria-controls="fa-paper-stats" aria-expanded="false"><span aria-hidden="true">▥</span> Results &amp; stats</button>
@@ -7624,10 +7624,9 @@ setInterval(load,15*60*1000);
 #panel-performance[data-fa-directional] :is(#fa-date-controls,#performance-scope,#fa-paper-results,#mm-stop-unavailable,#playbook-live-match,#fa-stats-toggle,#fa-log-toggle,#fa-monte-carlo-toggle,#fa-monte-carlo){display:none}
 #panel-performance[data-fa-directional] :is(#fa-directional-view,#fa-forward-toggle,#outlier-events-toggle){display:none!important}
 #panel-performance[data-fa-directional]:not([data-vp-reviewed]) #fa-directional-fills{display:none!important}
-#panel-performance :is(#vp-reviewed-toggle,#vp-reviewed-side-label,#vp-reviewed-frame-label)[hidden]{display:none}
+#panel-performance :is(#vp-reviewed-side-label,#vp-reviewed-frame-label)[hidden]{display:none}
 #panel-performance :is(#vp-reviewed-side-label,#vp-reviewed-frame-label){display:flex;align-items:center;gap:5px;font-size:11px}
 #panel-performance :is(#vp-reviewed-side,#vp-reviewed-frame){padding:3px 5px;min-height:27px;font:inherit;max-width:100%}
-#panel-performance #vp-reviewed-toggle{width:auto;min-height:27px;padding:3px 8px;background:transparent;color:var(--perf-gold)}
 #panel-performance[data-fa-directional] .performance-controls :is(.performance-picker:has(#performance-event),.performance-picker:has(#performance-entry-choice)){display:none}
 #panel-performance :is(#fa-directional-view,#fa-legacy-note){justify-self:start}
 #panel-performance :is(#fa-directional-view,#fa-legacy-note,#fa-directional-table,#fa-directional-fills,#fa-directional-more,#fa-directional-filters)[hidden]{display:none}
@@ -8085,16 +8084,12 @@ setInterval(load,15*60*1000);
    forwardSection.hidden=view!=="forward";
    if(view==="backtest")render();
  });
- let vpActive=true;
- const vpSwitch=$("vp-reviewed-toggle"),vpSide=$("vp-reviewed-side"),vpFrame=$("vp-reviewed-frame");
- vpSwitch.addEventListener("click",()=>{vpActive=!vpActive;limit=20;render();});
+ const vpSide=$("vp-reviewed-side"),vpFrame=$("vp-reviewed-frame");
  for(const control of [vpSide,vpFrame])control.addEventListener("change",()=>{limit=20;render();});
  function render(){
    if(panel.dataset.resultsView==="forward")return;
-   const fa=book.value==="Failed Auction",profile=book.value==="research-profile",show=fa&&active||profile&&vpActive;
-   vpSwitch.hidden=!profile||!["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"].includes(asset.value);
-   vpSwitch.textContent=vpActive?"Show other Volume Profile research":"Show inside-value rejection backtests";
-   $("vp-reviewed-side-label").hidden=vpSwitch.hidden||!show;
+   const fa=book.value==="Failed Auction",profile=book.value==="research-profile",show=fa&&active||profile;
+   $("vp-reviewed-side-label").hidden=!profile||!["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"].includes(asset.value);
    const [vpMode,vpDirection]=vpSide.value.split("|"),vpTF=vpMode!=="vp-edge"?Number(vpFrame.value):60;
    const frameLabel=$("vp-reviewed-frame-label");
    frameLabel.hidden=$("vp-reviewed-side-label").hidden||vpMode==="vp-edge";
