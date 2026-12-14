@@ -1659,13 +1659,14 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
       <tbody>
         <tr><th scope="row"><button type="button" data-fa-example="current" data-fa-step="1" aria-label="Replay current side through step 1: Excursion">1. Excursion</button></th><td><button type="button" data-fa-example="long" data-fa-step="1" aria-label="Replay long through step 1: Excursion">Price trades below prior VAL</button></td><td><button type="button" data-fa-example="short" data-fa-step="1" aria-label="Replay short through step 1: Excursion">Price trades above prior VAH</button></td></tr>
         <tr><th scope="row"><button type="button" data-fa-example="current" data-fa-step="2" aria-label="Replay current side through step 2: Reclaim and enter">2. Reclaim and enter</button></th><td><button type="button" data-fa-example="long" data-fa-step="2" aria-label="Replay long through step 2: Reclaim and enter">Green 1H closes <strong>above VAL and below POC</strong></button></td><td><button type="button" data-fa-example="short" data-fa-step="2" aria-label="Replay short through step 2: Reclaim and enter">Red 1H closes <strong>below VAH and above POC</strong></button></td></tr>
-        <tr><th scope="row"><button type="button" data-fa-example="current" data-fa-step="3" aria-label="Replay current side through step 3: Stop, Valid Objective Level">3. Stop<br><strong>Valid Objective Level</strong></button></th><td><a class="fa-objective-link" href="#objective-stops">Objective Stop</a></td><td><a class="fa-objective-link" href="#objective-stops">Objective Stop</a></td></tr>
+        <tr><th scope="row"><button type="button" data-fa-example="current" data-fa-step="3" aria-label="Replay current side through step 3: Stop, Valid Objective Level">3. Stop<br><strong>Valid Objective Level</strong></button></th><td><a class="fa-objective-link" href="#objective-stops">Objective Stop · PDL</a></td><td><a class="fa-objective-link" href="#objective-stops">Objective Stop · PDH</a></td></tr>
         <tr><th scope="row"><button type="button" data-fa-example="current" data-fa-step="4" aria-label="Replay current side through step 4: Target">4. Target</button></th><td><button type="button" data-fa-example="long" data-fa-step="4" aria-label="Replay long through step 4: Target">Prior POC</button></td><td><button type="button" data-fa-example="short" data-fa-step="4" aria-label="Replay short through step 4: Target">Prior POC</button></td></tr>
       </tbody>
     </table></div>
     <p class="comparison-note" id="fa-both-notes"><strong>Two details matter:</strong> A wick beyond the edge can qualify; an earlier 1H close outside isn’t required. Both sides means one shared position slot, not two independent trades. If a position is already open, a fresh reclaim is skipped.</p>
     <p class="comparison-note" id="fa-former-retest" hidden>This former POC Retest entry now uses the same rule and results as 1H Close Return. No retest or wick is required.</p>
     <p class="comparison-note" id="fa-both-eligibility"><strong>If the reclaim candle closes at or past POC, there’s no entry.</strong> The reclaim can still be valid as a market event, but the target is no longer ahead.</p>
+    <p class="comparison-note">Use the fixed stop level from the setup’s prior completed UTC session. For a long it must be below entry; for a short it must be above. If the level is missing or invalid, skip the setup.</p>
   </section>
   <section id="vp-guide-summary" aria-labelledby="vp-guide-heading" hidden>
     <h3 id="vp-guide-heading"></h3>
@@ -1687,7 +1688,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
     <div id="fa-both-structure-rules" hidden>
       <p><strong>Reference levels and setup.</strong> Use the prior completed UTC session’s estimated 70% value area and POC. A wick beyond the tested edge or a previous 1H close beyond it can qualify. The completed reclaim must be green for longs or red for shorts and close strictly inside value, with POC still ahead.</p>
       <p><strong>Confirmation and fill.</strong> Require a fresh, directional <span data-fa-frame></span> close through a confirmed swing strictly after the 1H reclaim. A swing must be higher or lower than the two completed candles on each side. BOS continues the previous break direction (or is the first break); CHoCH flips it. Model entry at the close of the candle that breaks structure, strictly inside the original bracket. No retest is required.</p>
-      <p><strong>Stop: Valid Objective Level.</strong> The replay freezes the stop one instrument tick<span data-fa-tick></span> beyond prior VAL for longs or VAH for shorts. Target the first post-entry touch of prior POC. The structure swing is the trigger, not the stop.</p>
+      <p><strong>Stop: Valid Objective Level.</strong> The rulebook stop is prior <strong>PDL for longs</strong> and prior <strong>PDH for shorts</strong>. Target the first post-entry touch of prior POC. The structure swing is the trigger, not the stop. The existing historical replay still uses one instrument tick<span data-fa-tick></span> beyond the reclaimed value edge.</p>
       <p><strong>Cancel, skip, and score.</strong> A stop or POC touch while waiting cancels the setup. A new eligible reclaim may replace a pending setup; one open position is shared across both sides. No forced session exit. Resolve from minute candles, testing the open first; if both levels trade later in the same minute and order is unknown, do not score it. Gaps in data and open outcomes are not wins or losses.</p>
       <p><strong>Reporting.</strong> Performance identifies the selected asset’s fill and cost model. A modeled entry outside the bracket is not scored.</p>
     </div>
@@ -1695,7 +1696,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
       <p><strong>Reference levels and setup.</strong> Freeze prior VAL and POC from the completed UTC session’s estimated 70% volume profile. Price must trade below VAL (a wick or a previous 1H close below qualifies), then the first eligible green 1H candle must close strictly above VAL and below POC.</p>
       <p data-fa-long-entry="close"><strong>Entry and eligibility.</strong> Buy at that 1H close if flat. An earlier POC touch alone does not disqualify the reclaim; the target must still be above the entry.</p>
       <p data-fa-long-entry="structure" hidden><strong>Confirmation and fill.</strong> The 1H close only arms the setup. Require a later directional <span data-fa-frame></span> close above a swing high confirmed by two completed bars on each side. BOS is the first or same-direction break; CHoCH flips the prior break direction. Buy at that breakout candle’s close, strictly between stop and POC. No retest is required.</p>
-      <p><strong>Objective Stop and target.</strong> This backtest places the stop one instrument tick<span data-fa-tick></span> below prior VAL. Take profit at the first post-entry touch of prior POC. The chart shows this tested stop, not a new stop variant.</p>
+      <p><strong>Objective Stop and target.</strong> The rulebook and chart use prior <strong>PDL</strong>. Target the first post-entry touch of prior POC. Existing backtest results still use one instrument tick<span data-fa-tick></span> below prior VAL.</p>
       <p data-fa-long-entry="structure" hidden><strong>While waiting.</strong> Cancel if the stop or POC trades before entry. A newer eligible reclaim can replace the pending setup. The structure break is the trigger, not the stop.</p>
       <p><strong>Position and exit order.</strong> This is the long subset of the shared-position replay, not a separate long-only portfolio. An open position in either direction blocks new entries, including overnight. There is no forced session exit. Check the minute open first. If stop and target both trade later in the same minute and order is unknown, leave it unscored, as with unresolved gaps or positions still open at the cutoff.</p>
       <p><strong>Fill model.</strong> <span data-fa-long-model></span> No footprint filter or minimum risk–reward is applied in the directional replay.</p>
@@ -1704,7 +1705,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
       <p><strong>Reference levels and setup.</strong> Freeze prior VAH and POC from the completed UTC session’s estimated 70% volume profile. Price must trade above VAH (a wick or the preceding 1H close above qualifies), then the first eligible red 1H candle must close strictly below VAH and above POC.</p>
       <p data-fa-short-entry="close"><strong>Entry and eligibility.</strong> Sell at that 1H close if flat. An earlier POC touch alone does not disqualify the reclaim; the target must still be below the entry.</p>
       <p data-fa-short-entry="structure" hidden><strong>Confirmation and fill.</strong> The 1H close only arms the setup. Require a later directional <span data-fa-frame></span> close below a confirmed swing low, with the previous close at or above that level. The swing low must be strictly below the lows of the two completed candles on each side. BOS is the first or same-direction break; CHoCH flips the prior break direction. Sell at that breakout candle’s close, strictly between POC and stop. No retest is required.</p>
-      <p><strong>Objective Stop and target.</strong> This backtest places the stop one instrument tick<span data-fa-tick></span> above prior VAH. Take profit at the first post-entry touch of prior POC. The chart shows this tested stop, not a new stop variant.</p>
+      <p><strong>Objective Stop and target.</strong> The rulebook and chart use prior <strong>PDH</strong>. Target the first post-entry touch of prior POC. Existing backtest results still use one instrument tick<span data-fa-tick></span> above prior VAH.</p>
       <p data-fa-short-entry="structure" hidden><strong>While waiting.</strong> Cancel if the stop or POC trades before entry. A newer eligible reclaim can replace the pending setup. The structure break is the trigger, not the stop.</p>
       <p><strong>Position and exit order.</strong> This is the short subset of the shared-position replay, not a separate short-only portfolio. An open position in either direction blocks new entries, including overnight. There is no forced session exit. Check the minute open first. If stop and target both trade later in the same minute and order is unknown, leave it unscored, as with unresolved gaps or positions still open at the cutoff.</p>
       <p><strong>Fill model.</strong> <span data-fa-short-model></span> No footprint filter or minimum risk–reward is applied in the directional replay.</p>
@@ -1714,7 +1715,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
     <p>One position across both directions, even overnight. No 2m trigger, footprint filter, minimum R:R, prior-touch filter or time exit. Stops and targets are modeled at their stated levels before fees and slippage. A same-minute stop/target tie is not scored. No orders are submitted.</p></div>
     <div id="fa-both-sides-fill-copy">
       <p><strong>Reference levels and entry.</strong> Freeze the prior completed UTC session’s 70% volume profile, estimated from 1m candles. A wick outside or the previous hourly close outside can qualify. Require a green 1H reclaim candle for longs and a red one for shorts. Enter at its close only if POC is still ahead. An earlier POC touch alone does not disqualify the setup.</p>
-      <p><strong>Stop: Valid Objective Level.</strong> Mark the invalidation level and any buffer before entry. It must be below entry for a long or above entry for a short. This backtest uses one instrument tick<span data-fa-tick></span> beyond the reclaimed value edge; other stops are separate variants.</p>
+      <p><strong>Stop: Valid Objective Level.</strong> The rulebook uses prior <strong>PDL for longs</strong> and prior <strong>PDH for shorts</strong>. Existing backtest results still use one instrument tick<span data-fa-tick></span> beyond the reclaimed value edge.</p>
       <p><strong>Exit order.</strong> If a 1m candle opens at or beyond either level, the open determines which was hit first. If the open does not settle the order and both levels trade in the same minute, leave the outcome unscored. See Performance for asset-specific fills, gaps and costs.</p>
       <p><strong>Position and scoring.</strong> One position across both directions, including overnight. No 2m trigger, footprint filter, minimum R:R, prior-touch filter or forced time exit. Trades still open at the test cutoff or unresolved due to missing data are not counted as wins or losses. These are paper rules. No orders are submitted.</p>
     </div>
@@ -5367,7 +5368,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   let playback=null,eventTimer=null;
   const chartLabel=byId("fa-guide-chart-label"), faSummary=byId("fa-both-sides-summary");
   const schematicTitle="Illustrated event chart · Schematic candles";
-  const faStepLabels=["Excursion","1H reclaim close · Entry","Valid Objective Level · Stop placed at entry","First POC touch · Target"];
+  const faStopLevel=(variant,side)=>variant==="base"||variant==="rotate"?(side==="short"?"PDH":"PDL"):(side==="short"?"VAH":"VAL");
   const faBothBody=faSummary.querySelector("tbody"),faBothIntro=byId("fa-both-intro"),
     faBothNotes=byId("fa-both-notes"),faBothEligibility=byId("fa-both-eligibility");
   const faBaselineMarkup=[faBothBody,faBothIntro,faBothNotes,faBothEligibility].map(n=>n.innerHTML);
@@ -5415,7 +5416,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     faBothBody.innerHTML=cells.map((row,i)=>"<tr>"+columns.map(j=>{
       const v=row[j];
       const tag=j?"td":"th scope=\"row\"";
-      if(i===3&&j)return '<td><a class="fa-objective-link" href="#objective-stops">Objective Stop</a></td>';
+      if(i===3&&j)return '<td><a class="fa-objective-link" href="#objective-stops">Objective Stop · '+faStopLevel("base",j===1?"long":"short")+'</a></td>';
       return "<"+tag+"><button type=\"button\" data-fa-example=\""+["current","long","short"][j]+"\" data-fa-step=\""+(i+1)+"\" aria-label=\"Replay "+["current side","long","short"][j]+" through step "+(i+1)+"\">"+(j?"":(i+1)+". ")+v+"</button></"+(j?"td":"th")+">";
     }).join("")+"</tr>").join("");
     for(const id of ["fa-both-structure-rules","fa-long-rules","fa-short-rules"])byId(id).querySelectorAll("[data-fa-frame]").forEach(n=>n.textContent=f);
@@ -5423,19 +5424,21 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
 
   function faExample(side,frame=0){
     const down=side==="short",edge=down?"VAH":"VAL",opposite=down?"VAL":"VAH";
+    const stop=faStopLevel("base",side),stopPrice=.75,stopRule="Stop at prior "+stop;
     if(frame){
       const f=frameLabel(frame);
-      return {example:side,frame,down,levels:[[.16,opposite],[.30,"POC"],[.60,edge],[.65,"Stop · Valid Objective Level",12]],
-        points:[3,6,11,12,17],markerBars:[3,6,11,11,16],markerPrices:[.666,.56,.467,.65,.30],
+      return {example:side,frame,down,levels:[[.16,opposite],[.30,"POC"],[.60,edge],[stopPrice,"Stop · "+stop,12]],
+        points:[3,6,11,12,17],markerBars:[3,6,11,11,16],markerPrices:[.666,.56,.467,stopPrice,.30],
         markerOffsets:[-23,-23,-24,22,-23],extraBeatAt:12,stopStep:4,stopBar:11,
         path:[.46,.51,.57,.64,.68,.65,.56,.552,.51,.539,.55,.467,.445,.42,.40,.36,.331],
         wicks:{7:[.532,.577],8:[.494,.565],9:[.508,.555],10:[.529,.566],11:[.455,.559],16:[.30,.371]},
-        shortLabels:["Excursion","1H arm",f+" breakout close","Objective stop","POC touch"],
-        rules:["Excursion","1H reclaim close · Armed",f+" BOS / CHoCH close · Entry","Valid Objective Level · Stop placed at entry","First POC touch · Target"]};
+        shortLabels:["Excursion","1H arm",f+" breakout close",stopRule,"POC touch"],
+        rules:["Excursion","1H reclaim close · Armed",f+" BOS / CHoCH close · Entry",stopRule,"First POC touch · Target"]};
     }
-    return {example:side,down,levels:[[.16,opposite],[.30,"POC"],[.60,edge],[.65,"Stop · Valid Objective Level",6]],
+    return {example:side,down,levels:[[.16,opposite],[.30,"POC"],[.60,edge],[stopPrice,"Stop · "+stop,6]],
       points:[3,6,7,15],path:[.46,.51,.57,.64,.68,.65,.56,.53,.50,.525,.46,.415,.38,.343,.33],
-      shortLabels:["Excursion","1H entry","Objective stop","POC touch"],rules:faStepLabels};
+      markerPrices:[.666,.56,stopPrice,.30],
+      shortLabels:["Excursion","1H entry",stopRule,"POC touch"],rules:["Excursion","1H reclaim close · Entry",stopRule,"First POC touch · Target"]};
   }
   const parseFaGuide=id=>{
     const [variant,side]=id.split("-");
@@ -5443,7 +5446,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   };
   function faVariantGuide(variant,side,frame){
     const down=side==="short",rotate=variant==="rotate",retest=variant==="retest";
-    const origin=down?"VAH":"VAL",target=down?"VAL":"VAH",stop=rotate?(down?"PDH":"PDL"):origin;
+    const origin=down?"VAH":"VAL",target=down?"VAL":"VAH",stop=faStopLevel(variant,side);
     const body=down?"red":"green",f=frameLabel(frame),steps=[],path=[],wicks={},mark=[],labels=[];
     const candle=(...prices)=>path.push(...prices);
     const step=(name,short,cell,price=path.at(-1),offset=-23)=>{
@@ -5481,7 +5484,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       step("Break structure and enter",f+" breakout close",breaks+"; "+(down?"sell":"buy")+" at that candle’s close if it is strictly inside the stop–target bracket");
     }
     const stopPrice=rotate?.83:.78;
-    step("Stop<br><strong>Valid Objective Level</strong>","Objective stop","Objective Stop",stopPrice,23);
+    step("Stop<br><strong>Valid Objective Level</strong>","Stop at prior "+stop,"Objective Stop · "+stop,stopPrice,23);
     const stopIndex=steps.length-1,stopBar=path.length-1;
     candle(.31,.339,.285,.25,.221);
     wicks[path.length-1]=[.21,.26];
@@ -5512,7 +5515,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     faGuideLongHead.hidden=side==="short";faGuideShortHead.hidden=side==="long";
     faBothIntro.textContent=(side?active.explain:rotate?"The setup trades from one reclaimed value edge toward the other.":"A completed first leg to POC can set up a separate trade back toward its originating value edge.")+" Select a step to replay the chart.";
     faBothNotes.innerHTML=rotate
-      ?"<strong>No exit at POC.</strong> The target is the opposite value edge; the backtested stop is the prior-day extreme."
+      ?"<strong>No exit at POC.</strong> The target is the opposite value edge; the Objective Stop is the prior-day extreme."
       :"<strong>The return leg is separate.</strong> A first-leg stop does not qualify it; only a first-leg target at POC does.";
     faBothEligibility.innerHTML=frame
       ?"<strong>No entry on the 1H close for this timeframe.</strong> Enter at the later BOS/CHoCH candle’s close, strictly inside the stop–target bracket."
@@ -5543,12 +5546,12 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       "Check the minute open first. Unresolved stop–target order, missing data and positions open at the cutoff are not scored as wins or losses. "+
       (retest&&!frame?"There is no touch fill at POC. ":"")+
       "See Performance for the selected asset’s fill and cost model.";
-    byId("fa-variant-rules").innerHTML=[["Reference levels and setup.",references],["Entry and fill.",entries],["Objective Stop and target.",stops+" The illustrated stop is the tested reference, not a newly selected stop."],["Position and scoring.",score]].map(([label,text])=>"<p><strong>"+label+"</strong> "+text+"</p>").join("");
+    byId("fa-variant-rules").innerHTML=[["Reference levels and setup.",references],["Entry and fill.",entries],["Objective Stop and target.",stops+" Use the fixed level from the setup’s prior completed UTC session. If it is missing or not on the protective side of entry, skip the setup."],["Position and scoring.",score]].map(([label,text])=>"<p><strong>"+label+"</strong> "+text+"</p>").join("");
   }
 
   function identifyExample(model){
     chartLabel.textContent=model.profile?"Illustrated event chart · "+model.detail+" · Schematic candles":model.example
-      ? "Illustrated event chart · "+(model.title??(model.down?"Short example · VAH → POC":"Long example · VAL → POC"))+(model.frame?" · 1H setup → "+frameLabel(model.frame)+" confirmation":"")+" · Schematic candles · Baseline stop shown"
+      ? "Illustrated event chart · "+(model.title??(model.down?"Short example · VAH → POC":"Long example · VAL → POC"))+(model.frame?" · 1H setup → "+frameLabel(model.frame)+" confirmation":"")+" · Schematic candles · Rulebook stop shown"
       : schematicTitle;
   }
   faSummary.addEventListener("click",event=>{
