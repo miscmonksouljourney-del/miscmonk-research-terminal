@@ -1790,6 +1790,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
       <button type="button" id="fa-monte-carlo-toggle" aria-controls="fa-monte-carlo" aria-expanded="false"><span aria-hidden="true">≈</span> Monte Carlo</button>
       <button type="button" id="outlier-events-toggle" aria-controls="outlier-events" aria-expanded="false">Outlier Events</button>
     </div>
+    <div id="fa-header-stats" hidden></div>
   </header>
 <div id="fa-date-controls" class="fa-date-controls" hidden>
   <div id="performance-study-timeframe-slot" hidden></div>
@@ -7663,7 +7664,7 @@ window.miscMonkSimulateBlocks=(()=>{
    svg("text",{x:420,y:139,"text-anchor":"end"},h+" sessions");
  }
  mcHorizon.addEventListener("change",()=>{if(activeMC&&!selectedMC.hidden)plotSelectionMC(...activeMC);});
- const charts=get("charts");
+ const charts=get("charts"),scorecard=get("scorecard"),headerStats=$("fa-header-stats");
  const forwardSection=$("reviewed-forward-results");
  const switchButtons=panel.querySelectorAll(".performance-results-switch button");
  for(const button of switchButtons)button.addEventListener("click",()=>{
@@ -7672,8 +7673,10 @@ window.miscMonkSimulateBlocks=(()=>{
    panel.dataset.resultsView=view;
    for(const option of switchButtons)option.setAttribute("aria-pressed",String(option===button));
    forwardSection.hidden=view!=="forward";
-   get("scorecard").setAttribute("aria-label",view==="forward"?"Forward-tested scorecard":"Backtest scorecard");
+   scorecard.setAttribute("aria-label",view==="forward"?"Forward-tested scorecard":"Backtest scorecard");
    if(view==="forward"){
+     headerStats.hidden=true;
+     charts.prepend(scorecard);
      selectedMC.hidden=true;
      $("reviewed-forward-chart-slot").append(charts);
      charts.hidden=false;
@@ -7698,6 +7701,7 @@ window.miscMonkSimulateBlocks=(()=>{
    view.hidden=!fa;view.textContent=active?"Show legacy research":"Show reviewed results";
    $("fa-legacy-note").hidden=!fa||active;panel.toggleAttribute("data-fa-directional",show);card.hidden=!show;
    eventPicker.hidden=!show||!!bundle&&!bundle.assets[asset.value];
+   headerStats.hidden=!show||!bundle?.assets[asset.value];
    if(!show||panel.hidden)return;
    if(!bundle&&!loading)loading=(async()=>{
       const bytes=Uint8Array.from(atob(get("bundle").textContent.trim()),c=>c.charCodeAt(0));
@@ -7708,6 +7712,7 @@ window.miscMonkSimulateBlocks=(()=>{
    const tape=bundle?.assets[asset.value];
    table.hidden=fills.hidden=archive.hidden=get("charts").hidden=!tape;
    if(!tape){status.textContent=failed?"Reviewed results unavailable. Legacy research is separate.":bundle?"No reviewed Failed Auction backtest for this asset.":"Loading reviewed results…";return;}
+   if(scorecard.parentElement!==headerStats)headerStats.append(scorecard);
    const firstDay=tape.coverage.reduce((first,d)=>d<first?d:first,bundle.through);
    const lastDay=tape.coverage.reduce((last,d)=>d>last?d:last,firstDay);
    const start=sec(firstDay),end=sec(lastDay)+86400,n=new Set(tape.coverage).size,span=(end-start)/86400;
@@ -8458,4 +8463,34 @@ main>#panel-performance{
 /* The backtest scorecard already displays the trade-outcome counts and win rate. */
 #panel-performance #fa-directional-history #fa-directional-outcomes{display:none}
 #panel-performance #fa-directional-history #fa-directional-trend{grid-column:1/-1}
+</style>
+
+<style>
+#panel-performance #fa-header-stats{min-width:0}
+#panel-performance #fa-header-stats[hidden]{display:none}
+#panel-performance #fa-header-stats #fa-directional-scorecard{grid-template-columns:repeat(4,minmax(0,1fr))}
+#panel-performance #fa-header-stats #fa-directional-scorecard>div{padding:5px 7px;overflow-wrap:anywhere}
+#panel-performance #fa-header-stats #fa-directional-scorecard>div:nth-child(n){border-block-start:0;border-inline-end:1px solid var(--perf-line)}
+#panel-performance #fa-header-stats #fa-directional-scorecard>div:nth-child(n+5){border-block-start:1px solid var(--perf-line)}
+#panel-performance #fa-header-stats #fa-directional-scorecard>div:nth-child(4n){border-inline-end:0}
+#panel-performance #fa-header-stats .fa-score-gauge{width:min(46px,100%)}
+#panel-performance #fa-header-stats .fa-score-gauge strong{font-size:12px}
+#panel-performance #fa-header-stats #fa-score-break-even{font-size:10px}
+@media(min-width:1100px){
+ #panel-performance .performance-toolbar:has(>#fa-header-stats:not([hidden])){grid-template-columns:minmax(395px,0.86fr) minmax(0,1.14fr);align-items:start}
+ #panel-performance .performance-toolbar:has(>#fa-header-stats:not([hidden]))>:is(h2,.performance-results-switch,.performance-controls,#fa-panel-controls,#playbook-live-match){grid-column:1}
+ #panel-performance #fa-header-stats{grid-column:2;grid-row:1/span 4;align-self:start}
+}
+@media(max-width:1099px){
+ #panel-performance #fa-header-stats{grid-column:1/-1;margin-top:3px}
+}
+@media(max-width:620px){
+ #panel-performance #fa-header-stats #fa-directional-scorecard{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #panel-performance #fa-header-stats #fa-directional-scorecard>div:nth-child(n+3){border-block-start:1px solid var(--perf-line)}
+ #panel-performance #fa-header-stats #fa-directional-scorecard>div:nth-child(2n){border-inline-end:0}
+}
+@media(min-width:790px){
+ #panel-performance #fa-selection-mc-body{grid-template-columns:minmax(0,1fr) minmax(300px,1.4fr)}
+ #panel-performance #fa-selection-mc-chart{max-height:200px}
+}
 </style>
