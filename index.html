@@ -1828,6 +1828,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 <section id="fa-selection-mc" aria-labelledby="fa-selection-mc-title" hidden>
   <div class="fa-selection-mc-head">
     <div class="fa-selection-mc-heading"><h4 id="fa-selection-mc-title">Monte Carlo</h4><p id="fa-selection-mc-context" class="comparison-note" aria-live="polite"></p></div>
+    <span class="comparison-note">20,000 simulated sessions</span>
   </div>
   <style>
     .fa-mc-selectors{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:.84rem;color:#edce99}
@@ -1839,7 +1840,24 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
     #fa-mc-answer strong{color:#edce99;text-align:right}
     #fa-mc-answer p{margin:7px 0 0;color:#b5c6db}
   </style>
-  <div class="fa-mc-selectors">
+  <div id="fa-selection-mc-body" hidden>
+    <dl class="fa-selection-mc-kpis">
+      <div><dt>Typical finish (median)</dt><dd id="fa-selection-mc-median"></dd></div>
+      <div><dt>Middle 80% of finishes</dt><dd id="fa-selection-mc-range"></dd></div>
+      <div><dt>Finished at a loss</dt><dd id="fa-selection-mc-loss"></dd></div>
+      <div><dt>Large drawdown (90th percentile)</dt><dd id="fa-selection-mc-drawdown"></dd></div>
+    </dl>
+    <svg id="fa-selection-mc-chart" role="img" aria-label="Monte Carlo: middle 80 percent of simulated paths and their median by session" viewBox="0 0 430 144"></svg>
+    <section class="fa-selection-mc-risk" aria-labelledby="fa-selection-mc-risk-title">
+      <h5 id="fa-selection-mc-risk-title">Which happens first: target or drawdown limit?</h5>
+      <p id="fa-selection-mc-risk-context" class="comparison-note"></p>
+      <div class="fa-structure-scroll"><table aria-labelledby="fa-selection-mc-risk-title"><thead><tr><th scope="col">Drawdown limit</th><th scope="col">Limit first</th><th scope="col">Target first</th><th scope="col">Neither</th></tr></thead><tbody id="fa-selection-mc-risk-rows"></tbody></table></div>
+      <p class="comparison-note" id="fa-selection-mc-underwater"></p>
+      <p class="comparison-note">Illustrative limits, not prop-firm rules. Measured at session close in gross R before costs, so intraday breaches are not captured.</p>
+    </section>
+  </div>
+  <details><summary>How to read this</summary><p>The model builds 1,500 paths of 20,000 sessions each by repeatedly drawing five consecutive sessions from the selected setup’s full backtest. Eligible no-trade sessions count as zero; gaps break a block.</p><p>The same historical sessions can repeat, so this is a long-horizon stress test, not 20,000 days of observed data or a forecast. Results are gross R before costs, with no compounding.</p></details>
+  <div class="fa-mc-selectors" style="margin-top:12px">
     <label>Question<select id="fa-mc-question"><option value="1">1. Next qualifying trade win probability</option><option value="2">2. Reward-to-risk and winners</option><option value="3">3. Expected winners in the next 30 trades</option><option value="4" selected>4. Which happens first?</option><option value="5">5. If neither happens, where do we finish?</option><option value="6">6. Time to outcome and losing streaks</option><option value="7">7. How much confidence should we place in the results?</option></select></label>
     <label id="fa-mc-horizon">Horizon<select><option value="0">30 sessions</option><option value="1">30 trades</option></select></label>
   </div>
@@ -7556,9 +7574,52 @@ setInterval(load,15*60*1000);
      node("text",{x:464,y:100,"text-anchor":"end"},date(last===end?end-1:last).slice(5)));
  }
  const selectedMC=$("fa-selection-mc");
- function plotSelectionMC(rows,label,coverage){
+ let mcData,mcLoad,mcFailed=false;
+ function plotMonteCarloOverview(rows,label,key){
+   if(!mcLoad)mcLoad=(async()=>{
+     const response=await fetch("monte-carlo-fixed.json?v=20000-block-v3",{cache:"no-store"});
+     if(!response.ok)throw Error("Monte Carlo results unavailable");
+     const data=await response.json(),source=get("bundle").textContent.trim();
+     if(data.version!==3||data.horizon!==20000||data.block!==5||data.step!==200||data.review!==30||data.goal!==5||
+        data.source!==[source.length,source.slice(0,32),source.slice(-32)].join(":"))throw Error("Monte Carlo dataset mismatch");
+     mcData=data;
+   })().catch(()=>{mcFailed=true;}).finally(render);
+   const result=mcData?.results[key]??{reason:mcFailed?"Simulation unavailable for this release.":mcData?"No simulation for this selection.":"Loading simulation…"};
+   if(result.n!=null&&rows.length!==result.n){$("fa-selection-mc-body").hidden=true;$("fa-selection-mc-context").textContent=label+" · Overview dataset mismatch";return;}
    selectedMC.hidden=false;
-   $("fa-selection-mc-context").textContent=label+" · "+rows.length+" resolved trades";
+   const h=mcData?.horizon??20000;
+   $("fa-selection-mc-context").textContent=label+" · "+rows.length+" resolved "+(rows.length===1?"trade":"trades")+(result.sessions?" · "+result.sessions+" historical sessions":"")+(result.reason?" · "+result.reason:"");
+   const m=result.m,chart=$("fa-selection-mc-chart");
+   chart.setAttribute("aria-label","20,000-session block simulation: median and middle 80 percent of gross R");
+   $("fa-selection-mc-body").hidden=!m;
+   chart.replaceChildren();
+   if(!m)return;
+   $("fa-selection-mc-median").textContent=r(m.end[1]);
+   $("fa-selection-mc-range").textContent=r(m.end[0])+" to "+r(m.end[2]);
+   $("fa-selection-mc-loss").textContent=(100*m.negative).toFixed(1)+"%";
+   $("fa-selection-mc-drawdown").textContent=m.draw.toFixed(2)+"R";
+   $("fa-selection-mc-risk-context").textContent="First "+mcData.review+" simulated sessions · +"+mcData.goal+"R target from start · drawdown from the running high";
+   const pct=n=>(100*n/mcData.paths).toFixed(1)+"%";
+   $("fa-selection-mc-risk-rows").replaceChildren(...m.races.map(row=>{
+     const tr=el("tr",""), th=el("th",row.limit+"R");th.scope="row";
+     tr.append(th,el("td",pct(row.stop)),el("td",pct(row.target)),el("td",pct(row.neither)));
+     return tr;
+   }));
+   $("fa-selection-mc-underwater").textContent="Time below peak (90th percentile): longest stretch of "+m.underwater90.toLocaleString("en-IN")+" sessions over the full 20,000-session run. A stretch still open at the end is counted up to that point.";
+   const svg=(tag,attrs,copy)=>{const node=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));if(copy)node.textContent=copy;chart.append(node);};
+   const lo=Math.min(-.01,...m.series.map(q=>q[0])),hi=Math.max(.01,...m.series.map(q=>q[2]));
+   const x=i=>27+393*i/(m.series.length-1),y=v=>122-112*(v-lo)/(hi-lo);
+   const point=(i,v)=>x(i).toFixed(2)+","+y(v).toFixed(2);
+   const line=q=>m.series.map((v,i)=>point(i,v[q]));
+   svg("polygon",{points:line(0).concat(line(2).reverse()).join(" "),fill:"#b493ee35"});
+   svg("line",{x1:27,x2:420,y1:y(0),y2:y(0),stroke:"#b2bfd1","stroke-dasharray":"3 4","stroke-opacity":".65"});
+   svg("polyline",{points:line(1).join(" "),fill:"none",stroke:"#edce99","stroke-width":"1.5"});
+   svg("text",{x:23,y:y(0)+3,"text-anchor":"end"},"0R");
+   svg("text",{x:27,y:139},"Start");
+   svg("text",{x:420,y:139,"text-anchor":"end"},h.toLocaleString("en-IN")+" sessions");
+ }
+ function plotSelectionMC(rows,label,coverage){
+
    const picker=$("fa-mc-question"), horizon=$("fa-mc-horizon"), output=$("fa-mc-answer");
    let samples;
    const ordered=rows.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
@@ -7771,6 +7832,7 @@ setInterval(load,15*60*1000);
    plotOutcomes(selectedRows);
    plotScorecard(selectedRows);
    plotSelectionMC(selectedRows,label,tape.coverage);
+   plotMonteCarloOverview(selectedRows,label,[asset.value,selected[2],selected[3]??"both",frame].join("|"));
    const sorted=selectedRows.slice().sort((a,b)=>b[0]-a[0]);
    get("log").replaceChildren(...sorted.slice(0,limit).map(([entry,exit,target,rr,d])=>{
      const tr=el("tr","");for(const x of [ist.format(new Date(entry*1000)),d==="long"?"Long":"Short",ist.format(new Date(exit*1000)),target?"Target first":"Stop first",r(rr)])tr.append(el("td",x));return tr;
