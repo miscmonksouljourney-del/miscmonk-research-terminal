@@ -1863,6 +1863,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 </section>
 <section class="fa-matrix-events" aria-labelledby="fa-directional-events-title">
 <h4 id="fa-directional-events-title">Playbook events</h4>
+<p class="fa-paper-candidate-note"><strong>Paper-test shortlist:</strong> Baseline marks a positive 1H result. Challenger marks the faster entry with the most total gross R among those that beat 1H on gross R per trade. These are in-sample research candidates, not entry signals.</p>
 <div class="fa-structure-scroll"><table aria-label="Gross R by event and entry timeframe"><thead><tr><th scope="col">Events</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="fa-directional-summary"></tbody></table></div>
 <p class="comparison-note">Gross R before costs. Overall rows combine both directions per event family. Former POC Retest rows reuse the same 1H Close Return setups and are not counted again. Each cell shows the total before costs and how many trades it comes from. Select a cell to see its win rate, average result per trade and biggest drawdown. A dash means no resolved trades. The full sample shows what happened historically; it does not validate an edge on new data.</p></section></div>
 <details id="fa-directional-fills" hidden><summary>Reviewed fills</summary><div class="fa-structure-scroll"><table aria-label="Resolved reviewed fills"><thead><tr><th>Entry · IST</th><th>Side</th><th>Exit · IST</th><th>Outcome</th><th>Gross R</th></tr></thead><tbody id="fa-directional-log"></tbody></table></div><button type="button" id="fa-directional-more" hidden>More fills</button></details>
@@ -7624,15 +7625,31 @@ setInterval(load,15*60*1000);
    const selectedRows=read("directional",selected[2],frame,selected[3]);
    const row=([id,eventLabel,mode,only])=>{
       const tr=el("tr",""),th=el("th",eventLabel);th.scope="row";tr.append(th);
-      for(const [tf,tfLabel] of frames){
+      const results=frames.map(([tf,tfLabel])=>{
+        const rows=read("directional",mode,tf,only);
+        return {tf,tfLabel,n:rows.length,gross:sum(rows)};
+      });
+      // Display-only screen of directional setups. The former retest view duplicates the close-rule sample.
+      const baseline=only&&!id.startsWith("retest-")?results.find(x=>x.tf===60&&x.n&&x.gross>0):null;
+      const challenger=baseline?results
+        .filter(x=>x.tf!==60&&x.n&&x.gross/x.n>baseline.gross/baseline.n)
+        .sort((a,b)=>b.gross-a.gross||b.n-a.n||a.tf-b.tf)[0]:null;
+      for(const entry of results){
+        const {tf,tfLabel,n,gross}=entry,chosen=event===id&&frame===tf;
         const td=el("td",""),stack=el("div","");stack.className="fa-matrix-windows";
-        const rows=read("directional",mode,tf,only),chosen=event===id&&frame===tf;
-        const gross=sum(rows),result=rows.length?r(gross):"—",btn=el("button","");
+        const candidate=entry===baseline?"Baseline":entry===challenger?"Challenger":"";
+        const result=n?r(gross):"—",btn=el("button","");
         btn.type="button";btn.dataset.cell=id+":"+tf;btn.setAttribute("aria-pressed",String(chosen));
-        btn.setAttribute("aria-label",eventLabel+", "+tfLabel+", full sample, "+(rows.length?result+" from "+rows.length+" resolved trades":"no resolved trades"));
-        btn.className=rows.length?"":"fa-matrix-missing";
+        const reason=candidate?candidate+" for paper testing · "+r(gross/n)+" gross per trade":"";
+        btn.setAttribute("aria-label",eventLabel+", "+tfLabel+", full sample, "+(n?result+" from "+n+" resolved trades":"no resolved trades")+(reason?", "+reason:""));
+        btn.className=n?"":"fa-matrix-missing";
         btn.append(el("span",result));
-        if(rows.length)btn.append(el("small",rows.length+" "+(rows.length===1?"trade":"trades")));
+        if(candidate){
+          btn.dataset.paperCandidate=candidate.toLowerCase();
+          btn.title=reason;
+          const badge=el("span",candidate);badge.className="fa-paper-candidate-badge";btn.append(badge);
+        }
+        if(n)btn.append(el("small",n+" "+(n===1?"trade":"trades")));
         btn.onclick=()=>selectEvent(id,tf);
         stack.append(btn);
         td.append(stack);tr.append(td);
@@ -7749,6 +7766,12 @@ main>#panel-performance{
 #panel-performance #fa-directional-table{margin-top:7px}
 #panel-performance #fa-directional-table .fa-matrix-band th{background:#edce990b;color:var(--perf-gold)}
 #panel-performance #fa-directional-table .fa-matrix-windows button[aria-pressed="true"]{background:#edce9910;border-color:#edce9980}
+#fa-directional-table .fa-paper-candidate-note{margin:2px 0 5px;color:var(--perf-muted);font-size:11px}
+#fa-directional-table .fa-paper-candidate-note strong{display:inline;color:var(--perf-gold);font:inherit;font-weight:650}
+#panel-performance #fa-directional-table button[data-paper-candidate="baseline"]{--fa-candidate:#a5dfc1;border-color:#a5dfc180}
+#panel-performance #fa-directional-table button[data-paper-candidate="challenger"]{--fa-candidate:#a9caf4;border-color:#a9caf480}
+#panel-performance #fa-directional-table button[data-paper-candidate][aria-pressed="true"]{border-color:#edce99}
+#fa-directional-table .fa-paper-candidate-badge{color:var(--fa-candidate);font-size:9px;font-weight:650}
 #panel-performance #fa-directional-table tbody tr:not(.fa-matrix-band) :is(th,td){border-color:var(--perf-line)}
 #panel-performance .performance-controls #performance-selection{background:transparent}
 #fa-directional-outcomes{padding:6px 8px;border:1px solid var(--perf-line);border-radius:8px;background:var(--perf-surface)}
