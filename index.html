@@ -1196,13 +1196,13 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
               <p id="review-entry-decision" class="comparison-note" role="status">Wait · Checking rulebook setup evidence.</p>
               <ol class="review-checks" aria-label="Entry qualification checks">
                 <li><strong>Historical qualification</strong> <span id="review-history-check">Waiting for a matching path.</span>
-                  <small>Use resolved trades, distinct trade days and historical gross expectancy from the matching asset, event, direction and rule version. Rank by one score predicting gross R per original opportunity on later data. Valid non-triggers count as 0R. Missing and ambiguous outcomes stay unscored.</small>
+                  <small>Use gross R per resolved trade from the matching asset, direction, rule version and entry timeframe. The highest gross expectancy at or above +0.01R qualifies for comparison; no fixed lookback or win-rate filter.</small>
                 </li>
                 <li><strong>Objective stop</strong> <span id="review-stop-check">Waiting for a confirmed setup.</span>
-                  <small>Use a stop validated in Event Sequence Navigator for this setup and timeframe. Keep the rulebook entry and target.</small>
+                  <small>Keep the rulebook entry and target. The qualified paper track uses only the stop policy approved for it.</small>
                 </li>
                 <li><strong>Live qualification</strong> <span id="review-trigger-check">Waiting for a verified setup.</span>
-                  <small>Select the highest positive score among fresh triggers with an untouched objective stop and rulebook target and a planned entry inside the bracket.</small>
+                  <small>Select the highest gross expectancy among fresh, verified 1H triggers with an entry inside the stop–target bracket. Lower-timeframe results are history only until their live triggers are verified.</small>
                 </li>
               </ol>
               <section id="chart-read-evidence" aria-label="Reviewed history" hidden></section>
@@ -1811,10 +1811,10 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 </div>
 <p id="performance-scope" class="comparison-note" role="status"></p>
 <section id="reviewed-forward-results" class="fa-detail-panel" aria-label="Forward-Tested Results" hidden>
-  <label class="reviewed-forward-filter">Track <select id="reviewed-forward-track"><option value="baseline">1H baseline pilot</option><option value="legacy">Earlier pilot archive</option></select></label>
+  <label class="reviewed-forward-filter">Track <select id="reviewed-forward-track"><option value="baseline">1H baseline pilot</option><option value="qualified">Gross-expectancy qualified · 1H</option><option value="legacy">Earlier pilot archive</option></select></label>
   <label class="reviewed-forward-filter">Event <select id="reviewed-forward-event"><option value="">All events</option></select></label>
   <p class="comparison-note" id="reviewed-forward-status"></p>
-  <p class="comparison-note">Paper only · One visible dashboard tab watches XAUTUSD, BTCUSD, ETHUSD and SOLUSD at each fresh 1H close. Results are stored in this browser; the asset selector filters what you see. The baseline uses rulebook stops and targets. Qualified entries remain off.</p>
+  <p class="comparison-note">Paper only · One visible dashboard tab watches XAUTUSD, BTCUSD, ETHUSD and SOLUSD at each fresh 1H close. Results are stored in this browser; the asset selector filters what you see. The baseline uses rulebook stops and targets. <span id="qualified-paper-policy">Qualified entries await an approved stop policy.</span></p>
   <div id="reviewed-forward-chart-slot"></div>
   <div class="fa-structure-scroll"><table aria-label="Reviewed Failed Auction forward paper results">
     <thead><tr><th scope="col">Entry · IST</th><th scope="col">Asset</th><th scope="col">Event</th><th scope="col">Entry / stop / target</th><th scope="col">Outcome</th><th scope="col">Exit minute · IST</th><th scope="col">Gross R</th></tr></thead>
@@ -4165,7 +4165,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
         record.append(p);
         for(const path of row.paths){
           const line=document.createElement("p");
-          const metrics=path.history?.stats.map(s=>(s.tf===60?"1H":s.tf+"m")+": "+(s.n===undefined?"—":s.n+" resolved"+(s.n?", "+(100*s.wins/s.n).toFixed(1)+"% wins, "+s.mean.toFixed(2)+"R/trade":""))).join(" · ");
+          const metrics=path.history?.stats.map(s=>(s.tf===60?"1H":s.tf+"m")+": "+(s.n===undefined?"—":s.n+" resolved"+(s.n?", "+s.mean.toFixed(2)+" gross R/trade":""))).join(" · ");
           line.textContent=path.title+" · "+path.stage+(path.entry==null?"":" · 1H close "+formatPrice(path.entry))+
             " · Target "+formatPrice(path.target)+" · "+path.status+(metrics?" · "+metrics:"");
           record.append(line);
@@ -4177,23 +4177,27 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   $("review-entry-journal").addEventListener("toggle",renderReviewLog);
   $("asset").addEventListener("change",renderReviewLog);
 
+
   function updateReviewDecision(now,trade,setup){
+    const confirmed=setup?.paths.some(path=>path.stage==="Setup confirmed");
+    const ranking=trade&&confirmed&&chartReadTape?window.miscMonkGrossPaperRank?.(chartReadTape,activeSymbol,setup.paths,now):null;
+    const winner=ranking?.[0];
+    const score=winner?(winner.expectancy>=0?"+":"")+winner.expectancy.toFixed(2)+" gross R/trade · "+winner.n+" resolved trades":"";
+    const stopOK=window.miscMonkQualifiedRulebookStops===true;
     const reason=!setup?"Wait · No relevant Failed Auction path in the current chart read.":
       !trade?"Wait · A fresh trade price is unavailable.":
-      setup.paths.some(path=>path.stage==="Setup confirmed")?
-        "Wait · Reclaim observed. Entry score and objective stop validation are pending.":
-        "Wait · No confirmed entry.";
+      !confirmed?"Wait · No fresh verified 1H reclaim.":
+      !chartReadTape?"Wait · Reviewed history is not available yet.":
+      !winner?"Wait · No fresh 1H path with a valid bracket and gross expectancy of at least +0.01R.":
+      !stopOK?"Wait · Highest ranked: "+winner.title+" · "+score+" · Stop policy pending.":
+      "Top candidate · "+winner.title+" · "+score+" · 1H · See Forward-Tested Results for fills.";
     $("review-entry-decision").textContent=reason;
-    const confirmed=setup?.paths.some(path=>path.stage==="Setup confirmed");
     $("review-history-check").textContent=!setup?"Waiting for a matching path.":
-      chartReadTape?.assets[activeSymbol]?"Pending · Dated, paired replay outcomes are needed to validate the entry score.":
-      chartReadTapeFailed||chartReadTape?"Pending · Reviewed history unavailable.":"Pending · Loading reviewed history.";
-    $("review-stop-check").textContent=confirmed?
-      "Pending · No validated stop policy is available for paper entry.":
-      "Waiting for a confirmed setup.";
+      winner?score:chartReadTape?.assets[activeSymbol]?"Reviewed history loaded · +0.01R minimum.":
+      chartReadTapeFailed||chartReadTape?"Reviewed history unavailable.":"Loading reviewed history.";
+    $("review-stop-check").textContent=stopOK?"Rulebook stops for qualified paper only.":"Awaiting approval of the qualified paper stop policy.";
     $("review-trigger-check").textContent=!trade?"Wait · A fresh price is unavailable.":
-      confirmed?"Reclaim observed · Entry trigger and bracket still need verification.":
-      "Wait · No confirmed entry.";
+      winner?"Fresh 1H trigger and valid bracket verified.":confirmed?"Reclaim observed; no eligible fresh bracket meeting the score floor.":"Wait · No fresh verified 1H reclaim.";
     if(!trade)return;
     const levels=new Set(setup?.paths.map(path=>path.level));
     const dayKey=new Date(now).toISOString().slice(0,10);
@@ -4275,7 +4279,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       card.append(table);
     }
     evidence.append(el("small",coverage+" eligible UTC sessions · "+data.find(x=>x.history).history.from+" to "+chartReadTape.through+
-      ". Gross expectancy is historical gross R per resolved trade. Entry scores require a later paired replay."));
+      ". Gross expectancy is historical gross R per resolved trade, not a prediction or live fill."));
   }
 
   function renderChartRead(now){
@@ -7850,7 +7854,12 @@ main>#panel-performance{
 <script>
 (()=>{
   const get=id=>document.getElementById(id);
-  const storageKey="miscmonk.reviewed-forward.v1", cohort="baseline-2026-12-14";
+  const storageKey="miscmonk.reviewed-forward.v1", cohort="baseline-2026-12-14", qualifiedCohort="gross-qualified-2026-12-14";
+  const allowRulebookStops=false;
+  window.miscMonkQualifiedRulebookStops=allowRulebookStops;
+  get("qualified-paper-policy").textContent=allowRulebookStops?
+    "Qualified 1H paper uses the approved rulebook stop and +0.01R gross-expectancy floor.":
+    "Qualified entries await an approved stop policy.";
   const startedAt=Date.now(), symbols=new Set(["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"]);
   const lastScan=new Map(), scanning=new Set();
   const records=new Map(), pending=new Set(), delayed=new Set();
@@ -7874,9 +7883,10 @@ main>#panel-performance{
   function render(){
     if(panel.hidden||get("panel-performance").hidden)return;
     const asset=get("asset").value, picker=get("reviewed-forward-event");
-    const baseline=get("reviewed-forward-track").value==="baseline";
-    const trackName=baseline?"1H baseline pilot":"Earlier pilot";
-    const available=[...records.values()].filter(row=>row.symbol===asset&&(baseline?row.cohort===cohort:!row.cohort));
+    const choice=get("reviewed-forward-track").value;
+    const baseline=choice==="baseline", qualified=choice==="qualified";
+    const trackName=baseline?"1H baseline pilot":qualified?"Gross-expectancy qualified · 1H":"Earlier pilot";
+    const available=[...records.values()].filter(row=>row.symbol===asset&&(baseline?row.cohort===cohort:qualified?row.cohort===qualifiedCohort:!row.cohort));
     const paths=[...new Set(available.map(row=>row.path))].sort();
     const selection=paths.includes(picker.value)?picker.value:"";
     if(JSON.stringify(paths)!==picker.dataset.paths){
@@ -7888,7 +7898,8 @@ main>#panel-performance{
       .map(row=>[row.entryAt,row.exitAt,row.outcome==="Target",row.grossR,row.side===1?"long":"short"]);
     const open=shown.filter(row=>!row.outcome).length;
     status.textContent=shown.length?open+" open · "+resolved.length+" scored · "+(shown.length-open-resolved.length)+" unscored":
-      (baseline&&symbols.has(asset)?"Waiting for a fresh 1H baseline entry for this asset.":"No recorded paper entries for this track and asset.");
+      (qualified&&symbols.has(asset)?(allowRulebookStops?"Waiting for a fresh 1H setup with gross expectancy of at least +0.01R.":"Entry ranking enabled · Paper fills paused pending stop approval."):
+       baseline&&symbols.has(asset)?"Waiting for a fresh 1H baseline entry for this asset.":"No recorded paper entries for this track and asset.");
     if(!durable)status.textContent+=" Browser storage unavailable.";
     else if(delayed.has(asset))status.textContent+=" Awaiting verified minute data.";
     const end=Math.floor(Date.now()/1000);
@@ -7898,7 +7909,7 @@ main>#panel-performance{
     }}));
     rows.replaceChildren(...shown.map(row=>{
       const tr=document.createElement("tr");
-      for(const value of [ist.format(row.entryAt*1000),row.symbol+".P",row.path+" · "+trackName, 
+      for(const value of [ist.format(row.entryAt*1000),row.symbol+".P",row.path+" · "+trackName+(qualified&&Number.isFinite(row.expectancy)?" · "+(row.expectancy>=0?"+":"")+row.expectancy.toFixed(2)+"R/trade · n="+row.sampleSize:""), 
         [row.entry,row.stop,row.target].map(x=>fmt.format(x)).join(" / "),row.outcome??"Open",
         row.exitAt==null?"—":ist.format(row.exitAt*1000),row.grossR==null?"—":row.grossR.toFixed(2)+"R"]){
         const td=document.createElement("td");td.textContent=value;tr.append(td);
@@ -7974,10 +7985,49 @@ main>#panel-performance{
     }
     return out;
   }
-  function captureBaseline(detail){
+
+  function rankGrossPaper(tape,symbol,paths,now){
+    const asset=tape?.assets?.[symbol];
+    if(tape?.version!==6||!asset||!Array.isArray(paths)||!Number.isFinite(now))return [];
+    return paths.flatMap(path=>{
+      const {side,mode,entry,stop,target,closeAt}=path;
+      if(path.stage!=="Setup confirmed"||!["base","rotation"].includes(mode)||!["long","short"].includes(side)||
+         ![entry,stop,target,closeAt].every(Number.isFinite)||closeAt%3600000!==0||now<closeAt||now-closeAt>90000||
+         !(side==="long"?stop<entry&&entry<target:target<entry&&entry<stop))return [];
+      const rows=asset.directional?.["fa-"+mode+"-"+side+":60"];
+      if(!Array.isArray(rows))return [];
+      // Use only resolved historical rows that would be known at this close.
+      const eligible=rows.filter(r=>Array.isArray(r)&&Number.isFinite(r[1])&&r[1]<closeAt/1000&&Number.isFinite(r[3]));
+      const n=eligible.length,expectancy=n?eligible.reduce((sum,r)=>sum+r[3],0)/n:NaN;
+      return expectancy>=.01?[{...path,expectancy,n,historyThrough:tape.through}]:[];
+    }).sort((a,b)=>b.expectancy-a.expectancy||b.n-a.n||a.mode.localeCompare(b.mode));
+  }
+  window.miscMonkGrossPaperRank=rankGrossPaper;
+  let qualifiedTapePromise;
+  function qualifiedTape(){
+    return qualifiedTapePromise??=(async()=>{
+      const bytes=Uint8Array.from(atob(get("fa-directional-bundle").textContent.trim()),c=>c.charCodeAt(0));
+      const tape=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+      if(tape.version!==6||!tape.assets)throw Error("Reviewed history unavailable");
+      return tape;
+    })().catch(error=>{qualifiedTapePromise=null;throw error;});
+  }
+  function qualifiedRows(tape,detail,observedSince,book){
+    if(!allowRulebookStops||!symbols.has(detail.symbol))return [];
+    const track=qualifiedCohort+"|"+detail.symbol;
+    if([...book.values()].some(row=>row.track===track&&!row.outcome))return [];
+    const [path]=rankGrossPaper(tape,detail.symbol,detail.paths,detail.now);
+    if(!path||path.closeAt<observedSince)return [];
+    const entryAt=path.closeAt/1000,id=track+"|"+entryAt;
+    if(book.has(id))return [];
+    return [{id,track,cohort:qualifiedCohort,symbol:detail.symbol,side:path.side==="long"?1:-1,path:path.title,
+      entryAt,entry:path.entry,stop:path.stop,target:path.target,next:entryAt,observedAt:detail.now,
+      expectancy:path.expectancy,sampleSize:path.n,historyThrough:path.historyThrough,stopPolicy:"rulebook"}];
+  }
+  function captureBaseline(detail,tape){
     if(!durable||document.hidden||!symbols.has(detail?.symbol))return;
     try{mergeSaved(localStorage.getItem(storageKey));}catch{durable=false;render();return;}
-    const added=baselineRows(detail,startedAt,records);
+    const added=[...baselineRows(detail,startedAt,records),...qualifiedRows(tape,detail,startedAt,records)];
     for(const row of added)records.set(row.id,row);
     if(added.length){persist();render();refresh();}
   }
@@ -8021,10 +8071,12 @@ main>#panel-performance{
         const r=matches[0],bar={open:num(r.open),high:num(r.high),low:num(r.low),close:num(r.close)};
         if(!Object.values(bar).every(Number.isFinite)||!levels||document.hidden)return;
         const paths=baselinePathsForHour(levels,bar,prev.length===1?num(prev[0].close):NaN,cut,MMCatalog.assets[symbol]?.[0]);
-        const capture=()=>captureBaseline({symbol,paths,now:Date.now()});
+        let tape=null;
+        if(allowRulebookStops&&paths.length)try{tape=await qualifiedTape();}catch{}
+        const capture=()=>captureBaseline({symbol,paths,now:Date.now()},tape);
         if(typeof navigator.locks?.request==="function")await navigator.locks.request("miscmonk-baseline-paper",capture);
         else capture();
-        lastScan.set(symbol,cut);
+        if(!allowRulebookStops||!paths.length||tape)lastScan.set(symbol,cut);
       }catch{}finally{scanning.delete(symbol);}
     }));
   }
