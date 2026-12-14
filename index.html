@@ -1537,6 +1537,26 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     <input id="research-chat-question" type="text" placeholder="Ask about a price target or event sequence…" required maxlength="400" autocomplete="off">
     <button type="submit">Ask</button>
   </form>
+  <section id="miscmonk-roadmap" aria-labelledby="miscmonk-roadmap-title">
+    <h3 id="miscmonk-roadmap-title">RoadMap</h3>
+    <p class="comparison-note">Research and development priorities. These are planned items, not active trading rules.</p>
+    <div class="fa-structure-scroll">
+      <table aria-labelledby="miscmonk-roadmap-title">
+        <thead><tr><th scope="col">Priority</th><th scope="col">Development</th><th scope="col">Dashboard location</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">1</th><td>MAE, MFE, standard deviation and trade distribution</td><td>Performance</td></tr>
+          <tr><th scope="row">2</th><td>Strategy deterioration and stress testing</td><td>Monte Carlo</td></tr>
+          <tr><th scope="row">3</th><td>Account-specific rules and barrier simulation</td><td>Monte Carlo</td></tr>
+          <tr><th scope="row">4</th><td>Contract size optimization</td><td>Monte Carlo</td></tr>
+          <tr><th scope="row">5</th><td>Playbook correlation and portfolio simulation</td><td>Monte Carlo</td></tr>
+          <tr><th scope="row">6</th><td>Expected payouts and account survival</td><td>Monte Carlo</td></tr>
+          <tr><th scope="row">7</th><td>Live performance versus expected distribution</td><td>Live Analytics</td></tr>
+          <tr><th scope="row">8</th><td>Automated research-based candidate ranking</td><td>Event Sequence Navigator</td></tr>
+          <tr><th scope="row">9</th><td>Paper testing with predefined suspension criteria</td><td>Forward-Tested Results</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
   <section id="objective-stops" aria-labelledby="objective-stops-title">
     <h3 id="objective-stops-title" tabindex="-1">Objective Stops</h3>
     <p class="comparison-note">Use a level known at entry that invalidates the setup: below entry for a long, above entry for a short. Detection is not validation.</p>
@@ -6720,11 +6740,11 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
 #panel-playbook #fa-both-sides-summary .fa-objective-link{display:block;padding:6px 8px;min-height:32px;box-sizing:border-box;color:#edce99;font-size:inherit;text-underline-offset:3px}
 #panel-playbook .fa-objective-link:focus-visible{outline:1px solid #edce99;outline-offset:-1px}
 @media(max-width:500px){#panel-playbook #fa-both-sides-summary .fa-objective-link{min-height:44px;padding:6px 4px}}
-#objective-stops,#delta-fees{margin-top:16px;padding-top:9px;border-top:1px solid var(--perf-line);scroll-margin-top:12px}
-#objective-stops h3,#delta-fees h3{font-size:13px;margin:0 0 4px}
-#objective-stops table,#delta-fees table{width:100%;border-collapse:collapse;color:#ded4ec;font-size:11px}
-#objective-stops :is(th,td),#delta-fees :is(th,td){padding:5px 8px;text-align:left;white-space:normal;vertical-align:top;border-bottom:1px solid var(--perf-line)}
-#objective-stops tbody th,#delta-fees tbody th{color:#edce99}
+#objective-stops,#delta-fees,#miscmonk-roadmap{margin-top:16px;padding-top:9px;border-top:1px solid var(--perf-line);scroll-margin-top:12px}
+#objective-stops h3,#delta-fees h3,#miscmonk-roadmap h3{font-size:13px;margin:0 0 4px}
+#objective-stops table,#delta-fees table,#miscmonk-roadmap table{width:100%;border-collapse:collapse;color:#ded4ec;font-size:11px}
+#objective-stops :is(th,td),#delta-fees :is(th,td),#miscmonk-roadmap :is(th,td){padding:5px 8px;text-align:left;white-space:normal;vertical-align:top;border-bottom:1px solid var(--perf-line)}
+#objective-stops tbody th,#delta-fees tbody th,#miscmonk-roadmap tbody th{color:#edce99}
 #mm-stop-compare{margin:10px 0;padding:8px 0;border-top:1px solid var(--perf-line,#a8bdda32)}
 #mm-stop-controls:not([hidden]){display:flex;flex-wrap:wrap;gap:6px 12px}
 #mm-stop-controls label,#mm-stop-compare summary{font-size:12px;color:var(--perf-muted,#b2bfd1)}
@@ -7277,6 +7297,10 @@ setInterval(load,15*60*1000);
  asset.addEventListener("change",refresh);
  setInterval(render,15000);
  if(location.hash==="#objective-stops")requestAnimationFrame(open);
+ if(location.hash==="#miscmonk-roadmap")requestAnimationFrame(()=>{
+   tab.click();
+   requestAnimationFrame(()=>by("miscmonk-roadmap").scrollIntoView({block:"start"}));
+ });
 })();
 </script>
 
