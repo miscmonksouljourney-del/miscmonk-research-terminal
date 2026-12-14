@@ -1842,7 +1842,10 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 <section id="fa-selection-mc" aria-labelledby="fa-selection-mc-title" hidden>
   <div class="fa-selection-mc-head">
     <div class="fa-selection-mc-heading"><h4 id="fa-selection-mc-title">Monte Carlo</h4><p id="fa-selection-mc-context" class="comparison-note" aria-live="polite"></p></div>
+    <div class="fa-selection-mc-controls">
+    <label for="fa-selection-mc-method">Method <select id="fa-selection-mc-method"><option value="blocks" selected>Block bootstrap</option><option value="sessions">Resample sessions</option><option value="shuffle">Reshuffle sessions</option></select></label>
     <label for="fa-selection-mc-horizon">Simulated horizon <select id="fa-selection-mc-horizon"><option value="30" selected>30 sessions</option><option value="60">60 sessions</option><option value="100">100 sessions</option></select></label>
+    </div>
   </div>
   <div id="fa-selection-mc-body" hidden>
     <dl class="fa-selection-mc-kpis">
@@ -1853,7 +1856,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
     </dl>
     <svg id="fa-selection-mc-chart" role="img" aria-label="Monte Carlo: middle 80 percent of simulated paths and their median by session" viewBox="0 0 430 144"></svg>
   </div>
-  <details><summary>How to read this</summary><p>1,500 simulations replay five-session blocks from this setup’s full backtest, including eligible sessions without trades. Missing sessions break a block. Results use session-close gross R before costs and no compounding. These are historical scenarios, not a forecast. A future drawdown could be larger than shown.</p></details>
+  <details><summary>How to read this</summary><p id="fa-selection-mc-method-note"></p><p>1,500 paths from the selected setup’s full backtest. Eligible sessions without trades count as zero. Results are session-close gross R before costs, with no compounding. These are historical scenarios, not forecasts; future drawdowns can be larger.</p></details>
 </section>
 <figure id="fa-directional-trend">
 <figcaption><div><h4>Cumulative gross R</h4><p id="fa-directional-trend-context" class="comparison-note" aria-live="polite"></p></div><strong id="fa-directional-trend-result"></strong></figcaption>
@@ -7438,22 +7441,36 @@ setInterval(load,15*60*1000);
 <script>
 window.miscMonkSimulateBlocks=(()=>{
  const paths=1500,lowest=10;
- function calc(sample,h,series=false){
-   if(sample.n<lowest||sample.blocks.length<3)return null;
+ function calc(sample,h,series=false,method="blocks"){
+   if(sample.n<lowest||!Number.isInteger(h)||h<1)return null;
+   if(method==="blocks"?sample.blocks.length<3:sample.sessions.length<3||(method==="shuffle"&&h>sample.sessions.length))return null;
    const ends=[],draw=[],steps=series?Array.from({length:h+1},()=>[]):null;
    let seed=307091,negative=0;
+   const pick=n=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return Math.floor(seed/4294967296*n);};
+   const exactEnd=method==="shuffle"&&h===sample.sessions.length?sample.sessions.reduce((a,b)=>a+b,0):null;
    for(let p=0;p<paths;p++){
      let sum=0,peak=0,dd=0,j=0;
      if(steps)steps[0].push(0);
-     while(j<h){
-       seed=(Math.imul(1664525,seed)+1013904223)>>>0;
-       for(const v of sample.blocks[Math.floor(seed/4294967296*sample.blocks.length)]){
-         sum+=v;peak=Math.max(sum,peak);dd=Math.max(dd,peak-sum);j++;
-         if(steps)steps[j].push(sum);
+     const add=v=>{
+       sum+=v;peak=Math.max(sum,peak);dd=Math.max(dd,peak-sum);j++;
+       if(steps)steps[j].push(j===h&&exactEnd!==null?exactEnd:sum);
+     };
+     if(method==="shuffle"){
+       const pool=sample.sessions.slice();
+       for(let i=0;i<h;i++){
+         const k=i+pick(pool.length-i),v=pool[k];
+         pool[k]=pool[i];pool[i]=v;
+         add(v);
+       }
+     }else if(method==="sessions"){
+       for(let i=0;i<h;i++)add(sample.sessions[pick(sample.sessions.length)]);
+     }else{
+       while(j<h)for(const v of sample.blocks[pick(sample.blocks.length)]){
+         add(v);
          if(j===h)break;
        }
      }
-     ends.push(sum);draw.push(dd);if(sum< -1e-10)negative++;
+     ends.push(exactEnd??sum);draw.push(dd);if((exactEnd??sum)< -1e-10)negative++;
    }
    function qs(xs){xs.sort((a,b)=>a-b);return [.1,.5,.9].map(p=>xs[Math.ceil(p*xs.length)-1]);}
    return {end:qs(ends),draw:qs(draw)[2],negative:negative/paths,series:steps?.map(qs)};
@@ -7621,12 +7638,18 @@ window.miscMonkSimulateBlocks=(()=>{
    node("polyline",{points:pts.map(([t,v])=>x(t).toFixed(2)+","+y(v).toFixed(2)).join(" "),class:"fa-matrix-line"}),
    node("circle",{cx:464,cy:y(level),r:3,class:"fa-matrix-end"}));svg.replaceChildren(...children);
  }
- const selectedMC=$("fa-selection-mc"),mcHorizon=$("fa-selection-mc-horizon"),mcCache=new Map(),mcBlock=5,dayLength=86400;
+ const selectedMC=$("fa-selection-mc"),mcHorizon=$("fa-selection-mc-horizon"),mcMethod=$("fa-selection-mc-method"),mcCache=new Map(),mcBlock=5,dayLength=86400;
+ const methods={
+   blocks:["Block bootstrap","Draw five consecutive sessions at a time, with replacement. Order stays intact within a block; gaps in coverage break a block."],
+   sessions:["Resample sessions","Draw individual sessions with replacement. A session can repeat, and the original streaks are not preserved."],
+   shuffle:["Reshuffle sessions","Randomly reorder verified sessions without replacement and take the first sessions up to the selected horizon. For a full-history horizon, every path has the same finish; only the order and drawdown can change."]
+ };
  let activeMC;
  function plotSelectionMC(tape,rows,label,key){
    activeMC=[tape,rows,label,key];
    const h=Number(mcHorizon.value)||30;
-   key+="|"+h;
+   const method=mcMethod.value;
+   key+="|"+h+"|"+method;
    const dates=[...new Set(tape.coverage.map(sec))].sort((a,b)=>a-b);
    let result=mcCache.get(key);
    if(!result){
@@ -7642,15 +7665,21 @@ window.miscMonkSimulateBlocks=(()=>{
          if(dates[i+mcBlock-1]-dates[i]===(mcBlock-1)*dayLength)
            blocks.push(dates.slice(i,i+mcBlock).map(t=>byDay.get(t)));
        }
-       const m=window.miscMonkSimulateBlocks({n:rows.length,blocks},h,true);
-       result=m?{m}:{reason:"Not enough data to simulate: at least 10 resolved trades and three five-session blocks are needed."};
+       const sessions=dates.map(t=>byDay.get(t));
+       const m=window.miscMonkSimulateBlocks({n:rows.length,blocks,sessions},h,true,method);
+       result=m?{m}:{reason:rows.length<10?"At least 10 resolved trades are needed."
+         :method==="shuffle"&&sessions.length<h?"Reshuffling needs "+h+" distinct sessions; only "+sessions.length+" are verified. Choose a shorter horizon."
+         :method==="blocks"?"At least three five-session blocks are needed.":"At least three verified sessions are needed."};
      }
      if(mcCache.size>=35)mcCache.clear();
      mcCache.set(key,result);
    }
    selectedMC.hidden=false;
    $("fa-selection-mc-context").textContent=label+" · "+rows.length+" resolved "+(rows.length===1?"trade":"trades")+(result.reason?" · "+result.reason:"");
+   const [methodLabel,methodNote]=methods[method];
+   $("fa-selection-mc-method-note").textContent=methodNote;
    const m=result.m,chart=$("fa-selection-mc-chart");
+   chart.setAttribute("aria-label",methodLabel+": median and middle 80 percent of gross R by session");
    $("fa-selection-mc-body").hidden=!m;
    chart.replaceChildren();
    if(!m)return;
@@ -7670,7 +7699,7 @@ window.miscMonkSimulateBlocks=(()=>{
    svg("text",{x:27,y:139},"Start");
    svg("text",{x:420,y:139,"text-anchor":"end"},h+" sessions");
  }
- mcHorizon.addEventListener("change",()=>{if(activeMC&&!selectedMC.hidden)plotSelectionMC(...activeMC);});
+ for(const control of [mcHorizon,mcMethod])control.addEventListener("change",()=>{if(activeMC&&!selectedMC.hidden)plotSelectionMC(...activeMC);});
  const charts=get("charts"),scorecard=get("scorecard"),headerStats=$("fa-header-stats");
  const forwardSection=$("reviewed-forward-results");
  const switchButtons=panel.querySelectorAll(".performance-results-switch button");
@@ -8436,8 +8465,9 @@ main>#panel-performance{
 #fa-selection-mc .fa-selection-mc-head{display:flex;gap:6px 14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
 #fa-selection-mc .fa-selection-mc-heading{min-width:0;flex:1 1 330px}
 #fa-selection-mc .fa-selection-mc-head label{display:flex;align-items:center;gap:7px;color:var(--perf-muted);font-size:11px}
-#panel-performance #fa-selection-mc-horizon{width:auto;min-height:32px;margin:0;padding:4px 8px;color:var(--perf-text);font:inherit;font-size:12px;color-scheme:dark;border:1px solid var(--perf-line);border-radius:6px;background:transparent}
-#fa-selection-mc-horizon:focus-visible{outline:2px solid var(--perf-gold);outline-offset:2px}
+.fa-selection-mc-controls{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+#panel-performance .fa-selection-mc-controls select{width:auto;min-height:32px;margin:0;padding:4px 8px;color:var(--perf-text);font:inherit;font-size:12px;color-scheme:dark;border:1px solid var(--perf-line);border-radius:6px;background:transparent}
+.fa-selection-mc-controls select:focus-visible{outline:2px solid var(--perf-gold);outline-offset:2px}
 #panel-performance #fa-selection-mc h4{font-size:13px;margin:0;color:var(--perf-gold)}
 #panel-performance #fa-selection-mc-context{margin:0}
 #fa-selection-mc-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,1.15fr);gap:8px 14px;align-items:center}
