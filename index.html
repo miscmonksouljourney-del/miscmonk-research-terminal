@@ -1667,8 +1667,13 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
     <p class="comparison-note" id="fa-former-retest" hidden>This former POC Retest entry now uses the same rule and results as 1H Close Return. No retest or wick is required.</p>
     <p class="comparison-note" id="fa-both-eligibility"><strong>If the reclaim candle closes at or past POC, there’s no entry.</strong> The reclaim can still be valid as a market event, but the target is no longer ahead.</p>
   </section>
+  <section id="vp-guide-summary" aria-labelledby="vp-guide-heading" hidden>
+    <h3 id="vp-guide-heading"></h3>
+    <p class="comparison-note" id="vp-guide-status"></p>
+    <div class="fa-structure-scroll"><table aria-labelledby="vp-guide-heading"><thead><tr><th scope="col">Step · select to replay</th><th scope="col">Rule</th></tr></thead><tbody id="vp-guide-rows"></tbody></table></div>
+  </section>
   <details class="fa-guide-assumptions"><summary>Exact rules and fill assumptions</summary>
-    <div id="profile-edge-draft-rules" hidden><p>Candidate only. Freeze VAH, POC and VAL from the prior completed session. A move beyond the edge disqualifies the touch-only setup. No confirmed entry timeframe, stop rule, event log, or performance results yet.</p></div>
+    <div id="vp-guide-assumptions" hidden></div>
     <div id="catalog-guide-rules" hidden>
       <p>Price-only research on verified minute candles. Closed study bars confirm rules. Trade entries use the next minute’s open. Stops use one instrument tick beyond the stated extreme. Same-minute stop and target touches are scored stop first. Open trades close at the UTC cutoff. Net R includes modeled fees and slippage.</p>
 
@@ -5265,24 +5270,79 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   };
   const raidIllustration=[[.61,.81,.62,.68,.50,.38,.46,.33,.21],[[.73,"PDL"],[.56,"CHoCH"],[.47,"FVG near edge",5],[.21,"2R"]],[1,2,4,5,6,8]];
   for(const id of ["ict-raid","ict-sb-3","ict-sb-10","ict-sb-14"])catalogIllustrations[id]=raidIllustration;
+
+  const vpTradeFill="Simulated entry is the next minute’s open with 1 bp adverse slippage. Skip if the next fill has no valid stop/target bracket or the track is already open. Exit at the UTC cutoff if still open.";
+  const vpTradeScore="Minute replay checks the open first. If both levels trade later in one minute, score stop first and flag ambiguity. The catalog models fees and adverse slippage on non-target exits; it does not model funding or liquidation.";
+  const vpPrior="Prior completed UTC session; 60 price bins, with each minute’s volume assigned to its close. Use the estimated 70% value area and POC bin, not an exchange footprint.";
+  const vpGuideData={
+    "vp-migrate":{kind:"trade",rows:[
+      ["Set the baseline","Freeze prior value. Use the first hour’s developing POC and value edges as the baseline.",2],
+      ["Confirm migration","After minute 60, a study bar closes outside prior value at a 30-minute snapshot. POC and supporting edge both shift at least ~1 bin in the same direction (VAL up for longs, VAH down for shorts).",5],
+      ["Entry","Use the next minute’s open in the migration direction, subject to a valid bracket.",6],
+      ["Objective Stop and target","Baseline stop: one tick beyond the signal candle’s adverse extreme. Target 2R from the modeled entry.",8]
+    ],path:[.73,.67,.69,.60,.54,.43,.415,.36,.22],levels:[[.59,"Prior VAH"],[.75,"First-hour VAL"],[.68,"First-hour POC"],[.54,"Developing VAL",5],[.43,"Developing POC",5],[.22,"2R",6],[.57,"Stop · signal low − tick",6]],wicks:{5:[.405,.559]}},
+    "vp-no-value":{kind:"observation",rows:[
+      ["Set the baseline","Freeze prior value and the first-hour developing POC and value edges.",2],
+      ["Log no migration","At a 30-minute snapshot after the first hour, the study bar closes outside prior value but POC and the supporting edge have not both shifted by ~1 bin. Record the first such snapshot. No entry, stop or target.",5]
+    ],path:[.72,.69,.70,.63,.57,.49,.50,.60],levels:[[.59,"Prior VAH"],[.68,"POC unchanged"],[.76,"Supporting VAL unchanged"]]},
+    "vp-lvn":{kind:"trade",rows:[
+      ["First revisit rejects","A study bar opens outside the prior LVN, touches the near edge and closes back outside on the approach side. A close inside is not rejection; a close beyond the far edge is traversal.",4],
+      ["Entry","Enter away from the LVN at the next minute open with a valid bracket.",5],
+      ["Objective Stop and target","Baseline stop: one tick beyond the rejection candle’s adverse extreme. Target 2R.",8]
+    ],path:[.36,.43,.49,.55,.48,.47,.43,.38,.26],levels:[[.57,"LVN near edge"],[.70,"LVN far edge"],[.26,"2R",5],[.63,"Stop · signal low − tick",5]],wicks:{3:[.466,.568],4:[.469,.62]}},
+    "vp-through":{kind:"observation",rows:[
+      ["Approach the LVN","Freeze the prior session’s selected low-volume bin. Price starts outside it.",2],
+      ["Log first traversal","The first revisit bar opens outside, touches the near edge and closes strictly past the far edge. No trade or win rate is defined.",4]
+    ],path:[.39,.42,.48,.55,.75,.76,.79],levels:[[.57,"LVN near edge"],[.70,"LVN far edge"]],wicks:{3:[.46,.568]}},
+    "vp-hvn":{kind:"trade",rows:[
+      ["Approach the POC bin","Use the prior session’s highest-volume bin. The first study bar opens outside it.",2],
+      ["Confirm acceptance","Two consecutive study bars close strictly inside the bin. A close on a boundary does not count.",4],
+      ["Entry","Enter on the next minute’s open toward the opposite bin edge. Skip if that edge is no longer ahead.",5],
+      ["Objective Stop and target","Baseline stop: one tick beyond the entry-side bin edge. Target the opposite edge of the same bin.",7]
+    ],path:[.82,.77,.74,.64,.57,.55,.51,.45],levels:[[.69,"HVN entry edge"],[.57,"Prior POC"],[.45,"HVN target edge"],[.71,"Stop · entry edge − tick",5]]},
+    "vp-poc":{kind:"fixed",rows:[
+      ["Freeze the level","Use only the prior completed UTC session’s estimated POC. The level is naked until the first touch in the observed session.",1],
+      ["Log first touch","The first minute whose range contains POC counts. A close at POC is not required. Count sessions, not trade wins.",5]
+    ],path:[.81,.75,.78,.68,.62,.55,.58],levels:[[.49,"Untouched prior POC"]],wicks:{5:[.49,.64]}},
+    "vp-npoc-target":{kind:"trade",rows:[
+      ["Keep prior POC untouched","Freeze prior value and POC. If the minute tape has already touched POC, the setup is unavailable.",1],
+      ["Confirm value reclaim","The study candle trades outside prior value and closes between that edge and POC. Both its open and close must be on the approach side of POC; no candle-color gate.",3],
+      ["Entry","Model the next minute’s open toward the untouched POC. Skip if the modeled fill is outside the bracket.",4],
+      ["Objective Stop and target","Baseline stop: one tick beyond the reclaim candle’s adverse extreme. Target the first post-entry POC touch.",8]
+    ],path:[.79,.75,.74,.66,.64,.59,.56,.50,.43],levels:[[.72,"Prior VAL"],[.43,"Untouched prior POC"],[.82,"Stop · reclaim low − tick",4]],wicks:{3:[.64,.81]}},
+    "vp-npoc-reject":{kind:"trade",rows:[
+      ["First touch rejects","Use the open of the first minute to reach POC to identify the approach side. The study candle containing that touch must close strictly back on that same side. An open exactly at POC gives no direction.",4],
+      ["Entry","Model the next minute open away from POC.",5],
+      ["Objective Stop and target","Baseline stop: one tick beyond the first-touch study candle’s adverse extreme. Target 2R.",8]
+    ],down:true,path:[.72,.68,.62,.56,.59,.63,.68,.77,.84],levels:[[.51,"Prior POC"],[.49,"Stop · touch high + tick",5],[.84,"2R",5]],wicks:{4:[.50,.605]}},
+    "vp-npoc-accept":{kind:"trade",rows:[
+      ["Cross on the first touch","The study candle containing the first touch closes strictly across POC from the known approach side.",3],
+      ["Confirm the first retest","Within six subsequent study candles, the first bar to touch POC opens and closes on the new side. A close back through or at POC invalidates the wait.",5],
+      ["Entry","Model the next minute open in the direction of the cross, if the stop and target bracket is valid.",6],
+      ["Objective Stop and target","Baseline stop: one tick beyond the retest candle’s adverse extreme. Target 2R.",9]
+    ],path:[.73,.67,.57,.45,.39,.43,.41,.36,.31,.23],levels:[[.50,"Prior POC"],[.52,"Stop · retest low − tick",6],[.23,"2R",6]],wicks:{5:[.365,.507]}}
+  };
+  function vpProfileGuide(id,frame){
+    const draft=profileEdgeDrafts.has(id),down=id.endsWith("-short"),rotate=id.startsWith("guide-vp-rotate-");
+    const edge=down?"VAH":"VAL",target=rotate?(down?"VAL":"VAH"):"POC";
+    const g=draft?{
+      kind:"draft",down,rows:[
+        ["Touch from inside","Approach prior "+edge+" from inside value and touch it without trading beyond it. An outside excursion is not this setup.",2],
+        ["Observe inward rejection","Price moves back toward the inside of value. No entry trigger, candle color rule or timeframe has been approved.",3],
+        ...(rotate?[["Pass POC","POC is an intermediate level, not the target or a partial exit rule.",5]]:[]),
+        ["Research outcome","Record whether prior "+target+" is reached before price trades beyond "+edge+". This is a proposed measurement, not a backtested trade.",rotate?8:6]
+      ],path:rotate?[.45,.49,.56,.50,.45,.39,.33,.27,.21]:[.42,.49,.56,.50,.45,.38,.30],
+      levels:rotate?[[.21,"Prior "+target],[.39,"Prior POC"],[.62,"Prior "+edge]]:[[.30,"Prior POC"],[.62,"Prior "+edge]],wicks:{2:[.472,.62]}
+    }:vpGuideData[id];
+    const label=frame===60?"1H":frame+"m";
+    return {...g,profile:true,points:g.rows.map(row=>row[2]),rules:g.rows.map(row=>row[0]+": "+row[1]),shortLabels:g.rows.map(row=>row[0]),
+      detail:g.kind==="draft"?"Research candidate · no approved execution or backtest":g.kind==="fixed"?"Observation only · 1m source; no trade":g.kind==="observation"?"Observation only · "+label+" study candles":"Catalog replay rules · "+label+" study candles",
+      assumptions:g.kind==="draft"?[["References",vpPrior],["Scope","The diagram illustrates the proposed sequence. The entry, stop, fill handling and results are not defined. Do not treat it as Failed Auction or reuse Failed Auction statistics."]]:
+        g.kind==="trade"?[["References",vpPrior],["Timing",label+" is the signal candle interval. It is not a BOS/CHoCH entry layer."],["Fills and cutoff",vpTradeFill],["Scoring",vpTradeScore]]:
+        [["References",vpPrior],["Recording",g.kind==="fixed"?"Record at the end of the first one-minute candle containing POC. Later touches are not new observations.":"Record the first qualifying observation at the completed study candle’s close."],["Scope","No entries, stops, P&L or trade win percentage. No live or paper entry is implied."]]
+    };
+  }
   function chartModel(book,event,frame,catalogEvent){
-    if(book==="research-profile"&&profileEdgeDrafts.has(event)){
-      const down=event.endsWith("-short"),edge=down?"VAH":"VAL",target=down?"VAL":"VAH";
-      if(event.startsWith("guide-vp-rotate-"))return {
-        down,path:[.45,.49,.557,.50,.45,.39,.33,.27,.215],levels:[[.21,"Prior "+target],[.39,"Prior POC"],[.62,"Prior "+edge]],
-        points:[2,3,5,8],wick:{anchor:2,price:.62},rules:[
-          "Price approaches "+edge+" from inside prior value and touches it without trading beyond it.",
-          "Price rejects inward. A prior excursion outside value is not required.",
-          "POC is an intermediate level, not the outcome being measured.",
-          "Research question: is the opposite edge, prior "+target+", touched before price breaks through "+edge+"?"
-        ]};
-      return {down,path:[.42,.49,.557,.50,.45,.38,.31],levels:[[.30,"Prior POC"],[.62,"Prior "+edge]],
-        points:[2,3,6],wick:{anchor:2,price:.62},rules:[
-        "From inside prior value, price touches "+edge+" without trading beyond it.",
-        "Price rejects back toward POC. The confirmation candle and entry rule are not yet set.",
-        "Research question: after the rejection, is prior POC touched before price trades beyond "+edge+"?"
-      ]};
-    }
     if(catalogEvent){
       const [path,levels,points]=catalogIllustrations[catalogEvent.id];
       return {path,levels,points,rules:[
@@ -5523,7 +5583,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   }
 
   function identifyExample(model){
-    chartLabel.textContent=model.example
+    chartLabel.textContent=model.profile?"Illustrated event chart · "+model.detail+" · Schematic candles":model.example
       ? "Illustrated event chart · "+(model.title??(model.down?"Short example · VAH → POC":"Long example · VAL → POC"))+(model.frame?" · 1H setup → "+frameLabel(model.frame)+" confirmation":"")+" · Schematic candles · Baseline stop shown"
       : schematicTitle;
   }
@@ -5541,6 +5601,38 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     if(event.detail>0&&(top<0||top>innerHeight-160))figure.scrollIntoView({block:"start",behavior:"instant"});
   });
 
+  function playProfileStep(i){
+    if(!playback?.model.profile||!Number.isInteger(i)||i<0||i>=playback.model.points.length)return;
+    const limit=playback.model.points[i]+1,motion=reducedEventMotion.matches;
+    playback={...playback,limit,cursor:motion?limit:1,playing:!motion,complete:motion};
+    syncPlayback();
+  }
+  function renderProfileGuide(model,title){
+    byId("vp-guide-heading").textContent=title;
+    byId("vp-guide-status").textContent=model.detail+". Select a step to replay the illustration to that point.";
+    const body=byId("vp-guide-rows"),assumptions=byId("vp-guide-assumptions");
+    body.replaceChildren();assumptions.replaceChildren();
+    model.rows.forEach(([label,text],i)=>{
+      const tr=add(body,"tr",""),head=add(tr,"th",""),cell=add(tr,"td","");
+      head.scope="row";
+      const action=add(head,"button",(i+1)+". "+label);action.type="button";action.dataset.vpStep=i;
+      action.setAttribute("aria-label","Replay through step "+(i+1)+": "+label);
+      const replay=e=>{playProfileStep(i);const figure=canvas.closest("figure"),top=figure.getBoundingClientRect().top;if(e.detail>0&&(top<0||top>innerHeight-160))figure.scrollIntoView({block:"start",behavior:"instant"});};
+      action.onclick=replay;
+      const description=add(cell,"button",text);description.type="button";description.dataset.vpStep=i;
+      description.onclick=replay;
+      if(label.startsWith("Objective Stop")){
+        const link=add(cell,"a","Objective Stop reference");
+        link.className="fa-objective-link";link.href="#objective-stops";
+        link.onclick=e=>{
+          if(document.getElementById("objective-stops")){e.preventDefault();byId("tab-research-chat").click();byId("objective-stops").scrollIntoView({block:"start"});}
+        };
+      }
+    });
+    model.assumptions.forEach(([label,copy])=>{
+      const p=add(assumptions,"p","");add(p,"strong",label+". ");p.append(document.createTextNode(copy));
+    });
+  }
   function syncPlayback(){
     clearTimeout(eventTimer);
     eventTimer=null;
@@ -5557,9 +5649,9 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
 
   eventPlay.addEventListener("click",()=>{
     if(!playback)return;
-    if(playback.model.example){
+    if(playback.model.example||playback.model.profile){
       if(reducedEventMotion.matches){playback.cursor=Infinity;playback.limit=null;playback.playing=false;syncPlayback();return;}
-      if(playback.complete){if(playback.cursor>=playback.model.path.length+1)playback.cursor=1;playback.limit=null;}
+      if(playback.complete){if(playback.cursor>=playback.model.path.length+(playback.model.profile?0:1))playback.cursor=1;playback.limit=null;}
     }else if(playback.complete||playback.cursor===0)playback.cursor=1;
     playback.playing=!playback.playing;
     syncPlayback();
@@ -5567,7 +5659,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   eventReplay.addEventListener("click",()=>{
     if(!playback)return;
     playback.limit=null;
-    playback.cursor=playback.model.example&&reducedEventMotion.matches?Infinity:1;
+    playback.cursor=(playback.model.example||playback.model.profile)&&reducedEventMotion.matches?Infinity:1;
     playback.playing=Number.isFinite(playback.cursor);
     syncPlayback();
   });
@@ -5599,7 +5691,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     const labelSpace=Math.min(width*.41,Math.max(...levels.map(([,label])=>ctx.measureText(label).width))+20);
     const plotRight=right-labelSpace;
     const closes=[];
-    const perLeg=model.example?1:5;
+    const perLeg=model.example||model.profile?1:5;
     for(let i=0;i<model.path.length;i++){
       const close=model.path[i],next=model.path[i+1];
       closes.push(close);
@@ -5620,7 +5712,11 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     if(playback.complete)playback.playing=false;
     const step=model.points.filter(anchor=>anchor<=playback.anchor).length;
     eventPlay.textContent=playback.playing?"Pause":playback.complete&&(!playback.limit||step===model.points.length)?"Play":"Resume";
-    const status=step?"Step "+step+" of "+model.points.length+(model.example?" · "+model.rules[step-1]:""):"Setup";
+    const status=step?"Step "+step+" of "+model.points.length+((model.example||model.profile)?" · "+(model.profile?model.shortLabels[step-1]:model.rules[step-1]):""):"Setup";
+    if(model.profile)for(const b of byId("vp-guide-rows").querySelectorAll("button[data-vp-step]")){
+      if(Number(b.dataset.vpStep)===step-1)b.setAttribute("aria-current","step");
+      else b.removeAttribute("aria-current");
+    }
     if(eventStatus.textContent!==status)eventStatus.textContent=status;
     [...stages.children].forEach((item,i)=>{
       if(i===step-1)item.setAttribute("aria-current","step");
@@ -5661,7 +5757,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     for(const [index,anchor] of model.points.entries()){
       if(anchor>playback.anchor)break;
       const i=model.example?(model.markerBars??[3,6,6,14])[index]:anchor*perLeg, px=x(i);
-      const py=y(model.example?(model.markerPrices??[.666,.56,.65,.30])[index]:closes[i]);
+      const py=y(model.example?(model.markerPrices??[.666,.56,.65,.30])[index]:model.profile&&model.kind==="trade"&&model.shortLabels[index]==="Entry"?closes[i-1]:closes[i]);
       const offset=model.markerOffsets?model.markerOffsets[index]*(model.down?-1:1):model.example&&index===2?(model.down?-23:23):model.example&&index===1&&model.down?23:py<top+24?23:-23;
       const markerY=Math.max(12,Math.min(height-12,py+offset));
       ctx.strokeStyle="#edce99";
@@ -5670,7 +5766,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       ctx.beginPath();ctx.arc(px,markerY,9,0,2*Math.PI);ctx.fill();ctx.stroke();
       ctx.fillStyle=index===step-1?"#1b1b25":"#edce99";
       ctx.fillText(String(index+1),px,markerY);
-      if(model.example&&width>=(model.frame?680:335)){
+      if((model.example||model.profile)&&width>=(model.frame?680:335)){
         const label=model.shortLabels[index],max=width<500?66:100,prior=ctx.font;
         ctx.font=(width<500?"10":"11")+"px system-ui";
         ctx.fillStyle="#edce99";ctx.textAlign=index===model.points.length-1?"right":"left";
@@ -5721,7 +5817,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     "swing-post-impulse-fade": ["Post-impulse range fade","After an impulse and a subsequent range, look for a reversal at a range edge with weekly volume-profile confluence."],
     "research-profile": [
       "What is Volume Profile / Value Migration?",
-      "Volume profile groups traded volume by price. The point of control (POC) is the price level or band with the most volume. Value migration means the developing POC and value area shift, not just that price moves. The playbook also studies high- and low-volume zones and the prior UTC session’s naked POC. It stops being naked on the first touch; a close at the level is not required."
+      "Volume profile groups volume by price. POC is the highest-volume bin. VAH and VAL bound the estimated 70% value area. An inside-value rejection touches an edge without trading beyond it; a Failed Auction first trades outside and then re-enters. Value migration requires the developing POC and supporting value edge to move with price. This playbook also tracks HVN and LVN reactions and the first touch of the previous UTC session’s naked POC."
     ]
   };
 
@@ -5747,11 +5843,11 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     }
     definitionText.textContent=intro;
     const catalogEvent=MMCatalog.books[rulebookName]?.specs.find(e=>e.id===rulebookEvent);
-    const edgeDraft=rulebookName==="research-profile"&&profileEdgeDrafts.has(rulebookEvent);
+    const isProfile=rulebookName==="research-profile";
     const selectedEvent=rulebookGroups().flatMap(group=>group.events).find(([id])=>id===rulebookEvent)?.[1];
     const context=byId("performance-guide-event");
     context.hidden=!selectedEvent;
-    context.textContent=selectedEvent?"Selected event · "+selectedEvent+(edgeDraft?" · Research only, not logged or backtested":""):"";
+    context.textContent=selectedEvent?"Selected event · "+selectedEvent:"";
     const failed=rulebookName==="Failed Auction";
     const formerRetest=failed&&rulebookEvent.startsWith("retest-");
     const guide=failed?parseFaGuide(formerRetest?rulebookEvent.replace("retest-","close-"):rulebookEvent):null;
@@ -5771,8 +5867,9 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     byId("vwap-guide-rules").hidden=rulebookName!=="VWAP";
     byId("reversal-guide-rules").hidden=rulebookName!=="Order Flow Reversal";
     byId("trend-guide-rules").hidden=rulebookName!=="Trend Continuation";
-    byId("catalog-guide-rules").hidden=!catalogEvent;
-    byId("profile-edge-draft-rules").hidden=!edgeDraft;
+    byId("catalog-guide-rules").hidden=!catalogEvent||isProfile;
+    byId("vp-guide-summary").hidden=!isProfile;
+    byId("vp-guide-assumptions").hidden=!isProfile;
     if(variantGuide)applyFaVariantRules(formerRetest?rulebookEvent.replace("retest-","close-"):rulebookEvent,guide.variant,singleSide,guideFrame);
     if(reclaimGuide){
       faGuideLongHead.textContent="Long: VAL → POC";
@@ -5788,14 +5885,15 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       syncPlayback();
       return;
     }
-    const model=variantGuide?faVariantGuide(guide.variant,singleSide??"long",guideFrame).model:reclaimGuide?faExample(singleSide??"long",guideFrame):chartModel(rulebookName,rulebookEvent,frame,catalogEvent);
-    const signature=[rulebookName,rulebookEvent,catalogEvent?"study":rulebookTiming].join("|");
+    const model=isProfile?vpProfileGuide(rulebookEvent,frame):variantGuide?faVariantGuide(guide.variant,singleSide??"long",guideFrame).model:reclaimGuide?faExample(singleSide??"long",guideFrame):chartModel(rulebookName,rulebookEvent,frame,catalogEvent);
+    const signature=[rulebookName,rulebookEvent,catalogEvent&&!isProfile?"study":rulebookTiming].join("|");
     if(playback?.signature!==signature){
       const displayStatic=reducedEventMotion.matches;
       playback={signature,model,cursor:displayStatic?Infinity:1,playing:!displayStatic,complete:displayStatic};
       identifyExample(model);
       const rules=model.rules.map(rule=>rule.replace("$0.01 beyond","one instrument tick beyond"));
-      let labels=edgeDraft?(rulebookEvent.startsWith("guide-vp-rotate-")?["Touch the edge from inside","Reject back inside value","Pass through POC","Reach the opposite value edge"]:["Touch the value edge from inside","Reject back inside value","Watch for a POC touch"]):eventStepLabels[catalogEvent?.id]??rules;
+      let labels=eventStepLabels[catalogEvent?.id]??rules;
+      if(isProfile)renderProfileGuide(model,selectedEvent);
       if(!catalogEvent&&rules.length!==model.points.length){
         if(rules.length<model.points.length){
           labels=["Close outside the prior-day range","Reclaim the prior-day range",...rules.slice(1)];
@@ -5808,7 +5906,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       for(const label of labels)add(stages,"li",label);
       const extra=byId("event-setup-rules");
       extra.replaceChildren();
-      if(catalogEvent||edgeDraft)for(const rule of rules)add(extra,"p",rule);
+      if(catalogEvent&&!isProfile)for(const rule of rules)add(extra,"p",rule);
       else if(rules.length<model.points.length)add(extra,"p",rules[0]);
     }
     syncPlayback();
@@ -6551,8 +6649,13 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     const study=!!MMCatalog.books[rulebookName];
     syncRulebookName(rulebookName);
     syncRulebookEvent(rulebookEvent,!hasEvent,hasEvent?"":"Definition only",eventTracks(groups));
-    byId("rulebook-entry-choice").parentElement.hidden=study||!hasEvent;
-    syncRulebookTiming(rulebookTiming,study||!hasEvent);
+    const profile=rulebookName==="research-profile",showStudy=profile&&rulebookEvent!=="vp-poc"&&!profileEdgeDrafts.has(rulebookEvent);
+    const timingHidden=(study&&!showStudy)||!hasEvent;
+    byId("rulebook-entry-label").textContent=showStudy?"Study timeframe":"Entry timeframe";
+    const frameGroup=byId("rulebook-entry-choice-group-guide-frames");
+    if(frameGroup)frameGroup.textContent=showStudy?"Study timeframe":"Entry timeframe";
+    byId("rulebook-entry-choice").parentElement.hidden=timingHidden;
+    syncRulebookTiming(rulebookTiming,timingHidden);
     chartButton.disabled=!hasEvent;
     chartPanel.hidden=!hasEvent||!eventChartOpen;
     chartButton.setAttribute("aria-expanded",String(!chartPanel.hidden));
@@ -8481,3 +8584,21 @@ main>#panel-performance{
  if(location.hash==="#monte-carlo")$("tab-monte-carlo").click();
  render();
 })();</script>
+
+<style>
+#panel-playbook #performance-chart #vp-guide-summary{order:0;min-width:0;margin:0;padding:8px 0;border:0;border-top:1px solid var(--perf-line);background:transparent}
+#panel-playbook #vp-guide-summary[hidden]{display:none}
+#panel-playbook #performance-chart:has(>#vp-guide-summary:not([hidden]))>.fa-guide-steps{display:none}
+#panel-playbook #vp-guide-status{font:400 11px/1.45 system-ui;color:var(--perf-muted);margin:4px 0}
+#panel-playbook #vp-guide-summary table{min-width:0;width:100%;table-layout:fixed;border:0;background:transparent;font:400 11px/1.4 system-ui;color:#ded4ec}
+#panel-playbook #vp-guide-summary :is(th,td){position:static;text-align:left;vertical-align:top;white-space:normal;overflow-wrap:anywhere;background:transparent;border-bottom:1px solid var(--perf-line);font-size:inherit;padding:0}
+#panel-playbook #vp-guide-summary thead th{padding:5px 8px;color:#eee4ff;font-weight:650}
+#panel-playbook #vp-guide-summary thead th:first-child{width:29%}
+#panel-playbook #vp-guide-summary button[data-vp-step]{display:block;box-sizing:border-box;width:100%;min-height:34px;margin:0;padding:5px 8px;background:transparent;color:inherit;border:0;border-radius:0;font:inherit;text-align:left;white-space:normal}
+#panel-playbook #vp-guide-summary tbody th{color:var(--perf-muted);font-weight:600}
+#panel-playbook #vp-guide-summary button:is(:hover,[aria-current="step"]){background:#edce9912}
+#panel-playbook #vp-guide-summary .fa-objective-link{display:inline-block;padding:3px 8px 6px;color:#edce99;font-size:11px}
+#panel-playbook #performance-chart #vp-guide-assumptions p{margin:4px 0;color:var(--perf-muted);font:400 11px/1.45 system-ui}
+#panel-playbook #vp-guide-assumptions strong{color:#edce99;font-size:inherit;font-weight:650}
+@media(max-width:500px){#panel-playbook #vp-guide-summary button[data-vp-step]{padding:5px 4px;min-height:44px}}
+</style>
