@@ -5245,7 +5245,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   const playbook=byId("performance-playbook"),scope=byId("performance-scope");
   const catalogBook=()=>MMCatalog.assets[asset.value]?MMCatalog.books[playbook.value]:null;
   const catalogKeys={};
-  const visibleCatalogEvent=spec=>!!spec&&spec.id!=="vp-no-value";
+  const visibleCatalogEvent=spec=>!!spec&&(spec.group!=="research-profile"||spec.id==="vp-migrate");
   let livePlaybookEvents=null;
   const catalogCurrent=()=>{
     const book=catalogBook(),visible=book?.specs.filter(visibleCatalogEvent);
@@ -6014,7 +6014,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     "swing-post-impulse-fade": ["Post-impulse range fade","After an impulse and a subsequent range, look for a reversal at a range edge with weekly volume-profile confluence."],
     "research-profile": [
       "What is Volume Profile / Value Migration?",
-      "Volume profile groups volume by price. POC is the highest-volume bin. VAH and VAL bound the estimated 70% value area. An inside-value rejection touches an edge without trading beyond it; a Failed Auction first trades outside and then re-enters. Value migration requires the developing POC and supporting value edge to move with price. This playbook also tracks HVN and LVN reactions and the first touch of the previous UTC session’s naked POC."
+      "Volume profile groups volume by price. POC is the highest-volume bin. VAH and VAL bound the estimated 70% value area. An inside-value rejection touches an edge without trading beyond it; a Failed Auction first trades outside and then re-enters. Value migration requires the developing POC and supporting value edge to move with price."
     ]
   };
 
@@ -6039,7 +6039,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       setSwingDefinition(!isSwing);
     }
     definitionText.textContent=intro;
-    const catalogEvent=MMCatalog.books[rulebookName]?.specs.find(e=>e.id===rulebookEvent);
+    const catalogEvent=MMCatalog.books[rulebookName]?.specs.find(e=>e.id===rulebookEvent&&visibleCatalogEvent(e));
     const isProfile=rulebookName==="research-profile";
     const selectedEvent=rulebookGroups().flatMap(group=>group.events).find(([id])=>id===rulebookEvent)?.[1];
     const context=byId("performance-guide-event");
@@ -7041,13 +7041,6 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   document.addEventListener("miscmonk:reversal-history",()=>{if(reversalSelected()&&reversalSpecs.length)render();});
   document.addEventListener("miscmonk:trend-history",()=>{if(trendSelected()&&trendSpecs.length)render();});
   document.addEventListener("miscmonk:catalog-history",()=>{if(catalogBook())render();});
-  if(reviewedPerformanceBooks.has("research-profile")&&new URLSearchParams(location.search).get("study")==="naked-poc")requestAnimationFrame(()=>{
-    byId("tab-performance").click();
-    playbook.value="research-profile";
-    catalogKeys["research-profile"]="vp-npoc-target";
-    playbook.dispatchEvent(new Event("change",{bubbles:true}));
-    requestAnimationFrame(()=>{if(byId("fa-paper-stats").hidden)byId("fa-stats-toggle").click();});
-  });
   document.addEventListener("miscmonk:crypto-history",()=>{if(cryptoFamily())render();});
   document.addEventListener("miscmonk:hourly-history",()=>{if(isNetResearch()&&specificFrame()===60)render();});
   new ResizeObserver(drawChart).observe(canvas);
