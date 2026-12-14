@@ -2087,7 +2087,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
       <p id="mc-read" class="comparison-note"></p>
     </section>
     <section class="mc-card" aria-labelledby="mc-matrix-title"><h3 id="mc-matrix-title">Events × entry timeframes</h3>
-      <p class="comparison-note">Cells show median ending gross R. Select a cell to see its range and drawdown. Each timeframe is a separate simulation.</p>
+      <p class="comparison-note">Cells show median ending gross R. Select a cell to inspect that event and timeframe. Choose Compare all events to return to the full matrix.</p>
       <div class="fa-structure-scroll"><table id="mc-table"></table></div>
     </section>
   </div>
@@ -8427,16 +8427,16 @@ main>#panel-performance{
 (()=>{
  const $=id=>document.getElementById(id),panel=$("panel-monte-carlo"),asset=$("asset"),chart=$("mc-chart");
  const frames=[[60,"1H"],[1,"1m"],[2,"2m"],[3,"3m"],[5,"5m"],[15,"15m"]],days=[5,11,22,55,100,200],selected=new Set(days);
- const mode={base:"base",rotate:"rotation",close:"close",retest:"close"};
+ const mode={base:"base",rotate:"rotation",close:"close",};
  const sourceGroups=window.miscMonkFailedAuctionEventGroups;
  const groups=[{id:"overall",title:"Overall · both directions",events:[["base","Reclaim → POC","base"],["rotation","Full value rotation","rotation"],["close","Return from POC","close"]]},
-   ...sourceGroups.map(g=>({...g,events:g.events.map(([id,label])=>[id,label,mode[g.id],id.endsWith("long")?"long":"short"])}))];
+   ...sourceGroups.filter(g=>Object.hasOwn(mode,g.id)).map(g=>({...g,title:g.id==="close"?"Return from POC":g.title,events:g.events.map(([id,label])=>[id,g.id==="close"?label.replace(/ · 1H close$/,""):label,mode[g.id],id.endsWith("long")?"long":"short"])}))];
  const events=new Map(groups.flatMap(g=>g.events.map(e=>[e[0],e])));
  const el=(tag,t="",host)=>{const n=document.createElement(tag);n.textContent=t;if(host)host.append(n);return n;};
  const daySec=86400,day=d=>Date.parse(d+"T00:00:00Z")/1000,iso=t=>new Date(t*1000).toISOString().slice(0,10);
  const paths=1500,block=5,cache=new Map(),lowest=10;
  let data,loading,error=false,filter="all",focus="base",frame=60,windowDays=100,custom=null;
- const picker=window.miscMonkMountEventPicker("mc-event",[{id:"all",title:"Overview",events:[["all","All events"]]},...groups.map(g=>({...g,events:g.events.map(e=>e.slice(0,2))}))],id=>{
+ const picker=window.miscMonkMountEventPicker("mc-event",[{id:"all",title:"Overview",events:[["all","Compare all events"]]},...groups.map(g=>({...g,events:g.events.map(e=>e.slice(0,2))}))],id=>{
    filter=id;focus=id==="all"?"base":id;picker(id);render();
  });
  picker(filter);
@@ -8455,8 +8455,10 @@ main>#panel-performance{
    const calendar=tape.coverage.map(day).filter(t=>t>=from&&t<end).sort((a,b)=>a-b);
    const totals=new Map(calendar.map(t=>[t,0]));
    let n=0;
-   for(const side of e[3]?[e[3]]:["long","short"]){
-     for(const [entry,exit,,rr] of tape.directional["fa-"+e[2]+"-"+side+":"+tf]??[]){
+   const tracks=(e[3]?[e[3]]:["long","short"]).map(side=>tape.directional?.["fa-"+e[2]+"-"+side+":"+tf]);
+   if(tracks.some(track=>!Array.isArray(track)))return {days:calendar.length,n,blocks:[],missing:true};
+   for(const track of tracks){
+     for(const [entry,exit,,rr] of track){
        if(entry<from||entry>=end||!Number.isFinite(exit)||exit<entry||exit>=end||!Number.isFinite(rr))continue;
        const t=Math.floor(exit/daySec)*daySec;
        if(!totals.has(t))continue;
@@ -8494,7 +8496,7 @@ main>#panel-performance{
    const key=[asset.value,e[0],tf,from,end,h].join("|");
    const prev=cache.get(key);
    if(prev&&(!series||!prev.m||prev.m.series))return prev;
-   const s=sample(tape,e,tf,from,end),v={n:s.n,days:s.days,blocks:s.blocks.length,from,end,m:calc(s,h,series)};
+   const s=sample(tape,e,tf,from,end),v={n:s.n,days:s.days,blocks:s.blocks.length,missing:!!s.missing,from,end,m:calc(s,h,series)};
    if(cache.size>1200)cache.clear();cache.set(key,v);return v;
  }
  function draw(m,h){
@@ -8538,7 +8540,7 @@ main>#panel-performance{
        const card=el("div","",$("mc-kpis"));el("dt",name,card);el("dd",value,card);
      }
    }
-   $("mc-read").textContent=!m?"Not enough reviewed trades or uninterrupted session blocks for this selection.":
+   $("mc-read").textContent=v.missing?"Reviewed data is unavailable for this event and entry timeframe.":!m?"This selection needs at least 10 resolved trades and three five-session blocks.":
      (m.end[0]<-1e-10&&m.end[2]>1e-10?"The simulated range includes gains and losses. ":m.end[2]<=1e-10?"Even the 90th-percentile finish is at or below flat. ":"The 10th-percentile finish is at or above flat in this historical replay. ")+"P90 drawdown is a stressed scenario, not a worst-case limit.";
    draw(m,h);
    const table=$("mc-table"),focused=table.contains(document.activeElement)?document.activeElement.dataset.cell:null;
@@ -8562,8 +8564,8 @@ main>#panel-performance{
            if(!custom&&picks.length>1)el("small",d+"D",btn);
            el("span",a.m?signed(med):"—",btn);
            btn.dataset.sign=med>0?"pos":med<0?"neg":"";
-           btn.title=a.n+" resolved trades";
-           btn.onclick=()=>{focus=e[0];frame=tf;windowDays=d;render();};
+           btn.title=a.missing?"Reviewed timeframe data unavailable":a.n+" resolved trades · "+a.blocks+" eligible blocks";
+           btn.onclick=()=>{filter=focus=e[0];frame=tf;windowDays=d;picker(filter);render();};
          }
        }
      }
