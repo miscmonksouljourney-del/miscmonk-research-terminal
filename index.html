@@ -1888,7 +1888,6 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 <div class="fa-structure-scroll"><table aria-label="Gross R by event and entry timeframe"><thead><tr><th scope="col">Events</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="fa-directional-summary"></tbody></table></div>
 <p class="comparison-note">Gross R before costs. Overall rows combine both directions per event family. Former POC Retest rows reuse the same 1H Close Return setups and are not counted again. Each cell shows the total before costs and how many trades it comes from. Select a cell to see its win rate, average result per trade and biggest drawdown. A dash means no resolved trades. The full sample shows what happened historically; it does not validate an edge on new data.</p></section></div>
 <details id="fa-directional-fills" hidden><summary>Reviewed fills</summary><div class="fa-structure-scroll"><table aria-label="Resolved reviewed fills"><thead><tr><th>Entry · IST</th><th>Side</th><th>Exit · IST</th><th>Outcome</th><th>Gross R</th></tr></thead><tbody id="fa-directional-log"></tbody></table></div><button type="button" id="fa-directional-more" hidden>More fills</button></details>
-<details id="fa-directional-archive" hidden><summary>Previous stop comparison</summary><p id="fa-directional-archive-copy" class="comparison-note"></p><p class="comparison-note">Same sessions and entry rules. POC return trades can differ because a different first-leg stop can change whether that leg reaches POC.</p></details>
 <p class="comparison-note">Open and ambiguous outcomes are unscored.</p>
 </section>
 <section id="outlier-events" class="fa-detail-panel" aria-labelledby="outlier-events-title" hidden>
@@ -7396,7 +7395,7 @@ setInterval(load,15*60*1000);
 #fa-directional-history summary{cursor:pointer;color:var(--perf-text);margin:8px 0;font-size:12px}
 #fa-directional-history tbody th{text-align:left;color:#edce99}
 
-#fa-directional-history :is(#fa-directional-trend,#fa-directional-archive,#fa-directional-no-fills)[hidden]{display:none}
+#fa-directional-history :is(#fa-directional-trend,#fa-directional-no-fills)[hidden]{display:none}
 #fa-directional-trend{margin:12px 0 16px;padding:12px 14px;border:1px solid rgba(179,153,209,.22);border-radius:10px;background:rgba(136,103,171,.06)}
 #fa-directional-trend figcaption{display:flex;gap:12px;justify-content:space-between;align-items:flex-start}
 #fa-directional-trend h4{margin:0;color:var(--perf-text);font-size:13px}
@@ -7443,7 +7442,7 @@ setInterval(load,15*60*1000);
 (()=>{
  const $=id=>document.getElementById(id),book=$("performance-playbook"),asset=$("asset"),panel=$("panel-performance");
  const get=name=>$("fa-directional-"+name);
- const view=get("view"),card=get("history"),table=get("table"),fills=get("fills"),status=get("status"),more=get("more"),archive=get("archive");
+ const view=get("view"),card=get("history"),table=get("table"),fills=get("fills"),status=get("status"),more=get("more");
  const groupMap={base:"base",rotate:"rotation",close:"close",retest:"close"};
  const playbookGroups=window.miscMonkFailedAuctionEventGroups??[];
  const groups=[
@@ -7681,7 +7680,7 @@ setInterval(load,15*60*1000);
       bundle=data;
    })().catch(()=>{failed=true;}).finally(render);
    const tape=bundle?.assets[asset.value];
-   table.hidden=fills.hidden=archive.hidden=get("charts").hidden=!tape;
+   table.hidden=fills.hidden=get("charts").hidden=!tape;
    if(!tape){status.textContent=failed?"Reviewed results unavailable. Legacy research is separate.":bundle?"No reviewed Failed Auction backtest for this asset.":"Loading reviewed results…";return;}
    if(scorecard.parentElement!==headerStats)headerStats.append(scorecard);
    const firstDay=tape.coverage.reduce((first,d)=>d<first?d:first,bundle.through);
@@ -7702,7 +7701,6 @@ setInterval(load,15*60*1000);
      :selectedMode==="close"
        ?"Objective Stop: "+stopLevel("prior VAL","prior VAH")+"."
        :"Objective Stop: "+stopLevel("prior PDL","prior PDH")+".";
-   archive.hidden=!tape.priorValueEdge;
    status.textContent+=" "+stopNote;
    const selectedRows=read("directional",selected[2],frame,selected[3]);
    const row=([id,eventLabel,mode,only])=>{
@@ -7742,11 +7740,6 @@ setInterval(load,15*60*1000);
    plotOutcomes(selectedRows);
    plotScorecard(selectedRows);
    plotSelectionMC(selectedRows,label,[asset.value,selected[2],selected[3]??"both",frame].join("|"));
-   if(archive.open){
-     const previous=tape.priorValueEdge?read("priorValueEdge",selected[2],frame,selected[3]):[];
-     const result=rows=>rows.length?r(sum(rows))+" gross · "+rows.length+" resolved":"no resolved trades";
-     get("archive-copy").textContent="Previous stop: "+result(previous)+". Current stop: "+result(selectedRows)+".";
-   }
    const sorted=selectedRows.slice().sort((a,b)=>b[0]-a[0]);
    get("log").replaceChildren(...sorted.slice(0,limit).map(([entry,exit,target,rr,d])=>{
      const tr=el("tr","");for(const x of [ist.format(new Date(entry*1000)),d==="long"?"Long":"Short",ist.format(new Date(exit*1000)),target?"Target first":"Stop first",r(rr)])tr.append(el("td",x));return tr;
@@ -7756,7 +7749,6 @@ setInterval(load,15*60*1000);
  view.addEventListener("click",()=>{active=!active;render();});
  document.addEventListener("miscmonk:fa-legacy",()=>{active=false;render();});
  for(const x of [asset,book])x.addEventListener("change",()=>{limit=20;render();});
- archive.addEventListener("toggle",()=>{if(archive.open)render();});
  more.addEventListener("click",()=>{limit+=20;render();});
  new MutationObserver(render).observe(panel,{attributes:true,attributeFilter:["hidden"]});
  render();
