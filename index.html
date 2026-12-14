@@ -1872,7 +1872,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 </figure>
 </div>
 <div id="fa-directional-table" hidden>
-<section id="fa-validation" aria-label="Independent validation">
+<section id="fa-validation" aria-label="Independent validation" hidden>
   <div class="fa-validation-head"><span id="fa-validation-label">Independent validation</span><strong id="fa-validation-status" data-evidence="not-tested">Not yet validated</strong></div>
   <p class="comparison-note" id="fa-validation-summary" aria-live="polite"></p>
   <details><summary>How this is judged</summary><p>Freeze the asset, setup, entry timeframe and rules before collecting an untouched test sample. Use consecutive-session blocks to estimate a 95% confidence interval for average gross R per trade. Account for multiple comparisons if more than one variant is evaluated on the same test sample.</p>
@@ -8531,6 +8531,7 @@ main>#panel-performance{
 </style>
 
 <style>
+#panel-performance #fa-validation[hidden]{display:none}
 #panel-performance #fa-validation{margin:5px 0 7px;padding:6px 8px;border:1px solid var(--perf-line);border-radius:7px;background:transparent}
 #panel-performance .fa-validation-head{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;color:var(--perf-gold);font-size:12px}
 #fa-validation-status{border:1px solid var(--perf-line);border-radius:5px;padding:2px 5px;font-size:11px;color:var(--perf-text)}
