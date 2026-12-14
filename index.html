@@ -1825,6 +1825,16 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 <div><span class="fa-metric-label">Day streak <button type="button" class="fa-metric-help" aria-label="About Day streak" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Consecutive winning or losing UTC exit days, based on each day’s combined gross R. Days without resolved trades are skipped. A flat day breaks the streak. The line below shows the longest win and loss runs in the selected results.">!</button></span><strong id="fa-score-day"></strong><small id="fa-score-day-best"></small></div>
 <div><span class="fa-metric-label">Trade streak <button type="button" class="fa-metric-help" aria-label="About Trade streak" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Consecutive wins or losses in order of trade exit. A breakeven breaks the streak. The line below shows the longest win and loss runs in the selected results.">!</button></span><strong id="fa-score-trade"></strong><small id="fa-score-trade-best"></small></div>
 </section>
+<style>
+#mm-lab{grid-column:1/-1;min-width:0;padding:7px 10px;border:1px solid #9085ad42;border-radius:10px;color:#bed0e4;font:12px/1.55 system-ui;font-variant-numeric:tabular-nums}
+#mm-lab summary,#mm-lab b{color:#efce98;font-weight:650;cursor:pointer}#mm-lab summary span{color:#adbed3;font-weight:400;margin-left:8px}
+#mm-lab .mm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:18px;margin:10px 0}
+#mm-lab .mm-grid>div>div>div{display:flex;justify-content:space-between;gap:5px;padding:1px 5px;margin:2px 0}
+#mm-lab strong{color:#dae8fa;font-size:12px}#mm-lab form{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:5px 0;align-items:end}
+#mm-lab input,#mm-lab button{display:block;box-sizing:border-box;width:100%;min-width:0;padding:4px;height:27px;font:12px system-ui;color:#deebff;background:#839ae513;border:1px solid #8899bf70;border-radius:5px}
+#mm-lab button{cursor:pointer;color:#96e2eb}#mm-lab .mm-watch{color:#efce98;border-top:1px solid #8796ae40;padding-top:6px}
+#mm-lab small{font-size:11px;color:#abbed3}
+</style><details id="mm-lab" hidden></details>
 <section id="fa-selection-mc" aria-labelledby="fa-selection-mc-title" hidden>
   <div class="fa-selection-mc-head">
     <div class="fa-selection-mc-heading"><h4 id="fa-selection-mc-title">Monte Carlo</h4><p id="fa-selection-mc-context" class="comparison-note" aria-live="polite"></p></div>
@@ -7560,6 +7570,94 @@ setInterval(load,15*60*1000);
  }
  const selectedMC=$("fa-selection-mc");
  let mcData,mcLoad,mcFailed=false;
+ function researchLab(rows,label,asset,days,key){
+ const root=document.getElementById('mm-lab');
+ if(root.dataset.key===key)return;
+ root.dataset.key=key;
+ root.hidden=!rows.length;
+ root.replaceChildren();
+ if(!rows.length)return;
+ const xs=rows.slice().sort((a,b)=>a[1]-b[1]).map(t=>t[3]);
+ const n=xs.length,sorted=xs.slice().sort((a,b)=>a-b);
+ const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
+ const q=p=>sorted[Math.ceil(n*p)-1],fmt=x=>Number.isFinite(x)?x.toFixed(2)+'R':'—';
+ const avg=mean(xs),sd=Math.sqrt(xs.reduce((s,x)=>s+(x-avg)**2,0)/(n-1));
+ const wins=xs.filter(x=>x>0),loss=xs.filter(x=>x<0);
+ const cuts=[-1,0,1,2],counts=[0,0,0,0,0];
+ for(const x of xs)counts[cuts.filter(v=>x>v).length]++;
+ root.innerHTML=`<summary>Trade distribution & risk <span></span></summary>
+ <div class="mm-grid"><div><b>Gross return per trade</b><div class="mm-bars"></div><div class="mm-stats"></div></div>
+ <div><b>Stress tests · mean per trade</b><div class="mm-stress"></div></div>
+ <div><b>Contract sizing · hypothetical</b>
+ <form><label>Stop risk / contract<input name="risk"></label><label>Costs / contract<input name="cost"></label>
+ <label>Risk cap / trade<input name="cap"></label><label>Drawdown budget<input name="budget"></label>
+ <label>Contract limit<input name="limit"></label><button type="submit">Compare sizes</button></form>
+ <output>Enter cash amounts in one currency, including round-trip fees and slippage. Use fixed risk per contract.</output></div></div>
+ <div class="mm-watch"></div><details><summary>Suspension criteria · historical replay</summary>
+ <small>First breach in gross R by exit. Review if drawdown reaches your limit or the last N trades average zero or less. No restart assumed.</small>
+ <form class="mm-pause"><label>Drawdown limit (R)<input name="depth" required type="number" min="0.0001" step="any"></label><label>Window (trades)<input name="window" required type="number" min="2" step="1"></label><button type="submit">Check history</button></form><output class="mm-result"></output></details>
+ <small>Historical replay only · Same trades, ordered by exit. Sizing uses the weaker total of two separate stresses (wins reduced 10% or losses increased 10%) after costs and the largest drawdown across both and baseline. Includes the starting balance as a peak. No open-trade excursions, margin checks or account rules. No automated suspension or orders.</small>`;
+ const find=s=>root.querySelector(s);
+ find('summary span').textContent=asset+' · '+label+' · '+n+' trades';
+ const row=(target,k,v)=>{const d=document.createElement('div');d.textContent=k;const strong=document.createElement('strong');strong.textContent=v;d.append(strong);find(target).append(d);return d};
+ counts.forEach((v,i)=>{const d=row('.mm-bars',['≤ −1R','(−1, 0] R','(0, 1] R','(1, 2] R','> 2R'][i],v);d.style.background='linear-gradient(90deg,'+(i<2?'#fa829535':'#67dbbe38')+' '+100*v/Math.max(...counts)+'%, transparent 0)'});
+ const stat=(k,v)=>row('.mm-stats',k,v);
+ stat('P10 / Median / P90',[.1,.5,.9].map(p=>fmt(q(p))).join(' / '));
+ stat('Avg win / loss',fmt(mean(wins))+' / '+fmt(mean(loss)));
+ stat('Sample SD · trades/session',fmt(sd)+' · '+(days.length?(n/days.length).toFixed(2):'—'));
+ const stresses=[xs,xs.map(x=>x>0?x*.9:x),xs.map(x=>x<0?x*1.1:x)];
+ const removed=wins.length&&n>1?(avg*n-q(1))/(n-1):NaN;
+ const half=Math.floor(n/2),early=mean(xs.slice(0,half)),late=mean(xs.slice(half));
+ const test=(k,x)=>{row('.mm-stress',k,fmt(x)).lastChild.style.color=x>0?'#8de0c4':'#ffacaa'};
+ ['Baseline','Winners −10%','Loss size +10%'].forEach((k,i)=>test(k,mean(stresses[i])));
+ test('Without best winner',removed);
+ test('Earlier half',early);test('Later half',n>1?late:NaN);
+ const flags=[];
+ if(n<2)flags.push('insufficient history');
+ else{
+ if(avg<=0)flags.push('nonpositive baseline');
+ if(avg>0&&removed<=0)flags.push('depends on largest winner');
+ if(early<=0||late<=0)flags.push('nonpositive half');
+ if(stresses.slice(1).some(a=>mean(a)<=0))flags.push('stress mean ≤ 0');
+ }
+ find('.mm-watch').textContent='Research review · '+(flags.join(' · ')||'No flag in these tests · drawdown checked separately')+'  |  Suspension monitor inactive · No forward rules';
+ const pause=find('.mm-pause'),result=find('.mm-result');
+ pause.oninput=()=>result.textContent='';
+ pause.onsubmit=e=>{
+ e.preventDefault();
+ const limit=Number(pause.elements.depth.value),width=Number(pause.elements.window.value);
+ let equity=0,peak=0,rolling=0;
+ const ordered=rows.slice().sort((a,b)=>a[1]-b[1]);
+ for(let i=0;i<n;i++){
+ equity+=xs[i];peak=Math.max(peak,equity);rolling+=xs[i]-(xs[i-width]??0);
+ const reasons=[];
+ if(peak-equity>=limit-1e-10)reasons.push('drawdown '+fmt(peak-equity));
+ if(i+1>=width&&rolling<=1e-10)reasons.push('rolling mean '+fmt(rolling/width));
+ if(reasons.length){result.textContent='Review at trade '+(i+1)+' · '+new Date(ordered[i][1]*1000).toISOString().slice(0,10)+' UTC · '+reasons.join(' · ');return}
+ }
+ result.textContent=width>n?'No drawdown breach · window exceeds history.':'No historical breach.';
+ };
+ const form=find('form'),out=find('output');
+ for(const input of form.querySelectorAll('input')){
+ input.type='number';input.required=true;input.min=input.name==='cost'?0:'0.00000001';input.step='any';
+ if(input.name==='limit'){input.min=1;input.step=1}
+ }
+ form.oninput=()=>out.textContent='Compare again after changing inputs.';
+ form.onsubmit=e=>{
+ e.preventDefault();
+ const {risk,cost,cap,budget,limit}=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,Number(v)]));
+ const paths=stresses.map(a=>{
+ let total=0,peak=0,dd=0;
+ for(const x of a){total+=risk*x-cost;peak=Math.max(peak,total);dd=Math.max(dd,peak-total)}
+ return {total,dd};
+ });
+ const worst=Math.max(...paths.map(p=>p.dd)),net=Math.min(...paths.map(p=>p.total));
+ const unit=Math.max(risk*1.1+cost,cost-sorted[0]*risk*1.1);
+ const size=Math.min(limit,Math.floor(cap/unit),worst?Math.ceil(budget/worst)-1:limit);
+ out.textContent=n<2||!loss.length?'Insufficient downside observations.':net<=0?'No size · stressed return after costs ≤ 0.':size<1?'No size fits both limits.':!Number.isSafeInteger(size)?'Check inputs.':
+ 'Largest feasible size · '+size+' contracts. Stressed total / worst drawdown in cash — '+[...new Set([1,Math.ceil(size/2),size])].map(k=>k+'× '+(net*k).toFixed(2)+' / '+(worst*k).toFixed(2)).join(' · ');
+ };
+}
  function plotSelectionMC(rows,label,key){
    if(!mcLoad)mcLoad=(async()=>{
      const response=await fetch("monte-carlo-fixed.json?v=20000-block-v3",{cache:"no-store"});
@@ -7703,6 +7801,7 @@ setInterval(load,15*60*1000);
    plot(selectedRows,start,end,label,tape.coverage);
    plotOutcomes(selectedRows);
    plotScorecard(selectedRows);
+   researchLab(selectedRows,label,asset.value,tape.coverage,[asset.value,selected[0],frame].join("|"));
    plotSelectionMC(selectedRows,label,[asset.value,selected[2],selected[3]??"both",frame].join("|"));
    const sorted=selectedRows.slice().sort((a,b)=>b[0]-a[0]);
    get("log").replaceChildren(...sorted.slice(0,limit).map(([entry,exit,target,rr,d])=>{
