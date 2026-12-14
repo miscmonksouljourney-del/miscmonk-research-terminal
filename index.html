@@ -4102,13 +4102,13 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       const pastTarget=target=>trade&&(down?trade.price<=v[target]:trade.price>=v[target]);
       const tick=MMCatalog.assets[activeSymbol]?.[0];
       const baseStop=Number.isFinite(tick)?Number((level+(down?tick:-tick)).toFixed(8)):null;
-      paths.push({mode:"base",side,level:from,price:level,target:v.POC,stop:baseStop,
+      paths.push({mode:"base",side,level:from,price:level,target:v.POC,stop:baseStop,extremeStop:v[down?"PDH":"PDL"]??null,
         stage:reclaim&&beforePoc?"Setup confirmed":proximity||"Level tested",
         entry:reclaim&&beforePoc?bar.close:null,closeAt:reclaim&&beforePoc?cut:null,
         title:from+" → POC",
         status:reclaim&&beforePoc?(pastTarget("POC")?"1H reclaim observed; price now at or past POC":"1H reclaim observed"):
           "Watch · needs a "+color+" 1H reclaim "+(down?"above":"below")+" POC"});
-      paths.push({mode:"rotation",side,level:from,price:level,target:v[to],stop:v[down?"PDH":"PDL"]??null,
+      paths.push({mode:"rotation",side,level:from,price:level,target:v[to],stop:v[down?"PDH":"PDL"]??null,extremeStop:v[down?"PDH":"PDL"]??null,
         stage:reclaim?"Setup confirmed":proximity,entry:reclaim?bar.close:null,closeAt:reclaim?cut:null,title:from+" → "+to,
         status:reclaim?(pastTarget(to)?"1H reclaim observed; price now at or past "+to:"1H reclaim observed"):
           "Watch · needs a "+color+" 1H reclaim inside value"});
@@ -4180,22 +4180,20 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
 
   function updateReviewDecision(now,trade,setup){
     const confirmed=setup?.paths.some(path=>path.stage==="Setup confirmed");
-    const ranking=trade&&confirmed&&chartReadTape?window.miscMonkGrossPaperRank?.(chartReadTape,activeSymbol,setup.paths,now):null;
+    const ranking=trade&&confirmed?window.miscMonkGrossPaperRank?.(window.miscMonkDailyObjectiveStops,activeSymbol,setup.paths,now):null;
     const winner=ranking?.[0];
     const score=winner?(winner.expectancy>=0?"+":"")+winner.expectancy.toFixed(2)+" gross R/trade · "+winner.n+" resolved trades":"";
-    const stopOK=window.miscMonkQualifiedRulebookStops===true;
     const reason=!setup?"Wait · No relevant Failed Auction path in the current chart read.":
       !trade?"Wait · A fresh trade price is unavailable.":
       !confirmed?"Wait · No fresh verified 1H reclaim.":
-      !chartReadTape?"Wait · Reviewed history is not available yet.":
+      !window.miscMonkDailyObjectiveStops?.assets?.[activeSymbol]?.through?"Wait · PDL/PDH research is unavailable.":
       !winner?"Wait · No fresh 1H path with a valid bracket and gross expectancy of at least +0.01R.":
-      !stopOK?"Wait · Highest ranked: "+winner.title+" · "+score+" · Stop policy pending.":
       "Top candidate · "+winner.title+" · "+score+" · 1H · See Forward-Tested Results for fills.";
     $("review-entry-decision").textContent=reason;
     $("review-history-check").textContent=!setup?"Waiting for a matching path.":
       winner?score:chartReadTape?.assets[activeSymbol]?"Reviewed history loaded · +0.01R minimum.":
       chartReadTapeFailed||chartReadTape?"Reviewed history unavailable.":"Loading reviewed history.";
-    $("review-stop-check").textContent=stopOK?"Rulebook stops for qualified paper only.":"Awaiting approval of the qualified paper stop policy.";
+    $("review-stop-check").textContent=winner?(winner.side==="long"?"PDL":"PDH")+" · "+formatPrice(winner.stop):"PDL for longs · PDH for shorts.";
     $("review-trigger-check").textContent=!trade?"Wait · A fresh price is unavailable.":
       winner?"Fresh 1H trigger and valid bracket verified.":confirmed?"Reclaim observed; no eligible fresh bracket meeting the score floor.":"Wait · No fresh verified 1H reclaim.";
     if(!trade)return;
@@ -7856,11 +7854,7 @@ main>#panel-performance{
 (()=>{
   const get=id=>document.getElementById(id);
   const storageKey="miscmonk.reviewed-forward.v1", cohort="baseline-2026-12-14", qualifiedCohort="gross-qualified-2026-12-14";
-  const allowRulebookStops=false;
-  window.miscMonkQualifiedRulebookStops=allowRulebookStops;
-  get("qualified-paper-policy").textContent=allowRulebookStops?
-    "Qualified 1H paper uses the approved rulebook stop and +0.01R gross-expectancy floor.":
-    "Qualified entries await an approved stop policy.";
+  get("qualified-paper-policy").textContent="Qualified 1H paper uses prior UTC day low for longs and high for shorts, with a +0.01R gross expectancy floor.";
   const startedAt=Date.now(), symbols=new Set(["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"]);
   const lastScan=new Map(), scanning=new Set();
   const records=new Map(), pending=new Set(), delayed=new Set();
@@ -7899,7 +7893,7 @@ main>#panel-performance{
       .map(row=>[row.entryAt,row.exitAt,row.outcome==="Target",row.grossR,row.side===1?"long":"short"]);
     const open=shown.filter(row=>!row.outcome).length;
     status.textContent=shown.length?open+" open · "+resolved.length+" scored · "+(shown.length-open-resolved.length)+" unscored":
-      (qualified&&symbols.has(asset)?(allowRulebookStops?"Waiting for a fresh 1H setup with gross expectancy of at least +0.01R.":"Entry ranking enabled · Paper fills paused pending stop approval."):
+      (qualified&&symbols.has(asset)?"Waiting for a fresh 1H setup with PDL/PDH gross expectancy of at least +0.01R.":
        baseline&&symbols.has(asset)?"Waiting for a fresh 1H baseline entry for this asset.":"No recorded paper entries for this track and asset.");
     if(!durable)status.textContent+=" Browser storage unavailable.";
     else if(delayed.has(asset))status.textContent+=" Awaiting verified minute data.";
@@ -7989,32 +7983,23 @@ main>#panel-performance{
 
   function rankGrossPaper(tape,symbol,paths,now){
     const asset=tape?.assets?.[symbol];
-    if(tape?.version!==6||!asset||!Array.isArray(paths)||!Number.isFinite(now))return [];
+    if(tape?.version!==1||!asset?.through||!Array.isArray(paths)||!Number.isFinite(now))return [];
     return paths.flatMap(path=>{
-      const {side,mode,entry,stop,target,closeAt}=path;
+      const {side,mode,entry,extremeStop:stop,target,closeAt}=path;
       if(path.stage!=="Setup confirmed"||!["base","rotation"].includes(mode)||!["long","short"].includes(side)||
          ![entry,stop,target,closeAt].every(Number.isFinite)||closeAt%3600000!==0||now<closeAt||now-closeAt>90000||
          !(side==="long"?stop<entry&&entry<target:target<entry&&entry<stop))return [];
-      const rows=asset.directional?.["fa-"+mode+"-"+side+":60"];
-      if(!Array.isArray(rows))return [];
-      // Use only resolved historical rows that would be known at this close.
-      const eligible=rows.filter(r=>Array.isArray(r)&&Number.isFinite(r[1])&&r[1]<closeAt/1000&&Number.isFinite(r[3]));
-      const n=eligible.length,expectancy=n?eligible.reduce((sum,r)=>sum+r[3],0)/n:NaN;
-      return expectancy>=.01?[{...path,expectancy,n,historyThrough:tape.through}]:[];
+      if(asset.through>=new Date(closeAt).toISOString().slice(0,10))return [];
+      const study=asset.tracks?.["fa-"+mode+"-"+side+":60"]?.["prior-day-extreme"];
+      if(!Array.isArray(study))return [];
+      const [,n,,grossR]=study;
+      const expectancy=Number.isInteger(n)&&n>0&&Number.isFinite(grossR)?grossR/n:NaN;
+      return expectancy>=.01?[{...path,stop,expectancy,n,historyThrough:asset.through}]:[];
     }).sort((a,b)=>b.expectancy-a.expectancy||b.n-a.n||a.mode.localeCompare(b.mode));
   }
   window.miscMonkGrossPaperRank=rankGrossPaper;
-  let qualifiedTapePromise;
-  function qualifiedTape(){
-    return qualifiedTapePromise??=(async()=>{
-      const bytes=Uint8Array.from(atob(get("fa-directional-bundle").textContent.trim()),c=>c.charCodeAt(0));
-      const tape=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
-      if(tape.version!==6||!tape.assets)throw Error("Reviewed history unavailable");
-      return tape;
-    })().catch(error=>{qualifiedTapePromise=null;throw error;});
-  }
   function qualifiedRows(tape,detail,observedSince,book){
-    if(!allowRulebookStops||!symbols.has(detail.symbol))return [];
+    if(!symbols.has(detail.symbol))return [];
     const track=qualifiedCohort+"|"+detail.symbol;
     if([...book.values()].some(row=>row.track===track&&!row.outcome))return [];
     const [path]=rankGrossPaper(tape,detail.symbol,detail.paths,detail.now);
@@ -8023,7 +8008,7 @@ main>#panel-performance{
     if(book.has(id))return [];
     return [{id,track,cohort:qualifiedCohort,symbol:detail.symbol,side:path.side==="long"?1:-1,path:path.title,
       entryAt,entry:path.entry,stop:path.stop,target:path.target,next:entryAt,observedAt:detail.now,
-      expectancy:path.expectancy,sampleSize:path.n,historyThrough:path.historyThrough,stopPolicy:"rulebook"}];
+      expectancy:path.expectancy,sampleSize:path.n,historyThrough:path.historyThrough,stopPolicy:"prior-day-extreme"}];
   }
   function captureBaseline(detail,tape){
     if(!durable||document.hidden||!symbols.has(detail?.symbol))return;
@@ -8043,7 +8028,7 @@ main>#panel-performance{
     const down=close<open;
     if(down?!(high>VAH||previous>VAH):!(low<VAL||previous<VAL))return [];
     const side=down?"short":"long",from=down?"VAH":"VAL",to=down?"VAL":"VAH";
-    const shared={side,stage:"Setup confirmed",entry:close,closeAt:cut};
+    const shared={side,stage:"Setup confirmed",entry:close,closeAt:cut,extremeStop:down?PDH:PDL};
     const paths=[{...shared,mode:"rotation",title:from+" → "+to,target:down?VAL:VAH,stop:down?PDH:PDL}];
     if(down?close>POC:close<POC)paths.unshift({...shared,mode:"base",title:from+" → POC",target:POC,
       stop:Number(((down?VAH:VAL)+(down?tick:-tick)).toFixed(8))});
@@ -8072,12 +8057,11 @@ main>#panel-performance{
         const r=matches[0],bar={open:num(r.open),high:num(r.high),low:num(r.low),close:num(r.close)};
         if(!Object.values(bar).every(Number.isFinite)||!levels||document.hidden)return;
         const paths=baselinePathsForHour(levels,bar,prev.length===1?num(prev[0].close):NaN,cut,MMCatalog.assets[symbol]?.[0]);
-        let tape=null;
-        if(allowRulebookStops&&paths.length)try{tape=await qualifiedTape();}catch{}
+        const tape=window.miscMonkDailyObjectiveStops;
         const capture=()=>captureBaseline({symbol,paths,now:Date.now()},tape);
         if(typeof navigator.locks?.request==="function")await navigator.locks.request("miscmonk-baseline-paper",capture);
         else capture();
-        if(!allowRulebookStops||!paths.length||tape)lastScan.set(symbol,cut);
+        lastScan.set(symbol,cut);
       }catch{}finally{scanning.delete(symbol);}
     }));
   }
