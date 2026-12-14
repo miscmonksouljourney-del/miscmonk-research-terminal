@@ -7762,6 +7762,14 @@ window.miscMonkSimulateBlocks=(()=>{
    const shown=groups;
    if(!shown.some(([,items])=>items.some(item=>item[0]===event)))event="base";
    const selected=shown.flatMap(([,items])=>items).find(item=>item[0]===event);
+   const [, , selectedMode, selectedSide]=selected;
+   const stopLevel=(longStop,shortStop)=>selectedSide==="long"?longStop:selectedSide==="short"?shortStop:longStop+" for longs, "+shortStop+" for shorts";
+   const stopNote=selectedMode==="base"
+     ?"Replay stop: one tick beyond the reclaimed value edge. Rulebook stop: "+stopLevel("prior PDL","prior PDH")+". These results have not been rerun with the new stop."
+     :selectedMode==="rotation"
+       ?"Replay and rulebook stop: "+stopLevel("prior PDL","prior PDH")+"."
+       :"Replay and rulebook stop: "+stopLevel("prior VAL","prior VAH")+".";
+   status.textContent+=" "+stopNote;
    const selectedRows=read("directional",selected[2],frame,selected[3]);
    const row=([id,eventLabel,mode,only])=>{
       const tr=el("tr",""),th=el("th",eventLabel);th.scope="row";tr.append(th);
