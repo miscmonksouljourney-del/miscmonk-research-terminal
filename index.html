@@ -1872,7 +1872,12 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 </figure>
 </div>
 <div id="fa-directional-table" hidden>
-<p class="comparison-note fa-research-legend"><span data-review="green">✓ Forward-test candidate</span><span data-review="yellow">! Review first</span><span data-review="red">× Skip for now</span><small>Gross backtest screen only. Not a live entry signal.</small></p>
+<section id="fa-validation" aria-label="Independent validation">
+  <div class="fa-validation-head"><span id="fa-validation-label">Independent validation</span><strong id="fa-validation-status" data-evidence="not-tested">Not yet validated</strong></div>
+  <p class="comparison-note" id="fa-validation-summary" aria-live="polite"></p>
+  <details><summary>How this is judged</summary><p>Freeze the asset, setup, entry timeframe and rules before collecting an untouched test sample. Use consecutive-session blocks to estimate a 95% confidence interval for average gross R per trade. Account for multiple comparisons if more than one variant is evaluated on the same test sample.</p>
+  <p>Positive evidence: the whole interval is above 0R. Inconclusive: it includes 0R or the fresh sample is insufficient. Negative evidence: the whole interval is below 0R. The backtest and Monte Carlo are descriptive, not independent validation or live entry signals. Costs and drawdown are separate.</p></details>
+</section>
 <section class="fa-matrix-overall" aria-labelledby="fa-directional-overall-title">
 <h4 id="fa-directional-overall-title">Overall results</h4>
 <div class="fa-structure-scroll"><table aria-label="Overall gross R by event family and entry timeframe"><thead><tr><th scope="col">Event family</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="fa-directional-overall"></tbody></table></div>
@@ -7471,6 +7476,8 @@ window.miscMonkSimulateBlocks=(()=>{
  ...playbookGroups.map(({id,title,events})=>[title,events.map(([key,label])=>[key,label,groupMap[id],key.endsWith("long")?"long":"short"])])
  ];
  const frames=[[60,"1H"],[1,"1m"],[2,"2m"],[3,"3m"],[5,"5m"],[15,"15m"]];
+ // Only separately reviewed, frozen-rule out-of-sample results belong here. The backtest and paper browser cache must never populate this registry.
+ const reviewedValidation=new Map();
  let active=true,bundle,loading,failed=false,limit=20,event="base",frame=60;
  const eventPicker=get("event-picker"),overallSection=table.querySelector(".fa-matrix-overall");
  let eventFilter="all";
@@ -7490,21 +7497,21 @@ window.miscMonkSimulateBlocks=(()=>{
  const r=x=>(x<0?"−":x>0?"+":"")+Math.abs(x).toFixed(2)+"R";
  const el=(tag,value)=>Object.assign(document.createElement(tag),{textContent:value});
  const sum=rows=>rows.reduce((a,x)=>a+x[3],0);
- function researchVerdict(rows,gross,known){
-   const n=rows.length;
-   const result=(tone,title,reason)=>({tone,title,reason,icon:{green:"✓",yellow:"!",red:"×",none:""}[tone]});
-   if(!n)return result("none","No result","No resolved trades in this selection.");
-   if(n<30)return result("yellow","Review first","Small sample: "+n+" resolved trades; the research screen needs 30.");
-   if(gross<=1e-9)return result("red","Skip for now","Gross expectancy is flat or negative in this sample.");
-   const stats=known??scoreMetrics(rows);
-   const weak=[];
-   if(gross/n<.20-1e-9)weak.push("expectancy below +0.20R/trade");
-   if(!stats.loss)weak.push("no losses observed; payoff not established");
-   else if(stats.gain<1.25*stats.loss-1e-9)weak.push("profit factor below 1.25");
-   if(stats.drawdown>10+1e-9)weak.push("max drawdown above 10R");
-   return weak.length
-     ?result("yellow","Review first","Positive gross expectancy, but "+weak.join("; ")+".")
-     :result("green","Forward-test candidate","At least 30 resolved trades, +0.20R/trade, 1.25 profit factor and drawdown no greater than 10R. Historical screen only.");
+ function evidenceStatus(study){
+   if(!study)return ["not-tested","Not yet validated"];
+   if(study.state==="insufficient")return ["inconclusive","Inconclusive · insufficient fresh data"];
+   const {lower,upper}=study;
+   if(study.state!=="reviewed"||!Number.isFinite(lower)||!Number.isFinite(upper)||lower>upper)return ["not-tested","Not yet validated"];
+   return lower>0?["positive","Positive evidence"]:upper<0?["negative","Negative evidence"]:["inconclusive","Inconclusive"];
+ }
+ function showEvidence(selection,tfLabel){
+   const study=reviewedValidation.get([bundle.version,asset.value,selection[2],selection[3]??"both",frame].join("|"));
+   const [tone,title]=evidenceStatus(study),tag=$("fa-validation-status");
+   tag.textContent=title;tag.dataset.evidence=tone;
+   const detail=tone==="not-tested"?"No untouched test result is available. Historical results below are not validation."
+     :study.state==="insufficient"?"The fresh sample cannot support a reliable interval yet."
+     :"95% confidence interval: "+r(study.lower)+" to "+r(study.upper)+" per trade before costs.";
+   $("fa-validation-summary").textContent=selection[1]+" · "+tfLabel+" · "+detail;
  }
  function breakEven(gain,loss,wins,losses){
    if(!wins||!losses||gain<=0||loss<=0)return null;
@@ -7732,16 +7739,8 @@ window.miscMonkSimulateBlocks=(()=>{
         const gross=sum(rows),result=rows.length?r(gross):"—",btn=el("button",result);
         btn.type="button";btn.dataset.cell=id+":"+tf;btn.setAttribute("aria-pressed",String(chosen));
         btn.setAttribute("aria-label",eventLabel+", "+tfLabel+", full sample, "+(rows.length?result+" from "+rows.length+" resolved trades":"no resolved trades"));
-        btn.className=rows.length?(gross<0?"fa-matrix-negative":gross>0?"fa-matrix-positive":""):"fa-matrix-missing";
-        const verdict=researchVerdict(rows,gross);
-        btn.dataset.review=verdict.tone;
-        if(verdict.tone!=="none"){
-          btn.title=verdict.title+": "+verdict.reason;
-          btn.setAttribute("aria-label",btn.getAttribute("aria-label")+", "+btn.title);
-        }
-        const value=el("span",result),cue=el("b",verdict.icon);
-        cue.className="fa-research-cue";cue.setAttribute("aria-hidden","true");
-        btn.append(cue,value);
+        btn.className=rows.length?"":"fa-matrix-missing";
+        btn.append(el("span",result));
         if(rows.length)btn.append(el("small",rows.length+" "+(rows.length===1?"trade":"trades")));
         btn.onclick=()=>{event=id;frame=tf;limit=20;render();};
         stack.append(btn);
@@ -7760,7 +7759,9 @@ window.miscMonkSimulateBlocks=(()=>{
       return [band,...visible.map(row)];
    }));
    if(focusKey)table.querySelector('button[data-cell="'+focusKey+'"]')?.focus({preventScroll:true});
-   const label=selected[1]+" · "+frames.find(x=>x[0]===frame)[1]+" · Full sample";
+   const tfLabel=frames.find(x=>x[0]===frame)[1];
+   showEvidence(selected,tfLabel);
+   const label=selected[1]+" · "+tfLabel+" · Full sample";
    get("trend-context").textContent=label+" · "+selectedRows.length+" resolved "+(selectedRows.length===1?"trade":"trades")+" · by exit time";
    get("trend-result").textContent=selectedRows.length?r(sum(selectedRows)):"—";
    plot(selectedRows,start,end,label);
@@ -7985,17 +7986,8 @@ main>#panel-performance{
 </script>
 
 <style>
-#panel-performance [data-review="green"]{--research-color:#a5e9c2;--research-fill:#a5e9c216;--research-border:#a5e9c25e}
-#panel-performance [data-review="yellow"]{--research-color:#ffe1a5;--research-fill:#f4c57215;--research-border:#f4c57265}
-#panel-performance [data-review="red"]{--research-color:#ffb3ad;--research-fill:#ff9f9418;--research-border:#ff9f9461}
 #fa-score-break-even{font-weight:650;color:#f3eeff}
 #fa-score-win-gap{color:var(--perf-muted)}
-#panel-performance .fa-research-legend{display:flex;flex-wrap:wrap;gap:4px 9px;align-items:center}
-#panel-performance .fa-research-legend span{color:var(--research-color);white-space:nowrap}
-#panel-performance #fa-directional-table button:is([data-review="green"],[data-review="yellow"],[data-review="red"]){background:var(--research-fill);border-color:var(--research-border);color:var(--research-color)}
-#panel-performance #fa-directional-table button[data-review][aria-pressed="true"]{border-color:var(--research-color,#edce99);box-shadow:inset 0 0 0 1px var(--research-color,#edce99)}
-#panel-performance .fa-research-cue{display:inline-block;margin-inline:2px;font-weight:700}
-#panel-performance .fa-research-cue:empty{display:none}
 </style>
 
 <style>
@@ -8536,4 +8528,17 @@ main>#panel-performance{
   #panel-performance .performance-toolbar:has(>#fa-header-stats:not([hidden]))>.performance-results-switch{grid-column:1;grid-row:auto;justify-self:start}
   #panel-performance .performance-controls{min-width:0;row-gap:5px}
 }
+</style>
+
+<style>
+#panel-performance #fa-validation{margin:5px 0 7px;padding:6px 8px;border:1px solid var(--perf-line);border-radius:7px;background:transparent}
+#panel-performance .fa-validation-head{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;color:var(--perf-gold);font-size:12px}
+#fa-validation-status{border:1px solid var(--perf-line);border-radius:5px;padding:2px 5px;font-size:11px;color:var(--perf-text)}
+#fa-validation-status[data-evidence="positive"]{color:#a5e9c2}
+#fa-validation-status[data-evidence="negative"]{color:#ffb3ad}
+#fa-validation-status[data-evidence="inconclusive"]{color:#ffe1a5}
+#panel-performance #fa-validation-summary{margin:3px 0}
+#fa-validation details{color:var(--perf-muted);font-size:11px}
+#fa-validation summary{cursor:pointer}
+#fa-validation details p{margin:3px 0}
 </style>
