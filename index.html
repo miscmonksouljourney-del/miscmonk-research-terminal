@@ -2102,7 +2102,23 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 #mc-windows,#mc-dates{display:flex;gap:4px 7px;flex-wrap:wrap;align-items:center;margin:0}
 #panel-monte-carlo button[aria-pressed=true]{background:#b493ee22;border-color:#b493ee}
 #panel-monte-carlo .performance-picker{position:relative}
-#panel-monte-carlo .performance-picker-options{z-index:9}
+#panel-monte-carlo #mc-event-options{
+  position:fixed;z-index:30;inset:auto;width:min(460px,calc(100vw - 24px));
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:7px;
+  background:#191b2a;border-color:#8d744e;box-shadow:0 14px 36px #080914d9;overscroll-behavior:contain;
+}
+#panel-monte-carlo #mc-event-options .performance-picker-group[data-track="all"]{grid-column:1/-1}
+#panel-monte-carlo #mc-event-options h3{color:#ebcd97}
+#panel-monte-carlo #mc-event-options button{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;
+  width:100%;min-height:32px;text-align:left;line-height:1.25;border-color:transparent;
+}
+#panel-monte-carlo #mc-event-options button:hover,
+#panel-monte-carlo #mc-event-options button[aria-pressed="true"]{background:#eed09a19;border-color:#d1ab644f}
+@media(max-width:540px){
+  #panel-monte-carlo #mc-event-options{grid-template-columns:minmax(0,1fr)}
+  #panel-monte-carlo #mc-event-options button{min-height:38px}
+}
 #panel-monte-carlo .performance-picker-toggle::after{content:" ▾"}
 #panel-monte-carlo .mc-card{padding:10px;margin-top:8px;border:1px solid var(--perf-line);border-radius:9px;background:transparent;min-width:0}
 #panel-monte-carlo h3{font-size:14px;margin:0}
@@ -8440,6 +8456,20 @@ main>#panel-performance{
    filter=id;focus=id==="all"?"base":id;picker(id);render();
  });
  picker(filter);
+ const eventToggle=$("mc-event"),eventMenu=$("mc-event-options");
+ function positionEventMenu(){
+   if(eventMenu.hidden)return;
+   const anchor=eventToggle.getBoundingClientRect(),edge=12,gap=6;
+   const below=innerHeight-anchor.bottom-edge-gap,above=anchor.top-edge-gap;
+   const openAbove=below<240&&above>below;
+   eventMenu.style.maxHeight=Math.min(390,Math.max(0,openAbove?above:below))+"px";
+   const width=eventMenu.offsetWidth,height=eventMenu.offsetHeight;
+   eventMenu.style.left=Math.max(edge,Math.min(anchor.left,innerWidth-width-edge))+"px";
+   eventMenu.style.top=(openAbove?anchor.top-gap-height:anchor.bottom+gap)+"px";
+ }
+ new MutationObserver(positionEventMenu).observe(eventMenu,{attributes:true,attributeFilter:["hidden"]});
+ window.addEventListener("resize",positionEventMenu);
+ window.addEventListener("scroll",positionEventMenu,{passive:true});
  for(const [v,label] of frames){const op=el("option",label,$("mc-frame"));op.value=v;}
  for(const d of days){
    const btn=el("button",d+"D",$("mc-windows"));btn.type="button";btn.dataset.days=d;btn.setAttribute("aria-pressed","true");
