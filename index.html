@@ -1814,7 +1814,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
   <label class="reviewed-forward-filter">Track <select id="reviewed-forward-track"><option value="baseline">1H baseline pilot</option><option value="legacy">Earlier pilot archive</option></select></label>
   <label class="reviewed-forward-filter">Event <select id="reviewed-forward-event"><option value="">All events</option></select></label>
   <p class="comparison-note" id="reviewed-forward-status"></p>
-  <p class="comparison-note">Paper only · The 1H baseline uses the rulebook stop and target, without the qualification score. Keep Live Analytics open on a Delta asset to capture fresh closes. Results are stored in this browser. Qualified entries remain off.</p>
+  <p class="comparison-note">Paper only · One visible dashboard tab watches XAUTUSD, BTCUSD, ETHUSD and SOLUSD at each fresh 1H close. Results are stored in this browser; the asset selector filters what you see. The baseline uses rulebook stops and targets. Qualified entries remain off.</p>
   <div id="reviewed-forward-chart-slot"></div>
   <div class="fa-structure-scroll"><table aria-label="Reviewed Failed Auction forward paper results">
     <thead><tr><th scope="col">Entry · IST</th><th scope="col">Asset</th><th scope="col">Event</th><th scope="col">Entry / stop / target</th><th scope="col">Outcome</th><th scope="col">Exit minute · IST</th><th scope="col">Gross R</th></tr></thead>
@@ -4222,7 +4222,6 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
 
   function renderChartSetup(now,trade){
     const setup=buildChartSetups(now,trade), host=$("chart-read-setup"), evidence=$("chart-read-evidence");
-    if(setup&&trade&&!document.hidden)document.dispatchEvent(new CustomEvent("miscmonk:baseline-paper-close",{detail:{symbol:activeSymbol,paths:setup.paths,now}}));
     const key=JSON.stringify([activeSymbol,setup,!!trade,chartReadTape?.through,chartReadTapeFailed]);
     if(key===setupReadKey)return;
     setupReadKey=key;
@@ -7853,6 +7852,7 @@ main>#panel-performance{
   const get=id=>document.getElementById(id);
   const storageKey="miscmonk.reviewed-forward.v1", cohort="baseline-2026-12-14";
   const startedAt=Date.now(), symbols=new Set(["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"]);
+  const lastScan=new Map(), scanning=new Set();
   const records=new Map(), pending=new Set(), delayed=new Set();
   const ist=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"short",timeStyle:"short"});
   const fmt=new Intl.NumberFormat("en-IN",{maximumFractionDigits:8});
@@ -7975,17 +7975,59 @@ main>#panel-performance{
     return out;
   }
   function captureBaseline(detail){
-    if(!durable||document.hidden||get("panel-overview").hidden||get("asset").value!==detail?.symbol)return;
+    if(!durable||document.hidden||!symbols.has(detail?.symbol))return;
     try{mergeSaved(localStorage.getItem(storageKey));}catch{durable=false;render();return;}
     const added=baselineRows(detail,startedAt,records);
     for(const row of added)records.set(row.id,row);
     if(added.length){persist();render();refresh();}
   }
-  document.addEventListener("miscmonk:baseline-paper-close",event=>{
-    if(typeof navigator.locks?.request==="function"){
-      navigator.locks.request("miscmonk-baseline-paper",()=>captureBaseline(event.detail)).catch(()=>{});
-    }else captureBaseline(event.detail);
-  });
+
+  function baselinePathsForHour(levels,bar,previous,cut,tick){
+    if(!levels||!bar||![levels.VAL,levels.POC,levels.VAH,levels.PDL,levels.PDH,
+         bar.open,bar.high,bar.low,bar.close,tick].every(Number.isFinite)||
+       !(levels.VAL<levels.POC&&levels.POC<levels.VAH&&tick>0&&bar.low>0&&
+         bar.low<=Math.min(bar.open,bar.close)&&bar.high>=Math.max(bar.open,bar.close)))return [];
+    const {VAL,POC,VAH,PDL,PDH}=levels,{open,high,low,close}=bar;
+    if(close<=VAL||close>=VAH||(high>VAH&&low<VAL)||close===open)return [];
+    const down=close<open;
+    if(down?!(high>VAH||previous>VAH):!(low<VAL||previous<VAL))return [];
+    const side=down?"short":"long",from=down?"VAH":"VAL",to=down?"VAL":"VAH";
+    const shared={side,stage:"Setup confirmed",entry:close,closeAt:cut};
+    const paths=[{...shared,mode:"rotation",title:from+" → "+to,target:down?VAL:VAH,stop:down?PDH:PDL}];
+    if(down?close>POC:close<POC)paths.unshift({...shared,mode:"base",title:from+" → POC",target:POC,
+      stop:Number(((down?VAH:VAL)+(down?tick:-tick)).toFixed(8))});
+    return paths;
+  }
+  async function scanBaseline(){
+    if(!durable||document.hidden)return;
+    const now=Date.now(),cut=Math.floor(now/3600000)*3600000, day=Math.floor(cut/86400000)*86400000;
+    if(cut<=day||cut<startedAt||now-cut<6000||now-cut>90000)return;
+    const end=cut/1000;
+    const num=v=>v==null||v===""?NaN:Number(v);
+    await Promise.all([...symbols].map(async symbol=>{
+      if(lastScan.get(symbol)===cut||scanning.has(symbol))return;
+      scanning.add(symbol);
+      try{
+        const url=new URL("https://api.india.delta.exchange/v2/history/candles");
+        url.search=new URLSearchParams({symbol,resolution:"1h",start:end-7200,end:end-1});
+        const [levels,response]=await Promise.all([window.miscMonkDeltaPriorLevels(symbol),
+          fetch(url,{cache:"no-store",signal:AbortSignal.timeout(12000)})]);
+        if(!response.ok)return;
+        const data=await response.json();
+        if(!data.success||!Array.isArray(data.result))return;
+        const matches=data.result.filter(row=>num(row.time)===end-3600);
+        if(matches.length!==1)return;
+        const prev= end-7200>=day/1000 ? data.result.filter(row=>num(row.time)===end-7200):[];
+        const r=matches[0],bar={open:num(r.open),high:num(r.high),low:num(r.low),close:num(r.close)};
+        if(!Object.values(bar).every(Number.isFinite)||!levels||document.hidden)return;
+        const paths=baselinePathsForHour(levels,bar,prev.length===1?num(prev[0].close):NaN,cut,MMCatalog.assets[symbol]?.[0]);
+        const capture=()=>captureBaseline({symbol,paths,now:Date.now()});
+        if(typeof navigator.locks?.request==="function")await navigator.locks.request("miscmonk-baseline-paper",capture);
+        else capture();
+        lastScan.set(symbol,cut);
+      }catch{}finally{scanning.delete(symbol);}
+    }));
+  }
   document.addEventListener("miscmonk:forward-results-visible",render);
   get("reviewed-forward-track").addEventListener("change",render);
   get("reviewed-forward-event").addEventListener("change",render);
@@ -8001,8 +8043,10 @@ main>#panel-performance{
       render();
     }catch{}
   });
-  render();refresh();
+  render();refresh();scanBaseline();
   setInterval(refresh,15000);
+  setInterval(scanBaseline,8000);
+  document.addEventListener("visibilitychange",scanBaseline);
 })();
 </script>
 
