@@ -8678,3 +8678,9 @@ main>#panel-performance{
 #fa-selection-mc details p{margin:3px 0}
 @media(max-width:650px){#fa-selection-mc-body{grid-template-columns:minmax(0,1fr)}#fa-selection-mc-body dl{grid-template-columns:repeat(2,minmax(0,1fr))}#fa-selection-mc-chart{max-width:440px}}
 </style>
+
+<style>
+/* The backtest scorecard already displays the trade-outcome counts and win rate. */
+#panel-performance #fa-directional-history #fa-directional-outcomes{display:none}
+#panel-performance #fa-directional-history #fa-directional-trend{grid-column:1/-1}
+</style>
