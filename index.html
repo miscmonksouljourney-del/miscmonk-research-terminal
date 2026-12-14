@@ -1839,7 +1839,10 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 <div><span class="fa-metric-label">Trade streak <button type="button" class="fa-metric-help" aria-label="About Trade streak" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Consecutive wins or losses in order of trade exit. A breakeven breaks the streak. The line below shows the longest win and loss runs in the selected results.">!</button></span><strong id="fa-score-trade"></strong><small id="fa-score-trade-best"></small></div>
 </section>
 <section id="fa-selection-mc" aria-labelledby="fa-selection-mc-title" hidden>
-  <div class="fa-selection-mc-head"><h4 id="fa-selection-mc-title">Monte Carlo · 30 simulated sessions</h4><p id="fa-selection-mc-context" class="comparison-note" aria-live="polite"></p></div>
+  <div class="fa-selection-mc-head">
+    <div class="fa-selection-mc-heading"><h4 id="fa-selection-mc-title">Monte Carlo</h4><p id="fa-selection-mc-context" class="comparison-note" aria-live="polite"></p></div>
+    <label for="fa-selection-mc-horizon">Simulated horizon <select id="fa-selection-mc-horizon"><option value="30" selected>30 sessions</option><option value="60">60 sessions</option><option value="100">100 sessions</option></select></label>
+  </div>
   <div id="fa-selection-mc-body" hidden>
     <dl class="fa-selection-mc-kpis">
       <div><dt>Typical finish (median)</dt><dd id="fa-selection-mc-median"></dd></div>
@@ -1847,7 +1850,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
       <div><dt>Finished at a loss</dt><dd id="fa-selection-mc-loss"></dd></div>
       <div><dt>Large drawdown (90th percentile)</dt><dd id="fa-selection-mc-drawdown"></dd></div>
     </dl>
-    <svg id="fa-selection-mc-chart" role="img" aria-label="Monte Carlo: middle 80 percent of simulated paths and their median by session" viewBox="0 0 260 82"></svg>
+    <svg id="fa-selection-mc-chart" role="img" aria-label="Monte Carlo: middle 80 percent of simulated paths and their median by session" viewBox="0 0 430 144"></svg>
   </div>
   <details><summary>How to read this</summary><p>1,500 simulations replay five-session blocks from this setup’s full backtest, including eligible sessions without trades. Missing sessions break a block. Results use session-close gross R before costs and no compounding. These are historical scenarios, not a forecast. A future drawdown could be larger than shown.</p></details>
 </section>
@@ -7677,8 +7680,12 @@ window.miscMonkSimulateBlocks=(()=>{
    node("polyline",{points:pts.map(([t,v])=>x(t).toFixed(2)+","+y(v).toFixed(2)).join(" "),class:"fa-matrix-line"}),
    node("circle",{cx:464,cy:y(level),r:3,class:"fa-matrix-end"}));svg.replaceChildren(...children);
  }
- const selectedMC=$("fa-selection-mc"),mcCache=new Map(),mcHorizon=30,mcBlock=5,dayLength=86400;
+ const selectedMC=$("fa-selection-mc"),mcHorizon=$("fa-selection-mc-horizon"),mcCache=new Map(),mcBlock=5,dayLength=86400;
+ let activeMC;
  function plotSelectionMC(tape,rows,label,key){
+   activeMC=[tape,rows,label,key];
+   const h=Number(mcHorizon.value)||30;
+   key+="|"+h;
    const dates=[...new Set(tape.coverage.map(sec))].sort((a,b)=>a-b);
    let result=mcCache.get(key);
    if(!result){
@@ -7694,7 +7701,7 @@ window.miscMonkSimulateBlocks=(()=>{
          if(dates[i+mcBlock-1]-dates[i]===(mcBlock-1)*dayLength)
            blocks.push(dates.slice(i,i+mcBlock).map(t=>byDay.get(t)));
        }
-       const m=window.miscMonkSimulateBlocks({n:rows.length,blocks},mcHorizon,true);
+       const m=window.miscMonkSimulateBlocks({n:rows.length,blocks},h,true);
        result=m?{m}:{reason:"Not enough data to simulate: at least 10 resolved trades and three five-session blocks are needed."};
      }
      if(mcCache.size>=35)mcCache.clear();
@@ -7712,16 +7719,17 @@ window.miscMonkSimulateBlocks=(()=>{
    $("fa-selection-mc-drawdown").textContent=m.draw.toFixed(2)+"R";
    const svg=(tag,attrs,copy)=>{const node=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));if(copy)node.textContent=copy;chart.append(node);};
    const lo=Math.min(-.01,...m.series.map(q=>q[0])),hi=Math.max(.01,...m.series.map(q=>q[2]));
-   const x=i=>24+228*i/mcHorizon,y=v=>63-56*(v-lo)/(hi-lo);
+   const x=i=>27+393*i/h,y=v=>122-112*(v-lo)/(hi-lo);
    const point=(i,v)=>x(i).toFixed(2)+","+y(v).toFixed(2);
    const line=q=>m.series.map((v,i)=>point(i,v[q]));
    svg("polygon",{points:line(0).concat(line(2).reverse()).join(" "),fill:"#b493ee35"});
-   svg("line",{x1:24,x2:252,y1:y(0),y2:y(0),stroke:"#b2bfd1","stroke-dasharray":"3 4","stroke-opacity":".65"});
+   svg("line",{x1:27,x2:420,y1:y(0),y2:y(0),stroke:"#b2bfd1","stroke-dasharray":"3 4","stroke-opacity":".65"});
    svg("polyline",{points:line(1).join(" "),fill:"none",stroke:"#edce99","stroke-width":"1.5"});
-   svg("text",{x:20,y:y(0)+3,"text-anchor":"end"},"0R");
-   svg("text",{x:24,y:78},"Start");
-   svg("text",{x:252,y:78,"text-anchor":"end"},"30 sessions");
+   svg("text",{x:23,y:y(0)+3,"text-anchor":"end"},"0R");
+   svg("text",{x:27,y:139},"Start");
+   svg("text",{x:420,y:139,"text-anchor":"end"},h+" sessions");
  }
+ mcHorizon.addEventListener("change",()=>{if(activeMC&&!selectedMC.hidden)plotSelectionMC(...activeMC);});
  const charts=get("charts");
  const forwardSection=$("reviewed-forward-results");
  const switchButtons=panel.querySelectorAll(".performance-results-switch button");
@@ -8653,16 +8661,20 @@ main>#panel-performance{
 <style>
 #panel-performance #fa-selection-mc{grid-column:1/-1;margin:0;padding:6px 9px;border:1px solid var(--perf-line);border-radius:8px;background:transparent;color:var(--perf-text);min-width:0}
 #panel-performance #fa-selection-mc[hidden],#panel-performance #fa-selection-mc-body[hidden]{display:none}
-#fa-selection-mc .fa-selection-mc-head{display:flex;gap:2px 9px;align-items:baseline;flex-wrap:wrap}
+#fa-selection-mc .fa-selection-mc-head{display:flex;gap:6px 14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+#fa-selection-mc .fa-selection-mc-heading{min-width:0;flex:1 1 330px}
+#fa-selection-mc .fa-selection-mc-head label{display:flex;align-items:center;gap:7px;color:var(--perf-muted);font-size:11px}
+#panel-performance #fa-selection-mc-horizon{width:auto;min-height:32px;margin:0;padding:4px 8px;color:var(--perf-text);font:inherit;font-size:12px;color-scheme:dark;border:1px solid var(--perf-line);border-radius:6px;background:transparent}
+#fa-selection-mc-horizon:focus-visible{outline:2px solid var(--perf-gold);outline-offset:2px}
 #panel-performance #fa-selection-mc h4{font-size:13px;margin:0;color:var(--perf-gold)}
 #panel-performance #fa-selection-mc-context{margin:0}
-#fa-selection-mc-body{display:grid;grid-template-columns:minmax(0,3fr) minmax(130px,1fr);gap:6px;align-items:center}
+#fa-selection-mc-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,1.15fr);gap:8px 14px;align-items:center}
 #fa-selection-mc-body dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px;margin:6px 0}
 #fa-selection-mc-body dt,#fa-selection-mc details{color:var(--perf-muted);font-size:10px;line-height:1.35}
 #fa-selection-mc-body dd{margin:2px 0 0;color:var(--perf-text);font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}
-#fa-selection-mc-chart{width:100%;height:auto;display:block;max-height:82px}
-#fa-selection-mc-chart text{fill:var(--perf-muted);font:9px system-ui}
+#fa-selection-mc-chart{width:100%;height:auto;display:block;max-height:150px}
+#fa-selection-mc-chart text{fill:var(--perf-muted);font:11px system-ui}
 #fa-selection-mc summary{cursor:pointer}
 #fa-selection-mc details p{margin:3px 0}
-@media(max-width:650px){#fa-selection-mc-body{grid-template-columns:minmax(0,1fr)}#fa-selection-mc-body dl{grid-template-columns:repeat(2,minmax(0,1fr))}#fa-selection-mc-chart{max-width:350px}}
+@media(max-width:650px){#fa-selection-mc-body{grid-template-columns:minmax(0,1fr)}#fa-selection-mc-body dl{grid-template-columns:repeat(2,minmax(0,1fr))}#fa-selection-mc-chart{max-width:440px}}
 </style>
