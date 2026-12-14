@@ -1808,7 +1808,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 <section id="fa-selection-mc" aria-labelledby="fa-selection-mc-title" hidden>
   <div class="fa-selection-mc-head">
     <div class="fa-selection-mc-heading"><h4 id="fa-selection-mc-title">Monte Carlo</h4><p id="fa-selection-mc-context" class="comparison-note" aria-live="polite"></p></div>
-    <span class="comparison-note">2,000 simulated sessions</span>
+    <span class="comparison-note">20,000 simulated sessions</span>
   </div>
   <div id="fa-selection-mc-body" hidden>
     <dl class="fa-selection-mc-kpis">
@@ -1826,7 +1826,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
       <p class="comparison-note">Illustrative limits, not prop-firm rules. Measured at session close in gross R before costs, so intraday breaches are not captured.</p>
     </section>
   </div>
-  <details><summary>How to read this</summary><p>The model builds 1,500 paths of 2,000 sessions each by repeatedly drawing five consecutive sessions from the selected setup’s full backtest. Eligible no-trade sessions count as zero; gaps break a block.</p><p>The same historical sessions can repeat, so this is a long-horizon stress test, not 2,000 days of observed data or a forecast. Results are gross R before costs, with no compounding.</p></details>
+  <details><summary>How to read this</summary><p>The model builds 1,500 paths of 20,000 sessions each by repeatedly drawing five consecutive sessions from the selected setup’s full backtest. Eligible no-trade sessions count as zero; gaps break a block.</p><p>The same historical sessions can repeat, so this is a long-horizon stress test, not 20,000 days of observed data or a forecast. Results are gross R before costs, with no compounding.</p></details>
 </section>
 <figure id="fa-directional-trend">
 <figcaption><div><h4>Cumulative gross R</h4><p id="fa-directional-trend-context" class="comparison-note" aria-live="polite"></p></div><strong id="fa-directional-trend-result"></strong></figcaption>
@@ -7538,20 +7538,20 @@ setInterval(load,15*60*1000);
  let mcData,mcLoad,mcFailed=false;
  function plotSelectionMC(rows,label,key){
    if(!mcLoad)mcLoad=(async()=>{
-     const response=await fetch("monte-carlo-fixed.json?v=2000-block-v2",{cache:"no-store"});
+     const response=await fetch("monte-carlo-fixed.json?v=20000-block-v3",{cache:"no-store"});
      if(!response.ok)throw Error("Monte Carlo results unavailable");
      const data=await response.json(),source=get("bundle").textContent.trim();
-     if(data.version!==2||data.horizon!==2000||data.block!==5||data.step!==20||data.review!==30||data.goal!==5||
+     if(data.version!==3||data.horizon!==20000||data.block!==5||data.step!==200||data.review!==30||data.goal!==5||
         data.source!==[source.length,source.slice(0,32),source.slice(-32)].join(":"))throw Error("Monte Carlo dataset mismatch");
      mcData=data;
    })().catch(()=>{mcFailed=true;}).finally(render);
    const result=mcData?.results[key]??{reason:mcFailed?"Simulation unavailable for this release.":mcData?"No simulation for this selection.":"Loading simulation…"};
    if(result.n!=null&&rows.length!==result.n){selectedMC.hidden=true;return;}
    selectedMC.hidden=false;
-   const h=mcData?.horizon??2000;
+   const h=mcData?.horizon??20000;
    $("fa-selection-mc-context").textContent=label+" · "+rows.length+" resolved "+(rows.length===1?"trade":"trades")+(result.sessions?" · "+result.sessions+" historical sessions":"")+(result.reason?" · "+result.reason:"");
    const m=result.m,chart=$("fa-selection-mc-chart");
-   chart.setAttribute("aria-label","2,000-session block simulation: median and middle 80 percent of gross R");
+   chart.setAttribute("aria-label","20,000-session block simulation: median and middle 80 percent of gross R");
    $("fa-selection-mc-body").hidden=!m;
    chart.replaceChildren();
    if(!m)return;
@@ -7566,7 +7566,7 @@ setInterval(load,15*60*1000);
      tr.append(th,el("td",pct(row.stop)),el("td",pct(row.target)),el("td",pct(row.neither)));
      return tr;
    }));
-   $("fa-selection-mc-underwater").textContent="Time below peak (90th percentile): longest stretch of "+m.underwater90.toLocaleString("en-IN")+" sessions over the full 2,000-session run. A stretch still open at the end is counted up to that point.";
+   $("fa-selection-mc-underwater").textContent="Time below peak (90th percentile): longest stretch of "+m.underwater90.toLocaleString("en-IN")+" sessions over the full 20,000-session run. A stretch still open at the end is counted up to that point.";
    const svg=(tag,attrs,copy)=>{const node=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));if(copy)node.textContent=copy;chart.append(node);};
    const lo=Math.min(-.01,...m.series.map(q=>q[0])),hi=Math.max(.01,...m.series.map(q=>q[2]));
    const x=i=>27+393*i/(m.series.length-1),y=v=>122-112*(v-lo)/(hi-lo);
