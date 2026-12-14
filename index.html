@@ -1815,6 +1815,15 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
   <label class="reviewed-forward-filter">Event <select id="reviewed-forward-event"><option value="">All events</option></select></label>
   <p class="comparison-note" id="reviewed-forward-status"></p>
   <p class="comparison-note">Paper only · One visible dashboard tab watches XAUTUSD, BTCUSD, ETHUSD and SOLUSD at each fresh 1H close. Results are stored in this browser; the asset selector filters what you see. The baseline uses rulebook stops and targets. <span id="qualified-paper-policy">Qualified entries await an approved stop policy.</span></p>
+  <details open><summary>Paper pilot verification</summary>
+    <p id="paper-audit-first" class="comparison-note"></p>
+    <p id="paper-audit-coverage" class="comparison-note"></p>
+    <div class="fa-structure-scroll"><table aria-label="Paper tracks on matching observed hours">
+      <thead><tr><th>Track</th><th>Fills / observed hours</th><th>Resolved</th><th>Gross R</th><th>Net R after taker fees</th><th>Gross max drawdown</th></tr></thead>
+      <tbody id="paper-audit-tracks"></tbody>
+    </table></div>
+    <p id="paper-audit-observation" class="comparison-note"></p>
+  </details>
   <div id="reviewed-forward-chart-slot"></div>
   <div class="fa-structure-scroll"><table aria-label="Reviewed Failed Auction forward paper results">
     <thead><tr><th scope="col">Entry · IST</th><th scope="col">Asset</th><th scope="col">Event</th><th scope="col">Entry / stop / target</th><th scope="col">Outcome</th><th scope="col">Exit minute · IST</th><th scope="col">Gross R</th></tr></thead>
@@ -7861,7 +7870,69 @@ main>#panel-performance{
   const ist=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"short",timeStyle:"short"});
   const fmt=new Intl.NumberFormat("en-IN",{maximumFractionDigits:8});
   const panel=get("reviewed-forward-results"), rows=get("reviewed-forward-rows"), status=get("reviewed-forward-status");
-  let durable=true;
+  const auditKey=storageKey+".audit", hour=3600;
+  let durable=true,auditAvailable=true,auditStart=Math.ceil(startedAt/3600000)*hour;
+  let observed={};
+  try{
+    const saved=JSON.parse(localStorage.getItem(auditKey)??"null");
+    if(saved){auditStart=saved.start;observed=saved.observed;}
+    else localStorage.setItem(auditKey,JSON.stringify({start:auditStart,observed}));
+  }catch{auditAvailable=false;}
+  function saveObservation(symbol,cut){
+    if(!auditAvailable)return;
+    try{
+      const saved=JSON.parse(localStorage.getItem(auditKey)??"null");
+      if(saved){auditStart=Math.min(auditStart,saved.start);observed=saved.observed;}
+      (observed[symbol]??={})[cut]=1;
+      localStorage.setItem(auditKey,JSON.stringify({start:auditStart,observed}));
+    }catch{auditAvailable=false;}
+  }
+  function auditStats(track,asset,hours){
+    const fills=[...records.values()].filter(row=>row.symbol===asset&&row.cohort===track&&hours[row.entryAt]);
+    const settled=fills.filter(row=>Number.isFinite(row.grossR)&&Number.isFinite(row.exitAt)).sort((a,b)=>a.exitAt-b.exitAt);
+    let gross=0,net=0,peak=0,drawdown=0,feeCount=0;
+    const exits=new Map();
+    for(const row of settled){
+      exits.set(row.exitAt,(exits.get(row.exitAt)??0)+row.grossR);
+      const risk=Math.abs(row.entry-row.stop);
+      if(!Number.isFinite(row.takerRate)||risk<=0)continue;
+      const exit=row.entry+row.side*row.grossR*risk;
+      net+=row.grossR-row.takerRate*(row.entry+exit)/risk;
+      feeCount++;
+    }
+    for(const value of exits.values()){gross+=value;peak=Math.max(peak,gross);drawdown=Math.max(drawdown,peak-gross);}
+    return {fills:fills.length,settled:settled.length,gross,net,drawdown,feeCount};
+  }
+  function renderAudit(asset){
+    const first=[...records.values()].filter(row=>row.symbol===asset&&row.cohort===qualifiedCohort).sort((a,b)=>a.entryAt-b.entryAt)[0];
+    get("paper-audit-first").textContent=!first?"First qualified fill · waiting.":
+      first.audit?.verified?"First qualified fill verified · "+ist.format(first.entryAt*1000)+" IST · "+first.path+
+        " · Entry "+fmt.format(first.entry)+" · Stop "+fmt.format(first.stop)+" · Target "+fmt.format(first.target)+
+        " · "+first.expectancy.toFixed(4)+"R/trade · n="+first.sampleSize:
+      "First qualified fill · "+(first.audit?"verification mismatch.":"recorded before automated verification.");
+    const hours=observed[asset]??{}, count=Object.keys(hours).length;
+    const last=Math.floor((Date.now()/1000-90)/hour)*hour;
+    const expected=Math.max(0,(last-auditStart)/hour+1-Math.floor(last/86400)+Math.floor((auditStart-hour)/86400));
+    const complete=Object.keys(hours).filter(time=>+time<=last).length;
+    get("paper-audit-coverage").textContent=auditAvailable?count+" shared observed hours · "+Math.max(0,expected-complete)+
+      " unobserved (tab hidden or closed, or inputs unavailable). UTC midnight is outside pilot coverage.":"Observation storage unavailable.";
+    const metrics=[auditStats(cohort,asset,hours),auditStats(qualifiedCohort,asset,hours)];
+    const body=get("paper-audit-tracks");
+    body.replaceChildren(...metrics.map((x,i)=>{
+      const row=document.createElement("tr");
+      for(const value of [i?"Qualified · PDL/PDH":"Baseline",x.fills+" / "+count,x.settled,
+        x.settled?x.gross.toFixed(2)+"R":"—",x.settled&&x.feeCount===x.settled?x.net.toFixed(2)+"R":"—",
+        x.settled?x.drawdown.toFixed(2)+"R":"—"]){
+        const cell=document.createElement("td");cell.textContent=value;row.append(cell);
+      }
+      return row;
+    }));
+    const [baseline,qualified]=metrics;
+    get("paper-audit-observation").textContent=!baseline.settled||!qualified.settled?
+      "Waiting for resolved trades in both tracks before comparing outcomes.":
+      "Observed gross P&L difference (qualified minus baseline): "+(qualified.gross-baseline.gross).toFixed(2)+
+      "R. Fee-adjusted totals require an entry fee snapshot for every resolved fill; funding and slippage are excluded.";
+  }
   function mergeSaved(raw){
     for(const row of JSON.parse(raw??"[]")){
       const old=records.get(row.id);
@@ -7878,6 +7949,7 @@ main>#panel-performance{
   function render(){
     if(panel.hidden||get("panel-performance").hidden)return;
     const asset=get("asset").value, picker=get("reviewed-forward-event");
+    renderAudit(asset);
     const choice=get("reviewed-forward-track").value;
     const baseline=choice==="baseline", qualified=choice==="qualified";
     const trackName=baseline?"1H baseline pilot":qualified?"Gross-expectancy qualified · 1H":"Earlier pilot";
@@ -8014,8 +8086,25 @@ main>#panel-performance{
     if(!durable||document.hidden||!symbols.has(detail?.symbol))return;
     try{mergeSaved(localStorage.getItem(storageKey));}catch{durable=false;render();return;}
     const added=[...baselineRows(detail,startedAt,records),...qualifiedRows(tape,detail,startedAt,records)];
-    for(const row of added)records.set(row.id,row);
-    if(added.length){persist();render();refresh();}
+    const {symbol,paths,now,cut}=detail;
+    const research=tape?.version===1?tape.assets?.[symbol]:null;
+    if(research?.through&&research.through<new Date(cut).toISOString().slice(0,10)&&now-cut<=90000)saveObservation(symbol,cut/1000);
+    const fees=window.miscMonkDeltaFeeData;
+    const taker=fees?.assets?.[symbol]?.taker;
+    const rate=Number.isFinite(taker)&&Number.isFinite(fees.gst)?taker*(1+fees.gst):null;
+    const winner=added.some(row=>row.cohort===qualifiedCohort)?rankGrossPaper(tape,symbol,paths,now)[0]:null;
+    for(const row of added){
+      if(rate!==null)row.takerRate=rate;
+      if(row.cohort===qualifiedCohort){
+        row.audit={verified:!!winner&&row.path===winner.title&&row.entryAt===winner.closeAt/1000&&
+          row.entry===winner.entry&&row.stop===winner.extremeStop&&row.target===winner.target&&
+          row.expectancy===winner.expectancy&&row.expectancy>=.01&&row.sampleSize===winner.n&&
+          row.historyThrough===winner.historyThrough&&row.stopPolicy==="prior-day-extreme"};
+      }
+      records.set(row.id,row);
+    }
+    if(added.length){persist();refresh();}
+    render();
   }
 
   function baselinePathsForHour(levels,bar,previous,cut,tick){
@@ -8058,7 +8147,7 @@ main>#panel-performance{
         if(!Object.values(bar).every(Number.isFinite)||!levels||document.hidden)return;
         const paths=baselinePathsForHour(levels,bar,prev.length===1?num(prev[0].close):NaN,cut,MMCatalog.assets[symbol]?.[0]);
         const tape=window.miscMonkDailyObjectiveStops;
-        const capture=()=>captureBaseline({symbol,paths,now:Date.now()},tape);
+        const capture=()=>captureBaseline({symbol,paths,cut,now:Date.now()},tape);
         if(typeof navigator.locks?.request==="function")await navigator.locks.request("miscmonk-baseline-paper",capture);
         else capture();
         lastScan.set(symbol,cut);
@@ -8071,6 +8160,10 @@ main>#panel-performance{
   get("asset").addEventListener("change",render);
   new MutationObserver(render).observe(get("panel-performance"),{attributes:true,attributeFilter:["hidden"]});
   window.addEventListener("storage",event=>{
+    if(event.key===auditKey&&event.newValue){
+      try{const saved=JSON.parse(event.newValue);auditStart=saved.start;observed=saved.observed;render();}catch{}
+      return;
+    }
     if(event.key!==storageKey||!event.newValue)return;
     try{
       for(const row of JSON.parse(event.newValue)){
