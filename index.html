@@ -1766,6 +1766,14 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
       </button>
       <div class="performance-picker-options" id="fa-directional-event-options" role="group" aria-labelledby="fa-directional-event-label" hidden></div>
     </div>
+    <label id="fa-reviewed-timeframe-label" hidden>Entry timeframe <select id="fa-reviewed-timeframe"><option value="60">1H close</option><option value="1">1m BOS/CHoCH</option><option value="2">2m BOS/CHoCH</option><option value="3">3m BOS/CHoCH</option><option value="5">5m BOS/CHoCH</option><option value="15">15m BOS/CHoCH</option></select></label>
+    <span id="manual-paper-home" hidden></span>
+    <div id="manual-paper-setup" hidden>
+  <strong id="manual-paper-context"></strong>
+  <button type="button" id="manual-paper-play" disabled>▶ Play</button>
+  <button type="button" id="manual-paper-pause" disabled>Ⅱ Pause</button>
+  <small id="manual-paper-setup-status" role="status"></small>
+</div>
     <button type="button" id="performance-selection">Open rulebook</button>
     <div class="performance-picker">
       <span class="performance-picker-label" id="performance-event-label">Backtested event</span>
@@ -1818,6 +1826,9 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 <p id="fa-directional-status" class="comparison-note" role="status"></p>
 
 <style>
+#panel-performance #fa-reviewed-timeframe-label[hidden],#panel-performance #manual-paper-setup[hidden]{display:none!important}
+#panel-performance #fa-reviewed-timeframe-label{display:inline-flex;align-items:center;gap:5px;font-size:12px}
+#panel-performance #fa-reviewed-timeframe{font:inherit}
 #panel-performance #manual-paper-setup:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:6px 0 10px;font-size:12px}
 #panel-performance #manual-paper-setup small{color:var(--perf-muted);flex-basis:100%}
 #panel-performance #manual-paper-context{flex:1 1 220px;font-size:12px;line-height:1.4;color:var(--perf-gold)}
@@ -1872,12 +1883,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
     <label id="fa-mc-horizon">Horizon<select><option value="0">30 sessions</option><option value="1">30 trades</option></select></label>
   </div>
   <div id="fa-mc-answer" aria-live="polite"></div>
-<div id="manual-paper-setup" hidden>
-  <strong id="manual-paper-context"></strong>
-  <button type="button" id="manual-paper-play" disabled>▶ Play</button>
-  <button type="button" id="manual-paper-pause" disabled>Ⅱ Pause</button>
-  <small id="manual-paper-setup-status" role="status"></small>
-</div>
+
 </section>
 <figure id="fa-directional-trend">
 <figcaption><div><h4>Cumulative gross R</h4><p id="fa-directional-trend-context" class="comparison-note" aria-live="polite"></p></div><strong id="fa-directional-trend-result"></strong></figcaption>
@@ -7814,6 +7820,8 @@ setInterval(load,15*60*1000);
    render();
  }
  syncDirectionalEvent(eventFilter);
+ const faTimeframe=$("fa-reviewed-timeframe");
+ faTimeframe.addEventListener("change",()=>selectEvent(eventFilter,Number(faTimeframe.value)));
  const sec=d=>Date.parse(d+"T00:00:00Z")/1000,date=t=>new Date(t*1000).toISOString().slice(0,10);
  const ist=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hour12:false});
  const r=x=>(x<0?"−":x>0?"+":"")+Math.abs(x).toFixed(2)+"R";
@@ -8204,6 +8212,8 @@ setInterval(load,15*60*1000);
    view.hidden=!fa;view.textContent=active?"Show legacy research":"Show reviewed results";
    $("fa-legacy-note").hidden=!fa||active;panel.toggleAttribute("data-fa-directional",show);card.hidden=!show;
    eventPicker.hidden=profile||!show||!!bundle&&!bundle.assets[asset.value];
+   $("fa-reviewed-timeframe-label").hidden=eventPicker.hidden;
+   faTimeframe.value=String(frame);
    headerStats.hidden=!show||!bundle?.assets[asset.value];
    if(!show||panel.hidden)return;
    if(!bundle&&!loading)loading=(async()=>{
@@ -8308,8 +8318,24 @@ setInterval(load,15*60*1000);
    renderSelection(selected,tfLabel,frame,selectedRows,start,end,tape.coverage);
  }
  function renderSelection(selected,tfLabel,selectedFrame,selectedRows,start,end,coverage){
-   window.miscMonkManualPaperSelection?.(asset.value,selected[2],selected[3]??"both",selectedFrame,selected[1],book.value);
-   const label=selected[1]+" · "+tfLabel+" · Full sample";
+   const isProfile=book.value==="research-profile";
+   const allEvents=!isProfile&&eventFilter==="all";
+   const paperLabel=allEvents?"All events":selected[1];
+   let paperEvents=[selected];
+   if(!isProfile&&!selected[3]){
+     const tracks=new Map();
+     for(const [,items] of groups.slice(1))for(const item of items){
+       if(!allEvents&&item[2]!==selected[2])continue;
+       const key=item[2]+"|"+item[3];
+       if(!tracks.has(key))tracks.set(key,item);
+     }
+     paperEvents=[...tracks.values()];
+   }
+   const paperHost=$("manual-paper-setup");
+   const anchor=$(isProfile?"vp-reviewed-frame-label":"manual-paper-home");
+   if(anchor.nextElementSibling!==paperHost)anchor.after(paperHost);
+   window.miscMonkManualPaperSelection?.(asset.value,paperEvents,selectedFrame,paperLabel,book.value);
+   const label=(allEvents?"All events · preview: ":"")+selected[1]+" · "+tfLabel+" · Full sample";
    get("trend-context").textContent=label+" · "+selectedRows.length+" resolved "+(selectedRows.length===1?"trade":"trades")+" · by exit time";
    get("trend-result").textContent=selectedRows.length?r(sum(selectedRows)):"—";
    plot(selectedRows,start,end,label,coverage);
@@ -8845,19 +8871,17 @@ main>#panel-performance{
   function render(){
     const tracks=Object.values(read());
     const status=id("manual-paper-setup-status");
-    let active=false;
+    const count=selection?.keys.length??0;
+    const activeCount=tracks.filter(track=>track.active&&selection?.keys.includes(track.key)).length;
     if(!selection){
       status.textContent="Select a reviewed setup to see paper-testing controls.";
-    }else if(!selection.enabled){
-      status.textContent=selection.directional?"Paper recording is available for supported reviewed 1H close setups.":"Select a directional event stat below to enable its exact setup.";
+    }else if(!count){
+      status.textContent="Paper recording is unavailable for this event and timeframe. Supported setups use the 1H close.";
     }else{
-      const key=trackKey(selection.symbol,selection.mode,selection.side);
-      const track=tracks.find(item=>item.key===key);
-      active=!!track?.active;
-      status.textContent=track?.active?"Recording enabled in this browser.":"Ready to start on the next qualifying signal.";
+      status.textContent=activeCount+" of "+count+" enabled"+(count===1?".":" for this selection.");
     }
-    id("manual-paper-play").disabled=!selection?.enabled||active||storageError;
-    id("manual-paper-pause").disabled=!selection?.enabled||!active||storageError;
+    id("manual-paper-play").disabled=!count||activeCount===count||storageError;
+    id("manual-paper-pause").disabled=!activeCount||storageError;
     const heading=node("h3","Paper-trade journal");
     const note=node("p","Tracks are stored in this browser. Keep the dashboard open on the selected asset to capture new signals. Fills use the modeled signal close and completed minute candles, before costs. Pausing blocks new entries and keeps existing positions under review.");
     note.className="comparison-note";
@@ -8938,10 +8962,12 @@ main>#panel-performance{
     }
     journal.replaceChildren(...children);
   }
-  window.miscMonkManualPaperSelection=(symbol,mode,side,frame,label,book)=>{
-    const directional=side==="long"||side==="short";
-    const enabled=directional&&frame===60&&supported.has(mode)&&symbols.has(symbol);
-    selection={symbol,mode,side,label,enabled,directional};
+  window.miscMonkManualPaperSelection=(symbol,events,frame,label,book)=>{
+    const choices=frame===60&&symbols.has(symbol)?events.flatMap(([,name,mode,side])=>{
+      if(!supported.has(mode)||(side!=="long"&&side!=="short"))return [];
+      return [{key:trackKey(symbol,mode,side),symbol,mode,side,label:name}];
+    }):[];
+    selection={choices,keys:choices.map(choice=>choice.key)};
     const playbook=book==="research-profile"?"Volume Profile / Value Migration":book;
     id("manual-paper-context").textContent="Paper testing · "+symbol+" · "+playbook+" · "+label+" · "+(frame===60?"1H":frame+"m");
     host.hidden=false;
@@ -8949,14 +8975,17 @@ main>#panel-performance{
   };
   window.miscMonkClearManualPaperSelection=()=>{host.hidden=true;};
   function setPlaying(playing){
-    if(!selection?.enabled)return;
-    const choice={...selection}, side=selection.side;
+    const choices=selection?.choices??[];
+    if(!choices.length)return;
     void update(state=>{
-      const key=trackKey(choice.symbol,choice.mode,side);
-      const track=state[key]??={key,symbol:choice.symbol,mode:choice.mode,side,label:choice.label,rows:[]};
-      if(track.active===playing)return;
-      track.active=playing;
-      if(playing)track.started=Date.now();
+      for(const choice of choices){
+        let track=state[choice.key];
+        if(!track&&!playing)continue;
+        track??=state[choice.key]={...choice,rows:[]};
+        if(track.active===playing)continue;
+        track.active=playing;
+        if(playing)track.started=Date.now();
+      }
     });
   }
   id("manual-paper-play").addEventListener("click",()=>setPlaying(true));
