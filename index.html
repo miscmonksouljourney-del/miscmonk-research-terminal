@@ -6877,11 +6877,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     id:group.dataset.track,title:group.label,events:optionsOf(group)
   }));
   // Performance only publishes playbooks whose rules and results have been reviewed.
-  const reviewedPerformanceBooks=new Set(["Failed Auction","research-profile"]);
-  const performanceGroups=playbookGroups.map(group=>({...group,events:group.events.filter(([id])=>reviewedPerformanceBooks.has(id))})).filter(group=>group.events.length);
-  const syncPlaybook=mountPerformancePicker("performance-playbook-choice",performanceGroups,value=>{
-    if(reviewedPerformanceBooks.has(value))selectOption(playbook,value);
-  });
+  const syncPlaybook=mountPerformancePicker("performance-playbook-choice",playbookGroups,value=>selectOption(playbook,value));
   const entryOptions=optionsOf(timing);
   const syncTiming=mountPerformancePicker("performance-entry-choice",[
     {id:"frames",title:"Entry timeframe",events:entryOptions},
