@@ -8855,6 +8855,48 @@ main>#panel-performance{
 #fa-dd-plot text{fill:currentColor;font:10px system-ui}
 </style>
 
+<style id="performance-layout-polish">
+/* Use the original compact controls without replacing the native selectors. */
+#panel-performance :is(#performance-playbook,#forward-playbook-filter){
+  box-sizing:border-box;appearance:none;color-scheme:dark;cursor:pointer;
+  width:auto;max-width:min(100%,36ch);min-width:0;min-height:32px;
+  padding:4px 27px 4px 9px;border:1px solid #726296;border-radius:7px;
+  color:var(--perf-text);font-size:12px;font-weight:650;line-height:1.3;
+  text-overflow:ellipsis;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M2 2l4 4 4-4' fill='none' stroke='%23bdeaff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 8px center/12px 8px no-repeat,linear-gradient(110deg,#302844,#222c43);
+}
+#panel-performance :is(#performance-playbook,#forward-playbook-filter):hover{border-color:#9782ba}
+#panel-performance :is(#performance-playbook,#forward-playbook-filter) :is(option,optgroup){background:#211e32;color:var(--perf-text)}
+#panel-performance .performance-picker[data-picker="playbook"]{gap:5px 7px;min-width:0}
+#panel-performance #manual-paper-setup:not([hidden]){
+  box-sizing:border-box;flex:1 1 100%;width:100%;gap:4px 8px;margin:3px 0;
+  padding:5px 0;border-top:1px solid var(--perf-line);background:transparent;
+}
+#panel-performance #manual-paper-context{flex:1 1 245px;min-width:0;font-size:11px;line-height:1.35}
+#panel-performance #manual-paper-setup small{flex:0 1 auto;font-size:11px;line-height:1.35}
+#panel-performance #manual-paper-setup button{min-height:30px;padding:3px 8px;background:transparent}
+#panel-performance #manual-paper-setup button:not(:disabled):hover{border-color:#8bd5fa}
+#panel-performance .reviewed-forward-filter{
+  box-sizing:border-box;gap:5px 7px;margin:0 0 7px;font-size:12px;color:var(--perf-muted);
+}
+#panel-performance #reviewed-forward-journal>h3{margin:0;color:var(--reading-gold,var(--perf-gold));font-size:14px}
+#panel-performance #reviewed-forward-journal>section{margin-block:6px 9px;border-bottom:1px solid var(--perf-line);padding-bottom:6px}
+#panel-performance #reviewed-forward-journal>section h4{margin:0 0 3px;font-size:12px;color:var(--perf-gold)}
+#panel-performance #reviewed-forward-journal>section p{margin:3px 0;color:var(--perf-muted);font-size:12px}
+#panel-performance #reviewed-forward-journal>details{
+  border-color:var(--reading-line,var(--perf-line));background:transparent;
+}
+#panel-performance #reviewed-forward-journal>details>summary{font-size:13px;color:var(--reading-gold,var(--perf-gold))}
+@media(max-width:640px){
+  #panel-performance :is(#performance-playbook,#forward-playbook-filter){font-size:14px;flex:0 1 auto;max-width:100%;min-height:36px}
+  #panel-performance .performance-picker[data-picker="playbook"] #performance-playbook{max-width:calc(100% - 61px)}
+  #panel-performance .reviewed-forward-filter #forward-playbook-filter{max-width:calc(100% - 61px)}
+  #panel-performance #manual-paper-context{flex-basis:100%;overflow-wrap:anywhere}
+}
+@media(max-width:640px) and (pointer:coarse){
+  #panel-performance :is(#performance-playbook,#forward-playbook-filter,#manual-paper-play,#manual-paper-pause){min-height:44px}
+}
+</style>
 <script>
 (() => {
   "use strict";
