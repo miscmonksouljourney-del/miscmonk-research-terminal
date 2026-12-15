@@ -42,7 +42,8 @@ const horizons=[0,5,10,20,30,60,100,200,500,1000,2000,5000,10000,20000];
 const r=n=>Number.isFinite(n)?(n>0?"+":"")+n.toLocaleString("en-IN",{maximumFractionDigits:2,minimumFractionDigits:2})+"R":"—";
 const pct=n=>Number.isFinite(n)?(100*n).toFixed(1)+"%":"—";
 const num=n=>n.toLocaleString("en-IN");
-const cache=new Map();let data, baseline, promise, seq=0, changeScope="", currentWorker=null;
+const cache=new Map(), workers=new Map();
+let data, baseline, beforePromise, afterPromise, seq=0, changeScope="", selected=null;
 const el=(tag,txt)=>Object.assign(document.createElement(tag),{textContent:txt});
 function options(sel,arr,wanted=sel.value){sel.replaceChildren(...arr.map(([v,n])=>Object.assign(el("option",n),{value:v})));if(arr.some(([v])=>String(v)===String(wanted)))sel.value=wanted;}
 function setupControls(){
@@ -58,15 +59,21 @@ async function decode(s){
  const bytes=Uint8Array.from(atob(s.trim()),c=>c.charCodeAt(0));
  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
 }
-function load(){
- if(!promise)promise=Promise.all([
-  decode(by("fa-directional-bundle").textContent),
-  fetch("objective-stop-pairs.b64?v=research-1").then(res=>{if(!res.ok)throw Error("Replay data unavailable");return res.text();}).then(decode)
- ]).then(([b,d])=>{
-   if(b.version!==6||d.version!==1||!d.ids?.every(x=>definitions[x])||!d.assets)throw Error("Unsupported replay data");
-   baseline=b;data=d;
- }).catch(err=>{promise=null;throw err;});
- return promise;
+function loadBefore(){
+ if(!beforePromise)beforePromise=decode(by("fa-directional-bundle").textContent).then(b=>{
+   if(b.version!==6||!b.assets)throw Error("Unsupported backtest data");
+   baseline=b;
+ }).catch(err=>{beforePromise=null;throw err;});
+ return beforePromise;
+}
+function loadAfter(through){
+ if(!afterPromise)afterPromise=fetch("objective-stop-pairs.b64?through="+encodeURIComponent(through))
+  .then(res=>{if(!res.ok)throw Error("Replay data unavailable");return res.text();}).then(decode)
+  .then(d=>{
+   if(d.version!==1||!d.ids?.every(x=>definitions[x])||!d.assets)throw Error("Unsupported replay data");
+   data=d;
+  }).catch(err=>{afterPromise=null;throw err;});
+ return afterPromise;
 }
 function metrics(rows){
  let sum=0,wins=0,peak=0,dd=0;
@@ -85,13 +92,13 @@ function stats(host,rows){
  }
  return m;
 }
-function nextGraph(host,own,other){
+function nextGraph(host,own){
  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
  const line=(tag,atts)=>{const node=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(atts))node.setAttribute(k,v);svg.append(node);return node;};
- const ext=[...own.fan,...other.fan].flat(), low=Math.min(0,...ext),high=Math.max(0,...ext);
+ const ext=own.fan.flat(), low=Math.min(0,...ext),high=Math.max(0,...ext);
  const x=i=>47+i*306/(horizons.length-1), y=v=>12+111*(high-v)/(high-low||1);
  svg.setAttribute("viewBox","0 0 363 151");svg.setAttribute("role","img");
- svg.setAttribute("aria-label","Cumulative gross R, 10th, 50th, and 90th percentile over 20,000 simulated sessions. Shared vertical scale.");
+ svg.setAttribute("aria-label","Cumulative gross R, 10th, 50th, and 90th percentile over 20,000 simulated sessions. Scale shown on each chart.");
  const points=(j,reverse=false)=>(reverse?own.fan.map((_,i)=>i).reverse():own.fan.map((_,i)=>i)).map(i=>x(i)+","+y(own.fan[i][j])).join(" ");
  line("line",{x1:47,y1:y(0),x2:353,y2:y(0),stroke:"#a19aab","stroke-dasharray":"4 3"});
  line("polygon",{points:points(2)+" "+points(0,true),fill:"currentColor","fill-opacity":".20"});
@@ -100,59 +107,101 @@ function nextGraph(host,own,other){
  for(const [i,v] of [[0,"0"],[4,"30"],[9,"1k"],[13,"20k"]])line("text",{x:x(i),y:142,"text-anchor":"middle",fill:"#c1b4d0","font-size":"9"}).textContent=v;
  host.append(svg);
 }
-function showMC(left,right,cover,key,token){
- const views=[by("rs-before-mc"),by("rs-after-mc")];
- const draw=result=>{
-  if(token!==seq)return;
-  views.forEach((v,i)=>{
+function cancelMC(side){
+ const w=workers.get(side);
+ if(w){workers.delete(side);w.terminate();}
+}
+function showMC(side,rows,cover,key){
+ cancelMC(side);
+ const v=by("rs-"+side+"-mc");
+ const draw=item=>{
    v.replaceChildren();
-   if(!result){v.append(el("p","Too little matched history for a simulation. Needs 10 resolved pairs and 3 five-session blocks."));return;}
-   const item=result[i], last=item.fan.at(-1), thirty=item.fan[horizons.indexOf(30)];
-   nextGraph(v,item,result[1-i]);
+   if(!item){v.append(el("p","Too little history for a simulation. Needs 10 resolved trades and 3 five-session blocks."));return;}
+   const last=item.fan.at(-1),thirty=item.fan[horizons.indexOf(30)];
+   nextGraph(v,item);
    const dl=el("dl","");dl.className="rs-stats";
    for(const [label,val] of [["30 sessions · typical",r(thirty[1])],["30 sessions · middle 80%",r(thirty[0])+" to "+r(thirty[2])],["30 sessions · finish below 0R",pct(item.negative)],["30 sessions · P90 drawdown",r(item.draw)]]){
     const d=el("div","");d.append(el("dt",label),el("dd",val));dl.append(d);
    }
    v.append(dl,el("p","20,000 sessions · median "+r(last[1])+". Long-horizon stress test, not a forecast."));
-  });
  };
  if(cache.has(key)){draw(cache.get(key));return;}
- if(left.length<10){draw(null);return;}
- views.forEach(v=>v.replaceChildren(el("p","Running paired Monte Carlo…")));
+ if(rows.length<10){draw(null);return;}
+ v.replaceChildren(el("p","Running Monte Carlo…"));
+ const fail=()=>v.replaceChildren(el("p","Monte Carlo could not run in this browser."));
+ let w;
  try{
-  const w=new Worker("objective-stop-mc.js?v=research-1");currentWorker=w;
-  w.onmessage=({data:result})=>{w.terminate();if(currentWorker===w)currentWorker=null;if(cache.size>=30)cache.delete(cache.keys().next().value);cache.set(key,result);draw(result);};
-  w.onerror=()=>{w.terminate();if(currentWorker===w)currentWorker=null;if(token===seq)views.forEach(v=>v.replaceChildren(el("p","Monte Carlo could not run in this browser.")));};
-  w.postMessage({left,right,cover,horizons});
- }catch{views.forEach(v=>v.replaceChildren(el("p","Monte Carlo could not run in this browser.")));}
+  w=new Worker("objective-stop-mc.js?v=research-1");workers.set(side,w);
+  w.onmessage=({data:result})=>{
+   if(workers.get(side)!==w)return;
+   cancelMC(side);const item=result?.[0]??null;
+   if(cache.size>=40)cache.delete(cache.keys().next().value);
+   cache.set(key,item);draw(item);
+  };
+  w.onerror=()=>{if(workers.get(side)===w){cancelMC(side);fail();}};
+  // The existing worker uses a fixed sequence of whole-session blocks.
+  w.postMessage({left:rows,right:rows,cover,horizons});
+ }catch{if(workers.get(side)===w)cancelMC(side);fail();}
 }
-function resetOutputs(){
- for(const id of ["rs-before-stats","rs-after-stats","rs-before-mc","rs-after-mc","rs-reference","rs-delta","rs-stop-description"])by(id).replaceChildren();
+function renderAfter(){
+ if(panel.hidden||!selected)return;
+ const {scope,tape,candidates,cover,through}=selected;
+ const pick=candidates.find(x=>x.key===stop.value);
+ if(!pick)return;
+ const left=[],right=[];
+ for(const row of tape){const alt=row[3][pick.i];if(Array.isArray(alt)){left.push([row[1],row[2]]);right.push(alt);}}
+ const m0=metrics(left),m1=stats(by("rs-after-stats"),right);
+ by("rs-stop-description").textContent=definitions[pick.key][1]+" Fixed at entry.";
+ status.textContent="Full baseline: "+num(tape.length)+" resolved trades · After: "+num(right.length)+" replayed · "+num(cover.length)+" UTC sessions through "+through+".";
+ by("rs-delta").textContent=right.length
+  ?"On the same "+num(right.length)+" trades only: "+r(m1.mean-m0.mean)+" / trade · "+r(m1.dd-m0.dd)+" max drawdown change. Excluded: "+num(tape.length-pick.valid)+" invalid or unavailable stops; "+num(pick.valid-pick.paired)+" unresolved or ambiguous."
+  :"No resolved replays for this stop. The current backtest in Before is unchanged.";
+ showMC("after",right,cover,"after:"+scope+":"+pick.key);
 }
 async function render(){
  if(panel.hidden)return;
  const token=++seq,symbol=asset.value;
- currentWorker?.terminate();currentWorker=null;
- resetOutputs(); stop.disabled=true;
- status.textContent="Loading reviewed stop replays…";
- try{await load();}catch{if(token===seq)status.textContent="Stop replays could not load. Reopen Research to retry.";return;}
+ selected=null;
+ for(const side of ["before","after"])cancelMC(side);
+ for(const id of ["rs-before-stats","rs-after-stats","rs-before-mc","rs-after-mc","rs-delta","rs-stop-description","rs-locked","rs-original"])by(id).replaceChildren();
+ stop.disabled=true;
+ status.textContent="Loading the current backtest…";
+ try{await loadBefore();}catch{if(token===seq)status.textContent="The current backtest could not load. Reopen Research to retry.";return;}
  if(token!==seq||panel.hidden)return;
- const track=baseline.assets[symbol], found=data.assets[symbol];
- if(!track||!found){status.textContent="No reviewed stop replays for this asset. Choose a Delta asset.";return;}
- const [id,name,original,target]=chosen(),tf=Number(frame.value),scope=symbol+":"+id+":"+tf;
- const tape=id==="vp-migrate"?["-long","-short"].flatMap(side=>found[id+side+":"+tf]??[]):found[id+":"+tf]??[];
- const shared=window.miscMonkPerformanceEvidence;
+ const track=baseline.assets[symbol],shared=window.miscMonkPerformanceEvidence;
+ if(!track||!shared){status.textContent="No reviewed backtest for this asset. Choose a Delta asset.";return;}
+ const [id,name,original,target]=chosen(),tf=Number(frame.value),scope=symbol+":"+id+":"+tf+":"+baseline.through;
  const mode=id==="vp-migrate"?id:id.replace(/^fa-/,"").replace(/-(long|short)$/,""),side=id.endsWith("-long")?"long":id.endsWith("-short")?"short":"both";
- const official=shared?.rows(track,mode,tf,side)??[];
- const ref=metrics(official.map(x=>[x[1],x[3]]));
- by("rs-reference").textContent="Full current backtest: "+num(ref.n)+" resolved trades · "+(ref.n?r(ref.sum)+" cumulative · "+r(ref.mean)+" / trade":"no resolved results")+".";
- const entry=id==="vp-migrate"?labels[tf].startsWith("1H")?"1H checkpoint, modeled next minute open":"30m checkpoint, modeled next minute open"
+ const official=shared.rows(track,mode,tf,side);
+ const before=official.map(x=>[x[1],x[3]]);
+ stats(by("rs-before-stats"),before);
+ showMC("before",before,track.coverage,"before:"+scope);
+ const entry=id==="vp-migrate"?tf===60?"1H checkpoint, modeled next minute open":"30m checkpoint, modeled next minute open"
   :tf===60?"Qualifying 1H close":tf+"m BOS/CHoCH breakout close after 1H confirmation";
  by("rs-locked").textContent=name+" · Entry: "+entry+" · Target: "+target;
  by("rs-original").textContent="Objective stop: "+original;
  if(id==="vp-migrate")by("rs-locked").textContent+=" · Original session cutoff unchanged.";
- if(data.through!==baseline.through||tape.length!==official.length){
-  status.textContent="Stop study is not on the same published data as Performance. Comparison withheld until both are refreshed.";
+ status.textContent="Full current backtest through "+baseline.through+" UTC. Loading After replays…";
+ try{await loadAfter(baseline.through);}catch{if(token===seq)status.textContent="After replays could not load. Before still shows the current backtest.";return;}
+ if(token!==seq||panel.hidden)return;
+ const found=data.assets[symbol];
+ if(!found){status.textContent="No alternative stop replays for this asset. Before still shows the current backtest.";return;}
+ const tape=id==="vp-migrate"?["-long","-short"].flatMap(side=>found[id+side+":"+tf]??[]):found[id+":"+tf]??[];
+ const identity=(at,exit,value)=>at+":"+exit+":"+Math.round(value*1e6);
+ const seen=new Map();
+ for(const x of official){const k=identity(x[0],x[1],x[3]);seen.set(k,(seen.get(k)??0)+1);}
+ // The alternative tape holds unrounded R; allow its last digit to differ at exact half ties.
+ const same=tape.length===official.length&&tape.every(x=>{
+   const k=identity(x[0],x[1],x[2]), n=seen.get(k)??0;
+   if(n){seen.set(k,n-1);return true;}
+   for(const epsilon of [-1e-9,1e-9]){
+    const near=identity(x[0],x[1],x[2]+epsilon), c=seen.get(near)??0;
+    if(c){seen.set(near,c-1);return true;}
+   }
+   return false;
+ });
+ if(data.through!==baseline.through||!same){
+  status.textContent="After is on a different backtest snapshot and is withheld until refreshed. Before is current through "+baseline.through+" UTC.";
   return;
  }
  const candidates=data.ids.map((key,i)=>({key,i,valid:tape.filter(row=>row[3][i]!==0).length,paired:tape.filter(row=>Array.isArray(row[3][i])).length})).filter(x=>id==="vp-migrate"||!["first-hour","developing-edge"].includes(x.key));
@@ -160,19 +209,13 @@ async function render(){
  const retain=changeScope===scope?stop.value:fallback;changeScope=scope;
  options(stop,candidates.map(x=>[x.key,definitions[x.key][0]+(x.valid?"":" · no eligible history")]),retain);
  stop.disabled=false;
- const pick=candidates.find(x=>x.key===stop.value);if(!pick)return;
- const left=[],right=[];
- for(const row of tape){const alt=row[3][pick.i];if(Array.isArray(alt)){left.push([row[1],row[2]]);right.push(alt);}}
- const m0=stats(by("rs-before-stats"),left),m1=stats(by("rs-after-stats"),right);
- by("rs-stop-description").textContent=definitions[pick.key][1]+" Fixed at entry.";
- status.textContent="Matched comparison · "+num(left.length)+" of "+num(tape.length)+" original resolved entries · "+num(track.coverage.length)+" UTC sessions through "+data.through+".";
- by("rs-delta").textContent=left.length?"After vs Before: "+r(m1.mean-m0.mean)+" / trade · "+r(m1.dd-m0.dd)+" max drawdown. "+num(tape.length-pick.valid)+" without a valid protective stop; "+num(pick.valid-pick.paired)+" unresolved or ambiguous.":"No matched, resolved trades for this stop. Choose another objective level.";
- showMC(left,right,track.coverage,scope+":"+pick.key,token);
+ selected={scope,tape,candidates,cover:track.coverage,through:data.through};
+ renderAfter();
 }
 group.addEventListener("change",()=>{setupControls();render();});
 setup.addEventListener("change",()=>{timeframes();render();});
-frame.addEventListener("change",render);stop.addEventListener("change",render);asset.addEventListener("change",render);
+frame.addEventListener("change",render);stop.addEventListener("change",renderAfter);asset.addEventListener("change",render);
 tab.addEventListener("click",render);
-new MutationObserver(()=>{if(!panel.hidden)render();else{seq++;currentWorker?.terminate();currentWorker=null;}}).observe(panel,{attributes:true,attributeFilter:["hidden"]});
+new MutationObserver(()=>{if(!panel.hidden)render();else{seq++;selected=null;cancelMC("before");cancelMC("after");}}).observe(panel,{attributes:true,attributeFilter:["hidden"]});
 setupControls();if(!panel.hidden)render();
 })();
