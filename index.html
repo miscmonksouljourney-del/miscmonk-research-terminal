@@ -1815,6 +1815,17 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 </section>
 <section id="fa-directional-history" class="fa-detail-panel" aria-label="Failed Auction results" hidden>
 <p id="fa-directional-status" class="comparison-note" role="status"></p>
+<div id="manual-paper-setup" hidden>
+  <label>Paper direction <select id="manual-paper-side"></select></label>
+  <button type="button" id="manual-paper-toggle" disabled>Enable paper testing</button>
+  <small id="manual-paper-setup-status" role="status"></small>
+</div>
+<style>
+#panel-performance #manual-paper-setup:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:6px 0 10px;font-size:12px}
+#panel-performance #manual-paper-setup small{color:var(--perf-muted)}
+#panel-performance .fa-manual-paper-score{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;font-size:12px}
+#panel-performance .fa-manual-paper-score dd{margin:0;color:var(--perf-gold);font-weight:650}
+</style>
 <div id="fa-directional-charts" hidden>
 <section id="fa-directional-scorecard" aria-label="Backtest scorecard">
 <div class="fa-score-win"><span class="fa-metric-label">Trade win rate <button type="button" class="fa-metric-help" aria-label="About Trade win rate" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="The percentage of resolved trades with positive gross R. Breakeven trades count in the total but not as wins. W, BE and L are the win, breakeven and loss counts.">!</button></span><div class="fa-score-gauge" aria-hidden="true"><svg viewBox="0 0 108 58"><path d="M 6,54 A 48,48 0 0 1 102,54" pathLength="100"/><g id="fa-score-gauge-segments"></g></svg><strong id="fa-score-win-gauge"></strong></div><small id="fa-score-win-counts"></small><small id="fa-score-break-even"></small><small id="fa-score-win-gap"></small></div>
@@ -4371,6 +4382,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     }
     return paths.length?{notes,paths}:null;
   }
+  window.miscMonkManualPaperPaths=now=>activeSymbol===asset.value?buildChartSetups(now,null)?.paths??[]:[];
   function chartReadHistory(bundle,symbol,{mode,side},shared){
     const tape=bundle.assets[symbol];
     if(!tape||bundle.stopPolicy!=="objective-level-v1"||!shared||mode==="vp-migrate"&&!tape.valueMigration||mode.startsWith("vp-")&&mode!=="vp-migrate"&&!(tape.valueRejection?.version>=2&&(mode!=="vp-rotation"||tape.valueRejection.rotations)))return null;
@@ -8169,6 +8181,7 @@ setInterval(load,15*60*1000);
  for(const control of [vpSide,vpFrame])control.addEventListener("change",()=>{limit=20;render();});
  function render(){
    if(panel.dataset.resultsView==="forward")return;
+   window.miscMonkClearManualPaperSelection?.();
    const fa=book.value==="Failed Auction",profile=book.value==="research-profile",show=fa&&active||profile;
    $("vp-reviewed-side-label").hidden=!profile||!["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"].includes(asset.value);
    const [vpMode,vpDirection]=vpSide.value.split("|"),vpTF=vpMode!=="vp-edge"?Number(vpFrame.value):60;
@@ -8282,6 +8295,7 @@ setInterval(load,15*60*1000);
    renderSelection(selected,tfLabel,frame,selectedRows,start,end,tape.coverage);
  }
  function renderSelection(selected,tfLabel,selectedFrame,selectedRows,start,end,coverage){
+   window.miscMonkManualPaperSelection?.(asset.value,selected[2],selected[3]??"both",selectedFrame,selected[1]);
    const label=selected[1]+" · "+tfLabel+" · Full sample";
    get("trend-context").textContent=label+" · "+selectedRows.length+" resolved "+(selectedRows.length===1?"trade":"trades")+" · by exit time";
    get("trend-result").textContent=selectedRows.length?r(sum(selectedRows)):"—";
@@ -8786,3 +8800,216 @@ main>#panel-performance{
 #fa-dd-plot{display:block;width:100%;height:clamp(88px,10vw,125px)}
 #fa-dd-plot text{fill:currentColor;font:10px system-ui}
 </style>
+
+<script>
+(() => {
+  "use strict";
+  const id = name => document.getElementById(name);
+  const host = id("manual-paper-setup");
+  const journal = id("reviewed-forward-results");
+  const asset = id("asset");
+  const storageKey = "miscmonk-manual-paper-v1";
+  const supported = new Set(["base","rotation","close","vp-edge","vp-rotation"]);
+  const symbols = new Set(["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"]);
+  const money = value => Number.isFinite(value) ? value.toLocaleString("en-IN",{maximumFractionDigits:8}) : "—";
+  const stamp = value => new Date(value).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"});
+  const pct = value => (100*value).toFixed(1)+"%";
+  let selection = null, busy = false, feedError = "", storageError = false;
+  function read(){
+    try{return JSON.parse(localStorage.getItem(storageKey)||"{}");}
+    catch{storageError=true;return {};}
+  }
+  function save(state){
+    try{localStorage.setItem(storageKey,JSON.stringify(state));return true;}
+    catch{storageError=true;return false;}
+  }
+  function node(tag,copy){
+    const result=document.createElement(tag);
+    if(copy!=null)result.textContent=copy;
+    return result;
+  }
+  function trackKey(symbol,mode,side){return [symbol,mode,side,60].join("|");}
+  function render(){
+    const tracks=Object.values(read());
+    const status=id("manual-paper-setup-status");
+    if(!selection){
+      status.textContent="Select a reviewed setup to see paper-testing controls.";
+    }else if(!selection.enabled){
+      status.textContent="Paper recording is available for supported reviewed 1H close setups.";
+    }else{
+      const key=trackKey(selection.symbol,selection.mode,id("manual-paper-side").value);
+      const track=tracks.find(item=>item.key===key);
+      id("manual-paper-toggle").textContent=track?.active?"Pause paper testing":"Enable paper testing";
+      status.textContent=track?.active?"Recording enabled in this browser.":"Ready to start on the next qualifying signal.";
+    }
+    id("manual-paper-toggle").disabled=!selection?.enabled||storageError;
+    id("manual-paper-side").disabled=!selection?.enabled;
+    const heading=node("h3","Paper-trade journal");
+    const note=node("p","Tracks are stored in this browser. Keep the dashboard open on the selected asset to capture new signals. Fills use the modeled signal close and completed minute candles, before costs. Pausing blocks new entries and keeps existing positions under review.");
+    note.className="comparison-note";
+    const children=[heading,note];
+    if(storageError||feedError){
+      const warning=node("p",storageError?"Browser storage is unavailable. Paper recording needs browser storage.":feedError);
+      warning.setAttribute("role","status");
+      children.push(warning);
+    }
+    if(!tracks.length)children.push(node("p","No paper tests started. Choose a setup in Backtested Results."));
+    for(const track of tracks){
+      const group=node("details");group.open=true;
+      group.append(node("summary",track.symbol+" · "+track.label+" · "+track.side+" · 1H · "+(track.active?"Active":"Paused")));
+      const displayTime=track.started?stamp(track.started)+" IST":"—";
+      const closed=track.rows.filter(row=>Number.isFinite(row.r));
+      const total=closed.reduce((sum,row)=>sum+row.r,0);
+      group.append(node("p",closed.length+" resolved · "+(closed.length?pct(closed.filter(row=>row.r>0).length/closed.length)+" gross wins · "+total.toFixed(2)+"R gross":"Awaiting resolved trades")+
+        " · Last start "+displayTime));
+      if(closed.length){
+        let equity=0,peak=0,drawdown=0,gains=0,losses=0;
+        for(const row of closed.slice().sort((a,b)=>a.exitAt-b.exitAt)){
+          equity+=row.r;peak=Math.max(peak,equity);drawdown=Math.max(drawdown,peak-equity);
+          gains+=Math.max(row.r,0);losses+=Math.max(-row.r,0);
+        }
+        const score=node("dl");score.className="fa-manual-paper-score";
+        for(const [label,value] of [["Gross P&L",total.toFixed(2)+"R"],["Expectancy",(total/closed.length).toFixed(2)+"R"],
+          ["Max drawdown",drawdown.toFixed(2)+"R"],["Profit factor",losses?(gains/losses).toFixed(2):gains?"∞":"—"]]){
+          const item=node("div");item.append(node("dt",label),node("dd",value));score.append(item);
+        }
+        group.append(score);
+        const chart=node("canvas");
+        chart.width=640;chart.height=128;
+        chart.style.cssText="display:block;width:100%;max-width:640px;height:auto";
+        chart.setAttribute("role","img");
+        chart.setAttribute("aria-label","Paper-trade cumulative gross R, ending at "+total.toFixed(2)+"R");
+        const ctx=chart.getContext("2d");
+        if(ctx){
+          const levels=[0];
+          for(const row of closed.slice().sort((a,b)=>a.exitAt-b.exitAt))levels.push(levels.at(-1)+row.r);
+          const low=Math.min(-.05,...levels),high=Math.max(.05,...levels);
+          const x=i=>8+624*i/(levels.length-1),y=v=>116-104*(v-low)/(high-low);
+          ctx.strokeStyle="#8193aa";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(x(0),y(0));ctx.lineTo(x(levels.length-1),y(0));ctx.stroke();
+          ctx.strokeStyle="#edce99";ctx.setLineDash([]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x(0),y(0));
+          for(let i=1;i<levels.length;i++){ctx.lineTo(x(i),y(levels[i-1]));ctx.lineTo(x(i),y(levels[i]));}
+          ctx.stroke();
+          group.append(chart);
+        }
+      }
+      if(track.rows.length){
+        const wrap=node("div");wrap.className="fa-structure-scroll";
+        const table=node("table"), header=node("tr"), head=node("thead"), body=node("tbody");
+        for(const label of ["Signal (IST)","Entry","Stop","Target","Exit (IST)","Outcome","Gross R"]){
+          const th=node("th",label);th.scope="col";header.append(th);
+        }
+        head.append(header);
+        for(const row of track.rows.slice().reverse()){
+          const tr=node("tr");
+          for(const value of [stamp(row.signal),money(row.entry),money(row.stop),money(row.target),
+            row.exitAt?stamp(row.exitAt):"—",row.outcome??"Open",Number.isFinite(row.r)?row.r.toFixed(2)+"R":"—"])tr.append(node("td",value));
+          body.append(tr);
+        }
+        table.append(head,body);wrap.append(table);group.append(wrap);
+      }
+      children.push(group);
+    }
+    journal.replaceChildren(...children);
+  }
+  window.miscMonkManualPaperSelection=(symbol,mode,side,frame,label)=>{
+    const enabled=frame===60&&supported.has(mode)&&symbols.has(symbol);
+    const sidePicker=id("manual-paper-side");
+    const next={symbol,mode,side,label,enabled};
+    if(JSON.stringify(selection)!==JSON.stringify(next)){
+      selection=next;
+      sidePicker.replaceChildren(...(side==="both"?["long","short"]:[side]).map(value=>{
+        const option=node("option",value==="long"?"Long":"Short");option.value=value;return option;
+      }));
+    }
+    host.hidden=false;
+    render();
+  };
+  window.miscMonkClearManualPaperSelection=()=>{host.hidden=true;};
+  id("manual-paper-side").addEventListener("change",render);
+  id("manual-paper-toggle").addEventListener("click",()=>{
+    if(!selection?.enabled)return;
+    const choice={...selection}, side=id("manual-paper-side").value;
+    void update(state=>{
+      const key=trackKey(choice.symbol,choice.mode,side);
+      const track=state[key]??={key,symbol:choice.symbol,mode:choice.mode,side,label:choice.label,rows:[]};
+      track.active=!track.active;
+      if(track.active)track.started=Date.now();
+    });
+  });
+  async function update(change){
+    const apply=()=>{
+      const state=read();
+      if(storageError)return;
+      change(state);
+      save(state);
+      render();
+    };
+    if(navigator.locks)await navigator.locks.request(storageKey,apply);
+    else apply();
+  }
+  function observe(){
+    const now=Date.now(), symbol=asset.value, tracks=Object.values(read());
+    if(!tracks.some(track=>track.active&&track.symbol===symbol))return;
+    const paths=window.miscMonkManualPaperPaths?.(now)??[];
+    const candidates=paths.filter(path=>path.stage==="Setup confirmed"&&Number.isFinite(path.closeAt)&&
+      now>=path.closeAt&&now-path.closeAt<300000&&[path.entry,path.stop,path.target].every(value=>Number.isFinite(value)&&value>0));
+    if(!candidates.some(path=>tracks.some(track=>track.key===trackKey(symbol,path.mode,path.side)&&track.active&&path.closeAt>track.started&&!track.rows.some(row=>!row.outcome||row.signal===path.closeAt))))return;
+    void update(state=>{
+      for(const path of candidates){
+        const track=state[trackKey(symbol,path.mode,path.side)];
+        if(!track?.active||path.closeAt<=track.started||track.rows.some(row=>!row.outcome||row.signal===path.closeAt))continue;
+        const direction=path.side==="long"?1:-1;
+        if(direction*(path.entry-path.stop)<=0||direction*(path.target-path.entry)<=0)continue;
+        track.rows.push({signal:path.closeAt,entry:path.entry,stop:path.stop,target:path.target});
+      }
+    });
+  }
+  async function resolve(){
+    if(busy)return;
+    const open=Object.values(read()).flatMap(track=>track.rows.filter(row=>!row.outcome).map(row=>({track,row})));
+    if(!open.length)return;
+    busy=true;
+    let warning="";
+    try{
+      for(const {track,row} of open){
+        const start=row.signal/1000;
+        const cutoff=(Math.floor(start/86400)+1)*86400;
+        const end=Math.min(Math.floor(Date.now()/60000)*60,cutoff);
+        if(end<=start)continue;
+        const direction=track.side==="long"?1:-1;
+        let result=null;
+        for(let from=start;from<end&&!result;){
+          const until=Math.min(end,from+300*60);
+          const url="https://api.india.delta.exchange/v2/history/candles?resolution=1m&symbol="+encodeURIComponent(track.symbol)+"&start="+from+"&end="+until;
+          const response=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(12000)});
+          if(!response.ok)throw Error("Candle feed HTTP "+response.status);
+          const payload=await response.json();
+          if(!payload.success||!Array.isArray(payload.result))throw Error("Invalid candle response");
+          const bars=new Map(payload.result.map(bar=>[Number(bar.time),bar]));
+          for(let t=from;t<until;t+=60){
+            const bar=bars.get(t);
+            if(!bar||[bar.high,bar.low,bar.close].some(value=>value==null||!Number.isFinite(Number(value))))throw Error("Minute candle missing");
+            const stop=direction>0?bar.low<=row.stop:bar.high>=row.stop;
+            const target=direction>0?bar.high>=row.target:bar.low<=row.target;
+            const exit=stop?row.stop:target?row.target:t+60===cutoff?Number(bar.close):null;
+            if(exit==null)continue;
+            result={outcome:stop?(target?"Stop first · same minute":"Stop"):target?"Target":"Session cutoff",exitAt:(t+60)*1000,
+              r:direction*(exit-row.entry)/Math.abs(row.entry-row.stop)};
+            break;
+          }
+          from=until;
+        }
+        if(result)await update(state=>{
+          const current=state[track.key]?.rows.find(item=>item.signal===row.signal&&!item.outcome);
+          if(current)Object.assign(current,result);
+        });
+      }
+    }catch{warning="Waiting for verified minute candles to score an open position.";}
+    finally{busy=false;if(feedError!==warning){feedError=warning;render();}}
+  }
+  document.addEventListener("miscmonk:auction",observe);
+  window.addEventListener("storage",event=>{if(event.key===storageKey)render();});
+  setInterval(()=>{observe();void resolve();},30000);
+  render();
+})();
+</script>
