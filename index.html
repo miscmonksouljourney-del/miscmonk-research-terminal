@@ -9142,3 +9142,82 @@ main>#panel-performance{
   render();
 })();
 </script>
+<style>
+#panel-performance {
+  --perf-gold:#efd29e;
+  --perf-muted:#b6c3d6;
+  --perf-line:#ad9bc637;
+  --performance-sheen:linear-gradient(125deg,#d5b0ff09,#aa92d003 52%,#efcf9008);
+}
+#panel-performance .performance-toolbar {
+  border-bottom-color:#e9c99238;
+  padding-bottom:10px;
+}
+#panel-performance .performance-toolbar h2 {
+  color:#f3edf9;
+  font-weight:680;
+  letter-spacing:-.024em;
+}
+#panel-performance #performance-asset-caption {
+  color:var(--perf-gold);
+  font-weight:600;
+  letter-spacing:.02em;
+}
+#panel-performance :is(.performance-picker-toggle,.performance-results-switch button,#manual-paper-setup button) {
+  border-radius:7px;
+  transition:background-color .15s,border-color .15s;
+}
+#panel-performance :is(.performance-picker-toggle,.performance-results-switch button,#manual-paper-setup button):hover:not(:disabled) {
+  border-color:#edce998c;
+  background-color:#edce9914;
+}
+#panel-performance :is(button,select,input,summary):focus-visible {
+  outline:2px solid #e5c795;
+  outline-offset:2px;
+}
+#panel-performance .performance-results-switch [aria-pressed="true"] {
+  color:#ffe8bf;
+  background:linear-gradient(125deg,#f1cc9d27,#f1cc9d0c);
+  border-color:#edce997a;
+}
+#panel-performance .performance-picker-options {
+  border-color:#c39de064;
+  box-shadow:0 12px 26px #07051165;
+}
+#panel-performance :is(#fa-selection-mc,#fa-directional-trend,#fa-directional-outcomes,#reviewed-forward-results) {
+  border-radius:10px;
+  background-image:var(--performance-sheen);
+  border-color:var(--perf-line);
+}
+#panel-performance :is(#fa-selection-mc,#fa-directional-trend,#fa-directional-outcomes) h4,
+#panel-performance #reviewed-forward-results :is(h3,h4,summary) {
+  color:var(--perf-gold);
+  letter-spacing:.012em;
+}
+#panel-performance :is(#fa-directional-scorecard,#fa-selection-mc-body,#fa-mc-answer,#reviewed-forward-results) {
+  font-variant-numeric:tabular-nums;
+}
+#panel-performance #fa-directional-scorecard .fa-metric-label {
+  color:var(--perf-gold);
+  line-height:1.35;
+}
+#panel-performance #fa-directional-table .fa-matrix-band th {
+  background:linear-gradient(90deg,#e5bd8318,#bba2d508);
+  border-color:var(--perf-line);
+}
+#panel-performance :is(#fa-mc-answer,.fa-manual-paper-enabled) {
+  line-height:1.45;
+}
+#panel-performance #reviewed-forward-results details {
+  background-image:var(--performance-sheen);
+  border-color:var(--perf-line);
+  border-radius:8px;
+}
+@media (max-width:600px) {
+  #panel-performance .performance-toolbar { row-gap:7px; }
+  #panel-performance #manual-paper-context { line-height:1.45; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #panel-performance :is(.performance-picker-toggle,.performance-results-switch button,#manual-paper-setup button) { transition:none; }
+}
+</style>
