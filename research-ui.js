@@ -38,7 +38,6 @@ const definitions={
  "developing-edge":["Developing value edge","Developing Value Migrates only: the developing VAL for longs or VAH for shorts, frozen at the time of the setup."]
 };
 const labels={60:"1H candle close",1:"1m BOS/CHoCH",2:"2m BOS/CHoCH",3:"3m BOS/CHoCH",5:"5m BOS/CHoCH",15:"15m BOS/CHoCH"};
-const horizons=[0,5,10,20,30,60,100,200,500,1000,2000,5000,10000,20000];
 const r=n=>Number.isFinite(n)?(n>0?"+":"")+n.toLocaleString("en-IN",{maximumFractionDigits:2,minimumFractionDigits:2})+"R":"—";
 const pct=n=>Number.isFinite(n)?(100*n).toFixed(1)+"%":"—";
 const num=n=>n.toLocaleString("en-IN");
@@ -95,16 +94,16 @@ function stats(host,rows){
 function nextGraph(host,own){
  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
  const line=(tag,atts)=>{const node=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(atts))node.setAttribute(k,v);svg.append(node);return node;};
- const ext=own.fan.flat(), low=Math.min(0,...ext),high=Math.max(0,...ext);
- const x=i=>47+i*306/(horizons.length-1), y=v=>12+111*(high-v)/(high-low||1);
+ const ext=own.series.flat(), low=Math.min(0,...ext),high=Math.max(0,...ext);
+ const x=i=>47+i*306/(own.series.length-1), y=v=>12+111*(high-v)/(high-low||1);
  svg.setAttribute("viewBox","0 0 363 151");svg.setAttribute("role","img");
  svg.setAttribute("aria-label","Cumulative gross R, 10th, 50th, and 90th percentile over 20,000 simulated sessions. Scale shown on each chart.");
- const points=(j,reverse=false)=>(reverse?own.fan.map((_,i)=>i).reverse():own.fan.map((_,i)=>i)).map(i=>x(i)+","+y(own.fan[i][j])).join(" ");
+ const points=(j,reverse=false)=>(reverse?own.series.map((_,i)=>i).reverse():own.series.map((_,i)=>i)).map(i=>x(i)+","+y(own.series[i][j])).join(" ");
  line("line",{x1:47,y1:y(0),x2:353,y2:y(0),stroke:"#a19aab","stroke-dasharray":"4 3"});
  line("polygon",{points:points(2)+" "+points(0,true),fill:"currentColor","fill-opacity":".20"});
  line("polyline",{points:points(1),fill:"none",stroke:"currentColor","stroke-width":"2"});
  for(const [v,at] of [[high,15],[low,124]])line("text",{x:42,y:at,"text-anchor":"end",fill:"#c1b4d0","font-size":"9"}).textContent=Math.round(v)+"R";
- for(const [i,v] of [[0,"0"],[4,"30"],[9,"1k"],[13,"20k"]])line("text",{x:x(i),y:142,"text-anchor":"middle",fill:"#c1b4d0","font-size":"9"}).textContent=v;
+ for(const [i,v] of [[0,"0"],[5000,"5k"],[10000,"10k"],[15000,"15k"],[20000,"20k"]])line("text",{x:x(i/own.step),y:142,"text-anchor":"middle",fill:"#c1b4d0","font-size":"9"}).textContent=v;
  host.append(svg);
 }
 function cancelMC(side){
@@ -116,31 +115,30 @@ function showMC(side,rows,cover,key){
  const v=by("rs-"+side+"-mc");
  const draw=item=>{
    v.replaceChildren();
-   if(!item){v.append(el("p","Too little history for a simulation. Needs 10 resolved trades and 3 five-session blocks."));return;}
-   const last=item.fan.at(-1),thirty=item.fan[horizons.indexOf(30)];
+   if(item.reason){v.append(el("p",item.reason));return;}
+   const [p10,median,p90]=item.end;
    nextGraph(v,item);
    const dl=el("dl","");dl.className="rs-stats";
-   for(const [label,val] of [["30 sessions · typical",r(thirty[1])],["30 sessions · middle 80%",r(thirty[0])+" to "+r(thirty[2])],["30 sessions · finish below 0R",pct(item.negative)],["30 sessions · P90 drawdown",r(item.draw)]]){
+   for(const [label,val] of [["Typical finish",r(median)],["Middle 80% finish",r(p10)+" to "+r(p90)],["Finish below 0R",pct(item.negative)],["P90 max drawdown",r(item.draw)]]){
     const d=el("div","");d.append(el("dt",label),el("dd",val));dl.append(d);
    }
-   v.append(dl,el("p","20,000 sessions · median "+r(last[1])+". Long-horizon stress test, not a forecast."));
+   v.append(dl,el("p",num(item.horizon)+" sessions per path · "+num(item.paths)+" paths · 5-session blocks. Stress test, not a forecast."));
  };
  if(cache.has(key)){draw(cache.get(key));return;}
- if(rows.length<10){draw(null);return;}
+ if(rows.length<10){draw({reason:"At least 10 resolved trades are needed."});return;}
  v.replaceChildren(el("p","Running Monte Carlo…"));
  const fail=()=>v.replaceChildren(el("p","Monte Carlo could not run in this browser."));
  let w;
  try{
-  w=new Worker("objective-stop-mc.js?v=research-1");workers.set(side,w);
+  w=new Worker("objective-stop-mc.js?v=performance-parity-1");workers.set(side,w);
   w.onmessage=({data:result})=>{
    if(workers.get(side)!==w)return;
-   cancelMC(side);const item=result?.[0]??null;
+   cancelMC(side);const item=result;
    if(cache.size>=40)cache.delete(cache.keys().next().value);
    cache.set(key,item);draw(item);
   };
   w.onerror=()=>{if(workers.get(side)===w){cancelMC(side);fail();}};
-  // The existing worker uses a fixed sequence of whole-session blocks.
-  w.postMessage({left:rows,right:rows,cover,horizons});
+  w.postMessage({rows,cover});
  }catch{if(workers.get(side)===w)cancelMC(side);fail();}
 }
 function renderAfter(){
