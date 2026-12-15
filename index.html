@@ -4399,13 +4399,37 @@ function migrationStop(setup,entry){
       const stop=migrationStop(setup,entry),target=stop?entry+2*(entry-stop[1]):null;
       if(!stop||!(target>0)){state.paths=[];return;}
       state.paths=[{mode:"vp-migrate",side,title:"Volume Profile · Developing Value Migrates · "+side,
-        entry,stop:stop[1],target,stage:"Setup confirmed",closeAt:cut*1000,liveFrames:frames,
+        entry,stop:stop[1],stopName:stop[0],target,stage:"Setup confirmed",closeAt:cut*1000,liveFrames:frames,
         status:"60-bin value study: developing POC and supporting edge moved with price. Modeled entry uses the next minute’s open plus adverse slippage. Objective stop: "+stop[0]+". Target: 2R."}];
     }).catch(()=>{}).finally(()=>{
       state.busy=false;
       if(migrationLive===state&&analyticsVisible())renderChartRead(Date.now());
     });
     return null;
+  }
+  function appendConfirmedChartRules(item,path,el){
+    if(path.stage!=="Setup confirmed")return;
+    const migration=path.mode==="vp-migrate";
+    const short=path.side==="short";
+    const adverse=short?"PDH":"PDL",opposite=short?"VAL":"VAH";
+    const stopName=migration?path.stopName:path.mode==="close"?(short?"VAH":"VAL"):adverse;
+    const targetName=migration?"2R":path.mode==="close"?opposite:
+      path.mode==="rotation"||path.mode==="vp-rotation"?opposite:"POC";
+    const price=(value,name)=>Number.isFinite(value)&&value>0?
+      (name?name+" · ":"")+formatPrice(value):(name?name+" · price unavailable":"Price unavailable");
+    const frame=migration?(path.liveFrames?.includes(60)?"1H":path.liveFrames?.[0]?path.liveFrames[0]+"m":""):"1H";
+    const entryName=migration?[frame,"modeled open"].filter(Boolean).join(" "):"1H close";
+    const rules=el("div","");
+    rules.className="chart-read-quick-rules";
+    rules.style.cssText="display:flex;flex-wrap:wrap;gap:.25rem 1rem;margin:.3rem 0 .5rem";
+    rules.setAttribute("role","group");
+    rules.setAttribute("aria-label","Confirmed "+path.title+" rulebook levels");
+    for(const [label,value] of [
+      ["Rulebook entry",price(path.entry,entryName)],["Stop",price(path.stop,stopName)],["Exit target",price(path.target,targetName)]
+    ]){
+      const field=el("span","");field.append(el("strong",label+": "),document.createTextNode(value));rules.append(field);
+    }
+    item.append(rules);
   }
   function renderChartSetup(now,trade){
     const auctionSetup=buildChartSetups(now,trade),migration=readLiveMigration(activeSymbol,now);
@@ -4423,7 +4447,7 @@ function migrationStop(setup,entry){
     const list=el("ul","");
     list.className="chart-read-paths";
     for(const path of setup.paths){
-      const item=el("li","");item.append(el("strong",path.title+" · "+path.stage+". "),document.createTextNode(path.status));list.append(item);
+      const item=el("li","");item.append(el("strong",path.title+" · "+path.stage+". "),document.createTextNode(path.status));appendConfirmedChartRules(item,path,el);list.append(item);
     }
     host.append(list);
     if(!chartReadTape&&!chartReadTapePending&&!chartReadTapeFailed){
@@ -4451,11 +4475,10 @@ function migrationStop(setup,entry){
       const card=Object.assign(el("div",""),{className:"review-history-card"});
       card.append(el("h4",path.title+" · "+path.stage));
       if(confirmed){
-        const isMigration=path.mode==="vp-migrate",activeTf=path.liveFrames?.includes(60)?60:path.liveFrames?.[0]??60;
-        const {n,wins,mean,drawdown}=history.stats.find(x=>x.tf===activeTf);
+        const activeTf=path.liveFrames?.includes(60)?60:path.liveFrames?.[0]??60;
+        const {n,wins,mean,drawdown}=history.stats.find(x=>x.tf===activeTf)??{};
         const frameTitle=activeTf===60?"1H":activeTf+"m";
-        const copy=(isMigration?frameTitle+" study modeled entry ":"1H close ")+formatPrice(path.entry)+" · objective stop "+formatPrice(path.stop)+" · target "+formatPrice(path.target)+". "+
-          (n?"Historically, "+wins+" of "+n+" resolved "+frameTitle+" trades won ("+pct(wins,n)+"). Average "+avg(mean)+" per trade before fees; maximum historical drawdown "+drawdown.toFixed(2)+"R.":"No resolved history for this timeframe.");
+        const copy=n?"Historically, "+wins+" of "+n+" resolved "+frameTitle+" trades won ("+pct(wins,n)+"). Average "+avg(mean)+" per trade before fees; maximum historical drawdown "+drawdown.toFixed(2)+"R.":"No resolved history for this timeframe.";
         card.append(el("p",copy));
       }
       grid.append(card);
