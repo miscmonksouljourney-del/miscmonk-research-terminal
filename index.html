@@ -1817,13 +1817,15 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 <p id="fa-directional-status" class="comparison-note" role="status"></p>
 <div id="manual-paper-setup" hidden>
   <label>Paper direction <select id="manual-paper-side"></select></label>
-  <button type="button" id="manual-paper-toggle" disabled>Enable paper testing</button>
+  <button type="button" id="manual-paper-play" disabled>▶ Play</button>
+  <button type="button" id="manual-paper-pause" disabled>Ⅱ Pause</button>
   <small id="manual-paper-setup-status" role="status"></small>
 </div>
 <style>
 #panel-performance #manual-paper-setup:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:6px 0 10px;font-size:12px}
 #panel-performance #manual-paper-setup small{color:var(--perf-muted)}
 #panel-performance .fa-manual-paper-score{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;font-size:12px}
+#panel-performance .fa-manual-paper-enabled{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;font-size:12px}
 #panel-performance .fa-manual-paper-score dd{margin:0;color:var(--perf-gold);font-weight:650}
 </style>
 <div id="fa-directional-charts" hidden>
@@ -8832,6 +8834,7 @@ main>#panel-performance{
   function render(){
     const tracks=Object.values(read());
     const status=id("manual-paper-setup-status");
+    let active=false;
     if(!selection){
       status.textContent="Select a reviewed setup to see paper-testing controls.";
     }else if(!selection.enabled){
@@ -8839,15 +8842,29 @@ main>#panel-performance{
     }else{
       const key=trackKey(selection.symbol,selection.mode,id("manual-paper-side").value);
       const track=tracks.find(item=>item.key===key);
-      id("manual-paper-toggle").textContent=track?.active?"Pause paper testing":"Enable paper testing";
+      active=!!track?.active;
       status.textContent=track?.active?"Recording enabled in this browser.":"Ready to start on the next qualifying signal.";
     }
-    id("manual-paper-toggle").disabled=!selection?.enabled||storageError;
+    id("manual-paper-play").disabled=!selection?.enabled||active||storageError;
+    id("manual-paper-pause").disabled=!selection?.enabled||!active||storageError;
     id("manual-paper-side").disabled=!selection?.enabled;
     const heading=node("h3","Paper-trade journal");
     const note=node("p","Tracks are stored in this browser. Keep the dashboard open on the selected asset to capture new signals. Fills use the modeled signal close and completed minute candles, before costs. Pausing blocks new entries and keeps existing positions under review.");
     note.className="comparison-note";
-    const children=[heading,note];
+    const activeTracks=tracks.filter(track=>track.active);
+    const enabled=node("section");
+    enabled.append(node("h4","Enabled strategies ("+activeTracks.length+")"));
+    if(!activeTracks.length)enabled.append(node("p","No strategies enabled."));
+    for(const track of activeTracks){
+      const row=node("div");row.className="fa-manual-paper-enabled";
+      const pause=node("button","Ⅱ Pause");pause.type="button";
+      pause.setAttribute("aria-label","Pause "+track.symbol+" "+track.label+" "+track.side);
+      pause.addEventListener("click",()=>void update(state=>{if(state[track.key])state[track.key].active=false;}));
+      row.append(node("span",track.symbol+" · "+track.label+" · "+track.side+" · 1H · "+
+        (track.symbol===asset.value?"Recording":"Waiting for asset selection")),pause);
+      enabled.append(row);
+    }
+    const children=[heading,note,enabled];
     if(storageError||feedError){
       const warning=node("p",storageError?"Browser storage is unavailable. Paper recording needs browser storage.":feedError);
       warning.setAttribute("role","status");
@@ -8926,16 +8943,20 @@ main>#panel-performance{
   };
   window.miscMonkClearManualPaperSelection=()=>{host.hidden=true;};
   id("manual-paper-side").addEventListener("change",render);
-  id("manual-paper-toggle").addEventListener("click",()=>{
+  function setPlaying(playing){
     if(!selection?.enabled)return;
     const choice={...selection}, side=id("manual-paper-side").value;
     void update(state=>{
       const key=trackKey(choice.symbol,choice.mode,side);
       const track=state[key]??={key,symbol:choice.symbol,mode:choice.mode,side,label:choice.label,rows:[]};
-      track.active=!track.active;
-      if(track.active)track.started=Date.now();
+      if(track.active===playing)return;
+      track.active=playing;
+      if(playing)track.started=Date.now();
     });
-  });
+  }
+  id("manual-paper-play").addEventListener("click",()=>setPlaying(true));
+  id("manual-paper-pause").addEventListener("click",()=>setPlaying(false));
+  asset.addEventListener("change",render);
   async function update(change){
     const apply=()=>{
       const state=read();
