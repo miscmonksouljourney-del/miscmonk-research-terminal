@@ -4496,11 +4496,11 @@ function migrationStop(setup,entry){
       }
       card.append(table);
       if(confirmed){
-        const details=el("details",""),summary=el("summary","Monte Carlo questions · "+path.title);
+        const questionsPanel=el("section",""),heading=el("h5","Monte Carlo questions · "+path.title);
         const overview=el("p","Checking matching simulation…"),questions=el("div","");
-        details.className="chart-read-mc";
-        details.append(summary,overview,questions);
-        card.append(details);
+        questionsPanel.className="chart-read-mc";
+        questionsPanel.append(heading,overview,questions);
+        card.append(questionsPanel);
         const selection=el("select","");
         selection.setAttribute("aria-label","Historical entry timeframe for "+path.title);
         for(const {tf} of history.stats){
@@ -4509,7 +4509,7 @@ function migrationStop(setup,entry){
           option.value=String(tf);selection.append(option);
         }
         if(path.liveFrames?.length)selection.value=String(path.liveFrames.includes(60)?60:path.liveFrames[0]);
-        if(history.stats.length>1)details.insertBefore(selection,overview);
+        if(history.stats.length>1)questionsPanel.insertBefore(selection,overview);
         let version=0;
         function showMonteCarlo(){
           const frame=Number(selection.value),stat=history.stats.find(x=>x.tf===frame),request=++version;
@@ -4529,7 +4529,7 @@ function migrationStop(setup,entry){
           });
         }
         selection.onchange=showMonteCarlo;
-        details.addEventListener("toggle",()=>{if(details.open&&!version)showMonteCarlo();});
+        showMonteCarlo();
       }
     }
     const study=data.find(x=>x.history).history;
@@ -8493,7 +8493,7 @@ main>#panel-performance{
 #panel-overview #chart-read-evidence tbody tr:last-child>*{border-bottom:0}
 #panel-overview #chart-read-evidence .review-history-card>p{margin:5px 0;color:var(--review-muted);font-size:11px}
 #panel-overview .chart-read-mc{margin-top:6px;padding-top:6px;border-top:1px solid var(--review-line);background:transparent}
-#panel-overview .chart-read-mc summary{color:var(--review-gold);cursor:pointer;font-weight:650}
+#panel-overview .chart-read-mc h5{color:var(--review-gold);font-size:inherit;margin:0;font-weight:650}
 #panel-overview .chart-read-mc p{margin:4px 0;color:var(--review-muted);font-size:11px}
 #panel-overview .chart-read-mc :is(select,label){min-width:0;max-width:100%;font-size:11px}
 #panel-overview .chart-read-mc select{margin-top:3px;width:100%}
