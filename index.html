@@ -1816,15 +1816,11 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 </section>
 <section id="fa-directional-history" class="fa-detail-panel" aria-label="Failed Auction results" hidden>
 <p id="fa-directional-status" class="comparison-note" role="status"></p>
-<div id="manual-paper-setup" hidden>
-  <label>Paper direction <select id="manual-paper-side"></select></label>
-  <button type="button" id="manual-paper-play" disabled>▶ Play</button>
-  <button type="button" id="manual-paper-pause" disabled>Ⅱ Pause</button>
-  <small id="manual-paper-setup-status" role="status"></small>
-</div>
+
 <style>
 #panel-performance #manual-paper-setup:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:6px 0 10px;font-size:12px}
-#panel-performance #manual-paper-setup small{color:var(--perf-muted)}
+#panel-performance #manual-paper-setup small{color:var(--perf-muted);flex-basis:100%}
+#panel-performance #manual-paper-context{flex:1 1 220px;font-size:12px;line-height:1.4;color:var(--perf-gold)}
 #panel-performance .fa-manual-paper-score{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;font-size:12px}
 #panel-performance .fa-manual-paper-enabled{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;font-size:12px}
 #panel-performance .fa-manual-paper-score dd{margin:0;color:var(--perf-gold);font-weight:650}
@@ -1876,6 +1872,12 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
     <label id="fa-mc-horizon">Horizon<select><option value="0">30 sessions</option><option value="1">30 trades</option></select></label>
   </div>
   <div id="fa-mc-answer" aria-live="polite"></div>
+<div id="manual-paper-setup" hidden>
+  <strong id="manual-paper-context"></strong>
+  <button type="button" id="manual-paper-play" disabled>▶ Play</button>
+  <button type="button" id="manual-paper-pause" disabled>Ⅱ Pause</button>
+  <small id="manual-paper-setup-status" role="status"></small>
+</div>
 </section>
 <figure id="fa-directional-trend">
 <figcaption><div><h4>Cumulative gross R</h4><p id="fa-directional-trend-context" class="comparison-note" aria-live="polite"></p></div><strong id="fa-directional-trend-result"></strong></figcaption>
@@ -8278,7 +8280,10 @@ setInterval(load,15*60*1000);
         btn.append(el("span",result));
         if(candidate)btn.dataset.paperCandidate=candidate.toLowerCase();
         if(n)btn.append(el("small",n+" "+(n===1?"trade":"trades")));
-        btn.onclick=()=>selectEvent(id,tf);
+        btn.onclick=()=>{
+          selectEvent(id,tf);
+          if(!selectedMC.hidden)selectedMC.scrollIntoView({block:"start"});
+        };
         stack.append(btn);
         td.append(stack);tr.append(td);
       }
@@ -8303,7 +8308,7 @@ setInterval(load,15*60*1000);
    renderSelection(selected,tfLabel,frame,selectedRows,start,end,tape.coverage);
  }
  function renderSelection(selected,tfLabel,selectedFrame,selectedRows,start,end,coverage){
-   window.miscMonkManualPaperSelection?.(asset.value,selected[2],selected[3]??"both",selectedFrame,selected[1]);
+   window.miscMonkManualPaperSelection?.(asset.value,selected[2],selected[3]??"both",selectedFrame,selected[1],book.value);
    const label=selected[1]+" · "+tfLabel+" · Full sample";
    get("trend-context").textContent=label+" · "+selectedRows.length+" resolved "+(selectedRows.length===1?"trade":"trades")+" · by exit time";
    get("trend-result").textContent=selectedRows.length?r(sum(selectedRows)):"—";
@@ -8844,16 +8849,15 @@ main>#panel-performance{
     if(!selection){
       status.textContent="Select a reviewed setup to see paper-testing controls.";
     }else if(!selection.enabled){
-      status.textContent="Paper recording is available for supported reviewed 1H close setups.";
+      status.textContent=selection.directional?"Paper recording is available for supported reviewed 1H close setups.":"Select a directional event stat below to enable its exact setup.";
     }else{
-      const key=trackKey(selection.symbol,selection.mode,id("manual-paper-side").value);
+      const key=trackKey(selection.symbol,selection.mode,selection.side);
       const track=tracks.find(item=>item.key===key);
       active=!!track?.active;
       status.textContent=track?.active?"Recording enabled in this browser.":"Ready to start on the next qualifying signal.";
     }
     id("manual-paper-play").disabled=!selection?.enabled||active||storageError;
     id("manual-paper-pause").disabled=!selection?.enabled||!active||storageError;
-    id("manual-paper-side").disabled=!selection?.enabled;
     const heading=node("h3","Paper-trade journal");
     const note=node("p","Tracks are stored in this browser. Keep the dashboard open on the selected asset to capture new signals. Fills use the modeled signal close and completed minute candles, before costs. Pausing blocks new entries and keeps existing positions under review.");
     note.className="comparison-note";
@@ -8934,24 +8938,19 @@ main>#panel-performance{
     }
     journal.replaceChildren(...children);
   }
-  window.miscMonkManualPaperSelection=(symbol,mode,side,frame,label)=>{
-    const enabled=frame===60&&supported.has(mode)&&symbols.has(symbol);
-    const sidePicker=id("manual-paper-side");
-    const next={symbol,mode,side,label,enabled};
-    if(JSON.stringify(selection)!==JSON.stringify(next)){
-      selection=next;
-      sidePicker.replaceChildren(...(side==="both"?["long","short"]:[side]).map(value=>{
-        const option=node("option",value==="long"?"Long":"Short");option.value=value;return option;
-      }));
-    }
+  window.miscMonkManualPaperSelection=(symbol,mode,side,frame,label,book)=>{
+    const directional=side==="long"||side==="short";
+    const enabled=directional&&frame===60&&supported.has(mode)&&symbols.has(symbol);
+    selection={symbol,mode,side,label,enabled,directional};
+    const playbook=book==="research-profile"?"Volume Profile / Value Migration":book;
+    id("manual-paper-context").textContent="Paper testing · "+symbol+" · "+playbook+" · "+label+" · "+(frame===60?"1H":frame+"m");
     host.hidden=false;
     render();
   };
   window.miscMonkClearManualPaperSelection=()=>{host.hidden=true;};
-  id("manual-paper-side").addEventListener("change",render);
   function setPlaying(playing){
     if(!selection?.enabled)return;
-    const choice={...selection}, side=id("manual-paper-side").value;
+    const choice={...selection}, side=selection.side;
     void update(state=>{
       const key=trackKey(choice.symbol,choice.mode,side);
       const track=state[key]??={key,symbol:choice.symbol,mode:choice.mode,side,label:choice.label,rows:[]};
