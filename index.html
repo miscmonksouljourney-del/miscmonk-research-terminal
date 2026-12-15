@@ -1733,7 +1733,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
   <div class="performance-controls">
     <div class="performance-picker performance-picker-compact" data-picker="playbook">
       <span class="performance-picker-label" id="performance-playbook-label">Playbook</span>
-      <select id="performance-playbook" aria-labelledby="performance-playbook-label" hidden>
+      <select id="performance-playbook" aria-labelledby="performance-playbook-label">
         <optgroup label="Day Trading + Scalping" data-track="day">
           <option>Failed Auction</option>
           <option>Trend Continuation</option>
@@ -1754,10 +1754,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
           <option value="swing-post-impulse-fade">Post-impulse range fade with weekly volume-profile confluence · Patrick Nill</option>
         </optgroup>
       </select>
-      <button type="button" class="performance-picker-toggle" id="performance-playbook-choice" aria-labelledby="performance-playbook-label performance-playbook-choice-value" aria-expanded="false" aria-controls="performance-playbook-choice-options">
-        <span id="performance-playbook-choice-value">Failed Auction</span>
-      </button>
-      <div class="performance-picker-options" id="performance-playbook-choice-options" role="group" aria-labelledby="performance-playbook-label" hidden></div>
+
     </div>
     <div class="performance-picker" id="fa-directional-event-picker" hidden>
       <span class="performance-picker-label" id="fa-directional-event-label">Event</span>
@@ -1820,7 +1817,14 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 </div>
 <p id="performance-scope" class="comparison-note" role="status"></p>
 <section id="reviewed-forward-results" class="fa-detail-panel" aria-label="Forward-Tested Results" hidden>
-  <p class="comparison-note">No active forward tests.</p>
+  <label class="reviewed-forward-filter" for="forward-playbook-filter">Playbook
+    <select id="forward-playbook-filter">
+      <option value="all">All playbooks</option>
+      <option value="failed">Failed Auction</option>
+      <option value="profile">Volume Profile / Value Migration</option>
+    </select>
+  </label>
+  <div id="reviewed-forward-journal"><p class="comparison-note">No active forward tests.</p></div>
 </section>
 <section id="fa-directional-history" class="fa-detail-panel" aria-label="Failed Auction results" hidden>
 <p id="fa-directional-status" class="comparison-note" role="status"></p>
@@ -6873,11 +6877,6 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     select.value=value;
     select.dispatchEvent(new Event("change",{bubbles:true}));
   }
-  const playbookGroups=Array.from(playbook.querySelectorAll("optgroup"),group=>({
-    id:group.dataset.track,title:group.label,events:optionsOf(group)
-  }));
-  // Performance only publishes playbooks whose rules and results have been reviewed.
-  const syncPlaybook=mountPerformancePicker("performance-playbook-choice",playbookGroups,value=>selectOption(playbook,value));
   const entryOptions=optionsOf(timing);
   const syncTiming=mountPerformancePicker("performance-entry-choice",[
     {id:"frames",title:"Entry timeframe",events:entryOptions},
@@ -7069,7 +7068,6 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       else {timing.value=baseFrame;baseFrame=null;}
       studyOwner=owner;
     }
-    syncPlaybook(playbook.value);
     syncEntry();
     syncEvent(catalog?catalogCurrent().id:f?currentResearch().key:trend?trendKey:reversal?reversalKey:vwap?vwapKey:key,unsupported,unsupported?"No backtested events":"",catalog?[catalog.id]:eventTracks(f?cryptoGroups(f):trend?trendGroups:reversal?reversalGroups:vwap?vwapGroups:eventGroups));
     byId("performance-asset-caption").textContent="· "+asset.selectedOptions[0].textContent.trim();
@@ -8626,7 +8624,12 @@ main>#panel-performance{
 #panel-performance[data-results-view="forward"]>.performance-toolbar>:not(h2,.performance-results-switch),
 #panel-performance[data-results-view="forward"]>:not(.performance-toolbar,#reviewed-forward-results),
 #panel-performance #reviewed-forward-results[hidden]{display:none!important}
-#panel-performance .reviewed-forward-filter{display:inline-flex;gap:6px;align-items:center}
+#panel-performance :is(#performance-playbook,#forward-playbook-filter){color-scheme:dark;max-width:min(100%,36ch);min-height:34px;color:var(--perf-text);background-color:#252137;border-color:#726296}
+#panel-performance :is(#performance-playbook,#forward-playbook-filter):focus-visible{outline:2px solid #edce99;outline-offset:2px}
+#panel-performance .performance-picker[data-picker="playbook"]{flex-wrap:nowrap;max-width:100%}
+#panel-performance .reviewed-forward-filter{display:inline-flex;gap:6px;align-items:center;max-width:100%;margin:0 0 8px}
+#panel-performance #reviewed-forward-journal>details{margin:6px 0;padding:7px 9px;border:1px solid var(--perf-line);border-radius:8px}
+@media(max-width:640px){#panel-performance :is(#performance-playbook,#forward-playbook-filter){font-size:16px;flex:1 1 auto;min-width:0;min-height:44px}}
 #panel-performance #reviewed-forward-chart-slot{margin:6px 0}
 </style>
 <style>#panel-overview .review-checks{margin:2px 0 5px;padding-inline-start:20px;display:grid;gap:5px;font-size:11px}#panel-overview .review-checks strong{display:inline;color:#edce99;font-size:inherit}#panel-overview .review-checks span{margin-inline-start:4px;color:#e7edf6}#panel-overview .review-checks small{display:block;color:#adbbce;font-size:11px;line-height:1.35}</style>
@@ -8841,10 +8844,11 @@ main>#panel-performance{
   "use strict";
   const id = name => document.getElementById(name);
   const host = id("manual-paper-setup");
-  const journal = id("reviewed-forward-results");
+  const journal = id("reviewed-forward-journal"), forwardBook=id("forward-playbook-filter");
   const asset = id("asset");
   const storageKey = "miscmonk-manual-paper-v1";
   const supported = new Set(["base","rotation","close","vp-edge","vp-rotation"]);
+  const trackBook = track => track.mode?.startsWith("vp-")?"profile":"failed";
   const symbols = new Set(["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"]);
   const money = value => Number.isFinite(value) ? value.toLocaleString("en-IN",{maximumFractionDigits:8}) : "—";
   const stamp = value => new Date(value).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"});
@@ -8901,7 +8905,9 @@ main>#panel-performance{
       children.push(warning);
     }
     if(!tracks.length)children.push(node("p","No paper tests started. Choose a setup in Backtested Results."));
-    for(const track of tracks){
+    const visible=tracks.filter(track=>forwardBook.value==="all"||trackBook(track)===forwardBook.value);
+    if(tracks.length&&!visible.length)children.push(node("p","No paper tests recorded for this playbook."));
+    for(const track of visible){
       const group=node("details");group.open=true;
       group.append(node("summary",track.symbol+" · "+track.label+" · "+track.side+" · 1H · "+(track.active?"Active":"Paused")));
       const displayTime=track.started?stamp(track.started)+" IST":"—";
@@ -8986,6 +8992,7 @@ main>#panel-performance{
   }
   id("manual-paper-play").addEventListener("click",()=>setPlaying(true));
   id("manual-paper-pause").addEventListener("click",()=>setPlaying(false));
+  forwardBook.addEventListener("change",render);
   asset.addEventListener("change",render);
   async function update(change){
     const apply=()=>{
