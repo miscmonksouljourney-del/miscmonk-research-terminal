@@ -16,33 +16,14 @@ const config={
   ["vp-migrate","Developing Value Migrates","Nearest adverse key level","Original 2R target price"]
  ]
 };
-const definitions={
- "prior-extreme":["Prior-day extreme (PDL / PDH)","Prior PDL for longs; prior PDH for shorts."],
- "prior-edge":["Prior value edge (VAL / VAH)","Prior VAL for longs; prior VAH for shorts."],
- "prior-poc":["Prior POC","Prior completed UTC session’s point of control."],
- "edge-tick":["Prior value edge + 1 tick","One tick beyond the prior VAL for longs or prior VAH for shorts."],
- "extreme-tick":["Prior-day extreme + 1 tick","One tick beyond the prior PDL for longs or PDH for shorts."],
- "confirm-wick":["1H confirmation candle extreme + 1 tick","One tick beyond the confirmation candle’s low for longs or high for shorts."],
- swing:["Confirmed 1m swing + 1 tick","Latest qualifying adverse-side pivot from this UTC session, confirmed by two closed candles on its right. One tick outside the pivot."],
- fvg:["1m fair value gap boundary","Far edge of the last completed qualifying three-candle gap on the protective side in the same UTC session."],
- vwap:["Session VWAP","Current UTC session VWAP estimated from volume-weighted typical prices of completed minute candles."],
- "vw-p1":["VWAP +1σ","One volume-weighted standard deviation above UTC session VWAP."],
- "vw-p2":["VWAP +2σ","Two volume-weighted standard deviations above UTC session VWAP."],
- "vw-p3":["VWAP +3σ","Three volume-weighted standard deviations above UTC session VWAP."],
- "vw-m1":["VWAP −1σ","One volume-weighted standard deviation below UTC session VWAP."],
- "vw-m2":["VWAP −2σ","Two volume-weighted standard deviations below UTC session VWAP."],
- "vw-m3":["VWAP −3σ","Three volume-weighted standard deviations below UTC session VWAP."],
- hvn:["Prior-session HVN boundary","Closest qualifying outer boundary of a local high-volume bin in the prior session’s estimated 60-bin profile."],
- lvn:["Prior-session LVN boundary","Closest qualifying outer boundary of a local low-volume bin in the prior session’s estimated 60-bin profile."],
- "first-hour":["First-hour value edge","Developing Value Migrates only: initial profile VAL for longs or VAH for shorts."],
- "developing-edge":["Developing value edge","Developing Value Migrates only: the developing VAL for longs or VAH for shorts, frozen at the time of the setup."]
-};
+const catalog=window.miscMonkStopCatalog;
+if(!catalog)return;
 const labels={60:"1H candle close",1:"1m BOS/CHoCH",2:"2m BOS/CHoCH",3:"3m BOS/CHoCH",5:"5m BOS/CHoCH",15:"15m BOS/CHoCH"};
 const r=n=>Number.isFinite(n)?(n>0?"+":"")+n.toLocaleString("en-IN",{maximumFractionDigits:2,minimumFractionDigits:2})+"R":"—";
 const pct=n=>Number.isFinite(n)?(100*n).toFixed(1)+"%":"—";
 const num=n=>n.toLocaleString("en-IN");
 const cache=new Map(), workers=new Map();
-let data, baseline, beforePromise, afterPromise, seq=0, changeScope="", selected=null;
+let data, baseline, beforePromise, seq=0, changeScope="", selected=null;
 const el=(tag,txt)=>Object.assign(document.createElement(tag),{textContent:txt});
 function options(sel,arr,wanted=sel.value){sel.replaceChildren(...arr.map(([v,n])=>Object.assign(el("option",n),{value:v})));if(arr.some(([v])=>String(v)===String(wanted)))sel.value=wanted;}
 function setupControls(){
@@ -66,13 +47,7 @@ function loadBefore(){
  return beforePromise;
 }
 function loadAfter(through){
- if(!afterPromise)afterPromise=fetch("objective-stop-pairs.b64?through="+encodeURIComponent(through))
-  .then(res=>{if(!res.ok)throw Error("Replay data unavailable");return res.text();}).then(decode)
-  .then(d=>{
-   if(d.version!==1||!d.ids?.every(x=>definitions[x])||!d.assets)throw Error("Unsupported replay data");
-   data=d;
-  }).catch(err=>{afterPromise=null;throw err;});
- return afterPromise;
+ return catalog.loadPairs(through).then(d=>{data=d;});
 }
 function metrics(rows){
  let sum=0,wins=0,peak=0,dd=0;
@@ -141,19 +116,79 @@ function showMC(side,rows,cover,key){
   w.postMessage({rows,cover});
  }catch{if(workers.get(side)===w)cancelMC(side);fail();}
 }
+const rankMin=10,eps=1e-8;
+function candidateResults(tape,keys){
+ return new Map(keys.map((key,i)=>{
+  let valid=0;const left=[],right=[];
+  for(const row of tape){
+   const alt=row[3][i];if(alt!==0)valid++;
+   if(Array.isArray(alt)&&Number.isFinite(alt[0])&&Number.isFinite(alt[1])){
+    left.push([row[1],row[2]]);right.push(alt);
+   }
+  }
+  const before=metrics(left),after=metrics(right);
+  return [key,{before,after,right,valid,paired:right.length,
+    uplift:right.length?after.mean-before.mean:null,drawDelta:right.length?after.dd-before.dd:null}];
+ }));
+}
+function difference(value,kind){
+ if(Math.abs(value)<.005)return kind==="return"?"the same gross expectancy":"the same max drawdown";
+ return kind==="return"?r(value)+" gross R per trade vs Before":r(Math.abs(value))+(value>0?" deeper":" shallower")+" max drawdown";
+}
+function compareText(item,total){
+ return r(item.before.mean)+" → "+r(item.after.mean)+" gross expectancy per trade ("+r(Math.abs(item.uplift)<.005?0:item.uplift)+" change), with "+difference(item.drawDelta,"drawdown")+" on "+num(item.paired)+"/"+num(total)+" matched trades.";
+}
+function updateChoices(){
+ if(!selected)return;
+ const {scope,tape,results,id,symbol}=selected;
+ const candidates=catalog.list(symbol,id).map(item=>({...item,...results?.get(item.key)}));
+ selected.candidates=candidates;
+ const fallback=candidates.find(x=>x.key==="prior-edge"&&x.paired)?.key??candidates.find(x=>x.paired&&x.key!=="prior-extreme")?.key??candidates[0]?.key;
+ const retain=changeScope===scope?stop.value:fallback;changeScope=scope;
+ options(stop,candidates.map(x=>[x.key,x.name+(!x.right?" · awaiting replay":!x.valid?" · no eligible history":!x.paired?" · no resolved trades":"")]),retain);
+ stop.disabled=!candidates.length;
+ renderNarrative();
+}
+function renderNarrative(){
+ const lead=by("rs-stop-leader");
+ if(!selected?.results){lead.textContent="The current historical replay is needed to rank stops.";return;}
+ const {tape,candidates}=selected;
+ const ordered=candidates.filter(x=>x.paired>=rankMin)
+   .sort((a,b)=>Math.abs(b.uplift-a.uplift)>eps?b.uplift-a.uplift:b.paired-a.paired||a.drawDelta-b.drawDelta);
+ const full=ordered.find(x=>x.paired===tape.length&&x.uplift>eps&&x.after.mean>0);
+ const partial=ordered.find(x=>x.paired<tape.length&&x.uplift>eps&&x.after.mean>0);
+ const salvage=ordered.find(x=>x.paired===tape.length&&x.uplift>eps);
+ const count=ordered.length;
+ let line=full?"Highest gross expectancy uplift on the full sample: "+full.name+". "+compareText(full,tape.length)
+   :!count?"No stop has "+rankMin+" matched, resolved trades yet. Not enough evidence to rank stops."
+   :salvage?"No alternative led to positive gross expectancy across the full sample. "+salvage.name+" improved on Before, but still averaged "+r(salvage.after.mean)+" per trade."
+   :"No alternative improved on Before with positive gross expectancy across the full sample.";
+ if(partial&&(!full||partial.uplift>full.uplift+eps))line+=" On a partial sample, "+partial.name+": "+compareText(partial,tape.length)+" Not a full-sample winner.";
+ if(count)line+=" Historical replay, before fees and funding.";
+ lead.textContent=line;
+}
 function renderAfter(){
  if(panel.hidden||!selected)return;
- const {scope,tape,candidates,cover,through}=selected;
+ const {scope,tape,candidates,cover,through,officialCount}=selected;
  const pick=candidates.find(x=>x.key===stop.value);
  if(!pick)return;
- const left=[],right=[];
- for(const row of tape){const alt=row[3][pick.i];if(Array.isArray(alt)){left.push([row[1],row[2]]);right.push(alt);}}
- const m0=metrics(left),m1=stats(by("rs-after-stats"),right);
- by("rs-stop-description").textContent=definitions[pick.key][1]+" Fixed at entry.";
- status.textContent="Full baseline: "+num(tape.length)+" resolved trades · After: "+num(right.length)+" replayed · "+num(cover.length)+" UTC sessions through "+through+".";
- by("rs-delta").textContent=right.length
-  ?"On the same "+num(right.length)+" trades only: "+r(m1.mean-m0.mean)+" / trade · "+r(m1.dd-m0.dd)+" max drawdown change. Excluded: "+num(tape.length-pick.valid)+" invalid or unavailable stops; "+num(pick.valid-pick.paired)+" unresolved or ambiguous."
-  :"No resolved replays for this stop. The current backtest in Before is unchanged.";
+ const {right,paired,valid}=pick;
+ by("rs-stop-description").textContent=pick.method+(right?" Fixed at entry.":"");
+ by("rs-stop-selected").textContent="";
+ if(!right){
+  cancelMC("after");by("rs-after-stats").replaceChildren();
+  by("rs-after-mc").replaceChildren(el("p","Monte Carlo waits for a replay on the same published entries."));
+  by("rs-delta").textContent="";
+  status.textContent="Full baseline: "+num(officialCount)+" resolved trades through "+through+" UTC.";
+  by("rs-stop-selected").textContent=pick.name+" is listed, but has no matching replay for this setup and timeframe yet.";
+  return;
+ }
+ stats(by("rs-after-stats"),right);
+ status.textContent="Full baseline: "+num(tape.length)+" resolved trades · After: "+num(paired)+" replayed · "+num(cover.length)+" UTC sessions through "+through+".";
+ by("rs-delta").textContent="Excluded: "+num(tape.length-valid)+" invalid or unavailable stops; "+num(valid-paired)+" unresolved or ambiguous.";
+ by("rs-stop-selected").textContent=paired
+   ?"Selected: "+pick.name+". "+compareText(pick,tape.length)+(paired<rankMin?" Too few matches to rank.":"")
+   :"Selected: "+pick.name+". No resolved replays for this stop.";
  showMC("after",right,cover,"after:"+scope+":"+pick.key);
 }
 async function render(){
@@ -161,7 +196,7 @@ async function render(){
  const token=++seq,symbol=asset.value;
  selected=null;
  for(const side of ["before","after"])cancelMC(side);
- for(const id of ["rs-before-stats","rs-after-stats","rs-before-mc","rs-after-mc","rs-delta","rs-stop-description","rs-locked","rs-original"])by(id).replaceChildren();
+ for(const id of ["rs-before-stats","rs-after-stats","rs-before-mc","rs-after-mc","rs-delta","rs-stop-description","rs-locked","rs-original","rs-stop-leader","rs-stop-selected"])by(id).replaceChildren();
  stop.disabled=true;
  status.textContent="Loading the current backtest…";
  try{await loadBefore();}catch{if(token===seq)status.textContent="The current backtest could not load. Reopen Research to retry.";return;}
@@ -180,10 +215,11 @@ async function render(){
  by("rs-original").textContent="Objective stop: "+original;
  if(id==="vp-migrate")by("rs-locked").textContent+=" · Original session cutoff unchanged.";
  status.textContent="Full current backtest through "+baseline.through+" UTC. Loading After replays…";
- try{await loadAfter(baseline.through);}catch{if(token===seq)status.textContent="After replays could not load. Before still shows the current backtest.";return;}
+ const pending=()=>{selected={scope,id,symbol,tape:[],results:null,cover:track.coverage,through:baseline.through,officialCount:official.length};updateChoices();renderAfter();};
+ try{await loadAfter(baseline.through);}catch{if(token===seq){pending();status.textContent+=" After replays could not load.";}return;}
  if(token!==seq||panel.hidden)return;
  const found=data.assets[symbol];
- if(!found){status.textContent="No alternative stop replays for this asset. Before still shows the current backtest.";return;}
+ if(!found){pending();status.textContent+=" No alternative stop replays for this asset.";return;}
  const tape=id==="vp-migrate"?["-long","-short"].flatMap(side=>found[id+side+":"+tf]??[]):found[id+":"+tf]??[];
  const identity=(at,exit,value)=>at+":"+exit+":"+Math.round(value*1e6);
  const seen=new Map();
@@ -199,21 +235,18 @@ async function render(){
    return false;
  });
  if(data.through!==baseline.through||!same){
-  status.textContent="After is on a different backtest snapshot and is withheld until refreshed. Before is current through "+baseline.through+" UTC.";
+  pending();status.textContent="After is on a different backtest snapshot and is withheld until refreshed. Before is current through "+baseline.through+" UTC.";
   return;
  }
- const candidates=data.ids.map((key,i)=>({key,i,valid:tape.filter(row=>row[3][i]!==0).length,paired:tape.filter(row=>Array.isArray(row[3][i])).length})).filter(x=>id==="vp-migrate"||!["first-hour","developing-edge"].includes(x.key));
- const fallback=candidates.find(x=>x.key==="prior-edge"&&x.paired)?.key??candidates.find(x=>x.paired&&x.key!=="prior-extreme")?.key??"prior-edge";
- const retain=changeScope===scope?stop.value:fallback;changeScope=scope;
- options(stop,candidates.map(x=>[x.key,definitions[x.key][0]+(x.valid?"":" · no eligible history")]),retain);
- stop.disabled=false;
- selected={scope,tape,candidates,cover:track.coverage,through:data.through};
+ selected={scope,tape,id,symbol,results:candidateResults(tape,data.ids),cover:track.coverage,through:data.through,officialCount:official.length};
+ updateChoices();
  renderAfter();
 }
 group.addEventListener("change",()=>{setupControls();render();});
 setup.addEventListener("change",()=>{timeframes();render();});
 frame.addEventListener("change",render);stop.addEventListener("change",renderAfter);asset.addEventListener("change",render);
 tab.addEventListener("click",render);
+document.addEventListener("miscmonk:stop-catalog-updated",()=>{if(panel.hidden||!selected)return;const current=stop.value;updateChoices();if(current!==stop.value)renderAfter();});
 new MutationObserver(()=>{if(!panel.hidden)render();else{seq++;selected=null;cancelMC("before");cancelMC("after");}}).observe(panel,{attributes:true,attributeFilter:["hidden"]});
 setupControls();if(!panel.hidden)render();
 })();
