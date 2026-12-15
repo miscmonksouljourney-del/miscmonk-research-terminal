@@ -6890,6 +6890,9 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     select.value=value;
     select.dispatchEvent(new Event("change",{bubbles:true}));
   }
+  const playbookGroups=Array.from(playbook.querySelectorAll("optgroup"),group=>({
+    id:group.dataset.track,title:group.label,events:optionsOf(group)
+  }));
   const entryOptions=optionsOf(timing);
   const syncTiming=mountPerformancePicker("performance-entry-choice",[
     {id:"frames",title:"Entry timeframe",events:entryOptions},
