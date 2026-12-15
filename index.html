@@ -4207,7 +4207,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
 
   // This is a read of the chart and the reviewed historical tape, not a signal or journal.
   let chartReadTape, chartReadTapeFailed=false, chartReadTapePending, setupReadKey="";
-  let chartReturnFeed;
+  const chartReturnFeeds=new Map();
   function scanSameDayReturn(rows,start,cut,v){
     // Reconstruct only the ordered current-UTC-day sequence. No assumption about prior-day open trades.
     if(![v.VAL,v.VAH,v.POC,v.PDH,v.PDL].every(Number.isFinite))return null;
@@ -4295,11 +4295,13 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   }
   function liveReturnFeed(symbol,start,cut){
     const key=[symbol,start,cut].join("|"), now=Date.now();
-    if(chartReturnFeed?.key===key&&(chartReturnFeed.busy||chartReturnFeed.rows||now-chartReturnFeed.checked<20000))return chartReturnFeed;
-    const state=chartReturnFeed={key,busy:true,checked:now,rows:null};
+    const cached=chartReturnFeeds.get(symbol);
+    if(cached?.key===key&&(cached.busy||cached.rows||now-cached.checked<20000))return cached;
+    const state={key,busy:true,checked:now,rows:null};
+    chartReturnFeeds.set(symbol,state);
     const begin=start-60,end=cut-60;
     const url="https://api.india.delta.exchange/v2/history/candles?resolution=1m&symbol="+encodeURIComponent(symbol)+"&start="+begin+"&end="+end;
-    (async()=>{
+    state.ready=(async()=>{
       const response=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(12000)});
       if(!response.ok)throw Error("Minute series unavailable");
       const raw=await response.json(), rows=raw.result;
@@ -4310,16 +4312,17 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       state.rows=values.map(([t,o,h,l,c])=>({t,o,h,l,c}));
     })().catch(()=>{}).finally(()=>{
       state.busy=false;
-      if(chartReturnFeed===state&&analyticsVisible())renderChartRead(Date.now());
+      if(chartReturnFeeds.get(symbol)===state&&symbol===activeSymbol&&analyticsVisible())renderChartRead(Date.now());
     });
     return state;
   }
 
-  function buildChartSetups(now,trade){
-    const a=window.miscMonkAuctionRead?.(), utcDay=Math.floor(now/day)*day;
+  function buildChartSetups(now,trade,paper=null){
+    const a=paper??window.miscMonkAuctionRead?.(), utcDay=Math.floor(now/day)*day;
     const cut=Math.floor(now/3600000)*3600000;
-    const current=a?.symbol===activeSymbol&&a.cut*1000===cut&&cut>utcDay;
-    const v=guide?.anchor===utcDay&&guide.prior?guide.prior:current?a.levels:null;
+    const symbol=paper?.symbol??activeSymbol;
+    const current=a?.symbol===symbol&&a.cut*1000===cut&&cut>utcDay;
+    const v=paper?(current?a.levels:null):guide?.anchor===utcDay&&guide.prior?guide.prior:current?a.levels:null;
     if(!v||![v.VAL,v.POC,v.VAH].every(Number.isFinite)||!(v.VAL<v.POC&&v.POC<v.VAH))return null;
     const bar=current?a.bar:null;
     const valid=bar&&[bar.open,bar.high,bar.low,bar.close].every(Number.isFinite)&&bar.low>0&&
@@ -4358,14 +4361,14 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
           reclaim&&dual?"Watch · both value edges were breached; no full rotation confirmation":
           "Watch · needs a "+color+" 1H reclaim inside value"});
     }
-    const returnFeed=valid?liveReturnFeed(activeSymbol,utcDay/1000,cut/1000):null;
+    const returnFeed=valid?liveReturnFeed(symbol,utcDay/1000,cut/1000):null;
     if(returnFeed?.rows){
       const profileKey=[v.VAL,v.POC,v.VAH,v.PDL,v.PDH].join("|");
       if(returnFeed.profileKey!==profileKey){
         returnFeed.profileKey=profileKey;
         returnFeed.sequence=scanSameDayReturn(returnFeed.rows,utcDay/1000,cut/1000,v);
         const ticks={XAUTUSD:.01,BTCUSD:.5,ETHUSD:.05,SOLUSD:.0001};
-        returnFeed.valueEdge=scanChartValueEdge(returnFeed.rows,utcDay/1000,cut/1000,v,ticks[activeSymbol]);
+        returnFeed.valueEdge=scanChartValueEdge(returnFeed.rows,utcDay/1000,cut/1000,v,ticks[symbol]);
       }
     }
     const sequence=returnFeed?.sequence;
@@ -4402,7 +4405,17 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     }
     return paths.length?{notes,paths}:null;
   }
-  window.miscMonkManualPaperPaths=now=>activeSymbol===asset.value?buildChartSetups(now,null)?.paths??[]:[];
+  window.miscMonkManualPaperPaths=async(now,symbol)=>{
+    const start=Math.floor(now/day)*day/1000, cut=Math.floor(now/3600000)*3600;
+    if(cut<=start||Date.now()-cut*1000>=300000)return [];
+    const feed=liveReturnFeed(symbol,start,cut);
+    const [levels]=await Promise.all([window.miscMonkDeltaPriorLevels?.(symbol),feed.ready]);
+    const hour=feed.rows?.slice(-60);
+    if(!levels||hour?.length!==60||Date.now()-cut*1000>=300000)return [];
+    const bar={open:hour[0].o,high:Math.max(...hour.map(x=>x.h)),low:Math.min(...hour.map(x=>x.l)),close:hour.at(-1).c,
+      previous:cut-start>=7200?feed.rows.at(-61).c:NaN};
+    return buildChartSetups(now,null,{symbol,cut,levels,bar})?.paths??[];
+  };
   function chartReadHistory(bundle,symbol,{mode,side},shared){
     const tape=bundle.assets[symbol];
     if(!tape||bundle.stopPolicy!=="objective-level-v1"||!shared||mode==="vp-migrate"&&!tape.valueMigration||mode.startsWith("vp-")&&mode!=="vp-migrate"&&!(tape.valueRejection?.version>=2&&(mode!=="vp-rotation"||tape.valueRejection.rotations)))return null;
@@ -8883,7 +8896,7 @@ main>#panel-performance{
     id("manual-paper-play").disabled=!count||activeCount===count||storageError;
     id("manual-paper-pause").disabled=!activeCount||storageError;
     const heading=node("h3","Paper-trade journal");
-    const note=node("p","Tracks are stored in this browser. Keep the dashboard open on the selected asset to capture new signals. Fills use the modeled signal close and completed minute candles, before costs. Pausing blocks new entries and keeps existing positions under review.");
+    const note=node("p","Tracks are stored in this browser. Keep the dashboard open to capture new signals for all enabled assets, regardless of the asset you’re viewing. Fills use the modeled signal close and completed minute candles, before costs. Pausing blocks new entries and keeps existing positions under review.");
     note.className="comparison-note";
     const activeTracks=tracks.filter(track=>track.active);
     const enabled=node("section");
@@ -8895,7 +8908,7 @@ main>#panel-performance{
       pause.setAttribute("aria-label","Pause "+track.symbol+" "+track.label+" "+track.side);
       pause.addEventListener("click",()=>void update(state=>{if(state[track.key])state[track.key].active=false;}));
       row.append(node("span",track.symbol+" · "+track.label+" · "+track.side+" · 1H · "+
-        (track.symbol===asset.value?"Recording":"Waiting for asset selection")),pause);
+        "Monitoring when the dashboard is open"),pause);
       enabled.append(row);
     }
     const children=[heading,note,enabled];
@@ -8975,7 +8988,7 @@ main>#panel-performance{
     host.hidden=false;
     render();
   };
-  window.miscMonkClearManualPaperSelection=()=>{host.hidden=true;};
+  window.miscMonkClearManualPaperSelection=()=>{selection=null;host.hidden=true;};
   function setPlaying(playing){
     const choices=selection?.choices??[];
     if(!choices.length)return;
@@ -9005,22 +9018,33 @@ main>#panel-performance{
     if(navigator.locks)await navigator.locks.request(storageKey,apply);
     else apply();
   }
-  function observe(){
-    const now=Date.now(), symbol=asset.value, tracks=Object.values(read());
-    if(!tracks.some(track=>track.active&&track.symbol===symbol))return;
-    const paths=window.miscMonkManualPaperPaths?.(now)??[];
-    const candidates=paths.filter(path=>path.stage==="Setup confirmed"&&Number.isFinite(path.closeAt)&&
-      now>=path.closeAt&&now-path.closeAt<300000&&[path.entry,path.stop,path.target].every(value=>Number.isFinite(value)&&value>0));
-    if(!candidates.some(path=>tracks.some(track=>track.key===trackKey(symbol,path.mode,path.side)&&track.active&&path.closeAt>track.started&&!track.rows.some(row=>!row.outcome||row.signal===path.closeAt))))return;
-    void update(state=>{
-      for(const path of candidates){
-        const track=state[trackKey(symbol,path.mode,path.side)];
-        if(!track?.active||path.closeAt<=track.started||track.rows.some(row=>!row.outcome||row.signal===path.closeAt))continue;
-        const direction=path.side==="long"?1:-1;
-        if(direction*(path.entry-path.stop)<=0||direction*(path.target-path.entry)<=0)continue;
-        track.rows.push({signal:path.closeAt,entry:path.entry,stop:path.stop,target:path.target});
-      }
-    });
+  let observing=false;
+  async function observe(){
+    if(observing||storageError)return;
+    const now=Date.now(), cut=Math.floor(now/3600000)*3600000;
+    if(now-cut>=300000)return;
+    const active=Object.values(read()).filter(track=>track.active&&track.started<cut&&
+      !track.rows.some(row=>!row.outcome||row.signal===cut)&&symbols.has(track.symbol));
+    const assets=[...new Set(active.map(track=>track.symbol))];
+    if(!assets.length)return;
+    observing=true;
+    try{
+      const batches=await Promise.allSettled(assets.map(async symbol=>[
+        symbol,await window.miscMonkManualPaperPaths?.(now,symbol)??[]
+      ]));
+      const candidates=batches.flatMap(batch=>batch.status==="fulfilled"?batch.value[1].map(path=>({...path,symbol:batch.value[0]})):[])
+        .filter(path=>path.stage==="Setup confirmed"&&path.closeAt===cut&&[path.entry,path.stop,path.target].every(value=>Number.isFinite(value)&&value>0));
+      if(!candidates.length||Date.now()-cut>=300000)return;
+      await update(state=>{
+        for(const path of candidates){
+          const track=state[trackKey(path.symbol,path.mode,path.side)];
+          if(!track?.active||path.closeAt<=track.started||track.rows.some(row=>!row.outcome||row.signal===path.closeAt))continue;
+          const direction=path.side==="long"?1:-1;
+          if(direction*(path.entry-path.stop)<=0||direction*(path.target-path.entry)<=0)continue;
+          track.rows.push({signal:path.closeAt,entry:path.entry,stop:path.stop,target:path.target});
+        }
+      });
+    }finally{observing=false;}
   }
   async function resolve(){
     if(busy)return;
@@ -9030,6 +9054,7 @@ main>#panel-performance{
     let warning="";
     try{
       for(const {track,row} of open){
+        try{
         const start=row.signal/1000;
         const cutoff=(Math.floor(start/86400)+1)*86400;
         const end=Math.min(Math.floor(Date.now()/60000)*60,cutoff);
@@ -9061,8 +9086,9 @@ main>#panel-performance{
           const current=state[track.key]?.rows.find(item=>item.signal===row.signal&&!item.outcome);
           if(current)Object.assign(current,result);
         });
+        }catch{warning="Waiting for verified minute candles to score one or more open positions.";}
       }
-    }catch{warning="Waiting for verified minute candles to score an open position.";}
+    }catch{warning="Waiting for verified minute candles to score one or more open positions.";}
     finally{busy=false;if(feedError!==warning){feedError=warning;render();}}
   }
   document.addEventListener("miscmonk:auction",observe);
