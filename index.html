@@ -1795,6 +1795,14 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
   </div>
     <p class="comparison-note" id="playbook-live-match" hidden></p><button type="button" id="fa-directional-view" hidden>Show legacy research</button><label id="vp-reviewed-side-label" hidden>Event <select id="vp-reviewed-side"><option value="vp-edge|long">Long · VAL Rejection → POC</option><option value="vp-edge|short">Short · VAH Rejection → POC</option><option value="vp-rotation|long">Long · VAL → VAH inside-value rotation</option><option value="vp-rotation|short">Short · VAH → VAL inside-value rotation</option><option value="vp-migrate|both">Developing Value Migrates</option></select></label>
       <label id="vp-reviewed-frame-label" hidden>Entry timeframe <select id="vp-reviewed-frame"><option value="60">1H close</option><option value="1">1m BOS/CHoCH</option><option value="2">2m BOS/CHoCH</option><option value="3">3m BOS/CHoCH</option><option value="5">5m BOS/CHoCH</option><option value="15">15m BOS/CHoCH</option></select></label><p class="comparison-note" id="fa-legacy-note" hidden>Legacy Failed Auction research: no 1H candle-color requirement. The old POC-retest variant can fill on touch.</p>
+    <div id="trend-reviewed-controls" class="fa-mc-selectors" hidden>
+      <label id="trend-reviewed-event-label">Event <select id="trend-reviewed-event">
+        <option value="tc-pdh-long">PDH breakout → retest · Long</option>
+        <option value="tc-pdl-short">PDL breakdown → retest · Short</option>
+      </select></label>
+      <button type="button" id="trend-reviewed-guide">Open rulebook</button>
+      <button type="button" id="trend-archive-toggle">Show archived trend studies</button>
+    </div>
     <div id="rf-performance-controls" class="fa-mc-selectors" hidden>
       <label id="rf-event-control">Event <select id="rf-selected-event"><option value="rf-pdh-short">PDH failed breakout → VAH · Short</option><option value="rf-pdl-long">PDL failed breakout → VAL · Long</option></select></label>
       <button type="button" id="rf-rulebook">Open rulebook</button>
@@ -1957,6 +1965,24 @@ function miscMonkTradeSharpe(values){
 #panel-performance #vp-results-matrix button{width:100%;min-height:32px;padding:3px 5px;border:1px solid transparent;border-radius:6px;background:transparent;box-shadow:none;color:inherit;font:inherit;white-space:nowrap}
 #panel-performance #vp-results-matrix button:is(:hover,[aria-pressed="true"]){background:#edce9910;border-color:#edce9980}
 #panel-performance #vp-results-matrix small{display:block;color:#d2c2e4;font-size:10px;font-weight:400;white-space:nowrap}
+</style>
+<section id="trend-results-matrix" aria-labelledby="trend-results-title" hidden>
+  <h4 id="trend-results-title">Playbook events</h4>
+  <div class="fa-structure-scroll"><table aria-labelledby="trend-results-title"><thead><tr><th scope="col">Event</th><th scope="col">1H close</th></tr></thead><tbody id="trend-results-rows"></tbody></table></div>
+  <p class="comparison-note">Gross R uses the modeled exit price before fees. Net results and earlier variants are available in archived trend studies.</p>
+</section>
+<style>
+#panel-performance :is(#trend-reviewed-controls,#trend-reviewed-event-label,#trend-reviewed-guide,#trend-results-matrix)[hidden]{display:none!important}
+#panel-performance #trend-reviewed-controls{margin:5px 0}
+#panel-performance #trend-results-matrix{margin:8px 0;background:transparent;box-shadow:none}
+#panel-performance #trend-results-title{margin:3px 0;color:var(--perf-gold)}
+#panel-performance #trend-results-matrix th{text-align:left}
+#panel-performance #trend-results-matrix td{text-align:center}
+#panel-performance #trend-results-matrix button{width:100%;background:transparent;border-color:transparent;font:inherit}
+#panel-performance #trend-results-matrix button:is(:hover,[aria-pressed="true"]){background:#edce9910;border-color:#edce9980}
+#panel-performance #trend-results-matrix button small{display:block;color:var(--perf-muted)}
+#panel-performance[data-trend-reviewed] #performance-selection{display:none!important}
+#panel-performance[data-trend-reviewed] #fa-directional-fills:not([hidden]){display:block!important}
 </style>
 <div id="fa-directional-table" hidden>
 <section id="fa-validation" aria-label="Independent validation" hidden>
@@ -7272,6 +7298,12 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     chartButton.textContent=chartPanel.hidden?"Show event chart":"Hide event chart";
     updateChart();
   }
+  window.miscMonkOpenTrendGuide=id=>{
+    if(!trendRulebookGroups.some(group=>group.events.some(([key])=>key===id)))return;
+    rulebookSelections.set(rulebookName,[rulebookEvent,rulebookTiming]);
+    rulebookName="Trend Continuation";rulebookEvent=id;rulebookTiming="original";eventChartOpen=true;
+    byId("tab-playbook").click();refreshRulebook();
+  };
   window.miscMonkOpenRangeFailureGuide=id=>{
     if(!rangeFailure.some(x=>x.id===id))return;
     rulebookSelections.set(rulebookName,[rulebookEvent,rulebookTiming]);
@@ -8039,7 +8071,7 @@ setInterval(load,15*60*1000);
 <style>
 #panel-performance[data-fa-directional] :is(#fa-date-controls,#performance-scope,#fa-paper-results,#mm-stop-unavailable,#playbook-live-match,#fa-stats-toggle,#fa-log-toggle,#fa-monte-carlo-toggle,#fa-monte-carlo){display:none}
 #panel-performance[data-fa-directional] :is(#fa-directional-view,#fa-forward-toggle,#outlier-events-toggle){display:none!important}
-#panel-performance[data-fa-directional]:not([data-vp-reviewed]):not([data-rf-reviewed]) #fa-directional-fills{display:none!important}
+#panel-performance[data-fa-directional]:not([data-vp-reviewed]):not([data-rf-reviewed]):not([data-trend-reviewed]) #fa-directional-fills{display:none!important}
 #panel-performance :is(#vp-reviewed-side-label,#vp-reviewed-frame-label)[hidden]{display:none}
 #panel-performance :is(#vp-reviewed-side-label,#vp-reviewed-frame-label){display:flex;align-items:center;gap:5px;font-size:11px}
 #panel-performance :is(#vp-reviewed-side,#vp-reviewed-frame){padding:3px 5px;min-height:27px;font:inherit;max-width:100%}
@@ -8563,6 +8595,57 @@ setInterval(load,15*60*1000);
  rfSelect.onchange=()=>{limit=20;render();};
  rfToggle.onclick=()=>{rfArchive=!rfArchive;limit=20;render();};
  $("rf-rulebook").onclick=()=>window.miscMonkOpenRangeFailureGuide?.(rfSelect.value);
+ const trendSelect=$("trend-reviewed-event"),trendToggle=$("trend-archive-toggle"),trendMatrix=$("trend-results-matrix");
+ const trendCandidates=[["tc-direct-pdh","PDH breakout · Long"],["tc-direct-pdl","PDL breakdown · Short"],["tc-direct-vah","VAH breakout · Long"],["tc-direct-val","VAL breakdown · Short"]];
+ let trendArchive=false,trendData,trendLoading,trendFailed=false;
+ trendSelect.onchange=()=>{limit=20;render();};
+ trendToggle.onclick=()=>{trendArchive=!trendArchive;limit=20;render();};
+ $("trend-reviewed-guide").onclick=()=>window.miscMonkOpenTrendGuide?.(trendSelect.value);
+ function trendScoreRows(trades){
+   return trades.map(t=>[t.entryAt,t.exitAt,Number(t.outcome==="target"),t.side*(t.exit-t.entry)/t.unit,
+     t.side===1?"long":"short",null,t.entry,t.stop,t.target,t.outcome,t.amb]);
+ }
+ function renderReviewedTrend(){
+   if(!trendData&&!trendLoading&&!trendFailed)trendLoading=(async()=>{
+     const source=$("mm-revised-trend-tape").textContent.trim();
+     const bytes=Uint8Array.from(atob(source),c=>c.charCodeAt(0));
+     const data=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+     if(data.version!==1||!data.assets)throw Error("Unexpected Trend Continuation replay");
+     trendData=data;
+   })().catch(()=>{trendFailed=true;}).finally(render);
+   const tape=trendData?.assets[asset.value];
+   table.hidden=vpMatrix.hidden=rfMatrix.hidden=true;
+   trendMatrix.hidden=fills.hidden=charts.hidden=headerStats.hidden=!tape;
+   if(!tape){status.textContent=trendFailed?"Trend Continuation backtest unavailable.":"Loading revised 1H Trend Continuation results…";return;}
+   const coverage=tape.coverage.map(date),first=coverage[0],last=coverage.at(-1);
+   const activeOption=trendSelect.selectedOptions[0];
+   const id=activeOption.value,direction=id.endsWith("long")?"long":"short";
+   const rows=trendScoreRows(tape.tapes[id]?.rows??[]);
+   status.textContent="Full sample · "+first+" to "+last+" UTC · "+coverage.length+" verified sessions. Retest then qualifying 1H close · prior "+(direction==="long"?"VAH":"VAL")+" stop · 2R target. Gross R uses modeled exit slippage, before fees and funding.";
+   $("fa-validation-summary").textContent="Full-sample historical replay. Independent validation is unavailable.";
+   if(scorecard.parentElement!==headerStats)headerStats.append(scorecard);
+   const matrixRow=(label,button)=>{
+     const row=el("tr",""),head=el("th",label),cell=el("td","");
+     head.scope="row";cell.append(button);row.append(head,cell);return row;
+   };
+   const scored=Array.from(trendSelect.options,option=>{
+     const sample=trendScoreRows(tape.tapes[option.value]?.rows??[]);
+     const button=el("button",sample.length?r(sum(sample)):"—");button.type="button";
+     button.setAttribute("aria-pressed",String(option.value===id));
+     button.append(el("small",sample.length+" resolved trades"));
+     button.onclick=()=>{trendSelect.value=option.value;limit=20;render();};
+     return matrixRow(option.textContent,button);
+   });
+   const band=el("tr",""),bandTitle=el("th","Breakout close · No retest");
+   bandTitle.colSpan=2;band.append(bandTitle);
+   const candidates=trendCandidates.map(([key,label])=>{
+     const button=el("button","Research only · Open rulebook");button.type="button";
+     button.onclick=()=>window.miscMonkOpenTrendGuide?.(key);
+     return matrixRow(label,button);
+   });
+   $("trend-results-rows").replaceChildren(...scored,band,...candidates);
+   renderSelection([id,activeOption.textContent,id,direction],"1H close",60,rows,sec(first),sec(last)+86400,coverage,{disablePaper:true});
+ }
  function renderRangeFailure(){
    if(!rfData&&!rfLoading&&!rfFailed)rfLoading=(async()=>{
      const bytes=Uint8Array.from(atob($("rf-reviewed-bundle").textContent.trim()),c=>c.charCodeAt(0));
@@ -8591,7 +8674,14 @@ setInterval(load,15*60*1000);
    window.miscMonkClearManualPaperSelection?.();
    const fa=book.value==="Failed Auction",profile=book.value==="research-profile";
    const rfSupported=book.value==="Order Flow Reversal"&&["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"].includes(asset.value),rf=rfSupported&&!rfArchive;
-   const show=fa&&active||profile||rf;
+   const trendSupported=book.value==="Trend Continuation"&&["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"].includes(asset.value);
+   const trend=trendSupported&&!trendArchive;
+   $("trend-reviewed-controls").hidden=!trendSupported;
+   $("trend-reviewed-event-label").hidden=$("trend-reviewed-guide").hidden=!trend;
+   trendToggle.textContent=trendArchive?"Show reviewed trend results":"Show archived trend studies";
+   panel.toggleAttribute("data-trend-reviewed",trend);
+   trendMatrix.hidden=!trend;
+   const show=fa&&active||profile||rf||trend;
    $("rf-performance-controls").hidden=!rfSupported;
    $("rf-event-control").hidden=$("rf-rulebook").hidden=!rf;
    rfToggle.textContent=rfArchive?"Show reviewed failed-breakout results":"Show archived reversal studies";
@@ -8604,15 +8694,16 @@ setInterval(load,15*60*1000);
    frameLabel.firstChild.textContent=vpMode==="vp-migrate"?"Study timeframe ":"Entry timeframe ";
    for(const option of vpFrame.options)option.textContent=option.value==="60"?(vpMode==="vp-migrate"?"1H study":"1H close"):option.value+(vpMode==="vp-migrate"?"m study":"m BOS/CHoCH");
    panel.toggleAttribute("data-vp-reviewed",show&&profile);
-   card.setAttribute("aria-label",rf?"Reviewed reversal results":profile?"Volume Profile results":"Failed Auction results");
+   card.setAttribute("aria-label",rf?"Reviewed reversal results":trend?"Reviewed Trend Continuation results":profile?"Volume Profile results":"Failed Auction results");
    view.hidden=!fa;view.textContent=active?"Show legacy research":"Show reviewed results";
    $("fa-legacy-note").hidden=!fa||active;panel.toggleAttribute("data-fa-directional",show);card.hidden=!show;
-   eventPicker.hidden=profile||rf||!show||!!bundle&&!bundle.assets[asset.value];
+   eventPicker.hidden=profile||rf||trend||!show||!!bundle&&!bundle.assets[asset.value];
    $("fa-reviewed-timeframe-label").hidden=eventPicker.hidden;
    faTimeframe.value=String(frame);
    headerStats.hidden=!show||!bundle?.assets[asset.value];
    if(!show||panel.hidden)return;
    if(rf){renderRangeFailure();return;}
+   if(trend){renderReviewedTrend();return;}
    if(!bundle&&!loading)loading=(async()=>{
       const bytes=Uint8Array.from(atob(get("bundle").textContent.trim()),c=>c.charCodeAt(0));
       const data=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();

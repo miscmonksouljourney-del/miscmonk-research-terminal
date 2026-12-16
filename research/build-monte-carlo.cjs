@@ -34,6 +34,22 @@ if(require.main===module){
   assert(source,'Missing Failed Auction replay bundle');
   const tape=JSON.parse(z.gunzipSync(Buffer.from(source,'base64')));
   const output=build(tape,token(source));
+  const trendSource=html.match(/id="mm-revised-trend-tape"[^>]*>([\s\S]*?)<\/script>/)?.[1]?.trim();
+  if(trendSource){
+    const trend=JSON.parse(z.gunzipSync(Buffer.from(trendSource,'base64')));
+    assert(trend.version===1&&trend.assets,"Unsupported Trend Continuation dataset");
+    for(const [asset,tape] of Object.entries(trend.assets)){
+      const coverage=tape.coverage.map(day=>new Date(day*1000).toISOString().slice(0,10));
+      for(const [id,cohort] of Object.entries(tape.tapes)){
+        const side=id.endsWith('-long')?'long':'short';
+        const rows=cohort.rows.map(trade=>[trade.exitAt,trade.side*(trade.exit-trade.entry)/trade.unit]);
+        const result=output.results[[asset,id,side,60].join('|')]={n:rows.length,sessions:coverage.length};
+        const {blocks,reason}=sessionBlocks(coverage,rows);
+        if(reason)result.reason=reason;
+        else result.m=simulate(blocks);
+      }
+    }
+  }
   const results=Object.values(output.results);
   assert(results.some(r=>r.m),'Monte Carlo has no usable cohort');
   assert(results.every(r=>!r.m||JSON.stringify(r.m.end)===JSON.stringify(r.m.series.at(-1))),'Chart finish differs from result');
