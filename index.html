@@ -1920,6 +1920,22 @@ function miscMonkTradeSharpe(values){
 </div>
 </figure>
 </div>
+<section id="vp-results-matrix" aria-labelledby="vp-results-heading" hidden>
+  <h4 id="vp-results-heading">Volume Profile results</h4>
+  <div class="fa-structure-scroll"><table aria-labelledby="vp-results-heading"><thead><tr id="vp-results-head"><th scope="col">Event</th></tr></thead><tbody id="vp-results-rows"></tbody></table></div>
+  <p class="comparison-note">Gross R and resolved trades. Developing Value Migrates uses the same 30-minute checkpoints for the 1–15m study views.</p>
+</section>
+<style>
+#panel-performance #vp-results-matrix{margin-top:8px;padding:8px;border:1px solid var(--perf-line);border-radius:8px;font-size:12px}
+#panel-performance #vp-results-matrix[hidden]{display:none}
+#panel-performance #vp-results-heading{margin:0 0 6px;color:var(--perf-gold)}
+#panel-performance #vp-results-matrix table{width:100%;min-width:660px;table-layout:fixed}
+#panel-performance #vp-results-matrix tr>:first-child{width:29%;text-align:left}
+#panel-performance #vp-results-matrix td{text-align:center}
+#panel-performance #vp-results-matrix button{width:100%;padding:4px;font:inherit;white-space:normal}
+#panel-performance #vp-results-matrix button[aria-pressed="true"]{color:var(--perf-gold);border-color:var(--perf-gold)}
+#panel-performance #vp-results-matrix small{display:block;color:var(--perf-muted);white-space:nowrap}
+</style>
 <div id="fa-directional-table" hidden>
 <section id="fa-validation" aria-label="Independent validation" hidden>
   <div class="fa-validation-head"><span id="fa-validation-label">Independent validation</span><strong id="fa-validation-status" data-evidence="not-tested">Not yet validated</strong></div>
@@ -8297,6 +8313,47 @@ setInterval(load,15*60*1000);
    if(view==="backtest")render();
  });
  const vpSide=$("vp-reviewed-side"),vpFrame=$("vp-reviewed-frame");
+ const vpMatrix=$("vp-results-matrix");
+ $("vp-results-head").append(...frames.map(([tf,label])=>{
+   const th=el("th",label);th.scope="col";return th;
+ }));
+ function renderProfileMatrix(tape,selectedFrame){
+   const rows=Array.from(vpSide.options,option=>{
+     const [mode,side]=option.value.split("|");
+     const row=el("tr",""), title=el("th",option.textContent);
+     title.scope="row";
+     row.append(title);
+     for(const [tf,label] of frames){
+       const cell=el("td","");
+       const cohort=reviewedValueRejection(tape,mode,side,tf);
+       if(!cohort){
+         cell.textContent="—";
+         cell.title="No reviewed setup for this timeframe";
+       }else{
+         const trades=reviewedRows(tape,"directional",mode,tf,side);
+         const result=trades.length?r(sum(trades)):"—";
+         const count=trades.length+" "+(trades.length===1?"trade":"trades");
+         const button=el("button",result);
+         button.type="button";
+         button.setAttribute("aria-label",option.textContent+", "+label+", "+count+(trades.length?", "+result:""));
+         button.setAttribute("aria-pressed",String(vpSide.value===option.value&&selectedFrame===tf));
+         button.append(el("small",count));
+         button.addEventListener("click",()=>{
+           vpSide.value=option.value;
+           vpFrame.value=String(tf);
+           limit=20;
+           render();
+           if(!selectedMC.hidden)selectedMC.scrollIntoView({block:"start"});
+         });
+         cell.append(button);
+       }
+       row.append(cell);
+     }
+     return row;
+   });
+   $("vp-results-rows").replaceChildren(...rows);
+ }
+
  for(const control of [vpSide,vpFrame])control.addEventListener("change",()=>{limit=20;render();});
  function render(){
    if(panel.dataset.resultsView==="forward")return;
@@ -8326,8 +8383,10 @@ setInterval(load,15*60*1000);
    const tape=bundle?.assets[asset.value];
    const vpInfo=profile&&tape?reviewedValueRejection(tape,vpMode,vpDirection,vpTF):null;
    const missing=!tape||profile&&!vpInfo;
+   vpMatrix.hidden=!profile||!tape;
+   if(profile&&tape)renderProfileMatrix(tape,vpTF);
    table.hidden=profile||missing;fills.hidden=get("charts").hidden=missing;
-   if(missing){headerStats.hidden=true;status.textContent=failed?"Reviewed results unavailable. Other research is separate.":bundle?"No reviewed "+(profile?"VAL Rejection":"Failed Auction")+" backtest for this asset.":"Loading reviewed results…";return;}
+   if(missing){headerStats.hidden=true;status.textContent=failed?"Reviewed results unavailable. Other research is separate.":bundle?"No reviewed "+(profile?"Volume Profile":"Failed Auction")+" backtest for this asset.":"Loading reviewed results…";return;}
    if(scorecard.parentElement!==headerStats)headerStats.append(scorecard);
    const firstDay=tape.coverage.reduce((first,d)=>d<first?d:first,bundle.through);
    const lastDay=tape.coverage.reduce((last,d)=>d>last?d:last,firstDay);
