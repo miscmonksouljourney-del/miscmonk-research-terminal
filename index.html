@@ -1796,12 +1796,12 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
     <p class="comparison-note" id="playbook-live-match" hidden></p><button type="button" id="fa-directional-view" hidden>Show legacy research</button><label id="vp-reviewed-side-label" hidden>Event <select id="vp-reviewed-side"><option value="vp-edge|long">Long · VAL Rejection → POC</option><option value="vp-edge|short">Short · VAH Rejection → POC</option><option value="vp-rotation|long">Long · VAL → VAH inside-value rotation</option><option value="vp-rotation|short">Short · VAH → VAL inside-value rotation</option><option value="vp-migrate|both">Developing Value Migrates</option></select></label>
       <label id="vp-reviewed-frame-label" hidden>Entry timeframe <select id="vp-reviewed-frame"><option value="60">1H close</option><option value="1">1m BOS/CHoCH</option><option value="2">2m BOS/CHoCH</option><option value="3">3m BOS/CHoCH</option><option value="5">5m BOS/CHoCH</option><option value="15">15m BOS/CHoCH</option></select></label><p class="comparison-note" id="fa-legacy-note" hidden>Legacy Failed Auction research: no 1H candle-color requirement. The old POC-retest variant can fill on touch.</p>
     <div id="trend-reviewed-controls" class="fa-mc-selectors" hidden>
-      <label id="trend-reviewed-event-label">Event <select id="trend-reviewed-event">
+      <label id="trend-reviewed-event-label">Event <select id="trend-reviewed-event"><optgroup label="Breakout → Retest">
         <option value="tc-pdh-long">PDH breakout → retest · Long</option>
         <option value="tc-pdl-short">PDL breakdown → retest · Short</option>
         <option value="tc-vah-long">VAH acceptance → retest · Long</option>
         <option value="tc-val-short">VAL acceptance → retest · Short</option>
-      </select></label>
+      </optgroup><optgroup label="Breakout close · No retest"><option value="tc-direct-pdh">PDH breakout · Long</option><option value="tc-direct-pdl">PDL breakdown · Short</option><option value="tc-direct-vah">VAH breakout · Long</option><option value="tc-direct-val">VAL breakdown · Short</option></optgroup></select></label>
       <label id="trend-reviewed-frame-label">Entry timeframe <select id="trend-reviewed-frame"><option value="60">1H close</option><option value="1">1m BOS/CHoCH</option><option value="2">2m BOS/CHoCH</option><option value="3">3m BOS/CHoCH</option><option value="5">5m BOS/CHoCH</option><option value="15">15m BOS/CHoCH</option></select></label>
       <button type="button" id="trend-reviewed-guide">Open rulebook</button>
       <button type="button" id="trend-archive-toggle">Show archived trend studies</button>
@@ -5724,30 +5724,31 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       ]};
   }
   const trendDirect=[
-    {id:"tc-direct-pdh",edge:"PDH",down:false,title:"PDH breakout · Long"},
-    {id:"tc-direct-pdl",edge:"PDL",down:true,title:"PDL breakdown · Short"},
-    {id:"tc-direct-vah",edge:"VAH",down:false,target:"PDH",title:"VAH breakout · Long"},
-    {id:"tc-direct-val",edge:"VAL",down:true,target:"PDL",title:"VAL breakdown · Short"}
+    {id:"tc-direct-pdh",edge:"PDH",stop:"VAH",down:false,title:"PDH breakout · Long"},
+    {id:"tc-direct-pdl",edge:"PDL",stop:"VAL",down:true,title:"PDL breakdown · Short"},
+    {id:"tc-direct-vah",edge:"VAH",stop:"POC",down:false,target:"PDH",title:"VAH breakout · Long"},
+    {id:"tc-direct-val",edge:"VAL",stop:"POC",down:true,target:"PDL",title:"VAL breakdown · Short"}
   ];
-  function trendDirectChart(spec){
-    const {down,edge,target}=spec, direction=down?"below":"above", side=down?"short":"long";
+  function trendDirectChart(spec,frame){
+    const {down,edge,stop,target}=spec, direction=down?"below":"above",side=down?"short":"long",hour=frame===60,swing=down?"low":"high";
     const rows=[
-      ["Enter at breakout close","Enter "+side+" at the first completed 1H candle close strictly "+direction+" prior "+edge+" after the previous close was at or on the other side. No retest or BOS/CHoCH is required.",2],
-      ["Exit target",target?
-        "Use prior "+target+" as the main target. It must still be "+direction+" the entry at the breakout close; otherwise skip the level-target setup. Treat 2R as a separate research candidate, not a fallback target.":
-        "Take profit at 2R, twice the entry-to-stop distance. The objective stop is not yet defined, so there is no executable 2R price or scored result.",6]
+      [hour?"Enter at the 1H breakout close":"Confirm the 1H breakout",
+        "The first completed 1H candle closes strictly "+direction+" prior "+edge+" after the previous hourly close was at or on the other side. "+(hour?"Enter "+side+" at that close. ":"This arms the setup. ")+"No retest is required.",2],
+      ...(!hour?[["Enter at the "+frame+"m BOS/CHoCH close",
+        "Enter "+side+" on the close of the first later directional "+frame+"m candle that breaks a confirmed swing "+swing+". No next-candle entry or retest.",5]]:[]),
+      ["Objective Stop and exit", "Stop at prior "+stop+". "+(target?"Target prior "+target+". The target must still be ahead of both the 1H breakout close and the eventual entry.":"Target 2R, twice the actual entry-to-stop distance.")+" Close at UTC session end if neither is reached.",hour?6:8]
     ];
-    const exit=target?"Prior "+target:"2R · illustration only";
-    return {profile:true,kind:"direct-trend",down,rows,
-      detail:"New rule · 1H breakout-close entry · No retest",
-      path:[.72,.65,.48,.42,.39,.31,.23],
-      levels:[[.59,"Prior "+edge],[.23,exit,2]],
+    return {profile:true,variant:!hour,kind:"direct-trend",down,rows,
+      detail:"Reviewed no-retest rule · "+(hour?"1H breakout-close entry":frame+"m BOS/CHoCH close after 1H breakout"),
+      path:hour?[.72,.65,.48,.42,.37,.26,.12]:[.72,.65,.50,.48,.535,.46,.39,.32,.14],
+      levels:[[.59,"Prior "+edge],[hour?.66:.62,"Stop · prior "+stop,hour?2:5],[hour?.12:.14,target?"Target · prior "+target:"2R target",hour?2:5]],
+      structure:hour?null:{from:3,bar:5,price:.48},
       points:rows.map(x=>x[2]),rules:rows.map(x=>x[0]+": "+x[1]),shortLabels:rows.map(x=>x[0]),
       assumptions:[
-        ["References and timing","Use fixed levels from the prior completed UTC session. A wick through "+edge+" is not an entry. A close on the level is not a breakout."],
-        ["Objective Stop","Pending definition. The one-tick buffer beyond a retest candle from the retest playbook does not transfer to a setup with no retest."],
-        ["Research and testing",target?"The prior "+target+" target is the main variant; test 2R separately using the same entry and the same approved stop.":"2R is the primary target once the stop rule has been defined."],
-        ["Status","Illustration only. No backtest stats, paper entries, cutoff rules, or cost assumptions have been assigned to this new playbook event."]
+        ["Reference levels","Use fixed levels from the same completed prior UTC session. A wick through "+edge+" or a close on the level does not trigger the 1H setup."],
+        ["Entry and invalidation",hour?"The 1H breakout candle close is the entry. Skip unless it is strictly inside the planned stop-target bracket.":"Confirm swings with two completed candles on each side. Only a fresh break after the 1H breakout qualifies. While waiting, a selected-timeframe close back at or through "+edge+", a stop touch, or a fixed-target touch cancels the setup."],
+        ["Exit model","The backtest checks each minute open first. If the same minute then touches both stop and target in an unknown order, score stop first and flag it. Performance shows gross R after modeled exit slippage, before fees and funding."],
+        ...(target?[["Research candidate","2R is a separate target variant using the same entry and stop. It is not a fallback when the primary target is behind price and is not included in these results."]]:[])
       ]};
   }
   function revisedPriorRetestChart(spec){
@@ -6476,7 +6477,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       syncPlayback();
       return;
     }
-    const model=failedExtreme?rangeFailureChart(failedExtreme):directTrend?trendDirectChart(directTrend):isProfile?vpProfileGuide(rulebookEvent,frame):variantGuide?faVariantGuide(guide.variant,singleSide??"long",guideFrame).model:reclaimGuide?faExample(singleSide??"long",guideFrame):chartModel(rulebookName,rulebookEvent,frame,catalogEvent);
+    const model=failedExtreme?rangeFailureChart(failedExtreme):directTrend?trendDirectChart(directTrend,frame):isProfile?vpProfileGuide(rulebookEvent,frame):variantGuide?faVariantGuide(guide.variant,singleSide??"long",guideFrame).model:reclaimGuide?faExample(singleSide??"long",guideFrame):chartModel(rulebookName,rulebookEvent,frame,catalogEvent);
     const signature=[rulebookName,rulebookEvent,catalogEvent&&!isProfile?"study":rulebookTiming].join("|");
     if(playback?.signature!==signature){
       const displayStatic=reducedEventMotion.matches;
@@ -7286,7 +7287,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     syncRulebookEvent(rulebookEvent,!hasEvent,hasEvent?"":"Definition only",eventTracks(groups));
     const profile=rulebookName==="research-profile",showStudy=profile&&rulebookEvent!=="vp-poc"&&!profileEdgeDrafts.has(rulebookEvent);
     const profileRotation=profile&&rulebookEvent.startsWith("guide-vp-rotate-");
-    const timingHidden=(study&&!showStudy&&!profileRotation)||!hasEvent||rulebookName==="Trend Continuation"&&trendDirect.some(x=>x.id===rulebookEvent)||rulebookName==="Order Flow Reversal"&&rangeFailure.some(x=>x.id===rulebookEvent);
+    const timingHidden=(study&&!showStudy&&!profileRotation)||!hasEvent||rulebookName==="Order Flow Reversal"&&rangeFailure.some(x=>x.id===rulebookEvent);
     byId("rulebook-entry-label").textContent=showStudy?"Study timeframe":"Entry timeframe";
     const frameGroup=byId("rulebook-entry-choice-group-guide-frames");
     if(frameGroup)frameGroup.textContent=showStudy?"Study timeframe":"Entry timeframe";
@@ -8598,7 +8599,7 @@ setInterval(load,15*60*1000);
  const trendFrame=$("trend-reviewed-frame");
  trendFrame.onchange=()=>{limit=20;render();};
  const trendSelect=$("trend-reviewed-event"),trendToggle=$("trend-archive-toggle"),trendMatrix=$("trend-results-matrix");
- const trendCandidates=[["tc-direct-pdh","PDH breakout · Long"],["tc-direct-pdl","PDL breakdown · Short"],["tc-direct-vah","VAH breakout · Long"],["tc-direct-val","VAL breakdown · Short"]];
+ const directRisk={"tc-direct-pdh":["long","VAH","2R"],"tc-direct-pdl":["short","VAL","2R"],"tc-direct-vah":["long","POC","PDH"],"tc-direct-val":["short","POC","PDL"]};
  let trendArchive=false,trendData,trendLoading,trendFailed=false;
  trendSelect.onchange=()=>{limit=20;render();};
  trendToggle.onclick=()=>{trendArchive=!trendArchive;limit=20;render();};
@@ -8609,7 +8610,7 @@ setInterval(load,15*60*1000);
  }
  function renderReviewedTrend(){
    if(!trendData&&!trendLoading&&!trendFailed)trendLoading=(async()=>{
-     const response=await fetch("trend-reviewed.b64",{cache:"no-store"});
+     const response=await fetch("trend-reviewed.b64?v=no-retest-v1",{cache:"no-store"});
      if(!response.ok)throw Error("Trend replay unavailable");
      const bytes=Uint8Array.from(atob((await response.text()).trim()),c=>c.charCodeAt(0));
      const data=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
@@ -8622,16 +8623,12 @@ setInterval(load,15*60*1000);
    if(!tape){status.textContent=trendFailed?"Trend Continuation backtest unavailable.":"Loading revised Trend Continuation results…";return;}
    const coverage=tape.coverage.map(date),first=coverage[0],last=coverage.at(-1);
    const activeOption=trendSelect.selectedOptions[0];
-   const id=activeOption.value,direction=id.endsWith("long")?"long":"short";
+   const id=activeOption.value,direct=directRisk[id],direction=direct?.[0]??(id.endsWith("long")?"long":"short");
    const tf=Number(trendFrame.value), tfLabel=tf===60?"1H close":tf+"m BOS/CHoCH";
    const rows=trendScoreRows(tape.tapes[id+":"+tf]?.rows??[]);
-   status.textContent="Full sample · "+first+" to "+last+" UTC · "+coverage.length+" verified sessions. "+tfLabel+" · "+(id.startsWith("tc-pd")?"prior "+(direction==="long"?"VAH":"VAL")+" stop · 2R target.":"prior POC stop · prior "+(direction==="long"?"PDH":"PDL")+" target.")+" Gross R before fees and funding.";
+   status.textContent="Full sample · "+first+" to "+last+" UTC · "+coverage.length+" verified sessions. "+tfLabel+" · "+(direct?"No retest · prior "+direct[1]+" stop · "+(direct[2]==="2R"?"2R":"prior "+direct[2])+" target.":id.startsWith("tc-pd")?"prior "+(direction==="long"?"VAH":"VAL")+" stop · 2R target.":"prior POC stop · prior "+(direction==="long"?"PDH":"PDL")+" target.")+" Gross R before fees and funding.";
    $("fa-validation-summary").textContent="Full-sample historical replay. Independent validation is unavailable.";
    if(scorecard.parentElement!==headerStats)headerStats.append(scorecard);
-   const matrixRow=(label,button)=>{
-     const row=el("tr",""),head=el("th",label),cell=el("td","");
-     head.scope="row";cell.append(button);row.append(head,cell);return row;
-   };
    const scored=Array.from(trendSelect.options,option=>{
      const row=el("tr",""),title=el("th",option.textContent);
      title.scope="row";row.append(title);
@@ -8649,12 +8646,8 @@ setInterval(load,15*60*1000);
    });
    const band=el("tr",""),bandTitle=el("th","Breakout close · No retest");
    bandTitle.colSpan=frames.length+1;band.append(bandTitle);
-   const candidates=trendCandidates.map(([key,label])=>{
-     const button=el("button","Under review · Open rulebook");button.type="button";
-     button.onclick=()=>window.miscMonkOpenTrendGuide?.(key);
-     const row=matrixRow(label,button);row.lastElementChild.colSpan=frames.length;return row;
-   });
-   $("trend-results-rows").replaceChildren(...scored,band,...candidates);
+   band.className="fa-matrix-band";
+   $("trend-results-rows").replaceChildren(...scored.slice(0,4),band,...scored.slice(4));
    renderSelection([id,activeOption.textContent,id,direction],tfLabel,tf,rows,sec(first),sec(last)+86400,coverage,{disablePaper:true});
  }
  function renderRangeFailure(){

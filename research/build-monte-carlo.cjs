@@ -43,7 +43,7 @@ if(require.main===module){
       const coverage=tape.coverage.map(day=>new Date(day*1000).toISOString().slice(0,10));
       for(const [key,cohort] of Object.entries(tape.tapes)){
         const [id,timeframe='60']=key.split(':');
-        const side=id.endsWith('-long')?'long':'short';
+        const side=cohort.side??(id.endsWith('-long')?'long':'short');
         const rows=cohort.rows.map(trade=>[trade.exitAt%86400===0&&trade.exitAt>trade.entryAt?trade.exitAt-1:trade.exitAt,trade.side*(trade.exit-trade.entry)/trade.unit]);
         const result=output.results[[asset,id,side,timeframe].join('|')]={n:rows.length,sessions:coverage.length};
         const {blocks,reason}=sessionBlocks(coverage,rows);
