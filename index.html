@@ -8909,17 +8909,6 @@ main>#panel-performance{
 }
 </style>
 <style>
-#panel-performance .fa-paper-batch{border:1px solid var(--perf-line);border-radius:9px;padding:8px 10px;margin:8px 0;background:transparent}
-#panel-performance .fa-paper-batch summary{color:var(--perf-gold);cursor:pointer;font-weight:650}
-#panel-performance .fa-paper-batch p{color:var(--perf-muted);margin:5px 0}
-#panel-performance .fa-paper-batch-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:7px;margin:7px 0}
-#panel-performance .fa-paper-batch fieldset{min-width:0;border:1px solid var(--perf-line);border-radius:6px;margin:0;padding:4px 8px}
-#panel-performance .fa-paper-batch legend{color:var(--perf-gold);padding:0 4px}
-#panel-performance .fa-paper-batch fieldset label{display:flex;align-items:center;gap:6px;padding:3px 0;cursor:pointer}
-#panel-performance .fa-paper-batch input{accent-color:#edce99;flex:none}
-#panel-performance .fa-paper-batch label small{margin-inline-start:auto;color:#8cd7b6}
-#panel-performance .fa-paper-batch-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
-@media(pointer:coarse){#panel-performance .fa-paper-batch fieldset label{min-height:36px}}
 </style>
 <script>
 (() => {
@@ -8951,66 +8940,6 @@ main>#panel-performance{
   }
   function trackKey(symbol,mode,side){return [symbol,mode,side,60].join("|");}
   // Keep checkbox choices independent of the chart and journal filters.
-  const paperModes=[
-    ["base","long","Long VAL → POC"],["base","short","Short VAH → POC"],
-    ["rotation","long","Long VAL → VAH"],["rotation","short","Short VAH → VAL"],
-    ["close","long","VAH → POC → VAH"],["close","short","VAL → POC → VAL"],
-    ["vp-edge","long","Long VAL Rejection → POC"],["vp-edge","short","Short VAH Rejection → POC"],
-    ["vp-rotation","long","Long VAL → VAH · Inside-value rotation"],
-    ["vp-rotation","short","Short VAH → VAL · Inside-value rotation"]
-  ];
-  const panel=node("details"), choicesHost=node("div"), buttons=node("div"), assetPicker=node("select");
-  const checked=new Map(), batchStatus=node("small"), batchPlay=node("button","▶ Play selected"),batchPause=node("button","Ⅱ Pause selected");
-  let batchBusy=false,batchNotice="";
-  panel.className="fa-paper-batch";choicesHost.className="fa-paper-batch-grid";buttons.className="fa-paper-batch-actions";
-  batchStatus.setAttribute("role","status");
-  batchPlay.type=batchPause.type="button";
-  for(const symbol of symbols){const option=node("option",symbol);option.value=symbol;assetPicker.append(option);}
-  if(symbols.has(asset.value))assetPicker.value=asset.value;
-  const assetLabel=node("label","Asset ");assetLabel.append(assetPicker);
-  panel.append(node("summary","Select multiple strategies"),node("p","Choose any supported 1H setups. Selections stay checked when you switch assets here. Nothing starts until you press Play selected."),assetLabel,choicesHost,buttons);
-  buttons.append(batchPlay,batchPause,batchStatus);
-  function updateBatchControls(){
-    const state=read(), choices=[...checked.values()];
-    batchPlay.disabled=batchBusy||storageError||!choices.some(choice=>!state[choice.key]?.active);
-    batchPause.disabled=batchBusy||storageError||!choices.some(choice=>state[choice.key]?.active);
-    const enabled=choices.filter(choice=>state[choice.key]?.active).length;
-    batchStatus.textContent=(batchNotice?batchNotice+" · ":"")+choices.length+" selected · "+enabled+" selected already enabled";
-    for(const badge of choicesHost.querySelectorAll("[data-paper-state]"))
-      badge.textContent=state[badge.dataset.paperState]?.active?"Enabled":"";
-  }
-  function renderBatchChoices(){
-    const symbol=assetPicker.value;
-    const groups=[node("fieldset"),node("fieldset")];
-    groups[0].append(node("legend","Failed Auction"));
-    groups[1].append(node("legend","Volume Profile / Value Migration"));
-    for(const [mode,side,label] of paperModes){
-      const key=trackKey(symbol,mode,side),choice={key,symbol,mode,side,label};
-      const line=node("label"),input=node("input"),badge=node("small");
-      input.type="checkbox";input.checked=checked.has(key);badge.dataset.paperState=key;
-      input.addEventListener("change",()=>{
-        if(input.checked)checked.set(key,choice);else checked.delete(key);
-        batchNotice="";updateBatchControls();
-      });
-      line.append(input,node("span",label),badge);
-      groups[mode.startsWith("vp-")?1:0].append(line);
-    }
-    choicesHost.replaceChildren(...groups);updateBatchControls();
-  }
-  assetPicker.addEventListener("change",renderBatchChoices);
-  async function applyBatch(playing){
-    if(batchBusy)return;
-    const choices=[...checked.values()];if(!choices.length)return;
-    batchBusy=true;batchNotice="";updateBatchControls();
-    try{
-      const saved=await setPlaying(playing,choices);
-      batchNotice=saved?(playing?"Selected strategies enabled":"Selected strategies paused"):"Could not save strategies";
-    }catch{batchNotice="Could not save strategies. Try again in this browser.";}
-    finally{batchBusy=false;updateBatchControls();}
-  }
-  batchPlay.addEventListener("click",()=>void applyBatch(true));
-  batchPause.addEventListener("click",()=>void applyBatch(false));
-  renderBatchChoices();
   function render(){
     const tracks=Object.values(read());
     const status=id("manual-paper-setup-status");
@@ -9041,8 +8970,7 @@ main>#panel-performance{
         "Monitoring when the dashboard is open"),pause);
       enabled.append(row);
     }
-    updateBatchControls();
-    const children=[heading,note,panel,enabled];
+    const children=[heading,note,enabled];
     if(storageError||feedError){
       const warning=node("p",storageError?"Browser storage is unavailable. Paper recording needs browser storage.":feedError);
       warning.setAttribute("role","status");
