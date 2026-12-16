@@ -1925,17 +1925,18 @@ function miscMonkTradeSharpe(values){
   <p class="comparison-note">Gross R and resolved trades. Developing Value Migrates uses the same 30-minute checkpoints for the 1–15m study views.</p>
 </section>
 <style>
-#panel-performance #vp-results-matrix{margin-top:8px;padding:8px;border:1px solid var(--perf-line);border-radius:8px;font-size:12px;background:transparent;box-shadow:none}
+#panel-performance #vp-results-matrix{margin-top:8px;padding:6px 8px;font-size:12px;background:transparent;border:0;box-shadow:none}
 #panel-performance #vp-results-matrix :is(.fa-structure-scroll,table,tbody,tr,td,th){background:transparent}
-#panel-performance #vp-results-matrix thead th{background:#edce990b;color:var(--perf-gold)}
+#panel-performance #vp-results-matrix :is(thead,.fa-matrix-band) th{background:#edce990b;color:var(--perf-gold)}
 #panel-performance #vp-results-matrix[hidden]{display:none}
 #panel-performance #vp-results-heading{margin:0 0 6px;color:var(--perf-gold)}
-#panel-performance #vp-results-matrix table{width:100%;min-width:660px;table-layout:fixed}
-#panel-performance #vp-results-matrix tr>:first-child{width:29%;text-align:left}
-#panel-performance #vp-results-matrix td{text-align:center}
-#panel-performance #vp-results-matrix button{width:100%;padding:4px;font:inherit;white-space:normal}
-#panel-performance #vp-results-matrix button[aria-pressed="true"]{color:var(--perf-gold);border-color:var(--perf-gold)}
-#panel-performance #vp-results-matrix small{display:block;color:var(--perf-muted);white-space:nowrap}
+#panel-performance #vp-results-matrix table{width:100%;min-width:660px;table-layout:fixed;font-variant-numeric:tabular-nums}
+#panel-performance #vp-results-matrix tr>:first-child{width:22%;text-align:left}
+#panel-performance #vp-results-matrix :is(th,td):not(:first-child){text-align:center}
+#panel-performance #vp-results-matrix tbody :is(th,td){border-color:var(--perf-line)}
+#panel-performance #vp-results-matrix button{width:100%;min-height:32px;padding:3px 5px;border:1px solid transparent;border-radius:6px;background:transparent;box-shadow:none;color:inherit;font:inherit;white-space:nowrap}
+#panel-performance #vp-results-matrix button:is(:hover,[aria-pressed="true"]){background:#edce9910;border-color:#edce9980}
+#panel-performance #vp-results-matrix small{display:block;color:#d2c2e4;font-size:10px;font-weight:400;white-space:nowrap}
 </style>
 <div id="fa-directional-table" hidden>
 <section id="fa-validation" aria-label="Independent validation" hidden>
@@ -8338,7 +8339,9 @@ setInterval(load,15*60*1000);
    const th=el("th",label);th.scope="col";return th;
  }));
  function renderProfileMatrix(tape,selectedFrame){
-   const rows=Array.from(vpSide.options,option=>{
+   const sections={"vp-edge":"Rejection to POC","vp-rotation":"Inside-value rotation","vp-migrate":"Value migration"};
+   let previousMode;
+   const rows=Array.from(vpSide.options).flatMap(option=>{
      const [mode,side]=option.value.split("|");
      const row=el("tr",""), title=el("th",option.textContent);
      title.scope="row";
@@ -8369,7 +8372,12 @@ setInterval(load,15*60*1000);
        }
        row.append(cell);
      }
-     return row;
+     if(previousMode===mode)return [row];
+     previousMode=mode;
+     const band=el("tr",""), heading=el("th",sections[mode]);
+     band.className="fa-matrix-band";heading.colSpan=frames.length+1;
+     band.append(heading);
+     return [band,row];
    });
    $("vp-results-rows").replaceChildren(...rows);
  }
