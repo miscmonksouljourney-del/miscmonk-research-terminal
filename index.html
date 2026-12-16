@@ -4387,10 +4387,11 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   }
   function liveReturnFeed(symbol,start,cut){
     const key=[symbol,start,cut].join("|"), now=Date.now();
-    const cached=chartReturnFeeds.get(symbol);
+    const cached=chartReturnFeeds.get(key);
     if(cached?.key===key&&(cached.busy||cached.rows||now-cached.checked<20000))return cached;
     const state={key,busy:true,checked:now,rows:null};
-    chartReturnFeeds.set(symbol,state);
+    for(const [oldKey,old] of chartReturnFeeds)if(!old.busy&&now-old.checked>120000)chartReturnFeeds.delete(oldKey);
+    chartReturnFeeds.set(key,state);
     const begin=start-60,end=cut-60;
     const url="https://api.india.delta.exchange/v2/history/candles?resolution=1m&symbol="+encodeURIComponent(symbol)+"&start="+begin+"&end="+end;
     state.ready=(async()=>{
@@ -4404,7 +4405,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       state.rows=values.map(([t,o,h,l,c])=>({t,o,h,l,c}));
     })().catch(()=>{}).finally(()=>{
       state.busy=false;
-      if(chartReturnFeeds.get(symbol)===state&&symbol===activeSymbol&&analyticsVisible())renderChartRead(Date.now());
+      if(chartReturnFeeds.get(key)===state&&symbol===activeSymbol&&analyticsVisible())renderChartRead(Date.now());
     });
     return state;
   }
@@ -4643,6 +4644,190 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     }
     return [...results,...trend];
   };
+  // Completed candles only. The stop pivot must already be confirmed before the entry close.
+  function reviewedReversalRead(rows,prior,levels,start){
+    const results=[],hours=[...prior],active=rows.filter(x=>x.t>=start);
+    const specs=[
+      {mode:"rf-pdh-short",side:"short",sign:-1,level:"PDH",targetName:"VAH",stopName:"Confirmed 1H swing high"},
+      {mode:"rf-pdl-long",side:"long",sign:1,level:"PDL",targetName:"VAL",stopName:"Confirmed 1H swing low"}
+    ];
+    let previous=prior.at(-1)?.c;
+    for(const b of active){
+      const end=b.t+60;
+      for(const q of specs){
+        const {sign,level}=q,edge=levels[level];
+        if(q.open&&(sign*(b.o-q.open.stop)<=0||sign*(b.o-q.open.target)>=0||
+           sign*((sign>0?b.l:b.h)-q.open.stop)<=0||sign*((sign>0?b.h:b.l)-q.open.target)>=0))q.open=null;
+        if(q.open)continue;
+        if(!q.broke&&sign*(previous-edge)>=0&&sign*((sign>0?b.l:b.h)-edge)<0)q.broke=b.t;
+        if(end%3600!==0||!q.broke||!(sign*(b.c-edge)>0))continue;
+        const excursion=q.broke;
+        q.broke=null;
+        if(end>=start+86400)continue;
+        const target=levels[q.targetName];
+        let pivot=null;
+        for(let i=hours.length-3;i>=2;i--){
+          const point=hours[i],extreme=sign>0?point.l:point.h;
+          if([hours[i-2],hours[i-1],hours[i+1],hours[i+2]].every(x=>sign*((sign>0?x.l:x.h)-extreme)>0)){
+            pivot=point;break;
+          }
+        }
+        const stop=pivot?(sign>0?pivot.l:pivot.h):null;
+        if(stop==null||!(sign*(b.c-stop)>0&&sign*(target-b.c)>0))continue;
+        const {mode,side,targetName,stopName}=q;
+        const path={mode,side,level,price:edge,targetName,stopName,entry:b.c,stop,target,frame:60,closeAt:end*1000,excursion};
+        q.open=path;results.push(path);
+      }
+      if(end%3600===0){
+        const i=(end-start)/60, batch=active.slice(i-60,i);
+        if(batch.length===60)hours.push({t:end-3600,c:b.c,h:Math.max(...batch.map(x=>x.h)),l:Math.min(...batch.map(x=>x.l))});
+      }
+      previous=b.c;
+    }
+    return {results,states:specs};
+  }
+  const reviewedPathsCache=new WeakMap();
+  const reviewedLiveTimeframes=[60,1,2,3,5,15];
+  const trendNames={
+    "tc-pdh-long":"PDH breakout → retest · Long","tc-pdl-short":"PDL breakdown → retest · Short",
+    "tc-vah-long":"VAH acceptance → retest · Long","tc-val-short":"VAL acceptance → retest · Short",
+    "tc-direct-pdh":"PDH breakout · Long","tc-direct-pdl":"PDL breakdown · Short",
+    "tc-direct-vah":"VAH breakout · Long","tc-direct-val":"VAL breakdown · Short"
+  };
+  const reversalNames={"rf-pdh-short":"PDH failed breakout → VAH · Short","rf-pdl-long":"PDL failed breakout → VAL · Long"};
+  const reviewedHourCache=new Map();
+  function priorReviewedHours(symbol,start){
+    const key=symbol+"|"+start,old=reviewedHourCache.get(key);
+    if(old&&(old.rows||old.pending||Date.now()-old.checked<30000))return old.rows;
+    for(const id of reviewedHourCache.keys())if(!id.endsWith("|"+start))reviewedHourCache.delete(id);
+    const state={rows:null,pending:true,checked:Date.now()};
+    reviewedHourCache.set(key,state);
+    void (async()=>{
+      const begin=start-86400,finish=start-3600;
+      const response=await fetch("https://api.india.delta.exchange/v2/history/candles?resolution=1h&symbol="+encodeURIComponent(symbol)+
+        "&start="+begin+"&end="+finish,{cache:"no-store",signal:AbortSignal.timeout(12000)});
+      if(!response.ok)throw Error("Prior hourly candles unavailable");
+      const payload=await response.json();
+      if(!payload.success||!Array.isArray(payload.result))throw Error("Prior hourly candles unavailable");
+      const rows=payload.result.map(x=>({t:Number(x.time),c:Number(x.close),h:Number(x.high),l:Number(x.low)}))
+        .filter(x=>x.t>=begin&&x.t<=finish).sort((a,b)=>a.t-b.t);
+      if(rows.length!==24||rows.some((x,i)=>x.t!==begin+i*3600||!(x.l>0&&x.h>=x.c&&x.c>=x.l)))
+        throw Error("Prior hourly candle series is incomplete");
+      state.rows=rows;
+    })().catch(()=>{}).finally(()=>{
+      state.pending=false;
+      if(state.rows&&symbol===activeSymbol&&analyticsVisible())renderChartRead(Date.now());
+    });
+    return null;
+  }
+  const reviewedLiveArchives={trend:{},reversal:{}};
+  function chartReviewedArchive(family){
+    const state=reviewedLiveArchives[family];
+    if(state.data||state.pending||Date.now()-(state.checked??0)<60000)return state.data;
+    state.checked=Date.now();
+    state.pending=(async()=>{
+      let encoded;
+      if(family==="trend"){
+        const response=await fetch("trend-reviewed.b64?v=no-retest-v1",{cache:"no-store"});
+        if(!response.ok)throw Error("Trend review history unavailable");
+        encoded=await response.text();
+      }else encoded=$("rf-reviewed-bundle")?.textContent;
+      const bytes=Uint8Array.from(atob(encoded.trim()),c=>c.charCodeAt(0));
+      const result=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+      if(result.version!==1||!result.assets)throw Error("Reviewed history unavailable");
+      state.data=result;
+    })().catch(()=>{}).finally(()=>{
+      state.pending=null;
+      if(state.data&&analyticsVisible())renderChartRead(Date.now());
+    });
+    return null;
+  }
+  function stopTargetSince(path,rows){
+    const sign=path.side==="short"?-1:1;
+    for(const b of rows){
+      if(b.t*1000<path.closeAt)continue;
+      if(sign*(b.o-path.stop)<=0)return [b,"Stop reached"];
+      if(sign*(b.o-path.target)>=0)return [b,"Target reached"];
+      const stop=sign*((sign>0?b.l:b.h)-path.stop)<=0,target=sign*((sign>0?b.h:b.l)-path.target)>=0;
+      if(stop&&target)return [b,"Stop and target touched; order unverified"];
+      if(stop||target)return [b,stop?"Stop reached":"Target reached"];
+    }
+    return null;
+  }
+  function collectReviewedLive(now,trade){
+    const start=Math.floor(now/day)*day/1000, cut=Math.floor(now/60000)*60, latestHour=Math.floor(cut/3600)*3600;
+    const auction=window.miscMonkAuctionRead?.();
+    const levels=guide?.anchor===start*1000&&guide.prior?guide.prior:
+      auction?.symbol===activeSymbol&&auction.cut>=start?auction.levels:null;
+    if(!levels||!["VAL","VAH","POC","PDH","PDL"].every(k=>Number.isFinite(levels[k])))return [];
+    const paths=[], rows=liveReturnFeed(activeSymbol,start,cut).rows;
+    const prior=priorReviewedHours(activeSymbol,start);
+    const near=k=>Number.isFinite(trade?.price)&&Math.abs(trade.price-levels[k])<=radius();
+    const smallFrame=tf=>tf===60?"1H close":tf+"m BOS/CHoCH close";
+    function stateFor(signals){
+      const ranked=[], filled=new Map();
+      for(const path of signals.slice().sort((a,b)=>a.closeAt-b.closeAt)){
+        const key=path.mode+"|"+path.frame,prev=filled.get(key);
+        if(prev&&(!prev.finish||prev.finish[0].t*1000>=path.closeAt))continue;
+        const finish=stopTargetSince(path,rows);
+        filled.set(key,{finish});
+        if(path.closeAt>=latestHour*1000)ranked.push({...path,finish:finish?.[1]??null});
+      }
+      return ranked;
+    }
+    let cached=rows&&reviewedPathsCache.get(rows);
+    if(rows&&(!cached||cached.prior!==prior)){
+      cached={prior,trend:stateFor(reviewedTrendPaperPaths(rows,levels,start,reviewedLiveTimeframes)),
+        reversal:prior?reviewedReversalRead(rows,prior,levels,start):null};
+      cached.recent=cached.reversal?stateFor(cached.reversal.results):[];
+      reviewedPathsCache.set(rows,cached);
+    }
+    const trend=cached?.trend??[];
+    for(const [mode,level,stopName,targetRef,sign,direct] of reviewedTrendPaperSpecs){
+      const matches=trend.filter(x=>x.mode===mode),open=matches.filter(x=>!x.finish);
+      if(!matches.length&&!near(level))continue;
+      const selected=open.find(x=>x.frame===60)??open.at(-1)??matches.find(x=>x.frame===60)??matches.at(-1);
+      const side=sign>0?"long":"short",title="Trend Continuation · "+trendNames[mode];
+      const guide=direct?"Needs a completed 1H breakout close.":"Needs a completed 1H breakout, then a color-matched 1H retest close.";
+      paths.push({
+        mode,side,title,level,price:levels[level],stopName,targetName:targetRef??"2R",readOnly:true,family:"trend",
+        stage:selected?.finish??(selected?"Setup confirmed":rows?"Watching":"Waiting for candles"),
+        status:selected?smallFrame(selected.frame)+" at "+candleTime.format(selected.closeAt)+" IST.":
+          rows?guide:"Waiting for a complete minute feed. "+guide,
+        ...(selected?{entry:selected.entry,stop:selected.stop,target:selected.target,closeAt:selected.closeAt,
+          frame:selected.frame,liveFrames:[...new Set(open.map(x=>x.frame))]}:{})
+      });
+    }
+    const reversal=cached?.reversal,recent=cached?.recent??[];
+    for(const [mode,level,side,targetName] of [["rf-pdh-short","PDH","short","VAH"],["rf-pdl-long","PDL","long","VAL"]]){
+      const selected=recent.filter(x=>x.mode===mode).at(-1),waiting=reversal?.states.some(x=>x.mode===mode&&x.broke);
+      if(!selected&&!waiting&&!near(level))continue;
+      paths.push({mode,level,side,price:levels[level],title:"Order Flow Reversal · "+reversalNames[mode],targetName,readOnly:true,family:"reversal",
+        stage:selected?.finish??(selected?"Setup confirmed":!reversal?"Waiting for candles":waiting?"Break seen":"Watching"),
+        status:selected?"1H close at "+candleTime.format(selected.closeAt)+" IST.":!reversal?"Waiting for complete candles and previously confirmed 1H swings.":
+          waiting?"Waiting for the first completed 1H close back inside prior "+level+".":"Needs a break through prior "+level+" and a completed 1H close back inside.",
+        ...(selected?{entry:selected.entry,stop:selected.stop,stopName:selected.stopName,target:selected.target,closeAt:selected.closeAt,
+          frame:60,liveFrames:selected.finish?[]:[60]}:{})
+      });
+    }
+    return paths;
+  }
+  function chartReviewedHistory(symbol,path,shared){
+    if(!shared)return null;
+    const tape=chartReviewedArchive(path.family)?.assets[symbol];
+    if(!tape)return null;
+    const coverage=tape.coverage.map(x=>typeof x==="number"?new Date(x*1000).toISOString().slice(0,10):x);
+    const replay=path.family==="reversal"?tape.events[path.mode]:null;
+    if(path.family==="reversal"&&!replay)return null;
+    const stats=(replay?[60]:reviewedLiveTimeframes).map(tf=>{
+      const rows=replay?.rows??(tape.tapes[path.mode+":"+tf]?.rows??[]).map(t=>
+        [t.entryAt,t.exitAt%86400===0&&t.exitAt>t.entryAt?t.exitAt-1:t.exitAt,Number(t.outcome==="target"),t.side*(t.exit-t.entry)/t.unit,
+          path.side,null,t.entry,t.stop,t.target,t.outcome,t.amb,t.exit]);
+      const {counts,drawdown}=shared.metrics(rows),gross=shared.gross(rows);
+      return {tf,rows,gross,n:rows.length,mean:rows.length?gross/rows.length:null,wins:counts[0],drawdown,mc:replay?.mc};
+    });
+    return {coverage,sessions:coverage.length,stats,from:coverage[0],through:coverage.at(-1)};
+  }
   function chartReadHistory(bundle,symbol,{mode,side},shared){
     const tape=bundle.assets[symbol];
     if(!tape||bundle.stopPolicy!=="objective-level-v1"||!shared||mode==="vp-migrate"&&!tape.valueMigration||mode.startsWith("vp-")&&mode!=="vp-migrate"&&!(tape.valueRejection?.version>=2&&(mode!=="vp-rotation"||tape.valueRejection.rotations)))return null;
@@ -4742,13 +4927,13 @@ function migrationStop(setup,entry){
     const migration=path.mode==="vp-migrate";
     const short=path.side==="short";
     const adverse=short?"PDH":"PDL",opposite=short?"VAL":"VAH";
-    const stopName=migration?path.stopName:path.mode==="close"?(short?"VAH":"VAL"):adverse;
-    const targetName=migration?"2R":path.mode==="close"?opposite:
-      path.mode==="rotation"||path.mode==="vp-rotation"?opposite:"POC";
+    const stopName=path.stopName??(path.mode==="close"?(short?"VAH":"VAL"):adverse);
+    const targetName=path.targetName??(migration?"2R":path.mode==="close"?opposite:
+      path.mode==="rotation"||path.mode==="vp-rotation"?opposite:"POC");
     const price=(value,name)=>Number.isFinite(value)&&value>0?
       (name?name+" · ":"")+formatPrice(value):(name?name+" · price unavailable":"Price unavailable");
     const frame=migration?(path.liveFrames?.includes(60)?"1H":path.liveFrames?.[0]?path.liveFrames[0]+"m":""):"1H";
-    const entryName=migration?[frame,"modeled open"].filter(Boolean).join(" "):"1H close";
+    const entryName=migration?[frame,"modeled open"].filter(Boolean).join(" "):path.frame&&path.frame!==60?path.frame+"m BOS/CHoCH close":"1H close";
     const rules=el("div","");
     rules.className="chart-read-quick-rules";
     rules.style.cssText="display:flex;flex-wrap:wrap;gap:.25rem 1rem;margin:.3rem 0 .5rem";
@@ -4763,15 +4948,18 @@ function migrationStop(setup,entry){
   }
   function renderChartSetup(now,trade){
     const auctionSetup=buildChartSetups(now,trade),migration=readLiveMigration(activeSymbol,now);
-    const setup=migration?.length?{notes:auctionSetup?.notes??[],paths:[...(auctionSetup?.paths??[]),...migration]}:auctionSetup;
+    const extra=supportedDepth(activeSymbol)?collectReviewedLive(now,trade):[];
+    const paths=[...(auctionSetup?.paths??[]),...(migration??[]),...extra];
+    const setup=paths.length?{paths,notes:auctionSetup?.notes??[]}:null;
     const host=$("chart-read-setup"), evidence=$("chart-read-evidence");
-    const key=JSON.stringify([activeSymbol,setup,!!trade,chartReadTape?.through,chartReadTapeFailed,!!window.miscMonkPerformanceEvidence]);
+    const key=JSON.stringify([activeSymbol,setup,!!trade,chartReadTape?.through,chartReadTapeFailed,!!window.miscMonkPerformanceEvidence,
+      ...Object.values(reviewedLiveArchives).map(x=>!!x.data)]);
     if(key===setupReadKey)return;
     setupReadKey=key;
     host.hidden=evidence.hidden=!setup;
     if(!setup){host.replaceChildren();evidence.replaceChildren();return;}
     const el=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
-    host.replaceChildren(el("strong",setup.paths.some(path=>path.mode.startsWith("vp-"))?"Playbook paths. ":"Failed Auction · Possible paths. "),document.createTextNode(setup.notes.join(" ")));
+    host.replaceChildren(el("strong",setup.paths.some(path=>path.family||path.mode.startsWith("vp-"))?"Playbook paths. ":"Failed Auction · Possible paths. "),document.createTextNode(setup.notes.join(" ")));
     if(setup.paths.some(path=>path.mode==="base")&&setup.paths.some(path=>path.mode==="rotation"))
       host.append(document.createTextNode(" POC and the opposite value edge are alternative targets, not independent signals."));
     const list=el("ul","");
@@ -4789,28 +4977,30 @@ function migrationStop(setup,entry){
       })().catch(()=>{chartReadTapeFailed=true;}).finally(()=>{chartReadTapePending=null;if(analyticsVisible())renderChartRead(Date.now());});
     }
     const historyHeading=text=>Object.assign(el("h3",text),{className:"review-history-heading"});
-    if(!chartReadTape){evidence.replaceChildren(historyHeading(chartReadTapeFailed?"Reviewed history unavailable":"Loading reviewed history…"));return;}
     const shared=window.miscMonkPerformanceEvidence,symbol=activeSymbol;
-    const data=setup.paths.map(path=>({path,history:chartReadHistory(chartReadTape,symbol,path,shared)}));
+    const data=setup.paths.map(path=>({path,history:path.family?chartReviewedHistory(symbol,path,shared):
+      chartReadTape?chartReadHistory(chartReadTape,symbol,path,shared):null}));
+    const waiting=(!chartReadTape&&!chartReadTapeFailed)||data.some(({path})=>path.family&&reviewedLiveArchives[path.family].pending);
     const coverage=data.find(result=>result.history)?.history.sessions;
-    evidence.replaceChildren(historyHeading(coverage!==undefined?"Reviewed history · Compare "+data.length+" paths":"No reviewed history for this asset"));
+    evidence.replaceChildren(historyHeading(coverage!==undefined?"Reviewed history · Compare "+data.length+" paths":waiting?"Loading reviewed history…":"No reviewed history for this asset"));
     if(coverage===undefined)return;
     const grid=Object.assign(el("div",""),{className:"review-history-grid"});
     evidence.append(grid);
     for(const {path,history} of data){
-      if(!history){evidence.append(el("p","No reviewed history for "+path.title+" on this asset."));continue;}
+      if(!history){evidence.append(el("p",(path.family&&reviewedLiveArchives[path.family].pending?"Loading reviewed history for ":"No reviewed history available for ")+path.title+"."));continue;}
       const avg=mean=>(mean<0?"−":mean>0?"+":"")+Math.abs(mean).toFixed(2)+"R";
       const pct=(n,d)=>d?(100*n/d).toFixed(1)+"%":"—";
       const confirmed=path.stage==="Setup confirmed";
       const card=Object.assign(el("div",""),{className:"review-history-card"});
       card.append(el("h4",path.title+" · "+path.stage));
       if(confirmed){
-        const activeTf=path.liveFrames?.includes(60)?60:path.liveFrames?.[0]??60;
+        const activeTf=path.frame??(path.liveFrames?.includes(60)?60:path.liveFrames?.[0]??60);
         const {n,wins,mean,drawdown}=history.stats.find(x=>x.tf===activeTf)??{};
         const frameTitle=activeTf===60?"1H":activeTf+"m";
         const copy=n?"Historically, "+wins+" of "+n+" resolved "+frameTitle+" trades won ("+pct(wins,n)+"). Average "+avg(mean)+" per trade before fees; maximum historical drawdown "+drawdown.toFixed(2)+"R.":"No resolved history for this timeframe.";
         card.append(el("p",copy));
-        if(n&&[path.entry,path.stop,path.target,path.closeAt].every(Number.isFinite)){
+        if(path.family)card.append(el("small",history.from+" to "+history.through+" UTC · "+history.sessions+" eligible sessions"));
+        if(!path.readOnly&&n&&[path.entry,path.stop,path.target,path.closeAt].every(Number.isFinite)){
           const actions=el("div","");
           actions.className="review-paper-actions";
           const button=el("button","Trade");
@@ -4862,10 +5052,11 @@ function migrationStop(setup,entry){
         selection.setAttribute("aria-label","Historical entry timeframe for "+path.title);
         for(const {tf} of history.stats){
           const option=el("option",path.mode==="vp-migrate"?(tf===60?"1H":tf+"m")+" study"+(path.liveFrames?.includes(tf)?" · live setup match":" · historical comparison"):
+            path.family?(tf===60?"1H close":tf+"m BOS/CHoCH")+(path.liveFrames?.includes(tf)?" · live setup match":" · historical comparison"):
             tf===60?"1H close · live setup match":tf+"m BOS/CHoCH · historical comparison only");
           option.value=String(tf);selection.append(option);
         }
-        if(path.liveFrames?.length)selection.value=String(path.liveFrames.includes(60)?60:path.liveFrames[0]);
+        if(path.frame)selection.value=String(path.frame);else if(path.liveFrames?.length)selection.value=String(path.liveFrames.includes(60)?60:path.liveFrames[0]);
         if(history.stats.length>1)questionsPanel.insertBefore(selection,overview);
         let version=0;
         function showMonteCarlo(){
@@ -4873,10 +5064,9 @@ function migrationStop(setup,entry){
           overview.textContent="Checking matching simulation…";
           shared.attachQuestions(questions,stat.rows,history.coverage,
             "No independent validation is shown here. Historical results and simulations are not validation.");
-          shared.loadMonteCarloOverview().then(mc=>{
+          (stat.mc?Promise.resolve(stat.mc):shared.loadMonteCarloOverview().then(mc=>mc?.results[[symbol,path.mode,path.side,frame].join("|")])).then(result=>{
             if(request!==version||!overview.isConnected)return;
-            const result=mc?.results[[symbol,path.mode,path.side,frame].join("|")];
-            if(!mc||!result||result.n!==stat.n||!result.m){
+            if(!result||result.n!==stat.n||!result.m){
               overview.textContent=result?.n===stat.n&&result.reason?result.reason:"Matching 20,000-session results unavailable.";
               return;
             }
@@ -4889,9 +5079,7 @@ function migrationStop(setup,entry){
         showMonteCarlo();
       }
     }
-    const study=data.find(x=>x.history).history;
-    evidence.append(el("small",coverage+" eligible UTC sessions · "+study.from+" to "+study.through+
-      ". Uses the same reviewed samples as Performance. Lower timeframes, where shown, are historical comparisons, not live confirmations. Results are before exchange fees and do not signal a trade."));
+    evidence.append(el("small","Uses the matching setup and timeframe from Performance. Only a timeframe marked live setup match has a live confirmation. Other rows are historical comparisons. Results are before exchange fees and do not signal a trade."));
   }
 
   function renderChartRead(now){
