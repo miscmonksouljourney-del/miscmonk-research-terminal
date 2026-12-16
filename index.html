@@ -1893,7 +1893,7 @@ function miscMonkTradeSharpe(values){
   <details><summary>How to read this</summary><p id="fa-selection-mc-underwater"></p><p>The model builds 1,500 paths of 20,000 sessions each by repeatedly drawing five consecutive sessions from the selected setup’s full backtest. Eligible no-trade sessions count as zero; gaps break a block.</p><p>The same historical sessions can repeat, so this is a long-horizon stress test, not 20,000 days of observed data or a forecast. There is no compounding. Gross R excludes exchange fees and funding; Developing Value Migrates retains its modeled slippage.</p></details>
   <div class="fa-mc-selectors">
     <label>Question<select id="fa-mc-question"><option value="1" selected>1. Next qualifying trade win probability</option><option value="2">2. Reward-to-risk and winners</option><option value="3">3. Expected winners in the next 30 trades</option><option value="4">4. Which happens first?</option><option value="5">5. If neither happens, where do we finish?</option><option value="6">6. Time to outcome and losing streaks</option><option value="7">7. How much confidence should we place in the results?</option></select></label>
-    <label id="fa-mc-horizon">Horizon<select><option value="0">30 sessions</option><option value="1">30 trades</option></select></label>
+    <label id="fa-mc-horizon">Horizon<select><option value="0">30 sessions</option><option value="1">30 trades</option><option value="2">60 trades</option></select></label>
   </div>
   <div id="fa-mc-answer" aria-live="polite"></div>
 
@@ -8146,21 +8146,20 @@ setInterval(load,15*60*1000);
      if(rows.length<10||blocks.length<3||!filled.length||ordered.some(t=>!daily.has(day(t[1]))))return null;
      let state=62147;
      const pick=a=>a[((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296*a.length)|0];
-     function path(sessions){
+     function path(sessions,horizon){
        let targetDraw;
-       let total=0,peak=0,draw=0,first="",at=0,winning=0,losing=0,streak=0,units=0,trades=0;
-       while(units<30){
+       let total=0,peak=0,draw=0,first="",at=0,winning=0,losing=0,streak=0,units=0;
+       while(units<horizon){
          for(const values of pick(sessions?blocks:filled)){
            for(const value of values){
              total+=value;
-             trades++;
              winning+=Number(value>0);
              losing=value<0?losing+1:0;
              streak=Math.max(streak,losing);
-             if(!sessions){units++;check();if(units===30)break;}
+             if(!sessions){units++;check();if(units===horizon)break;}
            }
            if(sessions){units++;check();}
-           if(units===30)break;
+           if(units===horizon)break;
          }
        }
        return {total,first,at,winning,streak,draw,targetDraw};
@@ -8174,7 +8173,11 @@ setInterval(load,15*60*1000);
          }
        }
      }
-     return [Array.from({length:1500},()=>path(true)),Array.from({length:1500},()=>path(false))];
+     return [
+       Array.from({length:1500},()=>path(true,30)),
+       Array.from({length:1500},()=>path(false,30)),
+       Array.from({length:1500},()=>path(false,60))
+     ];
    }
    return function answer(q,horizonIndex,line,note){
      if(!rows.length){note("No resolved trades for this selection.");return;}
@@ -8205,7 +8208,8 @@ setInterval(load,15*60*1000);
      }
      if(samples===undefined)samples=simulate();
      if(!samples){note("Simulation needs at least 10 resolved trades, verified exit dates, and three five-session blocks.");return;}
-     const paths=samples[q===3?1:horizonIndex===1?1:0];
+     const horizon=q===3?1:horizonIndex===2?2:horizonIndex===1?1:0;
+     const paths=samples[horizon];
      const targets=paths.filter(p=>p.first==="target"),limits=paths.filter(p=>p.first==="limit"),neither=paths.filter(p=>!p.first);
      if(q===3){
        const counts=paths.map(p=>p.winning);
@@ -8229,7 +8233,7 @@ setInterval(load,15*60*1000);
        line("Longest losing run · 90th percentile",quantile(paths.map(p=>p.streak),.9)+" trades");
        line("Longest losing run observed",Math.max(...paths.map(p=>p.streak))+" trades");
      }
-     note("1,500 gross-R paths · five-session historical blocks · "+(paths===samples[0]?"30 sessions, including eligible quiet days. Boundaries checked at session close.":"30 resolved trades. Boundaries checked at trade exit. Empty blocks are skipped.")+" Open-trade excursions and exchange fees are outside this dataset.");
+     note("1,500 gross-R paths · five-session historical blocks · "+(horizon===0?"30 sessions, including eligible quiet days. Boundaries checked at session close.":(horizon===2?"60":"30")+" resolved trades. Boundaries checked at trade exit. Empty blocks are skipped.")+" Open-trade excursions and exchange fees are outside this dataset.");
    }
  }
  function renderMonteCarloAnswer(output,answer,q,horizonIndex){
