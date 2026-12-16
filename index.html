@@ -1934,7 +1934,7 @@ function miscMonkTradeSharpe(values){
 <section class="fa-matrix-events" aria-labelledby="fa-directional-events-title">
 <h4 id="fa-directional-events-title">Playbook events</h4>
 <div class="fa-structure-scroll"><table aria-label="Gross R by event and entry timeframe"><thead><tr><th scope="col">Events</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="fa-directional-summary"></tbody></table></div>
-<p class="comparison-note">Gross R before costs. Overall rows combine both directions per event family. Former POC Retest rows reuse the same 1H Close Return setups and are not counted again. Each cell shows the total before costs and how many trades it comes from. Select a cell to see its win rate, average result per trade and biggest drawdown. A dash means no resolved trades. The full sample shows what happened historically; it does not validate an edge on new data.</p></section></div>
+<p class="comparison-note">Gross R before costs. Overall rows combine both directions per event family. Each cell shows the total before costs and how many trades it comes from. Select a cell to see its win rate, average result per trade and biggest drawdown. A dash means no resolved trades. The full sample shows what happened historically; it does not validate an edge on new data.</p></section></div>
 <details id="fa-directional-fills" hidden><summary>Reviewed fills</summary><div class="fa-structure-scroll"><table aria-label="Resolved reviewed fills"><thead><tr><th>Entry · IST</th><th>Side</th><th>Exit · IST</th><th>Outcome</th><th>Gross R</th></tr></thead><tbody id="fa-directional-log"></tbody></table></div><button type="button" id="fa-directional-more" hidden>More fills</button></details>
 <p class="comparison-note">Open and ambiguous outcomes are unscored.</p>
 </section>
@@ -7832,8 +7832,8 @@ setInterval(load,15*60*1000);
  const $=id=>document.getElementById(id),book=$("performance-playbook"),asset=$("asset"),panel=$("panel-performance");
  const get=name=>$("fa-directional-"+name);
  const view=get("view"),card=get("history"),table=get("table"),fills=get("fills"),status=get("status"),more=get("more");
- const groupMap={base:"base",rotate:"rotation",close:"close",retest:"close"};
- const playbookGroups=window.miscMonkFailedAuctionEventGroups??[];
+ const groupMap={base:"base",rotate:"rotation",close:"close"};
+ const playbookGroups=(window.miscMonkFailedAuctionEventGroups??[]).filter(group=>group.id!=="retest");
  const groups=[
  [null,[
   ["base","Reclaim → POC","base"],["rotation","Full value rotation","rotation"],["close","Return from POC","close"]
