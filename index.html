@@ -1799,7 +1799,10 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
       <label id="trend-reviewed-event-label">Event <select id="trend-reviewed-event">
         <option value="tc-pdh-long">PDH breakout → retest · Long</option>
         <option value="tc-pdl-short">PDL breakdown → retest · Short</option>
+        <option value="tc-vah-long">VAH acceptance → retest · Long</option>
+        <option value="tc-val-short">VAL acceptance → retest · Short</option>
       </select></label>
+      <label id="trend-reviewed-frame-label">Entry timeframe <select id="trend-reviewed-frame"><option value="60">1H close</option><option value="1">1m BOS/CHoCH</option><option value="2">2m BOS/CHoCH</option><option value="3">3m BOS/CHoCH</option><option value="5">5m BOS/CHoCH</option><option value="15">15m BOS/CHoCH</option></select></label>
       <button type="button" id="trend-reviewed-guide">Open rulebook</button>
       <button type="button" id="trend-archive-toggle">Show archived trend studies</button>
     </div>
@@ -1968,11 +1971,11 @@ function miscMonkTradeSharpe(values){
 </style>
 <section id="trend-results-matrix" aria-labelledby="trend-results-title" hidden>
   <h4 id="trend-results-title">Playbook events</h4>
-  <div class="fa-structure-scroll"><table aria-labelledby="trend-results-title"><thead><tr><th scope="col">Event</th><th scope="col">1H close</th></tr></thead><tbody id="trend-results-rows"></tbody></table></div>
-  <p class="comparison-note">Gross R uses the modeled exit price before fees. Net results and earlier variants are available in archived trend studies.</p>
+  <div class="fa-structure-scroll"><table aria-labelledby="trend-results-title"><thead><tr><th scope="col">Event</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="trend-results-rows"></tbody></table></div>
+  <p class="comparison-note">Gross R uses modeled exit prices before fees. Lower timeframes require a fresh BOS/CHoCH after the qualifying 1H retest close. Earlier variants remain available in archived trend studies.</p>
 </section>
 <style>
-#panel-performance :is(#trend-reviewed-controls,#trend-reviewed-event-label,#trend-reviewed-guide,#trend-results-matrix)[hidden]{display:none!important}
+#panel-performance :is(#trend-reviewed-controls,#trend-reviewed-event-label,#trend-reviewed-frame-label,#trend-reviewed-guide,#trend-results-matrix)[hidden]{display:none!important}
 #panel-performance #trend-reviewed-controls{margin:5px 0}
 #panel-performance #trend-results-matrix{margin:8px 0;background:transparent;box-shadow:none}
 #panel-performance #trend-results-title{margin:3px 0;color:var(--perf-gold)}
@@ -5766,36 +5769,33 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
         ["References","Use prior "+level+" and "+stop+" from the same completed UTC session. These levels are fixed for the setup."],
         ["Entry and fill","The "+color+" body must close "+beyond+" "+level+" after the retest. The confirmation close is the rulebook entry reference, not a guarantee of that execution price."],
         ["Risk and target","Use prior "+stop+" as the stop, not the retest candle’s extreme. The stop must be on the protective side of the entry; calculate 2R from entry to that stop."],
-        ["Backtest status","Performance shows the revised 1H price-only replay. Lower-timeframe variants retain their archived definitions until reviewed."]
+        ["Backtest status","Performance includes the reviewed 1H retest-close entry and the lower-timeframe BOS/CHoCH variants."]
       ]};
   }
   function trendChartModel(spec,f){
     if(spec.mode==="prior"&&f===60)return revisedPriorRetestChart(spec);
     const down=spec.side<0, hourly=f===60;
     const level=spec.mode==="prior"?(down?"PDL":"PDH"):(down?"VAL":"VAH");
-    const held=down?"below":"above",swing=down?"low":"high",edge=down?"high":"low";
+    const held=down?"below":"above",color=down?"red":"green",swing=down?"low":"high";
+    const stop=spec.mode==="prior"?(down?"VAL":"VAH"):"POC";
+    const target=spec.mode==="prior"?"2R":down?"PDL":"PDH";
     const rows=[
-      ["1H breakout close","A completed 1H candle crosses "+held+" prior "+level+". The previous hourly close must be at or on the other side of the level. This arms the setup, not an entry.",1],
-      [hourly?"Retest and enter":"Confirm the retest","A later "+frameLabel(f)+" candle opens "+held+" "+level+", touches it or wicks through it, then closes strictly "+held+" it. "+(hourly?"Enter at that 1H retest close, with modeled slippage.":"The retest must finish before the structure break."),3],
-      ...(!hourly?[
-        ["Fresh "+f+"m BOS/CHoCH","A later "+f+"m candle closes through a confirmed swing "+swing+" in the breakout direction. The break on the retest candle itself does not qualify.",8],
-        ["Modeled fill","Use the next minute open with adverse slippage. Skip if the raw or modeled fill is back inside or at the level, or if the stop would not be on the risk side.",9]
-      ]:[]),
-      ["Objective Stop and exit","Use one instrument tick beyond the retest candle’s "+edge+". Freeze the stop at entry and target 2R from the modeled entry. If neither hits, exit at the UTC session cutoff.",hourly?6:11]
+      ["1H breakout close","A completed 1H candle closes "+held+" prior "+level+".",1],
+      ["Confirm the 1H retest","A later hour tests "+level+" and closes "+held+" it with a "+color+" body."+(hourly?" Enter at that close.":" Begin watching for a fresh structure break."),3],
+      ...(!hourly?[["Fresh "+f+"m BOS/CHoCH","Enter at the first later "+f+"m close breaking a confirmed swing "+swing+" in the trade direction. The entry must be inside the bracket. A stop or target touch while waiting cancels the setup.",8]]:[]),
+      ["Objective stop and exit","Use prior "+stop+" for the stop and "+(target==="2R"?"twice the entry-to-stop distance for the target.":"prior "+target+" for the target.")+" Exit at the UTC session cutoff if neither is hit.",hourly?6:11]
     ];
     return {profile:true,variant:!hourly,kind:"trend",down,rows,
-      detail:"Historical rule · "+(hourly?"1H retest-close entry":f+"m retest → BOS/CHoCH → next-minute fill"),
+      detail:"Reviewed rule · "+(hourly?"1H retest-close entry":f+"m BOS/CHoCH close after a 1H retest"),
       path:hourly?[.73,.49,.47,.52,.41,.32,.29]:[.73,.49,.48,.515,.477,.494,.520,.503,.449,.419,.25,.077],
-      levels:hourly?[[.58,"Prior "+level],[.635,"Stop · retest "+edge+(down?" + tick":" − tick"),3],[.29,"2R target",3]]:
-        [[.58,"Prior "+level],[.635,"Stop · retest "+edge+(down?" + tick":" − tick"),9],[.077,"2R target",9]],
+      levels:[[.58,"Prior "+level],[.635,"Stop · prior "+stop,3],[hourly?.29:.077,target==="2R"?"2R target":"Target · prior "+target,3]],
       structure:hourly?null:{from:4,bar:8,price:.462},
-      wicks:hourly?{3:[.46,.62]}:{3:[.468,.62],4:[.462,.53]},
+      wicks:hourly?{3:[.46,.62]}:{3:[.468,.62],4:[.49,.55]},
       points:rows.map(row=>row[2]),rules:rows.map(row=>row[0]+": "+row[1]),shortLabels:rows.map(row=>row[0]),
       assumptions:[
-        ["References","Use the completed prior UTC session. PDH and PDL are its price extremes. VAH and VAL come from the estimated 70% value area using 1,000 price bins. There is no candle-color filter."],
-        ["Invalidation",hourly?"A completed 1H close at or back through the level invalidates the wait. A retest at the UTC cutoff cannot open a new trade.":"While waiting, a "+f+"m close at or back through "+level+" invalidates the setup. After the retest, a stop touch also cancels it. Swings need two completed bars on both sides. BOS is the first or same-direction structure break; CHoCH flips the prior break direction."],
-        ["Scoring","One waiting setup or open position per event and timeframe. Check each minute open first; if the minute later touches stop and target in unknown order, score stop first and flag the ambiguity. The 2R target is before costs."],
-        ["Archive scope","The existing results are historical price-only simulations. They include modeled fees and slippage, not funding, liquidation, or footprint/delta confirmation. The schematic shows a target hit as an example, not a signal."]
+        ["Reference levels","All levels come from the same completed prior UTC session."],
+        ["Structure","Swing points require two completed bars on each side. The trigger must close after the 1H retest confirmation."],
+        ["Scoring","Where minute OHLC cannot establish which exit was touched first, score the stop first. Performance shows gross R using modeled prices before fees and funding."]
       ]};
   }
   // Normalized candle anchors, named price levels, and sequence markers for each catalog event.
@@ -7298,10 +7298,10 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     chartButton.textContent=chartPanel.hidden?"Show event chart":"Hide event chart";
     updateChart();
   }
-  window.miscMonkOpenTrendGuide=id=>{
+  window.miscMonkOpenTrendGuide=(id,frame=60)=>{
     if(!trendRulebookGroups.some(group=>group.events.some(([key])=>key===id)))return;
     rulebookSelections.set(rulebookName,[rulebookEvent,rulebookTiming]);
-    rulebookName="Trend Continuation";rulebookEvent=id;rulebookTiming="original";eventChartOpen=true;
+    rulebookName="Trend Continuation";rulebookEvent=id;rulebookTiming=frame===60?"original":String(frame);eventChartOpen=true;
     byId("tab-playbook").click();refreshRulebook();
   };
   window.miscMonkOpenRangeFailureGuide=id=>{
@@ -8595,20 +8595,23 @@ setInterval(load,15*60*1000);
  rfSelect.onchange=()=>{limit=20;render();};
  rfToggle.onclick=()=>{rfArchive=!rfArchive;limit=20;render();};
  $("rf-rulebook").onclick=()=>window.miscMonkOpenRangeFailureGuide?.(rfSelect.value);
+ const trendFrame=$("trend-reviewed-frame");
+ trendFrame.onchange=()=>{limit=20;render();};
  const trendSelect=$("trend-reviewed-event"),trendToggle=$("trend-archive-toggle"),trendMatrix=$("trend-results-matrix");
  const trendCandidates=[["tc-direct-pdh","PDH breakout · Long"],["tc-direct-pdl","PDL breakdown · Short"],["tc-direct-vah","VAH breakout · Long"],["tc-direct-val","VAL breakdown · Short"]];
  let trendArchive=false,trendData,trendLoading,trendFailed=false;
  trendSelect.onchange=()=>{limit=20;render();};
  trendToggle.onclick=()=>{trendArchive=!trendArchive;limit=20;render();};
- $("trend-reviewed-guide").onclick=()=>window.miscMonkOpenTrendGuide?.(trendSelect.value);
+ $("trend-reviewed-guide").onclick=()=>window.miscMonkOpenTrendGuide?.(trendSelect.value,Number(trendFrame.value));
  function trendScoreRows(trades){
    return trades.map(t=>[t.entryAt,t.exitAt,Number(t.outcome==="target"),t.side*(t.exit-t.entry)/t.unit,
      t.side===1?"long":"short",null,t.entry,t.stop,t.target,t.outcome,t.amb]);
  }
  function renderReviewedTrend(){
    if(!trendData&&!trendLoading&&!trendFailed)trendLoading=(async()=>{
-     const source=$("mm-revised-trend-tape").textContent.trim();
-     const bytes=Uint8Array.from(atob(source),c=>c.charCodeAt(0));
+     const response=await fetch("trend-reviewed.b64",{cache:"no-store"});
+     if(!response.ok)throw Error("Trend replay unavailable");
+     const bytes=Uint8Array.from(atob((await response.text()).trim()),c=>c.charCodeAt(0));
      const data=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
      if(data.version!==1||!data.assets)throw Error("Unexpected Trend Continuation replay");
      trendData=data;
@@ -8616,12 +8619,13 @@ setInterval(load,15*60*1000);
    const tape=trendData?.assets[asset.value];
    table.hidden=vpMatrix.hidden=rfMatrix.hidden=true;
    trendMatrix.hidden=fills.hidden=charts.hidden=headerStats.hidden=!tape;
-   if(!tape){status.textContent=trendFailed?"Trend Continuation backtest unavailable.":"Loading revised 1H Trend Continuation results…";return;}
+   if(!tape){status.textContent=trendFailed?"Trend Continuation backtest unavailable.":"Loading revised Trend Continuation results…";return;}
    const coverage=tape.coverage.map(date),first=coverage[0],last=coverage.at(-1);
    const activeOption=trendSelect.selectedOptions[0];
    const id=activeOption.value,direction=id.endsWith("long")?"long":"short";
-   const rows=trendScoreRows(tape.tapes[id]?.rows??[]);
-   status.textContent="Full sample · "+first+" to "+last+" UTC · "+coverage.length+" verified sessions. Retest then qualifying 1H close · prior "+(direction==="long"?"VAH":"VAL")+" stop · 2R target. Gross R uses modeled exit slippage, before fees and funding.";
+   const tf=Number(trendFrame.value), tfLabel=tf===60?"1H close":tf+"m BOS/CHoCH";
+   const rows=trendScoreRows(tape.tapes[id+":"+tf]?.rows??[]);
+   status.textContent="Full sample · "+first+" to "+last+" UTC · "+coverage.length+" verified sessions. "+tfLabel+" · "+(id.startsWith("tc-pd")?"prior "+(direction==="long"?"VAH":"VAL")+" stop · 2R target.":"prior POC stop · prior "+(direction==="long"?"PDH":"PDL")+" target.")+" Gross R before fees and funding.";
    $("fa-validation-summary").textContent="Full-sample historical replay. Independent validation is unavailable.";
    if(scorecard.parentElement!==headerStats)headerStats.append(scorecard);
    const matrixRow=(label,button)=>{
@@ -8629,22 +8633,29 @@ setInterval(load,15*60*1000);
      head.scope="row";cell.append(button);row.append(head,cell);return row;
    };
    const scored=Array.from(trendSelect.options,option=>{
-     const sample=trendScoreRows(tape.tapes[option.value]?.rows??[]);
-     const button=el("button",sample.length?r(sum(sample)):"—");button.type="button";
-     button.setAttribute("aria-pressed",String(option.value===id));
-     button.append(el("small",sample.length+" resolved trades"));
-     button.onclick=()=>{trendSelect.value=option.value;limit=20;render();};
-     return matrixRow(option.textContent,button);
+     const row=el("tr",""),title=el("th",option.textContent);
+     title.scope="row";row.append(title);
+     for(const [frame,label] of frames){
+       const sample=trendScoreRows(tape.tapes[option.value+":"+frame]?.rows??[]);
+       const cell=el("td",""),button=el("button",sample.length?r(sum(sample)):"—");
+       button.type="button";
+       button.setAttribute("aria-label",option.textContent+" · "+label+" · "+sample.length+" resolved trades");
+       button.setAttribute("aria-pressed",String(option.value===id&&frame===tf));
+       button.append(el("small",sample.length+" trades"));
+       button.onclick=()=>{trendSelect.value=option.value;trendFrame.value=String(frame);limit=20;render();};
+       cell.append(button);row.append(cell);
+     }
+     return row;
    });
    const band=el("tr",""),bandTitle=el("th","Breakout close · No retest");
-   bandTitle.colSpan=2;band.append(bandTitle);
+   bandTitle.colSpan=frames.length+1;band.append(bandTitle);
    const candidates=trendCandidates.map(([key,label])=>{
-     const button=el("button","Research only · Open rulebook");button.type="button";
+     const button=el("button","Under review · Open rulebook");button.type="button";
      button.onclick=()=>window.miscMonkOpenTrendGuide?.(key);
-     return matrixRow(label,button);
+     const row=matrixRow(label,button);row.lastElementChild.colSpan=frames.length;return row;
    });
    $("trend-results-rows").replaceChildren(...scored,band,...candidates);
-   renderSelection([id,activeOption.textContent,id,direction],"1H close",60,rows,sec(first),sec(last)+86400,coverage,{disablePaper:true});
+   renderSelection([id,activeOption.textContent,id,direction],tfLabel,tf,rows,sec(first),sec(last)+86400,coverage,{disablePaper:true});
  }
  function renderRangeFailure(){
    if(!rfData&&!rfLoading&&!rfFailed)rfLoading=(async()=>{
@@ -8677,7 +8688,7 @@ setInterval(load,15*60*1000);
    const trendSupported=book.value==="Trend Continuation"&&["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"].includes(asset.value);
    const trend=trendSupported&&!trendArchive;
    $("trend-reviewed-controls").hidden=!trendSupported;
-   $("trend-reviewed-event-label").hidden=$("trend-reviewed-guide").hidden=!trend;
+   $("trend-reviewed-event-label").hidden=$("trend-reviewed-frame-label").hidden=$("trend-reviewed-guide").hidden=!trend;
    trendToggle.textContent=trendArchive?"Show reviewed trend results":"Show archived trend studies";
    panel.toggleAttribute("data-trend-reviewed",trend);
    trendMatrix.hidden=!trend;
