@@ -1851,6 +1851,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
       <option value="all">All playbooks</option>
       <option value="failed">Failed Auction</option>
       <option value="profile">Volume Profile / Value Migration</option>
+      <option value="trend">Trend Continuation</option>
     </select>
   </label>
   <div id="reviewed-forward-journal"><p class="comparison-note">No active forward tests.</p></div>
@@ -4544,7 +4545,85 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     }
     return results;
   }
-  window.miscMonkManualPaperPaths=async(now,symbol,frames)=>{
+  const reviewedTrendPaperSpecs=[
+    ["tc-pdh-long","PDH","VAH",null,1,false],["tc-pdl-short","PDL","VAL",null,-1,false],
+    ["tc-vah-long","VAH","POC","PDH",1,false],["tc-val-short","VAL","POC","PDL",-1,false],
+    ["tc-direct-pdh","PDH","VAH",null,1,true],["tc-direct-pdl","PDL","VAL",null,-1,true],
+    ["tc-direct-vah","VAH","POC","PDH",1,true],["tc-direct-val","VAL","POC","PDL",-1,true]
+  ];
+  function reviewedTrendPaperPaths(rows,levels,start,frames){
+    const results=[], arms=[];
+    const source=rows.filter(row=>row.t>=start);
+    const aggregate=(step)=>Array.from({length:Math.floor(source.length/step)},(_,i)=>{
+      const chunk=source.slice(i*step,(i+1)*step);
+      return {t:chunk[0].t,end:chunk.at(-1).t+60,o:chunk[0].o,c:chunk.at(-1).c,
+        h:Math.max(...chunk.map(x=>x.h)),l:Math.min(...chunk.map(x=>x.l))};
+    });
+    const times=aggregate(60);
+    const valid=(sign,price,stop,target)=>[price,stop].every(Number.isFinite)&&sign*(price-stop)>0&&
+      (target==null||Number.isFinite(target)&&sign*(target-price)>0);
+    for(const [mode,ref,stopRef,targetRef,sign,direct] of reviewedTrendPaperSpecs){
+      const edge=levels[ref],stop=levels[stopRef],fixed=targetRef?levels[targetRef]:null;
+      if(![edge,stop].every(Number.isFinite)||targetRef&&!Number.isFinite(fixed))continue;
+      const side=sign>0?"long":"short";
+      const make=(price,t,frame,armedAt)=>({mode,side,entry:price,stop,target:fixed??price+sign*2*Math.abs(price-stop),
+        frame,closeAt:t*1000,armedAt:armedAt*1000});
+      let previous=rows.find(row=>row.t===start-60)?.c, broke=false, tested=false;
+      for(const bar of times){
+        const crossed=Number.isFinite(previous)&&sign*(previous-edge)<=0&&sign*(bar.c-edge)>0;
+        previous=bar.c;
+        const held=sign*(bar.c-edge)>0;
+        if(!held){broke=tested=false;continue;}
+        if(bar.end>=start+86400)continue;
+        if(direct){
+          if(!crossed||!valid(sign,bar.c,stop,fixed))continue;
+        }else{
+          if(!broke){if(crossed||targetRef&&sign*((sign>0?bar.l:bar.h)-edge)<0)broke=true;continue;}
+          if(targetRef)tested=sign*((sign>0?bar.l:bar.h)-edge)<=0;
+          else if(sign*((sign>0?bar.l:bar.h)-edge)<=0)tested=true;
+          if(!tested||sign*(bar.c-bar.o)<=0)continue;
+          if(valid(sign,bar.c,stop,fixed))broke=tested=false;
+          if(!valid(sign,bar.c,stop,fixed))continue;
+        }
+        if(frames.includes(60))results.push(make(bar.c,bar.end,60,bar.end));
+        arms.push({mode,sign,edge,stop,fixed,wait:fixed??(!direct?make(bar.c,bar.end,60,bar.end).target:null),direct,at:bar.end,make});
+      }
+    }
+    for(const frame of frames){
+      if(frame===60)continue;
+      const bars=aggregate(frame),pending=new Map(),starting=new Map();
+      for(const arm of arms){
+        if(!starting.has(arm.at))starting.set(arm.at,[]);
+        starting.get(arm.at).push(arm);
+      }
+      let high=Infinity,low=-Infinity;
+      for(let i=0;i<bars.length;i++){
+        const bar=bars[i],previous=bars[i-1];
+        for(const arm of starting.get(bar.t)??[])pending.set(arm.mode,arm);
+        if(!previous)continue;
+        for(const [mode,arm] of pending){
+          const {sign,edge,stop,fixed,wait,direct,at,make}=arm;
+          if(sign*((sign>0?bar.l:bar.h)-stop)<=0||
+             wait!=null&&sign*((sign>0?bar.h:bar.l)-wait)>=0||
+             direct&&sign*(bar.c-edge)<=0){pending.delete(mode);continue;}
+          const swing=sign>0?high:low;
+          if(sign*(previous.c-swing)>0||!(sign*(bar.c-swing)>0))continue;
+          pending.delete(mode);
+          if(bar.end<start+86400&&valid(sign,bar.c,stop,fixed))results.push(make(bar.c,bar.end,frame,at));
+        }
+        if(bar.c>high)high=Infinity;
+        if(bar.c<low)low=-Infinity;
+        if(i>=4){
+          const pivot=bars[i-2],near=[bars[i-4],bars[i-3],bars[i-1],bar];
+          if(near.every(b=>pivot.h>b.h))high=pivot.h;
+          if(near.every(b=>pivot.l<b.l))low=pivot.l;
+        }
+      }
+    }
+    return results;
+  }
+
+  window.miscMonkManualPaperPaths=async(now,symbol,frames,modes)=>{
     const start=Math.floor(now/day)*day/1000, cut=Math.floor(now/60000)*60;
     const hourlyCut=Math.floor(cut/3600)*3600;
     if(hourlyCut<=start)return [];
@@ -4553,6 +4632,8 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const feed=liveReturnFeed(symbol,start,lower.length?cut:hourlyCut);
     const [levels]=await Promise.all([window.miscMonkDeltaPriorLevels?.(symbol),feed.ready]);
     if(!levels||!feed.rows)return [];
+    const trend=modes?.some(mode=>mode.startsWith("tc-"))?reviewedTrendPaperPaths(feed.rows,levels,start,frames):[];
+    if(modes?.every(mode=>mode.startsWith("tc-")))return trend;
     const latest=paperHourPaths(symbol,levels,feed.rows,start,hourlyCut);
     const results=frames.includes(60)?latest.map(path=>({...path,frame:60})):[];
     if(lower.length){
@@ -4560,7 +4641,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       for(let at=start+3600;at<hourlyCut;at+=3600)arms.push(...paperHourPaths(symbol,levels,feed.rows,start,at));
       for(const frame of lower)results.push(...paperStructureEntries(feed.rows,arms.filter(path=>path.mode!=="vp-edge"),frame));
     }
-    return results;
+    return [...results,...trend];
   };
   function chartReadHistory(bundle,symbol,{mode,side},shared){
     const tape=bundle.assets[symbol];
@@ -8646,7 +8727,7 @@ setInterval(load,15*60*1000);
    bandTitle.colSpan=frames.length+1;band.append(bandTitle);
    band.className="fa-matrix-band";
    $("trend-results-rows").replaceChildren(...scored.slice(0,4),band,...scored.slice(4));
-   renderSelection([id,activeOption.textContent,id,direction],tfLabel,tf,rows,sec(first),sec(last)+86400,coverage,{disablePaper:true});
+   renderSelection([id,activeOption.textContent,id,direction],tfLabel,tf,rows,sec(first),sec(last)+86400,coverage,{paperAnchor:"trend-reviewed-controls",directionalSelection:true});
  }
  function renderRangeFailure(){
    if(!rfData&&!rfLoading&&!rfFailed)rfLoading=(async()=>{
@@ -8809,7 +8890,7 @@ setInterval(load,15*60*1000);
    renderSelection(selected,tfLabel,frame,selectedRows,start,end,tape.coverage);
  }
  function renderSelection(selected,tfLabel,selectedFrame,selectedRows,start,end,coverage,options={}){
-   const isProfile=book.value==="research-profile"||options.disablePaper;
+   const isProfile=book.value==="research-profile"||options.disablePaper||options.directionalSelection;
    const allEvents=!isProfile&&eventFilter==="all";
    const paperLabel=allEvents?"All events":selected[1];
    let paperEvents=[selected];
@@ -8823,7 +8904,7 @@ setInterval(load,15*60*1000);
      paperEvents=[...tracks.values()];
    }
    const paperHost=$("manual-paper-setup");
-   const anchor=$(isProfile?"vp-reviewed-frame-label":"manual-paper-home");
+   const anchor=$(options.paperAnchor??(isProfile?"vp-reviewed-frame-label":"manual-paper-home"));
    if(anchor.nextElementSibling!==paperHost)anchor.after(paperHost);
    if(!options.disablePaper)window.miscMonkManualPaperSelection?.(asset.value,paperEvents,selectedFrame,paperLabel,book.value);
    const label=(allEvents?"All events · preview: ":"")+selected[1]+" · "+tfLabel+" · Full sample";
@@ -9390,7 +9471,8 @@ main>#panel-performance{
   const asset = id("asset");
   const storageKey = "miscmonk-manual-paper-v1";
   const supported = new Set(["base","rotation","close","vp-edge","vp-rotation"]);
-  const trackBook = track => track.mode?.startsWith("vp-")?"profile":"failed";
+  const trendModes=new Set(["tc-pdh-long","tc-pdl-short","tc-vah-long","tc-val-short","tc-direct-pdh","tc-direct-pdl","tc-direct-vah","tc-direct-val"]);
+  const trackBook = track => trendModes.has(track.mode)?"trend":track.mode?.startsWith("vp-")?"profile":"failed";
   const symbols = new Set(["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"]);
   const money = value => Number.isFinite(value) ? value.toLocaleString("en-IN",{maximumFractionDigits:8}) : "—";
   const stamp = value => new Date(value).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"});
@@ -9519,7 +9601,7 @@ main>#panel-performance{
   }
   window.miscMonkManualPaperSelection=(symbol,events,frame,label,book)=>{
     const choices=paperFrames.has(frame)&&symbols.has(symbol)?events.flatMap(([,name,mode,side])=>{
-      if(!supported.has(mode)||(mode==="vp-edge"&&frame!==60)||(side!=="long"&&side!=="short"))return [];
+      if((!supported.has(mode)&&!trendModes.has(mode))||(mode==="vp-edge"&&frame!==60)||(side!=="long"&&side!=="short"))return [];
       return [{key:trackKey(symbol,mode,side,frame),symbol,mode,side,frame,label:name}];
     }):[];
     selection={choices,keys:choices.map(choice=>choice.key)};
@@ -9591,14 +9673,15 @@ main>#panel-performance{
       const frame=track.frame??60;
       if(!track.active||!symbols.has(track.symbol)||track.rows.some(row=>!row.outcome))continue;
       if(frame===60&&(now-hourlyCut>=300000||track.started>=hourlyCut||track.rows.some(row=>row.signal===hourlyCut)))continue;
-      if(!requested.has(track.symbol))requested.set(track.symbol,new Set());
-      requested.get(track.symbol).add(frame);
+      if(!requested.has(track.symbol))requested.set(track.symbol,{frames:new Set(),modes:new Set()});
+      const group=requested.get(track.symbol);
+      group.frames.add(frame);group.modes.add(track.mode);
     }
     if(!requested.size)return;
     observing=true;
     try{
-      const batches=await Promise.allSettled([...requested].map(async ([symbol,frames])=>[
-        symbol,await window.miscMonkManualPaperPaths?.(now,symbol,[...frames])??[]
+      const batches=await Promise.allSettled([...requested].map(async ([symbol,{frames,modes}])=>[
+        symbol,await window.miscMonkManualPaperPaths?.(now,symbol,[...frames],[...modes])??[]
       ]));
       const candidates=batches.flatMap(batch=>batch.status==="fulfilled"?batch.value[1].map(path=>({...path,symbol:batch.value[0]})):[])
         .filter(path=>now>=path.closeAt&&Date.now()-path.closeAt<300000&&
@@ -9649,9 +9732,14 @@ main>#panel-performance{
             if(!bar||[bar.high,bar.low,bar.close].some(value=>value==null||!Number.isFinite(Number(value))))throw Error("Minute candle missing");
             const stop=direction>0?bar.low<=row.stop:bar.high>=row.stop;
             const target=direction>0?bar.high>=row.target:bar.low<=row.target;
-            const exit=stop?row.stop:target?row.target:t+60===cutoff?Number(bar.close):null;
-            if(exit==null)continue;
-            result={outcome:stop?(target?"Stop first · same minute":"Stop"):target?"Target":"Session cutoff",exitAt:(t+60)*1000,exit,
+            const trend=trendModes.has(track.mode),open=Number(bar.open);
+            if(trend&&(!Number.isFinite(open)||open<=0))throw Error("Minute open missing");
+            const gapStop=trend&&direction*(open-row.stop)<=0,gapTarget=trend&&direction*(open-row.target)>=0;
+            const hitStop=gapStop||!gapTarget&&stop,hitTarget=gapTarget||!gapStop&&!stop&&target;
+            const raw=hitStop?(gapStop?open:row.stop):hitTarget?row.target:t+60===cutoff?Number(bar.close):null;
+            if(raw==null)continue;
+            const exit=trend&&!hitTarget?raw*(1-direction*.0001):raw;
+            result={outcome:hitStop?(!gapStop&&!gapTarget&&target?"Stop first · same minute":"Stop"):hitTarget?"Target":"Session cutoff",exitAt:(t+60)*1000,exit,
               r:direction*(exit-row.entry)/Math.abs(row.entry-row.stop)};
             break;
           }
