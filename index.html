@@ -5672,7 +5672,30 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
         ["Status","Illustration only. No backtest stats, paper entries, cutoff rules, or cost assumptions have been assigned to this new playbook event."]
       ]};
   }
+  function revisedPriorRetestChart(spec){
+    const down=spec.side<0,level=down?"PDL":"PDH",stop=down?"VAL":"VAH";
+    const beyond=down?"below":"above",origin=down?"above":"below",color=down?"red":"green",side=down?"short":"long";
+    const rows=[
+      ["1H breakout close","Price comes from "+origin+" prior "+level+" and a 1H candle closes strictly "+beyond+" it. This starts the setup; it is not the entry.",1],
+      ["Retest "+level,"Price returns to prior "+level+" from the breakout side. The touch alone is not an entry.",3],
+      ["Enter at confirmation close","After the retest, enter "+side+" at the first "+color+" 1H candle close strictly "+beyond+" "+level+". No next-candle entry.",4],
+      ["Objective Stop and exit","Set the stop at prior "+stop+" and the target at 2R, twice the entry-to-stop distance in the trade direction.",7]
+    ];
+    return {profile:true,kind:"revised-prior-retest",down,rows,
+      detail:"Reviewed rule · 1H confirmation close after retest",
+      path:[.72,.48,.45,.53,.46,.34,.22,.10],
+      levels:[[.58,"Prior "+level],[.64,"Stop · prior "+stop,4],[.10,"2R target",4]],
+      wicks:{3:[.43,.59]},
+      points:rows.map(x=>x[2]),rules:rows.map(x=>x[0]+": "+x[1]),shortLabels:rows.map(x=>x[0]),
+      assumptions:[
+        ["References","Use prior "+level+" and "+stop+" from the same completed UTC session. These levels are fixed for the setup."],
+        ["Entry and fill","The "+color+" body must close "+beyond+" "+level+" after the retest. The confirmation close is the rulebook entry reference, not a guarantee of that execution price."],
+        ["Risk and target","Use prior "+stop+" as the stop, not the retest candle’s extreme. The stop must be on the protective side of the entry; calculate 2R from entry to that stop."],
+        ["Backtest status","The revised 1H rule is not yet backtested. Performance shows the archived retest rule. Lower-timeframe variants retain their archived definitions until reviewed."]
+      ]};
+  }
   function trendChartModel(spec,f){
+    if(spec.mode==="prior"&&f===60)return revisedPriorRetestChart(spec);
     const down=spec.side<0, hourly=f===60;
     const level=spec.mode==="prior"?(down?"PDL":"PDH"):(down?"VAL":"VAH");
     const held=down?"below":"above",swing=down?"low":"high",edge=down?"high":"low";
@@ -6830,7 +6853,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       dateISO(from)+" to "+dateISO(to-dayLength)+" UTC sessions · "+coverage+" of "+((to-from)/dayLength)+" usable · net of modeled fees and slippage.";
     const caveat=q.catalog?" Price-only catalog replay. Full archive spans 22 UTC sessions.":q.crypto?" Asset-specific net R; USD sizing is not applied.":reversalSelected()?" Price-only. Absorption and exhaustion await verified footprint data.":trendSelected()?" Price-only. Fixed 2R before costs; no new alerts.":"";
     const isTrendStudy=q.name==="Trend Continuation"||cryptoFamily()==="trend";
-    const entryNote=isTrendStudy?(frame===60?" Archived price-only rule · 1H retest-close entry.":" Archived price-only rule · "+frame+"m retest, then fresh BOS/CHoCH and next-minute fill.") :q.catalog?" "+frameLabel(frame)+" study candles.":frame===60?(cryptoFamily()==="failed"?" Original event fill applies, including the separate POC-retest rule.":" Entry at the qualifying 1H close; required retests still apply."):"";
+    const entryNote=isTrendStudy?(frame===60?(study.mode==="prior"?" Archived price-only rule · Original 1H retest-close entry and candle-extreme stop. Not a backtest of the revised Playbook rule.":" Archived price-only rule · 1H retest-close entry."):" Archived price-only rule · "+frame+"m retest, then fresh BOS/CHoCH and next-minute fill.") :q.catalog?" "+frameLabel(frame)+" study candles.":frame===60?(cryptoFamily()==="failed"?" Original event fill applies, including the separate POC-retest rule.":" Entry at the qualifying 1H close; required retests still apply."):"";
     const observation=q.catalog&&study.kind==="observation", missingPeer=q.catalog&&study.id==="ict-smt"&&!MMCatalog.peers[asset.value];
     const hits=new Set(visibleRows.filter(row=>row[2]===8).map(row=>Math.floor((row[0]-1)/dayLength))).size;
     const nakedPoc=q.catalog&&study.id.startsWith("vp-npoc-");
