@@ -5605,6 +5605,33 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       wick:spec.mode==="wick"?{anchor:1,price:.79}:null,
       path:spec.mode==="wick"?[.50,.55,.51,.46,.54,.43,.30]:spec.mode==="retest"?[.51,.77,.51,.57,.52,.46,.30]:[.53,.77,.51,.46,.54,.43,.30],rules};
   }
+  const trendDirect=[
+    {id:"tc-direct-pdh",edge:"PDH",down:false,title:"PDH breakout · Long"},
+    {id:"tc-direct-pdl",edge:"PDL",down:true,title:"PDL breakdown · Short"},
+    {id:"tc-direct-vah",edge:"VAH",down:false,target:"PDH",title:"VAH breakout · Long"},
+    {id:"tc-direct-val",edge:"VAL",down:true,target:"PDL",title:"VAL breakdown · Short"}
+  ];
+  function trendDirectChart(spec){
+    const {down,edge,target}=spec, direction=down?"below":"above", side=down?"short":"long";
+    const rows=[
+      ["Enter at breakout close","Enter "+side+" at the first completed 1H candle close strictly "+direction+" prior "+edge+" after the previous close was at or on the other side. No retest or BOS/CHoCH is required.",2],
+      ["Exit target",target?
+        "Use prior "+target+" as the main target. It must still be "+direction+" the entry at the breakout close; otherwise skip the level-target setup. Treat 2R as a separate research candidate, not a fallback target.":
+        "Take profit at 2R, twice the entry-to-stop distance. The objective stop is not yet defined, so there is no executable 2R price or scored result.",6]
+    ];
+    const exit=target?"Prior "+target:"2R · illustration only";
+    return {profile:true,kind:"direct-trend",down,rows,
+      detail:"New rule · 1H breakout-close entry · No retest",
+      path:[.72,.65,.48,.42,.39,.31,.23],
+      levels:[[.59,"Prior "+edge],[.23,exit,2]],
+      points:rows.map(x=>x[2]),rules:rows.map(x=>x[0]+": "+x[1]),shortLabels:rows.map(x=>x[0]),
+      assumptions:[
+        ["References and timing","Use fixed levels from the prior completed UTC session. A wick through "+edge+" is not an entry. A close on the level is not a breakout."],
+        ["Objective Stop","Pending definition. The one-tick buffer beyond a retest candle from the retest playbook does not transfer to a setup with no retest."],
+        ["Research and testing",target?"The prior "+target+" target is the main variant; test 2R separately using the same entry and the same approved stop.":"2R is the primary target once the stop rule has been defined."],
+        ["Status","Illustration only. No backtest stats, paper entries, cutoff rules, or cost assumptions have been assigned to this new playbook event."]
+      ]};
+  }
   function trendChartModel(spec,f){
     const down=spec.side<0, hourly=f===60;
     const level=spec.mode==="prior"?(down?"PDL":"PDH"):(down?"VAL":"VAH");
@@ -6211,7 +6238,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     ],
     "Trend Continuation": [
       "What is Trend Continuation?",
-      "Trend Continuation starts with a completed 1H breakout past a prior-day extreme or value-area edge. A successful retest holds on the breakout side: above PDH or VAH for a long, below PDL or VAL for a short. The 1H variant enters at the 1H retest close. In the archived lower-timeframe variants, the selected timeframe defines both the retest and the later structure break; they are not simply faster entries after the same hourly retest."
+      "Trend Continuation starts with a completed 1H breakout past a prior-day extreme or value-area edge. The no-retest branch enters on the breakout close itself. In the separate retest branch, a successful retest holds on the breakout side: above PDH or VAH for a long, below PDL or VAL for a short. The 1H variant enters at the 1H retest close. In the archived lower-timeframe variants, the selected timeframe defines both the retest and the later structure break; they are not simply faster entries after the same hourly retest."
     ],
     "VWAP": [
       "What is VWAP?",
@@ -6268,6 +6295,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     definitionText.textContent=intro;
     const catalogEvent=MMCatalog.books[rulebookName]?.specs.find(e=>e.id===rulebookEvent&&visibleCatalogEvent(e));
     const isProfile=rulebookName==="research-profile", isTrend=rulebookName==="Trend Continuation";
+    const directTrend=isTrend?trendDirect.find(x=>x.id===rulebookEvent):null;
     const selectedEvent=rulebookGroups().flatMap(group=>group.events).find(([id])=>id===rulebookEvent)?.[1];
     const context=byId("performance-guide-event");
     context.hidden=!selectedEvent;
@@ -6308,7 +6336,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       syncPlayback();
       return;
     }
-    const model=isProfile?vpProfileGuide(rulebookEvent,frame):variantGuide?faVariantGuide(guide.variant,singleSide??"long",guideFrame).model:reclaimGuide?faExample(singleSide??"long",guideFrame):chartModel(rulebookName,rulebookEvent,frame,catalogEvent);
+    const model=directTrend?trendDirectChart(directTrend):isProfile?vpProfileGuide(rulebookEvent,frame):variantGuide?faVariantGuide(guide.variant,singleSide??"long",guideFrame).model:reclaimGuide?faExample(singleSide??"long",guideFrame):chartModel(rulebookName,rulebookEvent,frame,catalogEvent);
     const signature=[rulebookName,rulebookEvent,catalogEvent&&!isProfile?"study":rulebookTiming].join("|");
     if(playback?.signature!==signature){
       const displayStatic=reducedEventMotion.matches;
@@ -7046,6 +7074,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   const trendGroups=[
     ["prior","Prior-day extreme breakout → retest"],["value","Value boundary acceptance → retest"]
   ].map(([mode,title])=>({id:"trend-"+mode,title,events:trendSpecs.filter(x=>x.mode===mode).map(x=>[x.id,x.label])}));
+  const trendRulebookGroups=[...trendGroups,{id:"trend-direct",title:"Breakout close · No retest",events:trendDirect.map(x=>[x.id,x.title])}];
   const cryptoFaGroup=[{id:"crypto-failed",title:"Failed Auction",events:faCryptoSpecs.map(x=>[x.id,x.label])}];
   const cryptoGroups=f=>f==="failed"?cryptoFaGroup:f==="vwap"?vwapGroups:f==="reversal"?reversalGroups:trendGroups;
   const catalogGroups=Object.values(MMCatalog.books).map(book=>({id:book.id,title:book.name,events:book.specs.filter(visibleCatalogEvent).map(e=>[e.id,e.label])}));
@@ -7069,7 +7098,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     if(rulebookName==="Failed Auction")return faIndividualGroups;
     if(rulebookName==="VWAP")return vwapGroups;
     if(rulebookName==="Order Flow Reversal")return reversalGroups;
-    if(rulebookName==="Trend Continuation")return trendGroups;
+    if(rulebookName==="Trend Continuation")return trendRulebookGroups;
     return rulebookCatalogGroups.filter(group=>group.id===rulebookName);
   }
   const syncRulebookName=mountPerformancePicker("rulebook-playbook-choice",orderedRulebookGroups,value=>{
@@ -7079,7 +7108,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     [rulebookEvent,rulebookTiming]=rulebookSelections.get(value)??[rulebookGroups()[0]?.events[0]?.[0],"original"];
     refreshRulebook();
   });
-  const syncRulebookEvent=mountPerformancePicker("rulebook-event",[...faIndividualGroups,...vwapGroups,...reversalGroups,...trendGroups,...rulebookCatalogGroups],value=>{
+  const syncRulebookEvent=mountPerformancePicker("rulebook-event",[...faIndividualGroups,...vwapGroups,...reversalGroups,...trendRulebookGroups,...rulebookCatalogGroups],value=>{
     rulebookEvent=value;refreshRulebook();
   });
   const syncRulebookTiming=mountPerformancePicker("rulebook-entry-choice",[{id:"guide-frames",title:"Entry timeframe",events:entryOptions}],value=>{
@@ -7092,7 +7121,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     syncRulebookEvent(rulebookEvent,!hasEvent,hasEvent?"":"Definition only",eventTracks(groups));
     const profile=rulebookName==="research-profile",showStudy=profile&&rulebookEvent!=="vp-poc"&&!profileEdgeDrafts.has(rulebookEvent);
     const profileRotation=profile&&rulebookEvent.startsWith("guide-vp-rotate-");
-    const timingHidden=(study&&!showStudy&&!profileRotation)||!hasEvent;
+    const timingHidden=(study&&!showStudy&&!profileRotation)||!hasEvent||rulebookName==="Trend Continuation"&&trendDirect.some(x=>x.id===rulebookEvent);
     byId("rulebook-entry-label").textContent=showStudy?"Study timeframe":"Entry timeframe";
     const frameGroup=byId("rulebook-entry-choice-group-guide-frames");
     if(frameGroup)frameGroup.textContent=showStudy?"Study timeframe":"Entry timeframe";
