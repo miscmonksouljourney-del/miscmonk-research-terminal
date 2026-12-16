@@ -5647,6 +5647,32 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       wick:spec.mode==="wick"?{anchor:1,price:.79}:null,
       path:spec.mode==="wick"?[.50,.55,.51,.46,.54,.43,.30]:spec.mode==="retest"?[.51,.77,.51,.57,.52,.46,.30]:[.53,.77,.51,.46,.54,.43,.30],rules};
   }
+  const rangeFailure=[
+    {id:"rf-pdh-short",edge:"PDH",target:"VAH",down:true,title:"PDH failed breakout → VAH · Short"},
+    {id:"rf-pdl-long",edge:"PDL",target:"VAL",down:false,title:"PDL failed breakout → VAL · Long"}
+  ];
+  function rangeFailureChart(spec){
+    const {edge,target,down}=spec, through=down?"above":"below", inside=down?"below":"above";
+    const swing=down?"high":"low", side=down?"short":"long";
+    const rows=[
+      ["Break prior "+edge,"Price approaches from "+inside+" prior "+edge+" and trades "+through+" it. The break alone is not an entry.",1],
+      ["Enter on the 1H close back inside","Enter "+side+" at the first completed 1H candle close strictly "+inside+" prior "+edge+" following the break. An intrabar cross back or a close on the level does not qualify.",3],
+      ["Objective Stop","Use the previous structural swing "+swing+" identified before entry, on the protective side of the fill.",3],
+      ["Exit target","Take profit at prior "+target+". If the target is already at or behind the entry, there is no valid trade to that target.",6]
+    ];
+    return {profile:true,kind:"range-failure",down,rows,
+      detail:"Reversal · Prior-day extreme failure · 1H close",
+      path:[.46,.72,.76,.52,.40,.33,.25],
+      levels:[[.58,"Prior "+edge],[.81,"Stop · swing "+swing,3],[.25,"Target · prior "+target,3]],
+      markerOffsets:[-25,-24,25,-25],
+      points:rows.map(x=>x[2]),rules:rows.map(x=>x[0]+": "+x[1]),shortLabels:rows.map(x=>x[0]),
+      assumptions:[
+        ["Reference levels","Use fixed "+edge+" and "+target+" from the same completed prior UTC session. The level break must precede the confirming close. No additional retest or lower-timeframe trigger is required."],
+        ["Entry and fill","The confirming 1H close is the entry reference. Candle-body color is not a separate filter."],
+        ["Stop research","The chart shows a structural swing "+swing+" as an example. The exact swing timeframe and pivot rule must be locked before scoring a backtest; no substitute stop is assumed."],
+        ["Status","Rulebook only. The existing POC-target reversal results use different rules and do not apply to this setup. Paper and forward testing are unchanged."]
+      ]};
+  }
   const trendDirect=[
     {id:"tc-direct-pdh",edge:"PDH",down:false,title:"PDH breakout · Long"},
     {id:"tc-direct-pdl",edge:"PDL",down:true,title:"PDL breakdown · Short"},
@@ -6361,6 +6387,8 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     const catalogEvent=MMCatalog.books[rulebookName]?.specs.find(e=>e.id===rulebookEvent&&visibleCatalogEvent(e));
     const isProfile=rulebookName==="research-profile", isTrend=rulebookName==="Trend Continuation";
     const directTrend=isTrend?trendDirect.find(x=>x.id===rulebookEvent):null;
+    const failedExtreme=rulebookName==="Order Flow Reversal"?rangeFailure.find(x=>x.id===rulebookEvent):null;
+    const compactGuide=!!failedExtreme||isProfile||isTrend;
     const selectedEvent=rulebookGroups().flatMap(group=>group.events).find(([id])=>id===rulebookEvent)?.[1];
     const context=byId("performance-guide-event");
     context.hidden=!selectedEvent;
@@ -6382,10 +6410,10 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     byId("fa-variant-rules").hidden=!variantGuide;
     byId("fa-former-retest").hidden=!formerRetest;
     byId("vwap-guide-rules").hidden=rulebookName!=="VWAP";
-    byId("reversal-guide-rules").hidden=rulebookName!=="Order Flow Reversal";
+    byId("reversal-guide-rules").hidden=rulebookName!=="Order Flow Reversal"||!!failedExtreme;
     byId("catalog-guide-rules").hidden=!catalogEvent||isProfile;
-    byId("vp-guide-summary").hidden=!isProfile&&!isTrend;
-    byId("vp-guide-assumptions").hidden=!isProfile&&!isTrend;
+    byId("vp-guide-summary").hidden=!compactGuide;
+    byId("vp-guide-assumptions").hidden=!compactGuide;
     if(variantGuide)applyFaVariantRules(formerRetest?rulebookEvent.replace("retest-","close-"):rulebookEvent,guide.variant,singleSide,guideFrame);
     if(reclaimGuide){
       faGuideLongHead.textContent="Long: VAL → POC";
@@ -6401,7 +6429,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       syncPlayback();
       return;
     }
-    const model=directTrend?trendDirectChart(directTrend):isProfile?vpProfileGuide(rulebookEvent,frame):variantGuide?faVariantGuide(guide.variant,singleSide??"long",guideFrame).model:reclaimGuide?faExample(singleSide??"long",guideFrame):chartModel(rulebookName,rulebookEvent,frame,catalogEvent);
+    const model=failedExtreme?rangeFailureChart(failedExtreme):directTrend?trendDirectChart(directTrend):isProfile?vpProfileGuide(rulebookEvent,frame):variantGuide?faVariantGuide(guide.variant,singleSide??"long",guideFrame).model:reclaimGuide?faExample(singleSide??"long",guideFrame):chartModel(rulebookName,rulebookEvent,frame,catalogEvent);
     const signature=[rulebookName,rulebookEvent,catalogEvent&&!isProfile?"study":rulebookTiming].join("|");
     if(playback?.signature!==signature){
       const displayStatic=reducedEventMotion.matches;
@@ -6409,7 +6437,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       identifyExample(model);
       const rules=model.rules.map(rule=>rule.replace("$0.01 beyond","one instrument tick beyond"));
       let labels=eventStepLabels[catalogEvent?.id]??rules;
-      if(isProfile||isTrend)renderProfileGuide(model,selectedEvent);
+      if(compactGuide)renderProfileGuide(model,selectedEvent);
       if(!catalogEvent&&rules.length!==model.points.length){
         if(rules.length<model.points.length){
           labels=["Close outside the prior-day range","Reclaim the prior-day range",...rules.slice(1)];
@@ -7160,6 +7188,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   const reversalGroups=[
     ["wick","Wick-only sweep"],["close","Hourly close outside → reclaim"],["retest","Failed breakout → retest"]
   ].map(([mode,title])=>({id:"reversal-"+mode,title,events:reversalSpecs.filter(x=>x.mode===mode).map(x=>[x.id,x.label])}));
+  const reversalRulebookGroups=[{id:"reversal-extreme-failure",title:"PDH / PDL failed breakout · 1H close",events:rangeFailure.map(x=>[x.id,x.title])},...reversalGroups];
   const trendGroups=[
     ["prior","Prior-day extreme breakout → retest"],["value","Value boundary acceptance → retest"]
   ].map(([mode,title])=>({id:"trend-"+mode,title,events:trendSpecs.filter(x=>x.mode===mode).map(x=>[x.id,x.label])}));
@@ -7186,7 +7215,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   function rulebookGroups(){
     if(rulebookName==="Failed Auction")return faIndividualGroups;
     if(rulebookName==="VWAP")return vwapGroups;
-    if(rulebookName==="Order Flow Reversal")return reversalGroups;
+    if(rulebookName==="Order Flow Reversal")return reversalRulebookGroups;
     if(rulebookName==="Trend Continuation")return trendRulebookGroups;
     return rulebookCatalogGroups.filter(group=>group.id===rulebookName);
   }
@@ -7197,7 +7226,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     [rulebookEvent,rulebookTiming]=rulebookSelections.get(value)??[rulebookGroups()[0]?.events[0]?.[0],"original"];
     refreshRulebook();
   });
-  const syncRulebookEvent=mountPerformancePicker("rulebook-event",[...faIndividualGroups,...vwapGroups,...reversalGroups,...trendRulebookGroups,...rulebookCatalogGroups],value=>{
+  const syncRulebookEvent=mountPerformancePicker("rulebook-event",[...faIndividualGroups,...vwapGroups,...reversalRulebookGroups,...trendRulebookGroups,...rulebookCatalogGroups],value=>{
     rulebookEvent=value;refreshRulebook();
   });
   const syncRulebookTiming=mountPerformancePicker("rulebook-entry-choice",[{id:"guide-frames",title:"Entry timeframe",events:entryOptions}],value=>{
@@ -7210,7 +7239,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     syncRulebookEvent(rulebookEvent,!hasEvent,hasEvent?"":"Definition only",eventTracks(groups));
     const profile=rulebookName==="research-profile",showStudy=profile&&rulebookEvent!=="vp-poc"&&!profileEdgeDrafts.has(rulebookEvent);
     const profileRotation=profile&&rulebookEvent.startsWith("guide-vp-rotate-");
-    const timingHidden=(study&&!showStudy&&!profileRotation)||!hasEvent||rulebookName==="Trend Continuation"&&trendDirect.some(x=>x.id===rulebookEvent);
+    const timingHidden=(study&&!showStudy&&!profileRotation)||!hasEvent||rulebookName==="Trend Continuation"&&trendDirect.some(x=>x.id===rulebookEvent)||rulebookName==="Order Flow Reversal"&&rangeFailure.some(x=>x.id===rulebookEvent);
     byId("rulebook-entry-label").textContent=showStudy?"Study timeframe":"Entry timeframe";
     const frameGroup=byId("rulebook-entry-choice-group-guide-frames");
     if(frameGroup)frameGroup.textContent=showStudy?"Study timeframe":"Entry timeframe";
