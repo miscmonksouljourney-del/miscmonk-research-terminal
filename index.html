@@ -9018,6 +9018,7 @@ main>#panel-performance{
   const frameLabel=frame=>frame==null||frame===60?"1H":frame+"m";
   function trackKey(symbol,mode,side,frame=60){return [symbol,mode,side,frame].join("|");}
   // Keep checkbox choices independent of the chart and journal filters.
+  const openJournals=new Set();
   function render(){
     const tracks=Object.values(read());
     const status=id("manual-paper-setup-status");
@@ -9036,30 +9037,30 @@ main>#panel-performance{
     const note=node("p","Tracks are stored in this browser. Keep the dashboard open to capture new signals for all enabled assets, regardless of the asset you’re viewing. Fills use the modeled signal close and completed minute candles, before costs. Pausing blocks new entries and keeps existing positions under review.");
     note.className="comparison-note";
     const activeTracks=tracks.filter(track=>track.active);
-    const enabled=node("section");
-    enabled.append(node("h4","Enabled strategies ("+activeTracks.length+")"));
-    if(!activeTracks.length)enabled.append(node("p","No strategies enabled."));
-    for(const track of activeTracks){
-      const row=node("div");row.className="fa-manual-paper-enabled";
-      const pause=node("button","Ⅱ Pause");pause.type="button";
-      pause.setAttribute("aria-label","Pause "+track.symbol+" "+track.label+" "+track.side+" "+frameLabel(track.frame));
-      pause.addEventListener("click",()=>void update(state=>{if(state[track.key])state[track.key].active=false;}));
-      row.append(node("span",track.symbol+" · "+track.label+" · "+track.side+" · "+frameLabel(track.frame)+" · "+
-        "Monitoring when the dashboard is open"),pause);
-      enabled.append(row);
-    }
-    const children=[heading,note,enabled];
+    const visible=activeTracks.filter(track=>forwardBook.value==="all"||trackBook(track)===forwardBook.value);
+    const children=[heading,note,node("h4","Enabled strategies ("+visible.length+")")];
     if(storageError||feedError){
       const warning=node("p",storageError?"Browser storage is unavailable. Paper recording needs browser storage.":feedError);
       warning.setAttribute("role","status");
       children.push(warning);
     }
     if(!activeTracks.length)children.push(node("p","No active paper tests. Choose a setup in Backtested Results."));
-    const visible=activeTracks.filter(track=>forwardBook.value==="all"||trackBook(track)===forwardBook.value);
     if(activeTracks.length&&!visible.length)children.push(node("p","No active paper tests for this playbook."));
     for(const track of visible){
-      const group=node("details");group.open=true;
-      group.append(node("summary",track.symbol+" · "+track.label+" · "+track.side+" · "+frameLabel(track.frame)+" · "+(track.active?"Active":"Paused")));
+      const card=node("div");card.className="fa-paper-journal-card";
+      const group=node("details");
+      group.open=openJournals.has(track.key);
+      const summary=node("summary",track.symbol+" · "+track.label+" · "+frameLabel(track.frame));
+      summary.addEventListener("click",()=>{
+        if(group.open)openJournals.delete(track.key);else openJournals.add(track.key);
+      });
+      group.append(summary);
+      const pause=node("button","Ⅱ Pause");pause.type="button";
+      pause.setAttribute("aria-label","Pause "+track.symbol+" "+track.label+" "+frameLabel(track.frame));
+      pause.addEventListener("click",()=>void update(state=>{
+        if(state[track.key])state[track.key].active=false;
+        openJournals.delete(track.key);
+      }));
       const displayTime=track.started?stamp(track.started)+" IST":"—";
       const closed=track.rows.filter(row=>Number.isFinite(row.r));
       const total=closed.reduce((sum,row)=>sum+row.r,0);
@@ -9110,7 +9111,9 @@ main>#panel-performance{
         }
         table.append(head,body);wrap.append(table);group.append(wrap);
       }
-      children.push(group);
+      if(!track.rows.length)group.append(node("p","No paper trades logged yet."));
+      card.append(group,pause);
+      children.push(card);
     }
     journal.replaceChildren(...children);
   }
@@ -9325,4 +9328,18 @@ main>#panel-performance{
 @media (prefers-reduced-motion:reduce) {
   #panel-performance :is(.performance-picker-toggle,.performance-results-switch button,#manual-paper-setup button) { transition:none; }
 }
+</style>
+
+<style>
+#panel-performance #reviewed-forward-results .fa-paper-journal-card{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px;
+  margin:6px 0;padding:7px 9px;border:1px solid var(--perf-line);border-radius:8px;background:transparent;
+}
+#panel-performance #reviewed-forward-results .fa-paper-journal-card details{
+  min-width:0;margin:0;padding:0;background:none;border:0;box-shadow:none;
+}
+#panel-performance #reviewed-forward-results .fa-paper-journal-card summary{
+  padding:5px 2px;color:var(--perf-gold);line-height:1.4;
+}
+#panel-performance #reviewed-forward-results .fa-paper-journal-card summary:focus-visible{outline-offset:1px}
 </style>
