@@ -4678,6 +4678,33 @@ function migrationStop(setup,entry){
         const frameTitle=activeTf===60?"1H":activeTf+"m";
         const copy=n?"Historically, "+wins+" of "+n+" resolved "+frameTitle+" trades won ("+pct(wins,n)+"). Average "+avg(mean)+" per trade before fees; maximum historical drawdown "+drawdown.toFixed(2)+"R.":"No resolved history for this timeframe.";
         card.append(el("p",copy));
+        if(n&&[path.entry,path.stop,path.target,path.closeAt].every(Number.isFinite)){
+          const actions=el("div","");
+          actions.className="review-paper-actions";
+          const button=el("button","Trade");
+          button.type="button";
+          button.setAttribute("aria-label","Log paper trade for "+path.title);
+          const status=el("small","Paper only · modeled setup prices");
+          status.setAttribute("role","status");
+          button.addEventListener("click",async()=>{
+            if(symbol!==activeSymbol||!analyticsVisible()){
+              status.textContent="The selected setup has changed.";return;
+            }
+            button.disabled=true;
+            try{
+              const result=await window.miscMonkLogManualPaperTrade?.(symbol,path,activeTf);
+              status.textContent=result==="saved"?"Logged in Forward-Tested Results":
+                result==="duplicate"?"This signal is already in the paper journal":
+                result==="open"?"This setup already has an open paper trade":
+                result==="expired"?"This confirmation has expired":"Paper trade could not be saved";
+              button.disabled=result==="saved"||result==="duplicate";
+            }catch{
+              status.textContent="Paper trade could not be saved";
+              button.disabled=false;
+            }
+          });
+          actions.append(button,status);card.append(actions);
+        }
       }
       grid.append(card);
       const table=el("table","");
@@ -9179,7 +9206,11 @@ main>#panel-performance{
     }
     if(!activeTracks.length)children.push(node("p","No active paper tests. Choose a setup in Backtested Results."));
     if(activeTracks.length&&!visible.length)children.push(node("p","No active paper tests for this playbook."));
-    for(const track of visible){
+    const manual=tracks.filter(track=>!track.active&&track.rows.some(row=>row.source==="manual")&&
+      (forwardBook.value==="all"||trackBook(track)===forwardBook.value));
+    for(const track of [...visible,...manual]){
+      if(track===manual[0])children.push(node("h4","Manually logged trades"));
+      const journalRows=track.active?track.rows:track.rows.filter(row=>row.source==="manual");
       const card=node("div");card.className="fa-paper-journal-card";
       const group=node("details");
       group.open=openJournals.has(track.key);
@@ -9195,7 +9226,7 @@ main>#panel-performance{
         openJournals.delete(track.key);
       }));
       const displayTime=track.started?stamp(track.started)+" IST":"—";
-      const closed=track.rows.filter(row=>Number.isFinite(row.r));
+      const closed=journalRows.filter(row=>Number.isFinite(row.r));
       const total=closed.reduce((sum,row)=>sum+row.r,0);
       group.append(node("p",closed.length+" resolved · "+(closed.length?pct(closed.filter(row=>row.r>0).length/closed.length)+" gross wins · "+total.toFixed(2)+"R gross":"Awaiting resolved trades")+
         " · Last start "+displayTime));
@@ -9229,23 +9260,24 @@ main>#panel-performance{
           group.append(chart);
         }
       }
-      if(track.rows.length){
+      if(journalRows.length){
         const wrap=node("div");wrap.className="fa-structure-scroll";
         const table=node("table"), header=node("tr"), head=node("thead"), body=node("tbody");
-        for(const label of ["Signal (IST)","Entry","Stop","Target","Exit (IST)","Outcome","Gross R"]){
+        for(const label of ["Signal (IST)","Entry","Stop","Target","Exit (IST)","Exit price","Outcome","Gross R"]){
           const th=node("th",label);th.scope="col";header.append(th);
         }
         head.append(header);
-        for(const row of track.rows.slice().reverse()){
+        for(const row of journalRows.slice().reverse()){
           const tr=node("tr");
           for(const value of [stamp(row.signal),money(row.entry),money(row.stop),money(row.target),
-            row.exitAt?stamp(row.exitAt):"—",row.outcome??"Open",Number.isFinite(row.r)?row.r.toFixed(2)+"R":"—"])tr.append(node("td",value));
+            row.exitAt?stamp(row.exitAt):"—",money(row.exit),row.outcome??"Open",Number.isFinite(row.r)?row.r.toFixed(2)+"R":"—"])tr.append(node("td",value));
           body.append(tr);
         }
         table.append(head,body);wrap.append(table);group.append(wrap);
       }
-      if(!track.rows.length)group.append(node("p","No paper trades logged yet."));
-      card.append(group,pause);
+      if(!journalRows.length)group.append(node("p","No paper trades logged yet."));
+      card.append(group);
+      if(track.active)card.append(pause);
       children.push(card);
     }
     journal.replaceChildren(...children);
@@ -9293,6 +9325,28 @@ main>#panel-performance{
     };
     return typeof navigator.locks?.request==="function"?navigator.locks.request(storageKey,apply):apply();
   }
+  window.miscMonkLogManualPaperTrade=async(symbol,path,frame)=>{
+    const {mode,side,entry,stop,target,closeAt,title}=path;
+    const direction=side==="long"?1:-1;
+    if(!symbols.has(symbol)||!paperFrames.has(frame)||(!supported.has(mode)&&mode!=="vp-migrate")||
+       (side!=="long"&&side!=="short")||path.stage!=="Setup confirmed"||
+       ![entry,stop,target,closeAt].every(value=>Number.isFinite(value)&&value>0)||
+       direction*(entry-stop)<=0||direction*(target-entry)<=0)return "invalid";
+    const now=Date.now(), interval=mode==="vp-migrate"?1800000:3600000;
+    if(closeAt>now||now-closeAt>=interval||Math.floor(closeAt/86400000)!==Math.floor(now/86400000))return "expired";
+    const key=trackKey(symbol,mode,side,frame);
+    let outcome;
+    const saved=await update(state=>{
+      const track=state[key]??={key,symbol,mode,side,frame,label:title,active:false,rows:[]};
+      if(track.rows.some(row=>row.signal===closeAt)){outcome="duplicate";return;}
+      if(track.rows.some(row=>!row.outcome||row.exitAt>closeAt)){outcome="open";return;}
+      track.rows.push({signal:closeAt,entry,stop,target,source:"manual",loggedAt:now});
+      openJournals.add(key);
+      outcome="saved";
+    });
+    if(saved&&outcome==="saved")void resolve();
+    return saved?outcome:"unavailable";
+  };
   let observing=false;
   async function observe(){
     if(observing||storageError)return;
@@ -9362,7 +9416,7 @@ main>#panel-performance{
             const target=direction>0?bar.high>=row.target:bar.low<=row.target;
             const exit=stop?row.stop:target?row.target:t+60===cutoff?Number(bar.close):null;
             if(exit==null)continue;
-            result={outcome:stop?(target?"Stop first · same minute":"Stop"):target?"Target":"Session cutoff",exitAt:(t+60)*1000,
+            result={outcome:stop?(target?"Stop first · same minute":"Stop"):target?"Target":"Session cutoff",exitAt:(t+60)*1000,exit,
               r:direction*(exit-row.entry)/Math.abs(row.entry-row.stop)};
             break;
           }
@@ -9494,4 +9548,10 @@ main>#panel-performance{
   #panel-overview #live-chart-workspace[data-analytics-chart-open]>#panel-liquidity{grid-column:1;grid-row:3}
   #panel-overview #live-chart-workspace[data-analytics-chart-open]>.chart-decision{grid-column:1;grid-row:4}
 }
+</style>
+
+<style>
+#panel-overview .review-paper-actions{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:5px 0}
+#panel-overview .review-paper-actions button{padding:3px 10px;color:#efd29e;border-color:#c9aa6a70;font-size:12px}
+#panel-overview .review-paper-actions small{color:#bdc6d7;font-size:11px}
 </style>
