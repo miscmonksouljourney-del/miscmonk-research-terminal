@@ -6376,7 +6376,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     ],
     "Trend Continuation": [
       "What is Trend Continuation?",
-      "Trend Continuation starts with a completed 1H breakout past a prior-day extreme or value-area edge. The no-retest branch enters on the breakout close itself. In the separate retest branch, a successful retest holds on the breakout side: above PDH or VAH for a long, below PDL or VAL for a short. The 1H variant enters at the 1H retest close. In the archived lower-timeframe variants, the selected timeframe defines both the retest and the later structure break; they are not simply faster entries after the same hourly retest."
+      "Trend Continuation starts with a completed 1H breakout past a prior-day extreme or value-area edge. For no-retest setups, the 1H entry is the breakout candle close. For retest setups, the 1H entry is the first qualifying green close for a long or red close for a short after the level is retested from the breakout side. The 1m, 2m, 3m, 5m and 15m variants instead enter at a fresh directional BOS/CHoCH candle close after the required 1H confirmation. Stops and targets follow the selected setup."
     ],
     "VWAP": [
       "What is VWAP?",
@@ -8604,7 +8604,7 @@ setInterval(load,15*60*1000);
  $("trend-reviewed-guide").onclick=()=>window.miscMonkOpenTrendGuide?.(trendSelect.value,Number(trendFrame.value));
  function trendScoreRows(trades){
    return trades.map(t=>[t.entryAt,t.exitAt%86400===0&&t.exitAt>t.entryAt?t.exitAt-1:t.exitAt,Number(t.outcome==="target"),t.side*(t.exit-t.entry)/t.unit,
-     t.side===1?"long":"short",null,t.entry,t.stop,t.target,t.outcome,t.amb]);
+     t.side===1?"long":"short",null,t.entry,t.stop,t.target,t.outcome,t.amb,t.exit]);
  }
  function renderReviewedTrend(){
    if(!trendData&&!trendLoading&&!trendFailed)trendLoading=(async()=>{
@@ -8835,11 +8835,12 @@ setInterval(load,15*60*1000);
    plotSelectionMC(selectedRows,label,coverage);
    plotMonteCarloOverview(selectedRows,label,[asset.value,selected[2],selected[3]??"both",selectedFrame].join("|"),options.monteCarlo);
    const sorted=selectedRows.slice().sort((a,b)=>b[0]-a[0]);
-   get("log").replaceChildren(...sorted.slice(0,limit).map(([entry,exit,target,rr,d,level,fill,stop,tp,why,ambiguous])=>{
+   get("log").replaceChildren(...sorted.slice(0,limit).map(([entry,exit,target,rr,d,level,fill,stop,tp,why,ambiguous,exitFill])=>{
      const tr=el("tr","");
      const outcome=(selected[2]==="vp-migrate"||options.disablePaper)?why==="session cutoff"?"Session cutoff":target?"Target first":ambiguous?"Stop first · same-minute assumption":"Stop first":target?"Target first":"Stop first";
      for(const x of [ist.format(new Date(entry*1000)),d==="long"?"Long":"Short",ist.format(new Date(exit*1000)),outcome,r(rr)])tr.append(el("td",x));
-     if(level){const detail=el("small"," · "+level+" "+stop+" → "+tp);detail.title="Modeled entry "+fill;tr.children[3].append(detail);}
+     if(Number.isFinite(exitFill)){const price=new Intl.NumberFormat("en-US",{maximumFractionDigits:asset.value==="SOLUSD"?4:2});const detail=el("small"," · Entry "+price.format(fill)+" / Stop "+price.format(stop)+" / Target "+price.format(tp)+" / Fill "+price.format(exitFill));tr.children[3].append(detail);}
+     else if(level){const detail=el("small"," · "+level+" "+stop+" → "+tp);detail.title="Modeled entry "+fill;tr.children[3].append(detail);}
      return tr;
    }));
    fills.hidden=!sorted.length;more.hidden=sorted.length<=limit;
