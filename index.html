@@ -1804,7 +1804,6 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
       </optgroup><optgroup label="Breakout close · No retest"><option value="tc-direct-pdh">PDH breakout · Long</option><option value="tc-direct-pdl">PDL breakdown · Short</option><option value="tc-direct-vah">VAH breakout · Long</option><option value="tc-direct-val">VAL breakdown · Short</option></optgroup></select></label>
       <label id="trend-reviewed-frame-label">Entry timeframe <select id="trend-reviewed-frame"><option value="60">1H close</option><option value="1">1m BOS/CHoCH</option><option value="2">2m BOS/CHoCH</option><option value="3">3m BOS/CHoCH</option><option value="5">5m BOS/CHoCH</option><option value="15">15m BOS/CHoCH</option></select></label>
       <button type="button" id="trend-reviewed-guide">Open rulebook</button>
-      <button type="button" id="trend-archive-toggle">Show archived trend studies</button>
     </div>
     <div id="rf-performance-controls" class="fa-mc-selectors" hidden>
       <label id="rf-event-control">Event <select id="rf-selected-event"><option value="rf-pdh-short">PDH failed breakout → VAH · Short</option><option value="rf-pdl-long">PDL failed breakout → VAL · Long</option></select></label>
@@ -8598,11 +8597,10 @@ setInterval(load,15*60*1000);
  $("rf-rulebook").onclick=()=>window.miscMonkOpenRangeFailureGuide?.(rfSelect.value);
  const trendFrame=$("trend-reviewed-frame");
  trendFrame.onchange=()=>{limit=20;render();};
- const trendSelect=$("trend-reviewed-event"),trendToggle=$("trend-archive-toggle"),trendMatrix=$("trend-results-matrix");
+ const trendSelect=$("trend-reviewed-event"),trendMatrix=$("trend-results-matrix");
  const directRisk={"tc-direct-pdh":["long","VAH","2R"],"tc-direct-pdl":["short","VAL","2R"],"tc-direct-vah":["long","POC","PDH"],"tc-direct-val":["short","POC","PDL"]};
- let trendArchive=false,trendData,trendLoading,trendFailed=false;
+ let trendData,trendLoading,trendFailed=false;
  trendSelect.onchange=()=>{limit=20;render();};
- trendToggle.onclick=()=>{trendArchive=!trendArchive;limit=20;render();};
  $("trend-reviewed-guide").onclick=()=>window.miscMonkOpenTrendGuide?.(trendSelect.value,Number(trendFrame.value));
  function trendScoreRows(trades){
    return trades.map(t=>[t.entryAt,t.exitAt%86400===0&&t.exitAt>t.entryAt?t.exitAt-1:t.exitAt,Number(t.outcome==="target"),t.side*(t.exit-t.entry)/t.unit,
@@ -8679,10 +8677,9 @@ setInterval(load,15*60*1000);
    const fa=book.value==="Failed Auction",profile=book.value==="research-profile";
    const rfSupported=book.value==="Order Flow Reversal"&&["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"].includes(asset.value),rf=rfSupported&&!rfArchive;
    const trendSupported=book.value==="Trend Continuation"&&["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"].includes(asset.value);
-   const trend=trendSupported&&!trendArchive;
+   const trend=trendSupported;
    $("trend-reviewed-controls").hidden=!trendSupported;
    $("trend-reviewed-event-label").hidden=$("trend-reviewed-frame-label").hidden=$("trend-reviewed-guide").hidden=!trend;
-   trendToggle.textContent=trendArchive?"Show reviewed trend results":"Show archived trend studies";
    panel.toggleAttribute("data-trend-reviewed",trend);
    trendMatrix.hidden=!trend;
    const show=fa&&active||profile||rf||trend;
