@@ -1682,7 +1682,6 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
       <p>Price-only research on verified minute candles. Closed study bars confirm rules. Trade entries use the next minute’s open. Stops use one instrument tick beyond the stated extreme. Same-minute stop and target touches are scored stop first. Open trades close at the UTC cutoff. Net R includes modeled fees and slippage.</p>
 
     </div>
-    <div id="trend-guide-rules" hidden><p>Uses the prior UTC session’s fixed high, low and estimated value-area edges. The 1H variant enters at the completed retest close. Lower-timeframe variants wait for a fresh directional BOS or CHoCH after the retest, then enter at the next minute open only if price is still on the breakout side and the stop is intact. A same-minute stop and target counts as stop first. An unresolved trade exits at the UTC session cutoff.</p><p>Fixed 2R gross target. The simulation includes modeled fees and slippage. Funding and liquidation are excluded. These are price-only historical results, not forward signals.</p></div>
     <div id="reversal-guide-rules" hidden><p>Uses fixed prior UTC session PDH, PDL and estimated POC. The wick and hourly-close cohorts are distinct; the retest is a separate execution variant and may overlap. The 1H variant enters at the reclaim or retest close. Lower-timeframe variants require a fresh directional BOS or CHoCH, then use the next minute open. A same-minute stop and target is scored stop first. Exit at UTC cutoff when still open.</p><p>Price-only results. Absorption and exhaustion require verified footprint and delta and are not backtested here.</p></div>
     <div id="vwap-guide-rules" hidden>
       <p>VWAP and its bands reset every UTC session. The study uses completed 1H setups and closed lower-timeframe structure, with entry modeled at the next minute open. Stop and target are fixed at entry. Open paper trades exit at the UTC session cutoff.</p>
@@ -5606,13 +5605,32 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       path:spec.mode==="wick"?[.50,.55,.51,.46,.54,.43,.30]:spec.mode==="retest"?[.51,.77,.51,.57,.52,.46,.30]:[.53,.77,.51,.46,.54,.43,.30],rules};
   }
   function trendChartModel(spec,f){
-    const level=spec.mode==="prior"?(spec.side===1?"PDH":"PDL"):(spec.side===1?"VAH":"VAL");
-    return {down:spec.side<0,levels:[[.28,"2R"],[.57,level],[.70,"Stop"]],points:[1,3,5,6],path:[.76,.48,.46,.57,.54,.44,.28],rules:[
-      "Require a completed 1H close across prior "+level+" in the breakout direction.",
-      "A later "+frameLabel(f)+" retest opens on the breakout side, touches or wicks through the level, and closes on the breakout side.",
-      f===60?"Enter on the completed 1H retest close. No lower-timeframe trigger.":"Enter at the next minute open after a fresh directional BOS or CHoCH, provided the stop is still intact.",
-      "Stop $0.01 beyond the retest extreme. Target 2× the distance between modeled entry and stop. Exit at UTC session cutoff if neither level is hit."
-    ]};
+    const down=spec.side<0, hourly=f===60;
+    const level=spec.mode==="prior"?(down?"PDL":"PDH"):(down?"VAL":"VAH");
+    const held=down?"below":"above",swing=down?"low":"high",edge=down?"high":"low";
+    const rows=[
+      ["1H breakout close","A completed 1H candle crosses "+held+" prior "+level+". The previous hourly close must be at or on the other side of the level. This arms the setup, not an entry.",1],
+      [hourly?"Retest and enter":"Confirm the retest","A later "+frameLabel(f)+" candle opens "+held+" "+level+", touches it or wicks through it, then closes strictly "+held+" it. "+(hourly?"Enter at that 1H retest close, with modeled slippage.":"The retest must finish before the structure break."),3],
+      ...(!hourly?[
+        ["Fresh "+f+"m BOS/CHoCH","A later "+f+"m candle closes through a confirmed swing "+swing+" in the breakout direction. The break on the retest candle itself does not qualify.",8],
+        ["Modeled fill","Use the next minute open with adverse slippage. Skip if the raw or modeled fill is back inside or at the level, or if the stop would not be on the risk side.",9]
+      ]:[]),
+      ["Objective Stop and exit","Use one instrument tick beyond the retest candle’s "+edge+". Freeze the stop at entry and target 2R from the modeled entry. If neither hits, exit at the UTC session cutoff.",hourly?6:11]
+    ];
+    return {profile:true,variant:!hourly,kind:"trend",down,rows,
+      detail:"Historical rule · "+(hourly?"1H retest-close entry":f+"m retest → BOS/CHoCH → next-minute fill"),
+      path:hourly?[.73,.49,.47,.52,.41,.32,.29]:[.73,.49,.48,.515,.477,.494,.520,.503,.449,.419,.25,.077],
+      levels:hourly?[[.58,"Prior "+level],[.635,"Stop · retest "+edge+(down?" + tick":" − tick"),3],[.29,"2R target",3]]:
+        [[.58,"Prior "+level],[.635,"Stop · retest "+edge+(down?" + tick":" − tick"),9],[.077,"2R target",9]],
+      structure:hourly?null:{from:4,bar:8,price:.462},
+      wicks:hourly?{3:[.46,.62]}:{3:[.468,.62],4:[.462,.53]},
+      points:rows.map(row=>row[2]),rules:rows.map(row=>row[0]+": "+row[1]),shortLabels:rows.map(row=>row[0]),
+      assumptions:[
+        ["References","Use the completed prior UTC session. PDH and PDL are its price extremes. VAH and VAL come from the estimated 70% value area using 1,000 price bins. There is no candle-color filter."],
+        ["Invalidation",hourly?"A completed 1H close at or back through the level invalidates the wait. A retest at the UTC cutoff cannot open a new trade.":"While waiting, a "+f+"m close at or back through "+level+" invalidates the setup. After the retest, a stop touch also cancels it. Swings need two completed bars on both sides. BOS is the first or same-direction structure break; CHoCH flips the prior break direction."],
+        ["Scoring","One waiting setup or open position per event and timeframe. Check each minute open first; if the minute later touches stop and target in unknown order, score stop first and flag the ambiguity. The 2R target is before costs."],
+        ["Archive scope","The existing results are historical price-only simulations. They include modeled fees and slippage, not funding, liquidation, or footprint/delta confirmation. The schematic shows a target hit as an example, not a signal."]
+      ]};
   }
   // Normalized candle anchors, named price levels, and sequence markers for each catalog event.
   const catalogIllustrations={
@@ -6192,7 +6210,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     ],
     "Trend Continuation": [
       "What is Trend Continuation?",
-      "Trend Continuation starts with a completed 1H close above prior PDH or VAH for a long, or below prior PDL or VAL for a short. That close puts the setup on watch. A later retest must touch the level and close on the breakout side. A wick through the level can qualify, but a close at the level or back on the original side invalidates the waiting setup."
+      "Trend Continuation starts with a completed 1H breakout past a prior-day extreme or value-area edge. A successful retest holds on the breakout side: above PDH or VAH for a long, below PDL or VAL for a short. The 1H variant enters at the 1H retest close. In the archived lower-timeframe variants, the selected timeframe defines both the retest and the later structure break; they are not simply faster entries after the same hourly retest."
     ],
     "VWAP": [
       "What is VWAP?",
@@ -6248,7 +6266,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     }
     definitionText.textContent=intro;
     const catalogEvent=MMCatalog.books[rulebookName]?.specs.find(e=>e.id===rulebookEvent&&visibleCatalogEvent(e));
-    const isProfile=rulebookName==="research-profile";
+    const isProfile=rulebookName==="research-profile", isTrend=rulebookName==="Trend Continuation";
     const selectedEvent=rulebookGroups().flatMap(group=>group.events).find(([id])=>id===rulebookEvent)?.[1];
     const context=byId("performance-guide-event");
     context.hidden=!selectedEvent;
@@ -6271,10 +6289,9 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     byId("fa-former-retest").hidden=!formerRetest;
     byId("vwap-guide-rules").hidden=rulebookName!=="VWAP";
     byId("reversal-guide-rules").hidden=rulebookName!=="Order Flow Reversal";
-    byId("trend-guide-rules").hidden=rulebookName!=="Trend Continuation";
     byId("catalog-guide-rules").hidden=!catalogEvent||isProfile;
-    byId("vp-guide-summary").hidden=!isProfile;
-    byId("vp-guide-assumptions").hidden=!isProfile;
+    byId("vp-guide-summary").hidden=!isProfile&&!isTrend;
+    byId("vp-guide-assumptions").hidden=!isProfile&&!isTrend;
     if(variantGuide)applyFaVariantRules(formerRetest?rulebookEvent.replace("retest-","close-"):rulebookEvent,guide.variant,singleSide,guideFrame);
     if(reclaimGuide){
       faGuideLongHead.textContent="Long: VAL → POC";
@@ -6298,7 +6315,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       identifyExample(model);
       const rules=model.rules.map(rule=>rule.replace("$0.01 beyond","one instrument tick beyond"));
       let labels=eventStepLabels[catalogEvent?.id]??rules;
-      if(isProfile)renderProfileGuide(model,selectedEvent);
+      if(isProfile||isTrend)renderProfileGuide(model,selectedEvent);
       if(!catalogEvent&&rules.length!==model.points.length){
         if(rules.length<model.points.length){
           labels=["Close outside the prior-day range","Reclaim the prior-day range",...rules.slice(1)];
@@ -6743,7 +6760,8 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     const note=coverage==null?(archive?.failed()?q.name+" historical archive unavailable.":"Loading "+q.name+" history…"):
       dateISO(from)+" to "+dateISO(to-dayLength)+" UTC sessions · "+coverage+" of "+((to-from)/dayLength)+" usable · net of modeled fees and slippage.";
     const caveat=q.catalog?" Price-only catalog replay. Full archive spans 22 UTC sessions.":q.crypto?" Asset-specific net R; USD sizing is not applied.":reversalSelected()?" Price-only. Absorption and exhaustion await verified footprint data.":trendSelected()?" Price-only. Fixed 2R before costs; no new alerts.":"";
-    const entryNote=q.catalog?" "+frameLabel(frame)+" study candles.":frame===60?(cryptoFamily()==="failed"?" Original event fill applies, including the separate POC-retest rule.":" Entry at the qualifying 1H close; required retests still apply."):"";
+    const isTrendStudy=q.name==="Trend Continuation"||cryptoFamily()==="trend";
+    const entryNote=isTrendStudy?(frame===60?" Archived price-only rule · 1H retest-close entry.":" Archived price-only rule · "+frame+"m retest, then fresh BOS/CHoCH and next-minute fill.") :q.catalog?" "+frameLabel(frame)+" study candles.":frame===60?(cryptoFamily()==="failed"?" Original event fill applies, including the separate POC-retest rule.":" Entry at the qualifying 1H close; required retests still apply."):"";
     const observation=q.catalog&&study.kind==="observation", missingPeer=q.catalog&&study.id==="ict-smt"&&!MMCatalog.peers[asset.value];
     const hits=new Set(visibleRows.filter(row=>row[2]===8).map(row=>Math.floor((row[0]-1)/dayLength))).size;
     const nakedPoc=q.catalog&&study.id.startsWith("vp-npoc-");
