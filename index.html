@@ -6850,9 +6850,30 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
         });
       }
     }
+    function placeEventMenu(){
+      if(options.hidden)return;
+      const anchor=toggle.getBoundingClientRect();
+      const viewport=document.documentElement;
+      const width=Math.min(520,viewport.clientWidth-24);
+      const left=Math.max(12,Math.min(anchor.left,viewport.clientWidth-width-12));
+      const below=viewport.clientHeight-anchor.bottom-16;
+      const above=anchor.top-16;
+      const openAbove=below<220&&above>below;
+      const available=openAbove?above:below;
+      Object.assign(options.style,{
+        position:"fixed",inset:"auto",left:left+"px",width:width+"px",
+        maxHeight:Math.max(0,Math.min(420,available))+"px",
+        ...(openAbove?{bottom:(viewport.clientHeight-anchor.top+5)+"px"}:{top:(anchor.bottom+5)+"px"})
+      });
+    }
+    if(id==="fa-directional-event"){
+      window.addEventListener("resize",placeEventMenu);
+      window.addEventListener("scroll",event=>{if(!options.contains(event.target))placeEventMenu();},true);
+    }
     function show(open){
       options.hidden=!open;
       toggle.setAttribute("aria-expanded",String(open));
+      if(open&&id==="fa-directional-event")placeEventMenu();
     }
     toggle.addEventListener("click",()=>show(options.hidden));
     picker.addEventListener("keydown",event=>{
