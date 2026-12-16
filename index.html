@@ -1926,7 +1926,9 @@ function miscMonkTradeSharpe(values){
   <p class="comparison-note">Gross R and resolved trades. Developing Value Migrates uses the same 30-minute checkpoints for the 1–15m study views.</p>
 </section>
 <style>
-#panel-performance #vp-results-matrix{margin-top:8px;padding:8px;border:1px solid var(--perf-line);border-radius:8px;font-size:12px}
+#panel-performance #vp-results-matrix{margin-top:8px;padding:8px;border:1px solid var(--perf-line);border-radius:8px;font-size:12px;background:transparent;box-shadow:none}
+#panel-performance #vp-results-matrix :is(.fa-structure-scroll,table,tbody,tr,td,th){background:transparent}
+#panel-performance #vp-results-matrix thead th{background:#edce990b;color:var(--perf-gold)}
 #panel-performance #vp-results-matrix[hidden]{display:none}
 #panel-performance #vp-results-heading{margin:0 0 6px;color:var(--perf-gold)}
 #panel-performance #vp-results-matrix table{width:100%;min-width:660px;table-layout:fixed}
