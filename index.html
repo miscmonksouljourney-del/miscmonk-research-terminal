@@ -1067,6 +1067,9 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     <div class="footprint-compare market-workspace">
       <section class="market-chart-panel" aria-labelledby="footprint-comparison-title">
         <section id="live-chart-workspace" class="workspace-charts" aria-label="Chart workspace">
+          <div class="analytics-chart-controls">
+            <button type="button" id="analytics-chart-toggle" aria-expanded="false" aria-controls="panel-liquidity">Chart »</button>
+          </div>
           <header class="liq-chart-header">
             <div class="liq-chart-heading"><h3 id="liq-heat-title">Candles + live depth</h3>
             <div class="liq-chart-meta">
@@ -3178,6 +3181,15 @@ setInterval(refreshPriceConditioned,15000);
   const workspace=document.getElementById("live-chart-workspace");
   const heatmapPanel=document.getElementById("panel-heatmap");
   const chartHome=workspace.parentElement;
+  const analyticsChartToggle=document.getElementById("analytics-chart-toggle");
+  function setAnalyticsChart(open){
+    workspace.toggleAttribute("data-analytics-chart-open",open);
+    analyticsChartToggle.setAttribute("aria-expanded",String(open));
+    analyticsChartToggle.textContent=open?"Chart «":"Chart »";
+  }
+  analyticsChartToggle.addEventListener("click",()=>{
+    setAnalyticsChart(!workspace.hasAttribute("data-analytics-chart-open"));
+  });
   const fullScreenButton=document.getElementById("chart-fullscreen");
   let viewportFullScreen=false;
   function syncFullScreen(){
@@ -3212,6 +3224,7 @@ setInterval(refreshPriceConditioned,15000);
   function show(index,focus=false){
     // Keep one chart instance so selections and feed state travel with it.
     const activePanel=panels[index];
+    setAnalyticsChart(false);
     const chartParent=activePanel===heatmapPanel?activePanel:chartHome;
     if(workspace.parentElement!==chartParent){
       viewportFullScreen=false;
@@ -9462,4 +9475,23 @@ main>#panel-performance{
   padding:5px 2px;color:var(--perf-gold);line-height:1.4;
 }
 #panel-performance #reviewed-forward-results .fa-paper-journal-card summary:focus-visible{outline-offset:1px}
+</style>
+
+<style>
+#live-chart-workspace>.analytics-chart-controls{display:none}
+#panel-overview #live-chart-workspace>.analytics-chart-controls{display:flex;grid-column:1/-1;grid-row:1;justify-content:flex-end;padding-bottom:6px}
+#analytics-chart-toggle{padding:4px 10px;color:#efd29e;border-color:#b89c6659;font-size:12px}
+#analytics-chart-toggle[aria-expanded="true"]{background:#edce9919}
+#panel-overview #live-chart-workspace[data-analytics-chart-open]{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:12px;align-items:start}
+#panel-overview #live-chart-workspace[data-analytics-chart-open]>.chart-decision{grid-column:1;grid-row:2/4}
+#panel-overview #live-chart-workspace[data-analytics-chart-open]>.liq-chart-header{display:flex!important;grid-column:2;grid-row:2;background:transparent}
+#panel-overview #live-chart-workspace[data-analytics-chart-open]>#panel-liquidity{display:block!important;grid-column:2;grid-row:3}
+#panel-overview #live-chart-workspace .liq-modebar>:not(#standard-frame-wrap){display:none!important}
+#panel-overview #live-chart-workspace #footprint-candle-chart{background:transparent;height:clamp(280px,44vh,540px)}
+@media(max-width:860px){
+  #panel-overview #live-chart-workspace[data-analytics-chart-open]{grid-template-columns:minmax(0,1fr)}
+  #panel-overview #live-chart-workspace[data-analytics-chart-open]>.liq-chart-header{grid-column:1;grid-row:2}
+  #panel-overview #live-chart-workspace[data-analytics-chart-open]>#panel-liquidity{grid-column:1;grid-row:3}
+  #panel-overview #live-chart-workspace[data-analytics-chart-open]>.chart-decision{grid-column:1;grid-row:4}
+}
 </style>
