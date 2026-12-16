@@ -8604,7 +8604,7 @@ setInterval(load,15*60*1000);
  trendToggle.onclick=()=>{trendArchive=!trendArchive;limit=20;render();};
  $("trend-reviewed-guide").onclick=()=>window.miscMonkOpenTrendGuide?.(trendSelect.value,Number(trendFrame.value));
  function trendScoreRows(trades){
-   return trades.map(t=>[t.entryAt,t.exitAt,Number(t.outcome==="target"),t.side*(t.exit-t.entry)/t.unit,
+   return trades.map(t=>[t.entryAt,t.exitAt%86400===0&&t.exitAt>t.entryAt?t.exitAt-1:t.exitAt,Number(t.outcome==="target"),t.side*(t.exit-t.entry)/t.unit,
      t.side===1?"long":"short",null,t.entry,t.stop,t.target,t.outcome,t.amb]);
  }
  function renderReviewedTrend(){
