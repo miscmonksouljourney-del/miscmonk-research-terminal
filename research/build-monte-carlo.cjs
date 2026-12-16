@@ -13,12 +13,13 @@ function build(tape,source){
     const selections=MODES.flatMap(mode=>SIDES.flatMap(side=>FRAMES.map(tf=>[mode,side,tf])));
     if(t.valueRejection?.version>=2)for(const side of ['long','short']){
       selections.push(['vp-edge',side,60]);
+      for(const tf of FRAMES)if(tf!==60&&t.valueRejection.edgeFrames?.[side]?.[tf])selections.push(['vp-edge',side,tf]);
       for(const tf of FRAMES)if(t.valueRejection.rotations?.[side]?.[tf])selections.push(['vp-rotation',side,tf]);
     }
     if(t.valueMigration?.version===1)for(const tf of FRAMES)if(t.valueMigration.frames[tf])for(const side of SIDES)selections.push(['vp-migrate',side,tf]);
     for(const [mode,side,tf] of selections){
       const rows=mode==='vp-migrate'?t.valueMigration.frames[tf].rows.filter(row=>side==='both'||row[4]===side):
-        mode==='vp-edge'?t.valueRejection[side].rows:mode==='vp-rotation'?t.valueRejection.rotations[side][tf].rows:
+        mode==='vp-edge'?(tf===60?t.valueRejection[side]:t.valueRejection.edgeFrames[side][tf]).rows:mode==='vp-rotation'?t.valueRejection.rotations[side][tf].rows:
         (side==='both'?['long','short']:[side]).flatMap(dir=>t.directional['fa-'+mode+'-'+dir+':'+tf]??[]);
       const out=output.results[[asset,mode,side,tf].join('|')]={n:rows.length,sessions:dates.length};
       const {blocks,reason}=sessionBlocks(t.coverage,rows.map(row=>[row[1],row[3]]));
