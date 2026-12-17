@@ -1791,6 +1791,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
     </div>
     <div id="rf-performance-controls" class="fa-mc-selectors" hidden>
       <label id="rf-event-control">Event <select id="rf-selected-event"><option value="rf-pdh-short">PDH failed breakout → VAH · Short</option><option value="rf-pdl-long">PDL failed breakout → VAL · Long</option></select></label>
+      <label>Entry timeframe <select id="rf-reviewed-frame"><option value="60">1H close</option><option value="1">1m BOS/CHoCH</option><option value="2">2m BOS/CHoCH</option><option value="3">3m BOS/CHoCH</option><option value="5">5m BOS/CHoCH</option><option value="15">15m BOS/CHoCH</option></select></label>
      <button type="button" id="rf-rulebook">Open rulebook</button>
     </div>
     <style>
@@ -1987,8 +1988,8 @@ function miscMonkTradeSharpe(values){
 <div class="fa-structure-scroll"><table aria-label="Gross R by event and entry timeframe"><thead><tr><th scope="col">Events</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="fa-directional-summary"></tbody></table></div>
 <p class="comparison-note">Gross R before costs. Overall rows combine both directions per event family. Each cell shows the total before costs and how many trades it comes from. Select a cell to see its win rate, average result per trade and biggest drawdown. A dash means no resolved trades. The full sample shows what happened historically; it does not validate an edge on new data.</p></section></div>
 <section id="rf-results-matrix" aria-labelledby="rf-results-heading" hidden>
- <h4 id="rf-results-heading">Playbook events</h4><div class="fa-structure-scroll"><table aria-labelledby="rf-results-heading"><thead><tr><th scope="col">Event</th><th scope="col">1H close</th></tr></thead><tbody id="rf-results-rows"></tbody></table></div>
- <p class="comparison-note">Gross R after modeled exit slippage, before fees and funding. Reviewed 1H failed breakouts only. Wick-only sweeps are a subtype, not a separate result. A dash means no resolved trades.</p>
+ <h4 id="rf-results-heading">Playbook events</h4><div class="fa-structure-scroll"><table aria-labelledby="rf-results-heading"><thead><tr><th scope="col">Event</th><th scope="col">1H close</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="rf-results-rows"></tbody></table></div>
+ <p class="comparison-note">Gross R after modeled exit slippage, before fees and funding. The 1H reclaim arms lower-timeframe entries. Wick-only sweeps are a subtype, not a separate result. A dash means no resolved trades.</p>
 </section>
 <details id="fa-directional-fills" hidden><summary>Reviewed fills</summary><div class="fa-structure-scroll"><table aria-label="Resolved reviewed fills"><thead><tr><th>Entry · IST</th><th>Side</th><th>Exit · IST</th><th>Outcome</th><th>Gross R</th></tr></thead><tbody id="fa-directional-log"></tbody></table></div><button type="button" id="fa-directional-more" hidden>More fills</button></details>
 <p class="comparison-note">Open and ambiguous outcomes are unscored.</p>
@@ -6796,7 +6797,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       syncPlayback();
       return;
     }
-    const model=failedExtreme?(wickResearch?wickResearchChart(failedExtreme.down):rangeFailureChart(failedExtreme,60)):directTrend?trendDirectChart(directTrend,frame):isProfile?vpProfileGuide(rulebookEvent,frame):variantGuide?faVariantGuide(guide.variant,singleSide??"long",guideFrame).model:reclaimGuide?faExample(singleSide??"long",guideFrame):chartModel(rulebookName,rulebookEvent,frame,catalogEvent);
+    const model=failedExtreme?(wickResearch?wickResearchChart(failedExtreme.down):rangeFailureChart(failedExtreme,frame)):directTrend?trendDirectChart(directTrend,frame):isProfile?vpProfileGuide(rulebookEvent,frame):variantGuide?faVariantGuide(guide.variant,singleSide??"long",guideFrame).model:reclaimGuide?faExample(singleSide??"long",guideFrame):chartModel(rulebookName,rulebookEvent,frame,catalogEvent);
     const signature=[rulebookName,rulebookEvent,catalogEvent&&!isProfile?"study":rulebookTiming,wickResearch?"wick-only":"standard"].join("|");
     if(playback?.signature!==signature){
       const displayStatic=reducedEventMotion.matches;
@@ -7560,7 +7561,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     ["wick","Wick-only sweep"],["close","Hourly close outside → reclaim"],["retest","Failed breakout → retest"]
   ].map(([mode,title])=>({id:"reversal-"+mode,title,events:reversalSpecs.filter(x=>x.mode===mode).map(x=>[x.id,x.label])}));
   const reversalRulebookGroups=[
-    {id:"reversal-extreme-failure",title:"Reviewed · PDH / PDL failed breakout · 1H close",events:rangeFailure.map(x=>[x.id,x.title])}
+    {id:"reversal-extreme-failure",title:"Reviewed · PDH / PDL failed breakout",events:rangeFailure.map(x=>[x.id,x.title])}
   ];
   const trendGroups=[
     ["prior","Prior-day extreme breakout → retest"],["value","Value boundary acceptance → retest"]
@@ -7613,9 +7614,8 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     syncRulebookEvent(rulebookEvent,!hasEvent,hasEvent?"":"Definition only",eventTracks(groups));
     const profile=rulebookName==="research-profile",showStudy=profile&&rulebookEvent!=="vp-poc"&&!profileEdgeDrafts.has(rulebookEvent);
     const profileEntryVariants=profile&&profileEdgeDrafts.has(rulebookEvent);
-    const reversalOnly=rulebookName==="Order Flow Reversal";
-    if(reversalOnly)rulebookTiming="original";
-    const timingHidden=(study&&!showStudy&&!profileEntryVariants)||!hasEvent||reversalOnly;
+    const reversalEntryVariants=rulebookName==="Order Flow Reversal"&&rangeFailure.some(x=>x.id===rulebookEvent);
+    const timingHidden=(study&&!showStudy&&!profileEntryVariants&&!reversalEntryVariants)||!hasEvent;
     byId("rulebook-entry-label").textContent=showStudy?"Study timeframe":"Entry timeframe";
     const frameGroup=byId("rulebook-entry-choice-group-guide-frames");
     if(frameGroup)frameGroup.textContent=showStudy?"Study timeframe":"Entry timeframe";
@@ -7633,10 +7633,10 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     rulebookName="Trend Continuation";rulebookEvent=id;rulebookTiming=frame===60?"original":String(frame);eventChartOpen=true;
     byId("tab-playbook").click();refreshRulebook();
   };
-  window.miscMonkOpenRangeFailureGuide=id=>{
+  window.miscMonkOpenRangeFailureGuide=(id,frame=60)=>{
     if(!rangeFailure.some(x=>x.id===id))return;
     rulebookSelections.set(rulebookName,[rulebookEvent,rulebookTiming]);
-    rulebookName="Order Flow Reversal";rulebookEvent=id;rulebookTiming="original";eventChartOpen=true;showWickExample=false;
+    rulebookName="Order Flow Reversal";rulebookEvent=id;rulebookTiming=frame===60?"original":String(frame);eventChartOpen=true;showWickExample=false;
     byId("tab-playbook").click();refreshRulebook();
   };
 
@@ -8462,6 +8462,8 @@ setInterval(load,15*60*1000);
  const view=get("view"),card=get("history"),table=get("table"),fills=get("fills"),status=get("status"),more=get("more");
  const qqqPerformance={"first":"2026-11-17","last":"2026-12-16","total":30,"complete":13,"coverage":["2026-11-18","2026-11-19","2026-11-20","2026-11-21","2026-12-09"],"books":{"Failed Auction":{"short":[[1794967200,1795012800,1,0.2535835654596088,"short",null,658.26,669.03,655.528905,"target",false,655.528905],[1795014000,1795016520,1,0.605362068965519,"short",null,660.62,669.03,655.528905,"target",false,655.528905],[1795017600,1795018560,1,0.2141272482014351,"short",null,657.91,669.03,655.528905,"target",false,655.528905]],"long":[[1796788800,1796793600,0,-1,"long",null,643.15,641.56,643.656815,"stop",false,641.56],[1796814000,1796814000,1,0.0484075,"long",null,643.56,641.56,643.656815,"target",false,643.6568149999999]],"rotate-short":[[1794967200,1795069920,0,-1,"short",null,658.26,669.03,651.42975,"stop",false,669.03]],"rotate-long":[[1796788800,1796793600,0,-1,"long",null,643.15,641.56,648.12775,"stop",false,641.56],[1796803200,1796826600,1,1.4690789473683625,"long",null,644.22,641.56,648.12775,"target",false,648.12775]],"close-long":[[1795024800,1795027260,1,0.12495356037151092,"long",null,660.07,651.42975,661.14963,"target",false,661.14963]],"close-short":[]},"research-profile":{"vp-edge|long":[],"vp-edge|short":[],"vp-rotation|long":[],"vp-rotation|short":[],"vp-migrate|both":[[1796785200,1796786040,0,-1.0621233232174312,"short",null,642.405753,643.506,640.205259,"stop",false,643.574351]]},"Trend Continuation":{"tc-val-short":[],"tc-direct-vah":[[1794988800,1795012860,0,-1.00758617866139,"long",null,664.17,655.528905,669.03,"stop",false,655.4633521095]],"tc-direct-pdh":[[1795050000,1795102380,0,-1.008886618763848,"long",null,668.36,660.92272,683.23456,"stop",false,660.856627728],[1796828400,1796842860,0,-1.013961500350035,"long",null,652.77,648.12775,662.0545,"stop",false,648.062937225],[1796850000,1796852460,0,-1.0139916401316746,"long",null,652.76,648.12775,662.0245,"stop",false,648.062937225]],"tc-direct-pdl":[[1795111200,1795118460,1,2,"short",null,652.58,655.75808,646.22384,"target",false,646.22384],[1795140000,1795190640,1,2,"short",null,640.05,647.44902,625.25196,"target",false,625.25196]],"tc-direct-val":[[1795107600,1795107720,1,0.3304028041142362,"short",null,654.61,659.48284,653,"target",false,653],[1796785200,1796786160,0,-1.3350432005118227,"short",null,642.5,643.656815,641.56,"stop",false,644.044398],[1796792400,1796793660,1,0.7231995003350498,"short",null,642.44,643.656815,641.56,"target",false,641.56],[1796810400,1796814060,0,-1.12232624063322,"short",null,641.96,643.656815,641.56,"stop",false,643.86438],[1796817600,1796819880,0,-1.65093117503296,"short",null,642.37,643.656815,641.56,"stop",false,644.494443]],"tc-pdl-short":[[1795165200,1795192440,1,2,"short",null,639.69,647.44902,624.17196,"target",false,624.17196]],"tc-pdh-long":[[1796857200,1796860799,0,-0.06683907944104608,"long",null,656.59,648.12775,673.5145,"session cutoff",false,656.024391]],"tc-vah-long":[[1796846400,1796847660,0,-1.0119125444529515,"long",null,649.06,643.656815,651.29,"stop",false,643.5924493184999]]},"Order Flow Reversal":{"rf-pdh-short":[[1795064400,1795069260,0,-1.1139863309352354,"short",null,665.79,668.57,660.92272,"stop",false,668.886882],[1795104000,1795104060,1,0.03125692883895165,"short",null,661.34,674.69,660.92272,"target",false,660.92272]],"rf-pdl-long":[[1795186800,1795187880,0,-1.0095558734939738,"long",null,641.15,634.51,647.44902,"stop",false,634.446549]]}}};
  qqqPerformance.lowerFrames={"1":{"Failed Auction":{"short":[[1794968220,1795012800,1,0.28827242366411643,"short",null,658.55,669.03,655.528905,"target",false,655.528905],[1795014360,1795016520,1,0.3790699693564876,"short",null,659.24,669.03,655.528905,"target",false,655.528905],[1795018320,1795018560,1,0.14222461928934318,"short",null,657.21,669.03,655.528905,"target",false,655.528905]],"rotate-short":[[1794968220,1795069920,0,-1,"short",null,658.55,669.03,651.42975,"stop",false,669.03]],"close-long":[[1795026360,1795027260,1,0.19112527189730297,"long",null,659.59,651.42975,661.14963,"target",false,661.14963]],"long":[[1796791800,1796793600,0,-1,"long",null,642.48,641.56,643.656815,"stop",false,641.56]],"rotate-long":[[1796791800,1796793600,0,-1,"long",null,642.48,641.56,648.12775,"stop",false,641.56],[1796804340,1796826600,1,2.512165775401086,"long",null,643.43,641.56,648.12775,"target",false,648.12775]],"close-short":[]},"Trend Continuation":{"tc-val-short":[],"tc-direct-vah":[[1794992760,1795012860,0,-1.0079255395446485,"long",null,663.8,655.528905,669.03,"stop",false,655.4633521095]],"tc-direct-pdh":[[1795050300,1795102380,0,-1.0088155000213401,"long",null,668.42,660.92272,683.41456,"stop",false,660.856627728],[1796828580,1796842860,0,-1.0121777020996665,"long",null,653.45,648.12775,664.0945,"stop",false,648.062937225],[1796851200,1796852460,0,-1.010907110101384,"long",null,654.07,648.12775,665.9545,"stop",false,648.062937225]],"tc-direct-pdl":[[1795111320,1795122060,1,2.00000000000003,"short",null,651.99,655.75808,644.45384,"target",false,644.45384],[1795150980,1795193160,1,2.0000000000000138,"short",null,639.08,647.44902,622.34196,"target",false,622.34196]],"tc-direct-val":[[1796818020,1796819880,0,-1.5789461679620314,"short",null,642.21,643.656815,641.56,"stop",false,644.494443]],"tc-pdl-short":[[1795166880,1795203120,1,1.9999999999999898,"short",null,636.27,647.44902,613.91196,"target",false,613.91196]],"tc-pdh-long":[[1796860440,1796860800,0,-0.026578199636348946,"long",null,656.24,648.12775,672.4645,"session cutoff",false,656.024391]],"tc-vah-long":[]},"research-profile":{"vp-edge|long":[],"vp-edge|short":[],"vp-rotation|long":[],"vp-rotation|short":[]}},"2":{"Failed Auction":{"short":[[1794970080,1795012800,1,0.2363640109890123,"short",null,658.11,669.03,655.528905,"target",false,655.528905],[1795015680,1795016520,1,0.35962688821752586,"short",null,659.1,669.03,655.528905,"target",false,655.528905],[1795018440,1795018560,1,0.04578582494190528,"short",null,656.12,669.03,655.528905,"target",false,655.528905]],"rotate-short":[[1794970080,1795069920,0,-1,"short",null,658.11,669.03,651.42975,"stop",false,669.03]],"close-long":[[1795026720,1795027260,1,0.025276759579128703,"long",null,660.91,651.42975,661.14963,"target",false,661.14963]],"long":[[1796791800,1796793600,0,-1,"long",null,642.48,641.56,643.656815,"stop",false,641.56]],"rotate-long":[[1796791800,1796793600,0,-1,"long",null,642.48,641.56,648.12775,"stop",false,641.56],[1796804400,1796826600,1,2.512165775401086,"long",null,643.43,641.56,648.12775,"target",false,648.12775]],"close-short":[]},"Trend Continuation":{"tc-val-short":[],"tc-direct-vah":[[1794992760,1795012860,0,-1.0079255395446485,"long",null,663.8,655.528905,669.03,"stop",false,655.4633521095]],"tc-direct-pdh":[[1795050360,1795102380,0,-1.0088155000213401,"long",null,668.42,660.92272,683.41456,"stop",false,660.856627728],[1796828640,1796842860,0,-1.012246733430951,"long",null,653.42,648.12775,664.0045,"stop",false,648.062937225]],"tc-direct-pdl":[[1795115280,1795132800,1,0.5463959458394168,"short",null,647.64,655.75808,631.40384,"session cutoff",false,643.204314],[1795151760,1795202640,1,2,"short",null,637.25,647.44902,616.85196,"target",false,616.85196]],"tc-direct-val":[[1796818080,1796819880,0,-1.5789461679620314,"short",null,642.21,643.656815,641.56,"stop",false,644.494443]],"tc-pdl-short":[[1795166880,1795203120,1,1.9999999999999898,"short",null,636.27,647.44902,613.91196,"target",false,613.91196]],"tc-pdh-long":[[1796860440,1796860800,0,-0.026578199636348946,"long",null,656.24,648.12775,672.4645,"session cutoff",false,656.024391]],"tc-vah-long":[]},"research-profile":{"vp-edge|long":[],"vp-edge|short":[],"vp-rotation|long":[],"vp-rotation|short":[]}},"3":{"Failed Auction":{"short":[[1794970080,1795012800,1,0.2363640109890123,"short",null,658.11,669.03,655.528905,"target",false,655.528905],[1795015620,1795016520,1,0.3249357212953918,"short",null,658.84,669.03,655.528905,"target",false,655.528905]],"rotate-short":[[1794970080,1795069920,0,-1,"short",null,658.11,669.03,651.42975,"stop",false,669.03]],"close-long":[],"long":[[1796791860,1796793600,0,-1,"long",null,642.48,641.56,643.656815,"stop",false,641.56]],"rotate-long":[[1796791860,1796793600,0,-1,"long",null,642.48,641.56,648.12775,"stop",false,641.56],[1796804460,1796826600,1,2.512165775401086,"long",null,643.43,641.56,648.12775,"target",false,648.12775]],"close-short":[]},"Trend Continuation":{"tc-val-short":[],"tc-direct-vah":[[1794992760,1795012860,0,-1.0079255395446485,"long",null,663.8,655.528905,669.03,"stop",false,655.4633521095]],"tc-direct-pdh":[[1795050360,1795102380,0,-1.0088155000213401,"long",null,668.42,660.92272,683.41456,"stop",false,660.856627728]],"tc-direct-pdl":[[1795115160,1795132800,1,0.7464699892043732,"short",null,648.57,655.75808,634.19384,"session cutoff",false,643.204314],[1795156200,1795198320,1,1.999999999999988,"short",null,638.02,647.44902,619.16196,"target",false,619.16196]],"tc-direct-val":[[1796818140,1796819880,0,-1.5789461679620314,"short",null,642.21,643.656815,641.56,"stop",false,644.494443]],"tc-pdl-short":[[1795167000,1795203120,1,1.99999999999999,"short",null,636.17,647.44902,613.61196,"target",false,613.61196]],"tc-pdh-long":[[1796860440,1796860800,0,-0.026578199636348946,"long",null,656.24,648.12775,672.4645,"session cutoff",false,656.024391]],"tc-vah-long":[]},"research-profile":{"vp-edge|long":[],"vp-edge|short":[],"vp-rotation|long":[],"vp-rotation|short":[]}},"5":{"Failed Auction":{"short":[[1794970200,1795012800,1,0.12228553615960054,"short",null,657,669.03,655.528905,"target",false,655.528905],[1795016100,1795016520,1,0.34607128614157534,"short",null,659,669.03,655.528905,"target",false,655.528905]],"rotate-short":[[1794970200,1795069920,0,-1,"short",null,657,669.03,651.42975,"stop",false,669.03]],"close-long":[],"long":[],"rotate-long":[[1796813700,1796826600,1,3.4376689189188956,"long",null,643.04,641.56,648.12775,"target",false,648.12775]],"close-short":[]},"Trend Continuation":{"tc-val-short":[],"tc-direct-vah":[[1794993000,1795012860,0,-1.0079255395446485,"long",null,663.8,655.528905,669.03,"stop",false,655.4633521095]],"tc-direct-pdh":[[1795069200,1795102380,0,-1.008710930926497,"long",null,668.51,660.92272,683.68456,"stop",false,660.856627728]],"tc-direct-pdl":[[1795115400,1795132800,1,0.766126155023585,"short",null,648.65,655.75808,634.43384,"session cutoff",false,643.204314],[1795151100,1795194240,1,1.9999999999999873,"short",null,638.41,647.44902,620.33196,"target",false,620.33196]],"tc-direct-val":[],"tc-pdl-short":[[1795173900,1795203240,1,2,"short",null,636,647.44902,613.10196,"target",false,613.10196]],"tc-pdh-long":[],"tc-vah-long":[]},"research-profile":{"vp-edge|long":[],"vp-edge|short":[],"vp-rotation|long":[],"vp-rotation|short":[]}},"15":{"Failed Auction":{"short":[[1795000500,1795012800,1,1.2729116161616327,"short",null,663.09,669.03,655.528905,"target",false,655.528905]],"rotate-short":[[1795000500,1795069920,0,-1,"short",null,663.09,669.03,651.42975,"stop",false,669.03]],"close-long":[],"long":[],"rotate-long":[[1796820300,1796826600,1,0.47922297297296523,"long",null,646,641.56,648.12775,"target",false,648.12775]],"close-short":[]},"Trend Continuation":{"tc-val-short":[],"tc-direct-vah":[[1794994200,1795012860,0,-1.0070783088284965,"long",null,664.79,655.528905,669.03,"stop",false,655.4633521095]],"tc-direct-pdh":[[1795069800,1795102380,0,-1.0089226101888942,"long",null,668.33,660.92272,683.14456,"stop",false,660.856627728]],"tc-direct-pdl":[[1795118400,1795132800,1,0.35014605165798884,"short",null,646.46,655.75808,627.86384,"session cutoff",false,643.204314],[1795151700,1795201980,1,2.000000000000012,"short",null,637.83,647.44902,618.59196,"target",false,618.59196]],"tc-direct-val":[],"tc-pdl-short":[[1795167000,1795203120,1,1.99999999999999,"short",null,636.17,647.44902,613.61196,"target",false,613.61196]],"tc-pdh-long":[],"tc-vah-long":[]},"research-profile":{"vp-edge|long":[],"vp-edge|short":[],"vp-rotation|long":[],"vp-rotation|short":[]}}};
+ for(const tf of [1,2,3,5,15])qqqPerformance.lowerFrames[tf]["Order Flow Reversal"]={"rf-pdh-short":[],"rf-pdl-long":tf===1?[[1795186860,1795187820,0,-1.0082403896103878,"long",null,642.21,634.51,647.44902,"stop",false,634.446549]]:[]};
+ for(const tf of [1,2,3,5,15])qqqPerformance.lowerFrames[tf]["research-profile"]["vp-migrate|both"]=qqqPerformance.books["research-profile"]["vp-migrate|both"];
  const groupMap={base:"base",rotate:"rotation",close:"close"};
  const playbookGroups=(window.miscMonkFailedAuctionEventGroups??[]).filter(group=>group.id!=="retest");
  const groups=[
@@ -8923,8 +8925,9 @@ setInterval(load,15*60*1000);
  const rfSelect=$("rf-selected-event"),rfMatrix=$("rf-results-matrix");
  const rfEvents=[["rf-pdh-short","PDH failed breakout → VAH · Short","rf-pdh-short","short"],["rf-pdl-long","PDL failed breakout → VAL · Long","rf-pdl-long","long"]];
  let rfData,rfLoading,rfFailed=false;
- rfSelect.onchange=()=>{limit=20;render();};
- $("rf-rulebook").onclick=()=>window.miscMonkOpenRangeFailureGuide?.(rfSelect.value);
+ const rfFrame=$("rf-reviewed-frame");
+ rfSelect.onchange=rfFrame.onchange=()=>{limit=20;render();};
+ $("rf-rulebook").onclick=()=>window.miscMonkOpenRangeFailureGuide?.(rfSelect.value,Number(rfFrame.value));
  const trendFrame=$("trend-reviewed-frame");
  trendFrame.onchange=()=>{limit=20;render();};
  const trendSelect=$("trend-reviewed-event"),trendMatrix=$("trend-results-matrix");
@@ -8989,8 +8992,9 @@ setInterval(load,15*60*1000);
    table.hidden=vpMatrix.hidden=true;rfMatrix.hidden=fills.hidden=charts.hidden=headerStats.hidden=!tape;
    if(!tape){status.textContent=rfFailed?"Revised reversal backtest unavailable.":"Loading reviewed reversal results…";return;}
    const first=tape.coverage[0],last=tape.coverage.at(-1),start=sec(first),end=sec(last)+86400;
-   const tf=60,tfLabel="1H close";
-   const getGroup=key=>tape.events[key];
+   const getGroup=(key,tf)=>tf===60?tape.events[key]:rfData.reversalStructureVersion===1?tape.events[key]?.variants?.[tf]:undefined;
+   for(const option of rfFrame.options)option.disabled=!getGroup(selected[0],Number(option.value));
+   const tf=Number(rfFrame.value)||60;const tfLabel=tf===60?"1H close":tf+"m BOS/CHoCH";
    const info=getGroup(selected[0],tf),s=info?.skips??{};
    status.textContent="Full sample · "+first+" to "+last+" UTC · "+tape.coverage.length+" verified sessions. "+tfLabel+" · Original 1H swing "+(selected[3]==="short"?"high":"low")+" stop and prior "+(selected[3]==="short"?"VAH":"VAL")+" target. "+
      (!info?"The reviewed replay is unavailable.":(s.noSwing??0)+" skipped without a swing · "+(s.wrongSide??0)+" without a valid stop/target.");
@@ -8998,13 +9002,14 @@ setInterval(load,15*60*1000);
    if(scorecard.parentElement!==headerStats)headerStats.append(scorecard);
    $("rf-results-rows").replaceChildren(...rfEvents.map(item=>{
      const row=el("tr",""),th=el("th",item[1]);th.scope="row";row.append(th);
-     for(const [frame,label] of [[60,"1H close"]]){
-       const cell=el("td",""),group=getGroup(item[0]),sample=group?.rows??[];
+     for(const [frame,label] of frames){
+       const cell=el("td",""),group=getGroup(item[0],frame),sample=group?.rows??[];
        const btn=el("button",sample.length?r(sum(sample)):"—");
        btn.type="button";btn.setAttribute("aria-pressed",String(item[0]===selected[0]&&frame===tf));
        btn.setAttribute("aria-label",item[1]+" · "+label+" · "+(group?sample.length+" resolved trades":"replay unavailable"));
        btn.append(el("small",group?sample.length+" trades":"Unavailable"));
-       btn.onclick=()=>{rfSelect.value=item[0];limit=20;render();};
+       btn.disabled=!group;
+       btn.onclick=()=>{rfSelect.value=item[0];rfFrame.value=String(frame);limit=20;render();};
        cell.append(btn);row.append(cell);
      }
      return row;
@@ -9018,12 +9023,12 @@ setInterval(load,15*60*1000);
    const cohortAt=tf=>booksAt(tf)?.[book.value];
    const supported=tf=>!!cohortAt(tf);
    const q=supported(60);
-   const picker=profile?vpFrame:trend?trendFrame:faTimeframe;
-   const requested=rf?60:fa?frame:Number(picker.value);
+   const picker=profile?vpFrame:trend?trendFrame:rf?rfFrame:faTimeframe;
+   const requested=fa?frame:Number(picker.value);
    const isMigration=profile&&vpSide.value.split("|")[0]==="vp-migrate";
-   const currentFrame=!isMigration&&supported(requested)?requested:60;
-   const visibleFrames=frames.filter(([tf])=>!rf||tf===60);
-   const frameName=tf=>tf===60?"1H close":tf+"m BOS/CHoCH";
+   const currentFrame=supported(requested)?requested:60;
+   const visibleFrames=frames;
+   const frameName=(tf,study=false)=>study?(tf===60?"1H":tf+"m")+" study":tf===60?"1H close":tf+"m BOS/CHoCH";
    panel.toggleAttribute("data-fa-directional",true);
    panel.toggleAttribute("data-vp-reviewed",q&&profile);
    panel.toggleAttribute("data-trend-reviewed",q&&trend);
@@ -9034,12 +9039,13 @@ setInterval(load,15*60*1000);
    $("rf-performance-controls").hidden=$("rf-event-control").hidden=$("rf-rulebook").hidden=!(q&&rf);
    $("vp-reviewed-side-label").hidden=$("vp-reviewed-frame-label").hidden=!(q&&profile);
    eventPicker.hidden=$("fa-reviewed-timeframe-label").hidden=!(q&&fa);
-   if(fa||profile||trend)picker.value=String(currentFrame);
+   if(fa||profile||trend||rf)picker.value=String(currentFrame);
+   if(rf)for(const option of rfFrame.options)option.disabled=!supported(Number(option.value));
    if(fa)frame=currentFrame;
    if(profile){
      const migrate=vpSide.value.split("|")[0]==="vp-migrate";
      $("vp-reviewed-frame-label").firstChild.textContent=migrate?"Study timeframe ":"Entry timeframe ";
-     for(const option of vpFrame.options){if(migrate&&option.value!=="60")option.disabled=true;option.textContent=option.value==="60"?(migrate?"1H study":"1H close"):option.value+(migrate?"m study":"m BOS/CHoCH");}
+     for(const option of vpFrame.options){option.textContent=option.value==="60"?(migrate?"1H study":"1H close"):option.value+(migrate?"m study":"m BOS/CHoCH");}
    }
    $("performance-selection").hidden=!(q&&(fa||profile));
    table.hidden=!(q&&fa);
@@ -9050,6 +9056,7 @@ setInterval(load,15*60*1000);
    if(!q){status.textContent="No reviewed backtest for this selection.";return;}
    const {first,last,total,complete,coverage}=qqqPerformance;
    status.textContent="Full sample · "+first+" to "+last+" UTC · "+complete+" complete out of "+total+" calendar sessions; "+coverage.length+" eligible with a complete prior session. Gross R before fees and funding.";
+   if(isMigration)status.append(document.createTextNode(" Timeframe study views share the same 30-minute checkpoints; there is no separate BOS/CHoCH entry."));
    $("fa-validation-status").textContent="Not yet validated";
    $("fa-validation-status").dataset.evidence="not-tested";
    $("fa-validation-summary").textContent="No untouched test result is available. Historical results below are not validation.";
@@ -9068,7 +9075,7 @@ setInterval(load,15*60*1000);
      for(const [tf] of visibleFrames){
        const cell=el("td",""),group=sample(id,tf),exists=available(id,tf);
        const button=el("button",group.length?r(sum(group)):"—");button.type="button";button.disabled=!exists;
-       button.setAttribute("aria-label",label+" · "+frameName(tf)+" · "+(exists?group.length+" resolved trades":"No reviewed backtest"));
+       button.setAttribute("aria-label",label+" · "+frameName(tf,id==="vp-migrate|both")+" · "+(exists?group.length+" resolved trades":"No reviewed backtest"));
        button.setAttribute("aria-pressed",String(id===activeId&&tf===currentFrame));
        button.append(el("small",exists?group.length+(group.length===1?" trade":" trades"):"Not tested"));button.onclick=()=>choose(id,tf);cell.append(button);tr.append(cell);
      }
@@ -9102,7 +9109,7 @@ setInterval(load,15*60*1000);
      $(profile?"vp-results-rows":"trend-results-rows").replaceChildren(...blocks);
    }else if(rf){
      selected=rfEvents.find(item=>item[0]===rfSelect.value)??rfEvents[0];
-     $("rf-results-rows").replaceChildren(...rfEvents.map(item=>cellFor(item,selected[0],id=>{rfSelect.value=id;limit=20;render();})));
+     $("rf-results-rows").replaceChildren(...rfEvents.map(item=>cellFor(item,selected[0],(id,tf)=>{rfSelect.value=id;rfFrame.value=String(tf);limit=20;render();})));
    }else throw Error("QQQ backtest configuration is invalid");
    const rows=sample(selected[0],currentFrame);
    if(!available(selected[0],currentFrame)){
