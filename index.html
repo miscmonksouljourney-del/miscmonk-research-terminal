@@ -466,7 +466,12 @@ tr.is-live-stat .live-stat-badge{display:inline-block;margin:0 7px 0 0;vertical-
 :is(.cme-availability,.qqq-availability)[hidden]{display:none!important}
 html[data-asset-kind="cme"] :is(#panel-heatmap,#panel-overview,#panel-performance,#panel-research,#sequence-visible,#panel-research-chat)>:not(.cme-availability){display:none!important}
 
-html[data-asset-kind="delta-qqq"] :is(#panel-performance,#panel-research,#sequence-visible,#panel-research-chat)>:not(.qqq-availability){display:none!important}
+html[data-asset-kind="delta-qqq"] :is(#panel-research,#sequence-visible,#panel-research-chat)>:not(.qqq-availability){display:none!important}
+html[data-asset-kind="delta-qqq"] #panel-performance>:not(.performance-toolbar,#fa-directional-history){display:none!important}
+html[data-asset-kind="delta-qqq"] #panel-performance :is(.performance-results-switch,#manual-paper-setup,#fa-selection-mc,#fa-usd-results,#fa-paper-candidate-legend){display:none!important}
+html[data-asset-kind="delta-qqq"] #panel-performance :is(#fa-directional-table,#vp-results-matrix,#trend-results-matrix) thead th:nth-child(n+3){display:none}
+html[data-asset-kind="delta-qqq"] #panel-performance #fa-directional-fills:not([hidden]){display:block!important}
+
 html[data-asset-kind="delta-qqq"] #panel-overview :is(#market-statistics,#next-step-panel,.market-panels,#supporting-timeframes),
 html[data-asset-kind="delta-qqq"] #liq-poc{display:none!important}
 :is(.cme-availability,.qqq-availability){margin:0;padding:clamp(12px,2vw,22px)}
@@ -1428,7 +1433,6 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
   ];
   const qqqViews=[
     ["panel-overview","Live Analytics","This is a read of QQQBUSD’s own Delta India feed. Backtest odds and paper entries are not available yet."],
-    ["panel-performance","Performance","No verified QQQBUSD backtest has been published. This is not a zero-trade result. Forward testing is not enabled."],
     ["panel-research","Research","Objective-stop comparisons and Monte Carlo are unavailable until the QQQBUSD baseline is validated."],
     ["sequence-visible","Event Sequence Navigator","No verified QQQBUSD event sequences or outlier logs have been published."],
     ["panel-research-chat","Ask MiscMonk","Nasdaq-100 bStocks perpetual on Delta Exchange India, not CME Nasdaq futures. Published trading fees: 0.02% maker and 0.02% taker per fill, before GST, funding and slippage."]
@@ -8456,6 +8460,7 @@ setInterval(load,15*60*1000);
  const $=id=>document.getElementById(id),book=$("performance-playbook"),asset=$("asset"),panel=$("panel-performance");
  const get=name=>$("fa-directional-"+name);
  const view=get("view"),card=get("history"),table=get("table"),fills=get("fills"),status=get("status"),more=get("more");
+ const qqqPerformance={"first":"2026-11-17","last":"2026-12-16","total":30,"complete":13,"coverage":["2026-11-18","2026-11-19","2026-11-20","2026-11-21","2026-12-09"],"books":{"Failed Auction":{"short":[[1794967200,1795012800,1,0.2535835654596088,"short",null,658.26,669.03,655.528905,"target",false,655.528905],[1795014000,1795016520,1,0.605362068965519,"short",null,660.62,669.03,655.528905,"target",false,655.528905],[1795017600,1795018560,1,0.2141272482014351,"short",null,657.91,669.03,655.528905,"target",false,655.528905]],"long":[[1796788800,1796793600,0,-1,"long",null,643.15,641.56,643.656815,"stop",false,641.56],[1796814000,1796814000,1,0.0484075,"long",null,643.56,641.56,643.656815,"target",false,643.6568149999999]],"rotate-short":[[1794967200,1795069920,0,-1,"short",null,658.26,669.03,651.42975,"stop",false,669.03]],"rotate-long":[[1796788800,1796793600,0,-1,"long",null,643.15,641.56,648.12775,"stop",false,641.56],[1796803200,1796826600,1,1.4690789473683625,"long",null,644.22,641.56,648.12775,"target",false,648.12775]],"close-long":[[1795024800,1795027260,1,0.12495356037151092,"long",null,660.07,651.42975,661.14963,"target",false,661.14963]],"close-short":[]},"research-profile":{"vp-edge|long":[],"vp-edge|short":[],"vp-rotation|long":[],"vp-rotation|short":[],"vp-migrate|both":[[1796785200,1796786040,0,-1.0621233232174312,"short",null,642.405753,643.506,640.205259,"stop",false,643.574351]]},"Trend Continuation":{"tc-val-short":[],"tc-direct-vah":[[1794988800,1795012860,0,-1.00758617866139,"long",null,664.17,655.528905,669.03,"stop",false,655.4633521095]],"tc-direct-pdh":[[1795050000,1795102380,0,-1.008886618763848,"long",null,668.36,660.92272,683.23456,"stop",false,660.856627728],[1796828400,1796842860,0,-1.013961500350035,"long",null,652.77,648.12775,662.0545,"stop",false,648.062937225],[1796850000,1796852460,0,-1.0139916401316746,"long",null,652.76,648.12775,662.0245,"stop",false,648.062937225]],"tc-direct-pdl":[[1795111200,1795118460,1,2,"short",null,652.58,655.75808,646.22384,"target",false,646.22384],[1795140000,1795190640,1,2,"short",null,640.05,647.44902,625.25196,"target",false,625.25196]],"tc-direct-val":[[1795107600,1795107720,1,0.3304028041142362,"short",null,654.61,659.48284,653,"target",false,653],[1796785200,1796786160,0,-1.3350432005118227,"short",null,642.5,643.656815,641.56,"stop",false,644.044398],[1796792400,1796793660,1,0.7231995003350498,"short",null,642.44,643.656815,641.56,"target",false,641.56],[1796810400,1796814060,0,-1.12232624063322,"short",null,641.96,643.656815,641.56,"stop",false,643.86438],[1796817600,1796819880,0,-1.65093117503296,"short",null,642.37,643.656815,641.56,"stop",false,644.494443]],"tc-pdl-short":[[1795165200,1795192440,1,2,"short",null,639.69,647.44902,624.17196,"target",false,624.17196]],"tc-pdh-long":[[1796857200,1796860799,0,-0.06683907944104608,"long",null,656.59,648.12775,673.5145,"session cutoff",false,656.024391]],"tc-vah-long":[[1796846400,1796847660,0,-1.0119125444529515,"long",null,649.06,643.656815,651.29,"stop",false,643.5924493184999]]},"Order Flow Reversal":{"rf-pdh-short":[[1795064400,1795069260,0,-1.1139863309352354,"short",null,665.79,668.57,660.92272,"stop",false,668.886882],[1795104000,1795104060,1,0.03125692883895165,"short",null,661.34,674.69,660.92272,"target",false,660.92272]],"rf-pdl-long":[[1795186800,1795187880,0,-1.0095558734939738,"long",null,641.15,634.51,647.44902,"stop",false,634.446549]]}}};
  const groupMap={base:"base",rotate:"rotation",close:"close"};
  const playbookGroups=(window.miscMonkFailedAuctionEventGroups??[]).filter(group=>group.id!=="retest");
  const groups=[
@@ -9006,9 +9011,92 @@ setInterval(load,15*60*1000);
    renderSelection(selected,tfLabel,tf,info?.rows??[],start,end,tape.coverage,{monteCarlo:info?.mc,disablePaper:true});
  }
  for(const control of [vpSide,vpFrame])control.addEventListener("change",()=>{limit=20;render();});
+ function renderQqqPerformance(){
+   const fa=book.value==="Failed Auction",profile=book.value==="research-profile",trend=book.value==="Trend Continuation",rf=book.value==="Order Flow Reversal";
+   const cohort=qqqPerformance.books[book.value];
+   const q=!!cohort;
+   panel.toggleAttribute("data-fa-directional",true);
+   panel.toggleAttribute("data-vp-reviewed",q&&profile);
+   panel.toggleAttribute("data-trend-reviewed",q&&trend);
+   panel.toggleAttribute("data-rf-reviewed",q&&rf);
+   card.hidden=false;card.setAttribute("aria-label",book.selectedOptions[0]?.textContent+" results");
+   view.hidden=true;$("fa-legacy-note").hidden=true;
+   $("performance-selection").hidden=!(q&&(fa||profile));
+   $("trend-reviewed-controls").hidden=$("trend-reviewed-event-label").hidden=$("trend-reviewed-frame-label").hidden=$("trend-reviewed-guide").hidden=!(q&&trend);
+   $("rf-performance-controls").hidden=$("rf-event-control").hidden=$("rf-rulebook").hidden=!(q&&rf);
+   $("vp-reviewed-side-label").hidden=$("vp-reviewed-frame-label").hidden=!(q&&profile);
+   eventPicker.hidden=$("fa-reviewed-timeframe-label").hidden=!(q&&fa);
+   frame=60;faTimeframe.value=vpFrame.value=trendFrame.value="60";
+   table.hidden=!(q&&fa);
+   vpMatrix.hidden=!(q&&profile);
+   trendMatrix.hidden=!(q&&trend);
+   rfMatrix.hidden=!(q&&rf);
+   fills.hidden=charts.hidden=headerStats.hidden=!q;
+   if(!q){status.textContent="No reviewed backtest for this selection.";return;}
+   const {first,last,total,complete,coverage}=qqqPerformance;
+   status.textContent="Full sample · "+first+" to "+last+" UTC · "+complete+" complete out of "+total+" calendar sessions; "+coverage.length+" eligible with a complete prior session. Gross R before fees and funding.";
+   $("fa-validation-status").textContent="Not yet validated";
+   $("fa-validation-status").dataset.evidence="not-tested";
+   $("fa-validation-summary").textContent="No untouched test result is available. Historical results below are not validation.";
+   if(scorecard.parentElement!==headerStats)headerStats.append(scorecard);
+   const known=key=>Object.hasOwn(cohort,key);
+   const sample=key=>fa&&!known(key)&&families.some(x=>x[0]===key)
+     ?groups.slice(1).flatMap(([,rows])=>rows.filter(item=>item[2]===key).flatMap(item=>cohort[item[0]]??[]))
+     :cohort[key]??[];
+   const cellFor=(item,activeId,choose)=>{
+     const [id,label]=item,tr=el("tr",""),th=el("th",label),cell=el("td","");th.scope="row";tr.append(th,cell);
+     const group=sample(id),available=known(id)||(fa&&families.some(x=>x[0]===id));
+     const button=el("button",group.length?r(sum(group)):"—");button.type="button";button.disabled=!available;
+     button.setAttribute("aria-label",label+" · 1H close · "+(available?group.length+" resolved trades":"No reviewed backtest"));
+     button.setAttribute("aria-pressed",String(id===activeId));
+     button.append(el("small",available?group.length+(group.length===1?" trade":" trades"):"Not tested"));button.onclick=()=>choose(id);cell.append(button);
+     return tr;
+   };
+   const band=title=>{
+     const tr=el("tr",""),th=el("th",title);th.colSpan=2;tr.className="fa-matrix-band";tr.append(th);return tr;
+   };
+   let selected;
+   if(fa){
+     const shown=groups.flatMap(([,items])=>items);
+     selected=shown.find(item=>item[0]===event)??shown[0];
+     const row=item=>cellFor(item,selected[0],id=>selectEvent(id,60));
+     const family=familyGroup.get(eventFilter),allEvents=eventFilter==="all",visible=allEvents?families:families.filter(([id])=>id===eventFilter);
+     overallSection.hidden=!visible.length;
+     get("overall").replaceChildren(...visible.map(row));
+     get("summary").replaceChildren(...groups.slice(1).flatMap(([title,items],i)=>{
+       const expected=allEvents||family===playbookGroups[i].id?items:items.filter(item=>item[0]===eventFilter);
+       return expected.length?[band(title),...expected.map(row)]:[];
+     }));
+   }else if(profile||trend){
+     const select=profile?vpSide:trendSelect;
+     const items=Array.from(select.options,option=>{
+       const [id,side]=option.value.split("|");
+       return [option.value,option.textContent,id,side??(id.endsWith("long")||["tc-direct-pdh","tc-direct-vah"].includes(id)?"long":"short")];
+     });
+     selected=items.find(item=>item[0]===select.value)??items[0];
+     const row=item=>cellFor(item,selected[0],id=>{select.value=id;limit=20;render();});
+     const blocks=profile?[band("Rejection to POC"),...items.slice(0,2).map(row),band("Inside-value rotation"),...items.slice(2,4).map(row),band("Value migration"),...items.slice(4).map(row)]
+       :[...items.slice(0,4).map(row),band("Breakout close · No retest"),...items.slice(4).map(row)];
+     $(profile?"vp-results-rows":"trend-results-rows").replaceChildren(...blocks);
+   }else if(rf){
+     selected=rfEvents.find(item=>item[0]===rfSelect.value)??rfEvents[0];
+     $("rf-results-rows").replaceChildren(...rfEvents.map(item=>cellFor(item,selected[0],id=>{rfSelect.value=id;limit=20;render();})));
+   }else throw Error("QQQ backtest configuration is invalid");
+   const rows=sample(selected[0]);
+   if(!(known(selected[0])||fa&&families.some(x=>x[0]===selected[0]))){
+     status.append(document.createTextNode(" No reviewed backtest for this selection."));
+     fills.hidden=charts.hidden=headerStats.hidden=true;
+     return;
+   }
+   renderSelection(selected,selected[2]==="vp-migrate"?"1H study":"1H close",60,rows,sec(first),sec(last)+86400,coverage,{qqq:true,disablePaper:true});
+ }
  function render(){
+   const qqq=asset.value==="QQQBUSD";
+   for(const picker of [faTimeframe,vpFrame,trendFrame])for(const option of picker.options)if(option.value!=="60")option.disabled=qqq;
+   if(qqq&&panel.dataset.resultsView==="forward"){switchButtons[0].click();return;}
    if(panel.dataset.resultsView==="forward")return;
    window.miscMonkClearManualPaperSelection?.();
+   if(qqq){renderQqqPerformance();return;}
    const fa=book.value==="Failed Auction",profile=book.value==="research-profile";
    const rfSupported=book.value==="Order Flow Reversal"&&["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"].includes(asset.value),rf=rfSupported;
    const trendSupported=book.value==="Trend Continuation"&&["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"].includes(asset.value);
@@ -9144,7 +9232,7 @@ setInterval(load,15*60*1000);
  }
  function renderSelection(selected,tfLabel,selectedFrame,selectedRows,start,end,coverage,options={}){
    const isProfile=book.value==="research-profile"||options.disablePaper||options.directionalSelection;
-   const allEvents=!isProfile&&eventFilter==="all";
+   const allEvents=(options.qqq&&book.value==="Failed Auction"||!isProfile)&&eventFilter==="all";
    const paperLabel=allEvents?"All events":selected[1];
    let paperEvents=[selected];
    if(!isProfile&&!selected[3]){
@@ -9166,11 +9254,14 @@ setInterval(load,15*60*1000);
    plot(selectedRows,start,end,label,coverage);
    plotOutcomes(selectedRows);
    plotScorecard(selectedRows);
-   plotSelectionMC(selectedRows,label,coverage);
-   plotMonteCarloOverview(selectedRows,label,[asset.value,selected[2],selected[3]??"both",selectedFrame].join("|"),options.monteCarlo);
+   if(options.qqq){selectedMC.hidden=true;}
+   else{
+     plotSelectionMC(selectedRows,label,coverage);
+     plotMonteCarloOverview(selectedRows,label,[asset.value,selected[2],selected[3]??"both",selectedFrame].join("|"),options.monteCarlo);
+   }
    const sorted=selectedRows.slice().sort((a,b)=>b[0]-a[0]);
    get("log").replaceChildren(...sorted.slice(0,limit).map(([entry,exit,target,rr,d,level,fill,stop,tp,why,ambiguous,fillOrPivot,...provenance])=>{
-     const exitFill=selected[0].startsWith("rf-")?provenance[1]:fillOrPivot;
+     const exitFill=selected[0].startsWith("rf-")&&!options.qqq?provenance[1]:fillOrPivot;
      const tr=el("tr","");
      const outcome=(selected[2]==="vp-migrate"||options.disablePaper)?why==="session cutoff"?"Session cutoff":target?"Target first":ambiguous?"Stop first · same-minute assumption":"Stop first":target?"Target first":"Stop first";
      for(const x of [ist.format(new Date(entry*1000)),d==="long"?"Long":"Short",ist.format(new Date(exit*1000)),outcome,r(rr)])tr.append(el("td",x));
