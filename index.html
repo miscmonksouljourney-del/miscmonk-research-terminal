@@ -1666,6 +1666,8 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
   <details class="fa-guide-assumptions"><summary>Exact rules and fill assumptions</summary>
     <div id="vp-guide-assumptions" hidden></div>
     <div id="catalog-guide-rules" hidden>
+      <p id="catalog-guide-timeframe" hidden></p>
+      <button id="catalog-guide-performance" type="button" hidden>Open matching Performance</button>
       <p>Price-only research on verified minute candles. Closed study bars confirm rules. Trade entries use the next minute’s open. Stops use one instrument tick beyond the stated extreme. Same-minute stop and target touches are scored stop first. Open trades close at the UTC cutoff. Net R includes modeled fees and slippage.</p>
 
     </div>
@@ -6245,12 +6247,15 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
         [["References",vpPrior],["Recording",g.kind==="fixed"?"Record at the end of the first one-minute candle containing POC. Later touches are not new observations.":"Record the first qualifying observation at the completed study candle’s close."],["Scope","No entries, stops, P&L or trade win percentage. No live or paper entry is implied."]]
     };
   }
+  const catalogGuideStudies=new Set(["research-liquidity","research-smc","research-ict","research-session"]);
+  const catalogStudyLabel=frame=>frame===60?"1H":frame+"m";
   function chartModel(book,event,frame,catalogEvent){
     if(catalogEvent){
       const [path,levels,points]=catalogIllustrations[catalogEvent.id];
-      return {path,levels,points,rules:[
+      const studyFrame=catalogGuideStudies.has(book)?catalogStudyLabel(frame):null;
+      return {path,levels,points,studyFrame,rules:[
         catalogEvent.rule,
-        "Evaluate on completed study candles unless the event specifies a fixed reference window. Choose the study timeframe in Performance.",
+        studyFrame?"Evaluate on completed "+studyFrame+" study candles. Any fixed time window named in the event rule stays fixed.":"Evaluate on completed study candles unless the event specifies a fixed reference window. Choose the study timeframe in Performance.",
         catalogEvent.kind==="trade"?"Model the next minute open. Score the declared stop, objective or UTC session close.":"Log the observed sequence and its eligible-session frequency."
       ]};
     }
@@ -6490,7 +6495,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   function identifyExample(model){
     chartLabel.textContent=model.profile?"Illustrated event chart · "+model.detail+" · Schematic candles":model.example
       ? "Illustrated event chart · "+(model.title??(model.down?"Short example · VAH → POC":"Long example · VAL → POC"))+(model.frame?" · 1H setup → "+frameLabel(model.frame)+" confirmation":"")+" · Schematic candles · Rulebook stop shown"
-      : schematicTitle;
+      : schematicTitle+(model.studyFrame?" · "+model.studyFrame+" study candles":"");
   }
   faSummary.addEventListener("click",event=>{
     const button=event.target.closest("button[data-fa-example]");
@@ -6798,7 +6803,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       return;
     }
     const model=failedExtreme?(wickResearch?wickResearchChart(failedExtreme.down):rangeFailureChart(failedExtreme,frame)):directTrend?trendDirectChart(directTrend,frame):isProfile?vpProfileGuide(rulebookEvent,frame):variantGuide?faVariantGuide(guide.variant,singleSide??"long",guideFrame).model:reclaimGuide?faExample(singleSide??"long",guideFrame):chartModel(rulebookName,rulebookEvent,frame,catalogEvent);
-    const signature=[rulebookName,rulebookEvent,catalogEvent&&!isProfile?"study":rulebookTiming,wickResearch?"wick-only":"standard"].join("|");
+    const signature=[rulebookName,rulebookEvent,catalogEvent&&!isProfile&&!model.studyFrame?"study":rulebookTiming,wickResearch?"wick-only":"standard"].join("|");
     if(playback?.signature!==signature){
       const displayStatic=reducedEventMotion.matches;
       playback={signature,model,cursor:displayStatic?Infinity:1,playing:!displayStatic,complete:displayStatic};
@@ -7604,7 +7609,10 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   const syncRulebookEvent=mountPerformancePicker("rulebook-event",[...faIndividualGroups,...vwapGroups,...reversalRulebookGroups,...trendRulebookGroups,...rulebookCatalogGroups],value=>{
     rulebookEvent=value;showWickExample=false;refreshRulebook();
   });
-  const syncRulebookTiming=mountPerformancePicker("rulebook-entry-choice",[{id:"guide-frames",title:"Entry timeframe",events:entryOptions}],value=>{
+  const syncRulebookTiming=mountPerformancePicker("rulebook-entry-choice",[
+    {id:"guide-frames",title:"Entry timeframe",events:entryOptions},
+    {id:"guide-catalog-frames",title:"Study timeframe",events:entryOptions.map(([value])=>[value,value==="original"?"1H study candles":value+"m study candles"])}
+  ],value=>{
     rulebookTiming=value;refreshRulebook();
   });
   function refreshRulebook(){
@@ -7615,18 +7623,33 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     const profile=rulebookName==="research-profile",showStudy=profile&&rulebookEvent!=="vp-poc"&&!profileEdgeDrafts.has(rulebookEvent);
     const profileEntryVariants=profile&&profileEdgeDrafts.has(rulebookEvent);
     const reversalEntryVariants=rulebookName==="Order Flow Reversal"&&rangeFailure.some(x=>x.id===rulebookEvent);
-    const timingHidden=(study&&!showStudy&&!profileEntryVariants&&!reversalEntryVariants)||!hasEvent;
-    byId("rulebook-entry-label").textContent=showStudy?"Study timeframe":"Entry timeframe";
+    const catalogSpec=catalogGuideStudies.has(rulebookName)?MMCatalog.specs[rulebookEvent]:null;
+    const catalogStudy=!!catalogSpec&&hasEvent;
+    const timingHidden=(study&&!showStudy&&!profileEntryVariants&&!reversalEntryVariants&&!catalogStudy)||!hasEvent;
+    byId("rulebook-entry-label").textContent=showStudy||catalogStudy?"Study timeframe":"Entry timeframe";
     const frameGroup=byId("rulebook-entry-choice-group-guide-frames");
     if(frameGroup)frameGroup.textContent=showStudy?"Study timeframe":"Entry timeframe";
     byId("rulebook-entry-choice").parentElement.hidden=timingHidden;
-    syncRulebookTiming(rulebookTiming,timingHidden);
+    syncRulebookTiming(rulebookTiming,timingHidden,"",[catalogStudy?"guide-catalog-frames":"guide-frames"]);
+    const detail=byId("catalog-guide-timeframe"),matching=byId("catalog-guide-performance");
+    const frame=rulebookTiming==="original"?60:Number(rulebookTiming);
+    const candidate={family:"catalog",id:rulebookEvent,frame,symbol:asset.value};
+    const peerReady=catalogSpec?.id!=="ict-smt"||!!MMCatalog.peers[asset.value];
+    const canMatch=catalogStudy&&peerReady&&canOpenEvent(candidate);
+    detail.hidden=!catalogStudy;
+    detail.textContent=!catalogStudy?"":catalogStudyLabel(frame)+" completed study candles. "+(catalogSpec.kind==="observation"?"Observation only: record occurrences, not trades. ":"Signal study interval, not a separate BOS/CHoCH entry. ")+(canMatch?"Fixed time windows in the rule are unchanged.":"No matching Performance data is available for the selected asset.");
+    const fillAssumptions=detail.parentElement.querySelector("p:not(#catalog-guide-timeframe)");
+    if(fillAssumptions)fillAssumptions.hidden=!!catalogSpec&&catalogSpec.kind==="observation";
+    matching.hidden=!canMatch;
+    matching.textContent=catalogSpec?.kind==="observation"?"Open matching observation results":"Open matching Performance";
+    matching.onclick=canMatch?()=>{byId("panel-performance").querySelector("[data-results-view=backtest]")?.click();window.miscMonkPlaybookEventLinks.open(candidate);}:null;
     chartButton.disabled=!hasEvent;
     chartPanel.hidden=!hasEvent||!eventChartOpen;
     chartButton.setAttribute("aria-expanded",String(!chartPanel.hidden));
     chartButton.textContent=chartPanel.hidden?"Show event chart":"Hide event chart";
     updateChart();
   }
+  asset.addEventListener("change",()=>{if(!playbookPanel.hidden&&catalogGuideStudies.has(rulebookName))refreshRulebook();});
   window.miscMonkOpenTrendGuide=(id,frame=60)=>{
     if(!trendRulebookGroups.some(group=>group.events.some(([key])=>key===id)))return;
     rulebookSelections.set(rulebookName,[rulebookEvent,rulebookTiming]);
