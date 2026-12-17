@@ -462,15 +462,12 @@ tr.is-live-stat .live-stat-badge{display:inline-block;margin:0 7px 0 0;vertical-
 .price-conditioned-list strong{color:var(--terminal-violet);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #price-conditioned-odds summary,.hour-start-odds summary{cursor:pointer;color:var(--terminal-violet);font-size:10px;padding:3px 0}
 .hour-start-odds{border-top:1px solid var(--terminal-line);margin-top:5px;padding-top:3px}
-#cme-market-statistics .level-paths{min-width:570px}#cme-market-statistics th:first-child{text-align:left}
 #delta-asset[hidden]{display:none!important}
-html[data-asset-kind="cme"] #next-step-panel,
-html[data-asset-kind="cme"] #panel-footprint,
-html[data-asset-kind="cme"] #supporting-timeframes,
-html[data-asset-kind="cme"] #panel-overview > .market-panels,
-html[data-asset-kind="cme"] #market-statistics,
-html[data-asset-kind="cme"] #sequence-visible > :not(#cme-sequence-note){display:none!important}
-#cme-market-statistics[hidden],#cme-sequence-note[hidden]{display:none!important}
+.cme-availability[hidden]{display:none!important}
+html[data-asset-kind="cme"] :is(#panel-heatmap,#panel-overview,#panel-performance,#panel-research,#sequence-visible,#panel-research-chat)>:not(.cme-availability){display:none!important}
+.cme-availability{margin:0;padding:clamp(12px,2vw,22px)}
+.cme-availability h2{margin:0 0 6px;font-size:15px}
+.cme-availability p{margin:0}
 main>#panel-research-chat{grid-column:2;grid-row:2;min-width:0;margin:0;padding:clamp(12px,2vw,22px)}
 #panel-research-chat[hidden]{display:none}
 #panel-research-chat h2{font-size:15px}
@@ -937,7 +934,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 :is(#panel-chart,#panel-heatmap) #live-chart-workspace{grid-template-columns:minmax(0,1fr)}
 #panel-overview #live-chart-workspace{grid-template-columns:minmax(0,1fr)}
 /* Live Analytics is a focused view. Keep hidden data and paper jobs intact. */
-#panel-overview :is(.chart-panel-buttons,.chart-detail-panel,.live-gate-details,#live-gate,#fa-paper-live,#workspace-footprint,#footprint-detail-ladder,#cme-market-statistics),
+#panel-overview :is(.chart-panel-buttons,.chart-detail-panel,.live-gate-details,#live-gate,#fa-paper-live,#workspace-footprint,#footprint-detail-ladder),
 #panel-overview #panel-footprint>.overview-explanation{display:none!important}
 #panel-overview #live-chart-workspace>.chart-decision{grid-template-columns:minmax(0,1fr)}
 #panel-overview #live-chart-workspace > :is(.liq-chart-header,#panel-liquidity,#chart-context-menu),
@@ -1054,12 +1051,12 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
 </style><main><header class="masthead terminal-header">
   <div class="terminal-brand"><h1><a id="terminal-home" href="./" title="Refresh to Live Chart">MiscMonk</a></h1><div><p>Pure consciousness, independence and prosperity.</p><p class="randomness-line">From randomness, patterns emerge. From patterns, understanding.</p></div></div>
   <nav class="header-controls" aria-label="Research controls">
-    <div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME historical"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-heatmap" aria-selected="true" aria-controls="panel-heatmap">Live Chart</button><button type="button" role="tab" id="tab-overview" aria-selected="false" aria-controls="panel-overview" tabindex="-1">Live Analytics</button><button type="button" role="tab" id="tab-playbook" aria-selected="false" aria-controls="panel-playbook" tabindex="-1">Playbook</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button><button type="button" role="tab" id="tab-stop-research" aria-selected="false" aria-controls="panel-research" tabindex="-1">Research</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button></div>
+    <div class="asset-start"><label>Asset<select id="asset"><optgroup label="Delta"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></optgroup><optgroup label="CME futures"><option value="MGC">MGC</option><option value="MNQ">MNQ</option></optgroup></select></label><select id="delta-asset" hidden tabindex="-1" aria-hidden="true"><option value="BTCUSD">BTCUSD.P</option><option value="ETHUSD">ETHUSD.P</option><option value="SOLUSD">SOLUSD.P</option><option value="XAUTUSD" selected>XAUTUSD.P</option></select></div><div class="mm-tabs" role="tablist" aria-label="Research terminal views"><button type="button" role="tab" id="tab-heatmap" aria-selected="true" aria-controls="panel-heatmap">Live Chart</button><button type="button" role="tab" id="tab-overview" aria-selected="false" aria-controls="panel-overview" tabindex="-1">Live Analytics</button><button type="button" role="tab" id="tab-playbook" aria-selected="false" aria-controls="panel-playbook" tabindex="-1">Playbook</button><button type="button" role="tab" id="tab-performance" aria-selected="false" aria-controls="panel-performance" tabindex="-1">Performance</button><button type="button" role="tab" id="tab-stop-research" aria-selected="false" aria-controls="panel-research" tabindex="-1">Research</button><button type="button" role="tab" id="tab-events" aria-selected="false" aria-controls="sequence-visible" tabindex="-1">Event Sequence Navigator</button><button type="button" role="tab" id="tab-research-chat" aria-selected="false" aria-controls="panel-research-chat" tabindex="-1">Ask MiscMonk</button></div>
   </nav>
 </header>
 <div id="panel-heatmap" role="tabpanel" aria-labelledby="tab-heatmap"></div>
 <div id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" hidden>
-<p id="live-gate-unsupported" class="comparison-note" hidden>Historical only here. No verified live decision feed for this CME asset.</p>
+
 
 <section id="panel-footprint" class="market-panel" aria-labelledby="live-trading-panel-title">
   <section class="footprint-comparison" aria-labelledby="footprint-comparison-title">
@@ -1412,90 +1409,51 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
     <p>Volumes are in contracts. Bid volume is seller-initiated, ask volume is buyer-initiated, and delta is ask minus bid. The selected footprint shows the seven highest-volume rows and any marked pattern prices, ordered by price. Shading scales within each card. Higher timeframes group prices into intervals. Bars use UTC, weeks start Monday, and timestamps are displayed in IST. Live bars and capture CVD use Delta fills recorded while this page is open. A reconnect restarts capture. A closed 30m or 2m read requires the captured contract volume to match the exchange candles. The 30m read uses grouped price rows. Absorption, exhaustion and imbalance labels use experimental rules.</p>
   </details>
 </section>
-<section id="cme-market-statistics" class="market-panel overview-research" aria-labelledby="cme-stats-heading" hidden>
-  <div class="seq-head">
-    <h2 id="cme-stats-heading">MGC &amp; MNQ Historical Statistics</h2>
-    <div class="seq-controls">
-      <label>Contract<select id="cme-contract"><option>MGC</option><option>MNQ</option></select></label>
-      <label>Lookback<select id="cme-lookback"><option value="all">All eligible sessions</option><option value="5">Last 5 sessions</option><option value="11">Last 11 sessions</option><option value="22">Last 22 sessions</option></select></label>
-    </div>
-  </div>
-  <p id="cme-stats-coverage" class="comparison-note" role="status"></p>
-  <div class="level-paths-scroll">
-    <table class="level-paths" aria-labelledby="cme-stats-heading">
-      <thead><tr><th scope="col">Outcome</th><th scope="col">1H close above prior high</th><th scope="col">1H close below prior low</th></tr></thead>
-      <tbody id="cme-stats-results"></tbody>
-    </table>
-  </div>
-  <details class="overview-explanation">
-    <summary>How to read these results</summary>
-    <p>Each direction starts at its first completed 1H close beyond the prior session’s high or low. From the next minute until session close, the first touch of the prior value edge (VAH above, VAL below) is compared with the first new session extreme. The POC row counts later-minute touches after a value-edge-first outcome.</p>
-    <p>Both dates in each pair require all 1,380 minutes from 17:00 to 16:00 Chicago time. This sample uses 70% estimated volume profiles from archived TopstepX minute bars. The export has no contract IDs, so futures rolls are unverified.</p>
-  </details>
-</section><script>
+<script id="cme-asset-routing">
 (()=>{
-  const history={"MGC":{"observedSessions":60,"completeSessions":44,"windows":{"5":{"sessions":5,"start":"2026-03-23","end":"2026-03-27","above":{"confirmed":1,"edgeFirst":0,"extensionFirst":1,"sameMinute":0,"neither":0,"poc":0},"below":{"confirmed":2,"edgeFirst":0,"extensionFirst":2,"sameMinute":0,"neither":0,"poc":0}},"11":{"sessions":11,"start":"2026-03-13","end":"2026-03-27","above":{"confirmed":1,"edgeFirst":0,"extensionFirst":1,"sameMinute":0,"neither":0,"poc":0},"below":{"confirmed":7,"edgeFirst":1,"extensionFirst":5,"sameMinute":0,"neither":1,"poc":0}},"22":{"sessions":22,"start":"2026-02-24","end":"2026-03-27","above":{"confirmed":4,"edgeFirst":0,"extensionFirst":4,"sameMinute":0,"neither":0,"poc":0},"below":{"confirmed":11,"edgeFirst":1,"extensionFirst":9,"sameMinute":0,"neither":1,"poc":0}},"all":{"sessions":40,"start":"2026-01-23","end":"2026-03-27","above":{"confirmed":16,"edgeFirst":2,"extensionFirst":13,"sameMinute":1,"neither":0,"poc":1},"below":{"confirmed":14,"edgeFirst":1,"extensionFirst":11,"sameMinute":0,"neither":2,"poc":0}}}},"MNQ":{"observedSessions":63,"completeSessions":58,"windows":{"5":{"sessions":5,"start":"2026-04-09","end":"2026-04-15","above":{"confirmed":4,"edgeFirst":1,"extensionFirst":3,"sameMinute":0,"neither":0,"poc":0},"below":{"confirmed":1,"edgeFirst":1,"extensionFirst":0,"sameMinute":0,"neither":0,"poc":1}},"11":{"sessions":11,"start":"2026-03-30","end":"2026-04-15","above":{"confirmed":7,"edgeFirst":1,"extensionFirst":6,"sameMinute":0,"neither":0,"poc":0},"below":{"confirmed":3,"edgeFirst":1,"extensionFirst":2,"sameMinute":0,"neither":0,"poc":1}},"22":{"sessions":22,"start":"2026-03-13","end":"2026-04-15","above":{"confirmed":10,"edgeFirst":2,"extensionFirst":8,"sameMinute":0,"neither":0,"poc":0},"below":{"confirmed":10,"edgeFirst":2,"extensionFirst":8,"sameMinute":0,"neither":0,"poc":1}},"all":{"sessions":54,"start":"2026-01-22","end":"2026-04-15","above":{"confirmed":22,"edgeFirst":2,"extensionFirst":20,"sameMinute":0,"neither":0,"poc":0},"below":{"confirmed":22,"edgeFirst":5,"extensionFirst":16,"sameMinute":0,"neither":1,"poc":4}}}}};
   const asset=document.getElementById("asset");
   const deltaAsset=document.getElementById("delta-asset");
-  const contract=document.getElementById("cme-contract");
-  const lookback=document.getElementById("cme-lookback");
-  const coverage=document.getElementById("cme-stats-coverage");
-  const results=document.getElementById("cme-stats-results");
-  const metrics=[
-    ["Sessions with a confirmed break","confirmed","sessions"],
-    ["Prior value edge first","edgeFirst","confirmed"],
-    ["New session extreme first","extensionFirst","confirmed"],
-    ["Both in the same minute","sameMinute","confirmed"],
-    ["Neither by session close","neither","confirmed"],
-    ["Later POC touch after value edge first","poc","edgeFirst"]
+  const cme=new Set(["MGC","MNQ"]);
+  const pendingViews=[
+    ["panel-heatmap","Live Chart","No CME live feed is connected. Historical candles are not published here yet."],
+    ["panel-overview","Live Analytics","No CME live feed is connected. Setup monitoring and manual paper entries are unavailable."],
+    ["panel-performance","Performance","No verified CME backtest has been published. This is not a zero-trade result."],
+    ["panel-research","Research","Objective-stop comparisons and Monte Carlo need a verified CME backtest."],
+    ["sequence-visible","Event Sequence Navigator","No verified CME historical event sequences have been published."],
+    ["panel-research-chat","Ask MiscMonk","Asset-specific CME statistics and fees are not configured. Shared rules are available in Playbook."]
   ];
-  function render(){
-    const stats=history[contract.value];
-    const sample=stats.windows[lookback.value];
-    coverage.textContent="Historical archive · "+sample.start+" to "+sample.end+
-      " (Chicago trading dates) · "+sample.sessions+" eligible session pairs"+
-      " · "+stats.completeSessions+"/"+stats.observedSessions+" observed sessions had full minute coverage.";
-    results.replaceChildren();
-    for(const [label,metric,base] of metrics){
-      const row=results.insertRow();
-      const title=document.createElement("th");
-      title.scope="row";
-      title.textContent=label;
-      row.append(title);
-      for(const direction of ["above","below"]){
-        const stats=sample[direction];
-        const total=base==="sessions"?sample.sessions:stats[base];
-        const hits=stats[metric];
-        row.insertCell().textContent=total?(100*hits/total).toFixed(1)+"% ("+hits+"/"+total+")":"— (0 eligible)";
-      }
-    }
-  }
-  function selectAsset(openOverview = false){
+  const cards=[];
+  function selectAsset(){
     const symbol=asset.value;
-    const isFutures=Object.hasOwn(history,symbol);
-    document.documentElement.dataset.assetKind=isFutures?"cme":"delta";
-    document.getElementById("live-gate-unsupported").hidden=!isFutures;
-    document.getElementById("cme-sequence-note").hidden=!isFutures;
-    if(isFutures){
-      contract.value=symbol;
-      render();
-      if(openOverview&&document.getElementById("tab-playbook").getAttribute("aria-selected")!=="true")document.getElementById("tab-overview").click();
-    }else if(deltaAsset.value!==symbol){
+    const isCme=cme.has(symbol);
+    document.documentElement.dataset.assetKind=isCme?"cme":"delta";
+    for(const {card,heading,view} of cards){
+      card.hidden=!isCme;
+      if(isCme)heading.textContent=symbol+" · "+view;
+    }
+    if(!isCme&&deltaAsset.value!==symbol){
       deltaAsset.value=symbol;
       deltaAsset.dispatchEvent(new Event("change"));
     }
   }
-  asset.addEventListener("change",()=>selectAsset(true));
-  contract.addEventListener("change",()=>{
-    if(Object.hasOwn(history,asset.value))asset.value=contract.value;
-    render();
-  });
-  lookback.addEventListener("change",render);
-  render();
-  document.addEventListener("DOMContentLoaded",()=>selectAsset(),{once:true});
+  asset.addEventListener("change",selectAsset);
+  document.addEventListener("DOMContentLoaded",()=>{
+    for(const [id,view,message] of pendingViews){
+      const card=document.createElement("section");
+      card.className="market-panel cme-availability";
+      card.hidden=true;
+      const heading=document.createElement("h2");
+      const note=document.createElement("p");
+      note.className="comparison-note";
+      note.textContent=message;
+      card.append(heading,note);
+      document.getElementById(id).prepend(card);
+      cards.push({card,heading,view});
+    }
+    selectAsset();
+  },{once:true});
 })();
 </script></div><section id="sequence-visible" class="market-panel manual-navigator" role="tabpanel" aria-labelledby="tab-events" hidden>
-  <p id="cme-sequence-note" class="comparison-note" hidden>The Event Sequence Navigator currently covers Delta assets.</p>
   <div class="seq-head">
     <h2>Event Sequence Navigator</h2>
     <div class="seq-controls">
@@ -3273,8 +3231,6 @@ setInterval(refreshPriceConditioned,15000);
       syncFullScreen();
     }
   });
-  const unsupportedNotice=document.getElementById("live-gate-unsupported");
-  const noticeHome=unsupportedNotice.parentElement;
   function show(index,focus=false){
     // Keep one chart instance so selections and feed state travel with it.
     const activePanel=panels[index];
@@ -3284,7 +3240,6 @@ setInterval(refreshPriceConditioned,15000);
       viewportFullScreen=false;
       syncFullScreen();
       chartParent.append(workspace);
-      (chartParent===chartHome?noticeHome:chartParent).prepend(unsupportedNotice);
     }
     tabs.forEach((tab,i)=>{
       const active=i===index;
