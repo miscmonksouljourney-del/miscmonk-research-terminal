@@ -1653,6 +1653,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
     <div class="event-playback" aria-label="Event chart playback">
       <button type="button" id="event-play-pause">Pause</button>
       <button type="button" id="event-replay">Replay</button>
+      <button type="button" id="rf-wick-example" aria-pressed="false" hidden>Show wick-only example</button>
       <span id="event-playback-status" aria-live="polite"></span>
     </div>
     <canvas id="performance-chart-canvas" role="img" aria-labelledby="fa-guide-chart-label"></canvas>
@@ -2003,7 +2004,7 @@ function miscMonkTradeSharpe(values){
 <p class="comparison-note">Gross R before costs. Overall rows combine both directions per event family. Each cell shows the total before costs and how many trades it comes from. Select a cell to see its win rate, average result per trade and biggest drawdown. A dash means no resolved trades. The full sample shows what happened historically; it does not validate an edge on new data.</p></section></div>
 <section id="rf-results-matrix" aria-labelledby="rf-results-heading" hidden>
  <h4 id="rf-results-heading">Playbook events</h4><div class="fa-structure-scroll"><table aria-labelledby="rf-results-heading"><thead><tr><th scope="col">Event</th><th scope="col">1H close</th></tr></thead><tbody id="rf-results-rows"></tbody></table></div>
- <p class="comparison-note">Gross R after modeled exit slippage, before fees and funding. Reviewed 1H failed breakouts only. Wick sweeps are a separate research topic in Playbook. A dash means no resolved trades.</p>
+ <p class="comparison-note">Gross R after modeled exit slippage, before fees and funding. Reviewed 1H failed breakouts only. Wick-only sweeps are a subtype, not a separate result. A dash means no resolved trades.</p>
 </section>
 <details id="fa-directional-fills" hidden><summary>Reviewed fills</summary><div class="fa-structure-scroll"><table aria-label="Resolved reviewed fills"><thead><tr><th>Entry · IST</th><th>Side</th><th>Exit · IST</th><th>Outcome</th><th>Gross R</th></tr></thead><tbody id="fa-directional-log"></tbody></table></div><button type="button" id="fa-directional-more" hidden>More fills</button></details>
 <p class="comparison-note">Open and ambiguous outcomes are unscored.</p>
@@ -5974,17 +5975,17 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     const rows=[
       ["Mark prior "+level,"Use the completed prior UTC day’s "+(down?"high":"low")+".",0],
       ["Observe the wick sweep","Price moves "+outside+" "+level+" but the same 1H candle closes strictly "+inside+" it. A previous 1H close outside during this excursion is not wick-only.",2],
-      ["Log it as research","Record the sweep without assuming an entry, stop, or target. Compare it with the reviewed 1H failed breakout without counting the same occurrence twice.",5]
+      ["Count it once","If it meets the reviewed failed-breakout rule, the entry is the same 1H close, with the confirmed swing stop and prior "+(down?"VAH":"VAL")+" target. Tag it wick-only; do not log a second entry.",5]
     ];
     return {profile:true,kind:"wick-research",down,rows,
-      detail:"Wick sweep · Research only",
+      detail:"Wick-only sweep · 1H failed-breakout subtype",
       path:[.47,.50,.52,.48,.36,.31],wick:{anchor:2,price:.80},
       levels:[[.58,"Prior "+level]],markerOffsets:[-24,-24,-24],
       points:rows.map(r=>r[2]),shortLabels:rows.map(r=>r[0]),rules:rows.map(r=>r[0]+": "+r[1]),
       assumptions:[
-        ["Sample","Tag each wick-only occurrence once, even if it also meets the reviewed failed-breakout rule."],
+        ["Sample","Tag the wick-only subset within the existing 1H event. A close outside followed by a later reclaim stays in the same event, without the wick-only tag."],
         ["Ideas to compare","Entry at the 1H close versus a later structure break; stop beyond the wick versus the confirmed 1H swing; target at the nearest value edge versus POC. Test one change at a time."],
-        ["Status","Research only. No changes to the reviewed 1H backtest or paper testing."]
+        ["Status","The subtype is documented here. It is not separately scored in Performance and does not start a paper test."]
       ]};
   }
   function rangeFailureChart(spec,frame){
@@ -6008,6 +6009,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       assumptions:[
         ["Reference levels","Use fixed "+edge+" and "+target+" from the same completed prior UTC session. The level break must precede the confirming close. No additional retest is required."],
         ["Entry and fill",hour?"The confirming 1H close is the entry reference. Candle-body color is not a separate filter.":"The 1H candle has no body-color filter. The "+frame+"m breakout candle must close in the trade direction through the last confirmed swing, after the 1H close. Fill at that close."],
+        ["Wick-only subtype","If the same 1H candle trades "+through+" prior "+edge+" and closes back "+inside+" it, with no earlier 1H close outside during that excursion, it is still this event. Entry, stop and target are unchanged."],
         ["Structural swing","Use the most recent 1H pivot "+swing+" confirmed strictly before the 1H setup close. Its "+swing+" must be "+(down?"higher":"lower")+" than the matching extremes of two completed 1H candles on each side. Skip if that pivot does not give a valid stop."],
         ...(!hour?[["Cancel while waiting","Do not enter if price reaches the original stop or target before or during the breakout candle, or if the session ends before the fill. Only completed candles count."]]:[]),
         ["Backtest","Performance uses the same verified 1H setups for every entry timeframe. A trade that reaches neither bracket exits at the UTC session cutoff. Same-minute ambiguous hits are scored stop-first. Archived POC-target studies are separate."]
@@ -6663,7 +6665,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     ],
     "Order Flow Reversal": [
       "What is an Order Flow Reversal?",
-      "The reviewed setup is a failed break of the prior UTC day’s high (PDH) or low (PDL), confirmed by a 1H close back inside. These backtests use price only, not footprint or delta. PDH and PDL wick sweeps remain visible as research ideas, not additional approved setups."
+      "The reviewed setup is a failed break of the prior UTC day’s high (PDH) or low (PDL), confirmed by a 1H close back inside. These backtests use price only, not footprint or delta. A wick-only sweep is a subtype: the same 1H candle trades outside and closes back inside, with no earlier 1H close outside during that excursion. It uses the same trade rules and is not logged twice."
     ],
     "Trend Continuation": [
       "What is Trend Continuation?",
@@ -6726,8 +6728,12 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     const isProfile=rulebookName==="research-profile", isTrend=rulebookName==="Trend Continuation";
     const directTrend=isTrend?trendDirect.find(x=>x.id===rulebookEvent):null;
     const failedExtreme=rulebookName==="Order Flow Reversal"?rangeFailure.find(x=>x.id===rulebookEvent):null;
-    const wickResearch=rulebookName==="Order Flow Reversal"&&["rv-wick-short","rv-wick-long"].includes(rulebookEvent);
-    const compactGuide=!!failedExtreme||wickResearch||isProfile||isTrend;
+    const wickResearch=!!failedExtreme&&showWickExample;
+    const wickButton=byId("rf-wick-example");
+    wickButton.hidden=!failedExtreme;
+    wickButton.setAttribute("aria-pressed",String(wickResearch));
+    wickButton.textContent=wickResearch?"Show standard example":"Show wick-only example";
+    const compactGuide=!!failedExtreme||isProfile||isTrend;
     const selectedEvent=rulebookGroups().flatMap(group=>group.events).find(([id])=>id===rulebookEvent)?.[1];
     const context=byId("performance-guide-event");
     context.hidden=!selectedEvent;
@@ -6768,8 +6774,8 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       syncPlayback();
       return;
     }
-    const model=failedExtreme?rangeFailureChart(failedExtreme,60):wickResearch?wickResearchChart(rulebookEvent==="rv-wick-short"):directTrend?trendDirectChart(directTrend,frame):isProfile?vpProfileGuide(rulebookEvent,frame):variantGuide?faVariantGuide(guide.variant,singleSide??"long",guideFrame).model:reclaimGuide?faExample(singleSide??"long",guideFrame):chartModel(rulebookName,rulebookEvent,frame,catalogEvent);
-    const signature=[rulebookName,rulebookEvent,catalogEvent&&!isProfile?"study":rulebookTiming].join("|");
+    const model=failedExtreme?(wickResearch?wickResearchChart(failedExtreme.down):rangeFailureChart(failedExtreme,60)):directTrend?trendDirectChart(directTrend,frame):isProfile?vpProfileGuide(rulebookEvent,frame):variantGuide?faVariantGuide(guide.variant,singleSide??"long",guideFrame).model:reclaimGuide?faExample(singleSide??"long",guideFrame):chartModel(rulebookName,rulebookEvent,frame,catalogEvent);
+    const signature=[rulebookName,rulebookEvent,catalogEvent&&!isProfile?"study":rulebookTiming,wickResearch?"wick-only":"standard"].join("|");
     if(playback?.signature!==signature){
       const displayStatic=reducedEventMotion.matches;
       playback={signature,model,cursor:displayStatic?Infinity:1,playing:!displayStatic,complete:displayStatic};
@@ -6796,7 +6802,11 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   }
 
 
-  let eventChartOpen=true;
+  let eventChartOpen=true,showWickExample=false;
+  byId("rf-wick-example").addEventListener("click",()=>{
+    showWickExample=!showWickExample;
+    updateChart();
+  });
   function showChart(open) {
     eventChartOpen=open;
     refreshRulebook();
@@ -7528,8 +7538,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     ["wick","Wick-only sweep"],["close","Hourly close outside → reclaim"],["retest","Failed breakout → retest"]
   ].map(([mode,title])=>({id:"reversal-"+mode,title,events:reversalSpecs.filter(x=>x.mode===mode).map(x=>[x.id,x.label])}));
   const reversalRulebookGroups=[
-    {id:"reversal-extreme-failure",title:"Reviewed · PDH / PDL failed breakout · 1H close",events:rangeFailure.map(x=>[x.id,x.title])},
-    {id:"reversal-wick",title:"Research · PDH / PDL wick sweep",events:[["rv-wick-short","PDH wick sweep · Short research"],["rv-wick-long","PDL wick sweep · Long research"]]}
+    {id:"reversal-extreme-failure",title:"Reviewed · PDH / PDL failed breakout · 1H close",events:rangeFailure.map(x=>[x.id,x.title])}
   ];
   const trendGroups=[
     ["prior","Prior-day extreme breakout → retest"],["value","Value boundary acceptance → retest"]
@@ -7565,11 +7574,12 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     if(value===rulebookName)return;
     rulebookSelections.set(rulebookName,[rulebookEvent,rulebookTiming]);
     rulebookName=value;
+    showWickExample=false;
     [rulebookEvent,rulebookTiming]=rulebookSelections.get(value)??[rulebookGroups()[0]?.events[0]?.[0],"original"];
     refreshRulebook();
   });
   const syncRulebookEvent=mountPerformancePicker("rulebook-event",[...faIndividualGroups,...vwapGroups,...reversalRulebookGroups,...trendRulebookGroups,...rulebookCatalogGroups],value=>{
-    rulebookEvent=value;refreshRulebook();
+    rulebookEvent=value;showWickExample=false;refreshRulebook();
   });
   const syncRulebookTiming=mountPerformancePicker("rulebook-entry-choice",[{id:"guide-frames",title:"Entry timeframe",events:entryOptions}],value=>{
     rulebookTiming=value;refreshRulebook();
@@ -7604,7 +7614,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   window.miscMonkOpenRangeFailureGuide=id=>{
     if(!rangeFailure.some(x=>x.id===id))return;
     rulebookSelections.set(rulebookName,[rulebookEvent,rulebookTiming]);
-    rulebookName="Order Flow Reversal";rulebookEvent=id;rulebookTiming="original";eventChartOpen=true;
+    rulebookName="Order Flow Reversal";rulebookEvent=id;rulebookTiming="original";eventChartOpen=true;showWickExample=false;
     byId("tab-playbook").click();refreshRulebook();
   };
 
