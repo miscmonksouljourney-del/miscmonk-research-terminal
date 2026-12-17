@@ -247,14 +247,18 @@ function render(){
     const c=choices.find(c=>c.timeframe===selection.frame);
     if(page==='Performance'){
       const link=el('button','','Open in Research');link.type='button';link.onclick=()=>byId('tab-stop-research')?.click();target.filters.append(link);
-      resultMatrix(target.body,a,selection.book,c,(name,frame)=>{selection.setup=name;selection.frame=frame;reset();render();});
     }
-    if(c.status==='unavailable'){target.body.append(el('p','comparison-note','Not backtested. '+(c.reason||'No verified results for this selection.')));continue;}
+    if(c.status==='unavailable'){target.body.append(el('p','comparison-note','Not backtested. '+(c.reason||'No verified results for this selection.')));if(page==='Performance')resultMatrix(target.body,a,selection.book,c,(name,frame)=>{selection.setup=name;selection.frame=frame;reset();render();});continue;}
     const stop=c.stop?' · Playbook stop: '+c.stop:'';
     if(page==='Performance'){
       target.body.append(el('h3','',c.setup+' · '+c.timeframe),el('p','comparison-note',(c.rBasis==='gross'?'Gross R before fees':'Net R as modeled')+stop+(c.reason?' · '+c.reason:'')),metric(c.trades,c.rBasis));
-      if(c.trades.length){target.body.append(chart(stats(c.trades).curve));showMonte(target.body,a,c.trades,c.rBasis);}
-      else target.body.append(el('p','comparison-note','Backtest ran. No resolved trades in this selection.'));
+      if(c.trades.length){
+        const charts=el('div','cme-pr-charts'), trend=el('div','cme-pr-trend');
+        showMonte(charts,a,c.trades,c.rBasis);
+        trend.append(el('h4','','Cumulative '+c.rBasis+' R'),chart(stats(c.trades).curve));
+        charts.append(trend);target.body.append(charts);
+      }else target.body.append(el('p','comparison-note','Backtest ran. No resolved trades in this selection.'));
+      resultMatrix(target.body,a,selection.book,c,(name,frame)=>{selection.setup=name;selection.frame=frame;reset();render();});
     }else{
       if(!c.variants.some(v=>v.name===target.variant))target.variant='';
       const afterChoices=['No alternative loaded',...c.variants.map(v=>v.name)];
@@ -276,7 +280,7 @@ function render(){
 function init(){
   const asset=byId('asset'),pp=byId('panel-performance'),rr=byId('panel-research');
   if(!asset||!pp||!rr)return;
-  const st=el('style');st.textContent='.cme-private-result[hidden]{display:none!important}html[data-asset-kind="cme"] :is(#panel-performance,#panel-research)>.cme-availability:not(.cme-private-result){display:none!important}.cme-private-result .cme-pr-controls{display:flex;gap:6px 10px;align-items:end;flex-wrap:wrap;margin:8px 0}.cme-private-result .cme-pr-controls label{display:grid;gap:3px;color:#d5c8e5;font-size:12px;min-width:0}.cme-private-result .cme-pr-controls a{padding:.35em;color:#ebd0a2}.cme-private-result input[type="file"]{max-width:100%;color:inherit}.cme-private-result .cme-pr-body{margin-top:9px}.cme-private-result svg{display:block;max-width:100%;height:auto;max-height:225px}.cme-private-result .cme-pr-mc{margin-top:8px}.cme-private-result .cme-pr-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px}.cme-private-result .cme-pr-metrics div{border-inline-start:1px solid #7d6b9159;padding-inline-start:5px}.cme-private-result dt{color:#c8bed3;font-size:11px}.cme-private-result dd{margin:3px 0;color:#edce99;font-variant-numeric:tabular-nums}.cme-private-result .cme-pr-matrix{overflow-x:auto}.cme-private-result .cme-pr-matrix table{width:100%;min-width:650px;font-size:12px}.cme-private-result .cme-pr-matrix th,.cme-private-result .cme-pr-matrix td{padding:4px}.cme-private-result .cme-pr-matrix button[aria-pressed="true"]{border-color:#d9b875;color:#edce99}.cme-private-result .rs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:640px){.cme-private-result .rs-grid{grid-template-columns:minmax(0,1fr)}}';
+  const st=el('style');st.textContent='.cme-private-result[hidden]{display:none!important}html[data-asset-kind="cme"] :is(#panel-performance,#panel-research)>.cme-availability:not(.cme-private-result){display:none!important}.cme-private-result .cme-pr-controls{display:flex;gap:6px 10px;align-items:end;flex-wrap:wrap;margin:8px 0}.cme-private-result .cme-pr-controls label{display:grid;gap:3px;color:#d5c8e5;font-size:12px;min-width:0}.cme-private-result .cme-pr-controls a{padding:.35em;color:#ebd0a2}.cme-private-result input[type="file"]{max-width:100%;color:inherit}.cme-private-result .cme-pr-body{margin-top:9px}.cme-private-result svg{display:block;max-width:100%;height:auto;max-height:225px}.cme-private-result .cme-pr-mc{margin-top:8px}.cme-private-result .cme-pr-charts{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;margin:8px 0 12px}.cme-private-result .cme-pr-charts .cme-pr-mc,.cme-private-result .cme-pr-charts .cme-pr-trend{min-width:0;margin-top:0}@media(max-width:640px){.cme-private-result .cme-pr-charts{grid-template-columns:minmax(0,1fr)}}.cme-private-result .cme-pr-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px}.cme-private-result .cme-pr-metrics div{border-inline-start:1px solid #7d6b9159;padding-inline-start:5px}.cme-private-result dt{color:#c8bed3;font-size:11px}.cme-private-result dd{margin:3px 0;color:#edce99;font-variant-numeric:tabular-nums}.cme-private-result .cme-pr-matrix{overflow-x:auto}.cme-private-result .cme-pr-matrix table{width:100%;min-width:650px;font-size:12px}.cme-private-result .cme-pr-matrix th,.cme-private-result .cme-pr-matrix td{padding:4px}.cme-private-result .cme-pr-matrix button[aria-pressed="true"]{border-color:#d9b875;color:#edce99}.cme-private-result .rs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:640px){.cme-private-result .rs-grid{grid-template-columns:minmax(0,1fr)}}';
   doc.head.append(st);
   performance=card(pp,'Performance');research=card(rr,'Research');
   asset.addEventListener('change',render);render();
