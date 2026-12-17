@@ -1,0 +1,285 @@
+/* CME results are read locally from a user-selected file. Never upload, persist, or fetch imported data. */
+(function (root) {
+"use strict";
+const assets=['MGC','MNQ'], frames=['1H','1m','2m','3m','5m','15m'];
+const release='https://github.com/miscmonksouljourney-del/miscmonk-data-engine/releases/tag/cme-playbook-results-2026-12-16';
+const record=o=>o&&typeof o==='object'&&!Array.isArray(o);
+function assertion(condition,message){if(!condition)throw new Error(message);}
+function checkDate(v){
+  if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;
+  const d=new Date(v+'T00:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===v;
+}
+function label(v,required=true){
+  if(v==null&&!required)return '';
+  assertion(typeof v==='string'&&v.trim().length>0&&v.length<=320,'Expected a short label or note.');
+  return v.trim();
+}
+function parse(file){
+  const input=JSON.parse(file);
+  assertion(record(input)&&input.version===1&&record(input.assets),'This is not a version 1 CME results bundle.');
+  const out={source:label(input.source),assets:Object.create(null)};
+  let rowCount=0;
+  for(const symbol of Object.keys(input.assets)){
+    assertion(assets.includes(symbol),'CME bundle assets must be MGC or MNQ.');
+    const a=input.assets[symbol];
+    assertion(record(a)&&checkDate(a.start)&&checkDate(a.end)&&a.start<=a.end&&Array.isArray(a.cohorts)&&a.cohorts.length>0&&a.cohorts.length<=350,'Invalid asset coverage or cohorts for '+symbol+'.');
+    const validDate=d=>checkDate(d)&&d>=a.start&&d<=a.end;
+    const rows=(x)=>{
+      assertion(Array.isArray(x)&&x.length<=200000&&(rowCount+=x.length)<=3000000,'Invalid or oversized trade list.');
+      let last='';
+      return x.map(t=>{
+        assertion(Array.isArray(t)&&t.length===2&&validDate(t[0])&&last<=t[0]&&typeof t[1]==='number'&&Number.isFinite(t[1])&&Math.abs(t[1])<=1000000,'Trades must contain a chronological CME session date and a finite R value.');
+        last=t[0];return [t[0],t[1]];
+      });
+    };
+    let covered=new Set(),previous='';
+    const rawSegments=a.sessionSegments??(a.sessions?[a.sessions]:[]);
+    assertion(Array.isArray(rawSegments)&&rawSegments.length<=20000,'Invalid eligible session segments.');
+    const segments=rawSegments.map(segment=>{
+      assertion(Array.isArray(segment)&&segment.length&&covered.size+segment.length<=30000,'Invalid eligible session segment.');
+      return segment.map(d=>{assertion(validDate(d)&&previous<d,'Eligible sessions must be unique and sorted.');covered.add(d);previous=d;return d;});
+    });
+    const uniq=new Set(),cohorts=a.cohorts.map(c=>{
+      assertion(record(c)&&frames.includes(c.timeframe)&&['tested','unavailable'].includes(c.status),'Invalid timeframe or evidence status.');
+      const playbook=label(c.playbook),setup=label(c.setup), k=JSON.stringify([playbook,setup,c.timeframe]);
+      assertion(!uniq.has(k),'Duplicate cohort for '+symbol+'.');uniq.add(k);
+      assertion(c.rBasis==null||['gross','net'].includes(c.rBasis),'R basis must be gross or net.');
+      const o={playbook,setup,timeframe:c.timeframe,status:c.status,stop:label(c.stop,false),reason:label(c.reason,false),rBasis:c.rBasis??'gross',variants:[]};
+      if(c.status==='unavailable'){assertion(!c.trades&&!c.variants?.length,'An unavailable cohort must not contain results.');return o;}
+      o.trades=rows(c.trades);
+      const raw=c.variants??[], names=new Set();
+      assertion(Array.isArray(raw)&&raw.length<=30,'Too many stop variants.');
+      for(const v of raw){
+        assertion(record(v),'Invalid stop variant.');
+        const name=label(v.label);
+        assertion(!names.has(name),'Duplicate stop variant label.');names.add(name);
+        const trades=rows(v.trades), before=v.baselineTrades?rows(v.baselineTrades):null;
+        assertion(!before||(before.length===trades.length&&before.every((t,i)=>t[0]===trades[i][0])),'Invalid matched baseline for '+name+'.');
+        if(before){let i=0;for(const t of o.trades)if(i<before.length&&t[0]===before[i][0]&&Math.abs(t[1]-before[i][1])<=1e-9)i++;assertion(i===before.length,'Matched baseline must come from original trades.');}
+        o.variants.push({name,trades,before,note:label(v.note,false)});
+      }
+      return o;
+    });
+    out.assets[symbol]={start:a.start,end:a.end,cohorts,segments,covered,note:label(a.note,false)};
+  }
+  assertion(Object.keys(out.assets).length>0,'No CME assets were provided.');
+  return out;
+}
+function stats(rows){
+  let total=0,peak=0,maxDD=0,wins=0,loss=0,profit=0,curve=[0],flats=0;
+  for(const [,r] of rows){
+    total+=r;peak=Math.max(peak,total);maxDD=Math.max(maxDD,peak-total);curve.push(total);
+    if(r>0){wins++;profit+=r;}else if(r<0)loss-=r;else flats++;
+  }
+  return {n:rows.length,total,maxDD,win:rows.length?wins/rows.length:null,expect:rows.length?total/rows.length:null,pf:loss?profit/loss:null,curve,flats};
+}
+// Only simulate if the complete list of eligible sessions and coverage runs was supplied.
+function makeSampler(a,rows){
+  if(rows.length<10||!a.segments.length||rows.some(t=>!a.covered.has(t[0])))return null;
+  const daily=new Map();
+  for(const [d,r] of rows)daily.set(d,(daily.get(d)??0)+r);
+  if(daily.size<10)return null;
+  const values=[];
+  for(const segment of a.segments){const day=segment.map(d=>daily.get(d)??0);for(let i=0;i+4<day.length;i++)values.push(day.slice(i,i+5));}
+  if(values.length<10)return null;
+  const blocks=Float64Array.from(values.flat());
+  let seed=162026,at=0,loss=0;
+  const H=20000,P=1500,step=200,fan=Array.from({length:H/step+1},()=>[]),dds=[];
+  const q=(a,p)=>a[Math.floor((a.length-1)*p)];
+  return {
+    run(n){
+      for(let stop=Math.min(P,at+n);at<stop;at++){
+        let sum=0,peak=0,dd=0,offset=0;
+        for(let t=1;t<=H;t++){
+          if((t-1)%5===0){
+            seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
+            offset=((seed>>>0)%values.length)*5;
+          }
+          sum+=blocks[offset++];peak=Math.max(peak,sum);dd=Math.max(dd,peak-sum);
+          if(t%step===0)fan[t/step].push(sum);
+        }
+        if(sum<0)loss++;dds.push(dd);
+      }
+      return at===P;
+    },
+    result(){return {pLoss:loss/P,dd90:q(dds.sort((x,y)=>x-y),.9),fan:fan.map((a,i)=>i?(a.sort((x,y)=>x-y),[q(a,.1),q(a,.5),q(a,.9)]):[0,0,0])};}
+  };
+}
+if(typeof module!=='undefined'&&module.exports)module.exports={parse,stats,makeSampler};
+if(!root||!root.document)return;
+const doc=root.document, cache=new WeakMap();
+let bundle=null, selection=null, generation=0, performance,research;
+const byId=id=>doc.getElementById(id);
+function el(tag,cls,txt){
+  const e=doc.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=String(txt);return e;
+}
+const r=(n,dp=2)=>n==null?'—':(n>0?'+':'')+n.toFixed(dp)+'R';
+const pct=n=>n==null?'—':(100*n).toFixed(1)+'%';
+const metric=(rows,basis)=>{
+  const d=el('dl','rs-stats cme-pr-metrics'),s=stats(rows);
+  const n=k=>k==null?'—':k.toLocaleString();
+  for(const [key,value] of [['Resolved',n(s.n)],['Win rate',pct(s.win)],[(basis==='gross'?'Gross':'Net')+' R',r(s.total)],['Avg R / trade',r(s.expect,3)],['Max drawdown',r(-s.maxDD)],['Profit factor',s.pf==null?'—':s.pf.toFixed(2)]]){
+    const wrap=el('div');wrap.append(el('dt','',key),el('dd','',value));d.append(wrap);
+  }
+  return d;
+};
+const svgNS='http://www.w3.org/2000/svg';
+function chart(series,mc=false){
+  const svg=doc.createElementNS(svgNS,'svg');
+  svg.setAttribute('viewBox','0 0 620 152');svg.setAttribute('role','img');
+  svg.setAttribute('aria-label',mc?'Monte Carlo: 10th, 50th and 90th percentile R paths':'Cumulative R across resolved trades');
+  function node(tag,attrs,text){const n=doc.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(text)n.textContent=text;svg.append(n);}
+  const stride=Math.max(1,Math.ceil(series.length/750));
+  let sampled=series.filter((_,i)=>(i%stride===0||i===series.length-1));
+  if(!mc)sampled=sampled.map(s=>[s,s,s]);
+  const min=Math.min(-.1,...sampled.map(s=>s[0])),max=Math.max(.1,...sampled.map(s=>s[2]));
+  const x=i=>62+546*i/Math.max(1,sampled.length-1),y=v=>129-118*(v-min)/(max-min);
+  const points=k=>sampled.map((s,i)=>x(i).toFixed(1)+','+y(s[k]).toFixed(1));
+  if(mc)node('polygon',{points:points(0).concat(points(2).reverse()).join(' '),fill:'#b493ee35'});
+  node('line',{x1:61,y1:y(0),x2:609,y2:y(0),stroke:'#9a93a5','stroke-dasharray':'4 4'});
+  node('polyline',{points:points(1).join(' '),fill:'none',stroke:'#edce99','stroke-width':1.6});
+  node('text',{x:56,y:y(0)+4,'text-anchor':'end',fill:'#c8bed3','font-size':11},'0R');
+  node('text',{x:62,y:148,fill:'#c8bed3','font-size':11},'Start');
+  node('text',{x:610,y:148,fill:'#c8bed3','font-size':11,'text-anchor':'end'},mc?'20,000 sessions':(series.length-1).toLocaleString()+' trades');
+  return svg;
+}
+function optionList(sel,values,value){
+  sel.replaceChildren(...values.map(v=>{const o=el('option','',v);o.value=v;return o;}));
+  if(values.includes(value))sel.value=value;
+}
+function card(parent,title){
+  const box=el('section','market-panel cme-availability cme-private-result');
+  box.hidden=true;
+  const heading=el('h2','',title), tools=el('div','cme-pr-controls'),
+    msg=el('p','comparison-note'),filters=el('div','cme-pr-controls'),body=el('div','cme-pr-body');
+  const source=el('a','','Get private results file');source.href=release;source.target='_blank';source.rel='noopener noreferrer';
+  const labelImport=el('label','cme-pr-file','Open private results JSON');
+  const file=el('input');file.type='file';file.accept='.json,application/json';
+  labelImport.append(file);
+  const clear=el('button','','Clear imported data');clear.type='button';
+  msg.setAttribute('role','status');
+  tools.append(source,labelImport,clear);box.append(heading,tools,msg,filters,body);parent.prepend(box);
+  clear.addEventListener('click',()=>{bundle=null;selection=null;generation++;reset();render();});
+  file.addEventListener('change',async()=>{
+    const f=file.files?.[0];file.value='';if(!f)return;
+    try{
+      assertion(f.size<=64*1024*1024,'Use a results JSON up to 64 MB.');
+      const fresh=parse(await f.text());bundle=fresh;selection=null;generation++;reset();render();
+    }catch(e){msg.textContent='File not loaded. '+e.message+(bundle?' The previous file is still loaded.':'');}
+  });
+  return {box,heading,msg,filters,body,clear};
+}
+function reset(){for(const x of [performance,research])if(x)x.variant='';}
+function makeSelect(to,labelText,values,wanted,change){
+  const wrapper=el('label','',labelText),s=el('select');optionList(s,values,wanted);
+  wrapper.append(s);to.append(wrapper);s.addEventListener('change',()=>change(s.value));return s.value;
+}
+function showMonte(to,a,rows,rBasis,scope=''){
+  const wrap=el('div','cme-pr-mc'),btn=el('button','','Run Monte Carlo'),out=el('div'),note=el('p','comparison-note');
+  wrap.append(el('h4','','Monte Carlo'+scope),note,btn,out);to.append(wrap);
+  btn.type='button';
+  const sampler=makeSampler(a,rows);
+  if(!sampler){btn.hidden=true;note.textContent='Unavailable: requires the eligible-session calendar, ten trading sessions and sufficient uninterrupted five-session blocks.';return;}
+  note.textContent='1,500 paths × 20,000 sessions. Five-session block bootstrap including eligible sessions with no fills. Not a forecast.';
+  btn.onclick=()=>{
+    btn.disabled=true;
+    const myGeneration=generation;
+    const save=cache.get(rows);
+    const finish=v=>{
+      const p=v.fan[v.fan.length-1],s=el('p','',rBasis+' R finish (P10 / P50 / P90): '+p.map(n=>r(n)).join(' / ')+' · Finish below zero: '+pct(v.pLoss)+' · Drawdown P90: '+r(-v.dd90));
+      out.replaceChildren(s,chart(v.fan,true));btn.hidden=true;
+    };
+    if(save){finish(save);return;}
+    out.textContent='Running simulation…';
+    const tick=()=>{
+      if(myGeneration!==generation||!wrap.isConnected)return;
+      if(!sampler.run(24)){root.setTimeout(tick,0);return;}
+      const v=sampler.result();cache.set(rows,v);finish(v);
+    };
+    root.setTimeout(tick,0);
+  };
+  if(cache.has(rows))btn.onclick();
+}
+function resultMatrix(to, a, book, current, jump){
+  const wrap=el('div','cme-pr-matrix'),table=el('table'),head=el('thead'),hdr=el('tr'),body=el('tbody');
+  wrap.setAttribute('aria-label','Results by setup and timeframe');wrap.tabIndex=0;
+  hdr.append(el('th','','Setup'));for(const f of frames)hdr.append(el('th','',f));head.append(hdr);
+  const list=a.cohorts.filter(c=>c.playbook===book),names=[...new Set(list.map(c=>c.setup))];
+  for(const name of names){
+    const row=el('tr'),nameCell=el('th','',name);nameCell.scope='row';row.append(nameCell);
+    for(const f of frames){
+      const td=el('td'), c=list.find(x=>x.setup===name&&x.timeframe===f);
+      if(!c){td.textContent='—';}else{
+        const b=el('button','','');b.type='button';b.setAttribute('aria-pressed',String(c===current));
+        const n=c.trades?.length??0;
+        const total=c.status==='tested'&&n?c.trades.reduce((sum,t)=>sum+t[1],0):null;
+        b.textContent=c.status!=='tested'?'Not tested':n?r(total)+' · '+n.toLocaleString():'0 trades';
+        b.setAttribute('aria-label',name+', '+f+': '+b.textContent);b.onclick=()=>jump(name,f);td.append(b);
+      }
+      row.append(td);
+    }
+    body.append(row);
+  }
+  table.append(head,body);wrap.append(table);to.append(el('h4','','Backtest summary · total R and resolved trades'),wrap);
+}
+function render(){
+  if(!performance||!research)return;
+  generation++;
+  const symbol=byId('asset').value,cme=assets.includes(symbol), a=bundle?.assets[symbol];
+  for(const [target,page] of [[performance,'Performance'],[research,'Research']]){
+    target.box.hidden=!cme;
+    target.filters.replaceChildren();target.body.replaceChildren();
+    if(!cme)continue;
+    target.heading.textContent=symbol+' · '+page;target.clear.hidden=!bundle;
+    target.msg.textContent=a?(bundle.source+' · '+a.start+' to '+a.end+' (CME trade dates). '+(a.note?a.note+' ':'')+'Private file loaded for this page only.'):(bundle?'No results for '+symbol+' in this file. ':'No private results loaded. ')+'Download the JSON from the private repo and open it here. Nothing is uploaded or stored by this page.';
+  }
+  if(!cme||!a)return;
+  if(selection?.symbol!==symbol)selection={symbol};
+  const books=[...new Set(a.cohorts.map(c=>c.playbook))];
+  const update=(key,value)=>{selection[key]=value;reset();render();};
+  for(const [target,page] of [[performance,'Performance'],[research,'Research']]){
+    selection.book=makeSelect(target.filters,'Playbook',books,selection.book,k=>{selection.setup=null;selection.frame=null;update('book',k);});
+    const setups=[...new Set(a.cohorts.filter(c=>c.playbook===selection.book).map(c=>c.setup))];
+    selection.setup=makeSelect(target.filters,'Setup',setups,selection.setup,k=>update('setup',k));
+    const choices=a.cohorts.filter(c=>c.playbook===selection.book&&c.setup===selection.setup);
+    const available=frames.filter(f=>choices.some(c=>c.timeframe===f));
+    selection.frame=makeSelect(target.filters,'Timeframe',available,selection.frame,k=>update('frame',k));
+    const c=choices.find(c=>c.timeframe===selection.frame);
+    if(page==='Performance'){
+      const link=el('button','','Open in Research');link.type='button';link.onclick=()=>byId('tab-stop-research')?.click();target.filters.append(link);
+      resultMatrix(target.body,a,selection.book,c,(name,frame)=>{selection.setup=name;selection.frame=frame;reset();render();});
+    }
+    if(c.status==='unavailable'){target.body.append(el('p','comparison-note','Not backtested. '+(c.reason||'No verified results for this selection.')));continue;}
+    const stop=c.stop?' · Playbook stop: '+c.stop:'';
+    if(page==='Performance'){
+      target.body.append(el('h3','',c.setup+' · '+c.timeframe),el('p','comparison-note',(c.rBasis==='gross'?'Gross R before fees':'Net R as modeled')+stop+(c.reason?' · '+c.reason:'')),metric(c.trades,c.rBasis));
+      if(c.trades.length){target.body.append(chart(stats(c.trades).curve));showMonte(target.body,a,c.trades,c.rBasis);}
+      else target.body.append(el('p','comparison-note','Backtest ran. No resolved trades in this selection.'));
+    }else{
+      if(!c.variants.some(v=>v.name===target.variant))target.variant='';
+      const afterChoices=['No alternative loaded',...c.variants.map(v=>v.name)];
+      const chosen=makeSelect(target.filters,'Objective stop',afterChoices,target.variant||afterChoices[0],v=>{target.variant=v===afterChoices[0]?'':v;render();});
+      const v=c.variants.find(x=>x.name===chosen);
+      const cols=el('div','rs-grid'),before=el('article'),after=el('article');
+      before.append(el('h3','','Before · original playbook'),el('p','comparison-note','Full baseline'+stop),metric(c.trades,c.rBasis));showMonte(before,a,c.trades,c.rBasis);
+      after.append(el('h3','','After · alternative objective stop'));
+      if(!v)after.append(el('p','comparison-note',c.variants.length?'Select an available stop replay.':'No independently replayed alternative stop is included. The full baseline remains available.'));
+      else{
+        after.append(el('p','comparison-note',v.name+(v.note?' · '+v.note:'')),metric(v.trades,c.rBasis));showMonte(after,a,v.trades,c.rBasis);
+        const matched=v.before;
+        after.append(el('p','comparison-note',matched?.length?'Matched change in mean R over '+matched.length+' identical original entries: '+r(stats(v.trades).expect-stats(matched).expect,3)+'. Each stop uses its own initial R.':'No same-entry match was supplied; no direct stop effect is claimed.'));
+      }
+      cols.append(before,after);target.body.append(cols);
+    }
+  }
+}
+function init(){
+  const asset=byId('asset'),pp=byId('panel-performance'),rr=byId('panel-research');
+  if(!asset||!pp||!rr)return;
+  const st=el('style');st.textContent='.cme-private-result[hidden]{display:none!important}html[data-asset-kind="cme"] :is(#panel-performance,#panel-research)>.cme-availability:not(.cme-private-result){display:none!important}.cme-private-result .cme-pr-controls{display:flex;gap:6px 10px;align-items:end;flex-wrap:wrap;margin:8px 0}.cme-private-result .cme-pr-controls label{display:grid;gap:3px;color:#d5c8e5;font-size:12px;min-width:0}.cme-private-result .cme-pr-controls a{padding:.35em;color:#ebd0a2}.cme-private-result input[type="file"]{max-width:100%;color:inherit}.cme-private-result .cme-pr-body{margin-top:9px}.cme-private-result svg{display:block;max-width:100%;height:auto;max-height:225px}.cme-private-result .cme-pr-mc{margin-top:8px}.cme-private-result .cme-pr-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px}.cme-private-result .cme-pr-metrics div{border-inline-start:1px solid #7d6b9159;padding-inline-start:5px}.cme-private-result dt{color:#c8bed3;font-size:11px}.cme-private-result dd{margin:3px 0;color:#edce99;font-variant-numeric:tabular-nums}.cme-private-result .cme-pr-matrix{overflow-x:auto}.cme-private-result .cme-pr-matrix table{width:100%;min-width:650px;font-size:12px}.cme-private-result .cme-pr-matrix th,.cme-private-result .cme-pr-matrix td{padding:4px}.cme-private-result .cme-pr-matrix button[aria-pressed="true"]{border-color:#d9b875;color:#edce99}.cme-private-result .rs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:640px){.cme-private-result .rs-grid{grid-template-columns:minmax(0,1fr)}}';
+  doc.head.append(st);
+  performance=card(pp,'Performance');research=card(rr,'Research');
+  asset.addEventListener('change',render);render();
+}
+if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})(typeof window==='undefined'?null:window);
