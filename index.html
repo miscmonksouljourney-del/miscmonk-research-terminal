@@ -4411,6 +4411,9 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     return state;
   }
 
+  function withinPriorEdgeAndExtreme(price,edge,extreme,sign){
+    return [price,edge,extreme].every(Number.isFinite)&&sign*(price-edge)>0&&sign*(extreme-price)>0;
+  }
   function buildChartSetups(now,trade,paper=null){
     const a=paper??window.miscMonkAuctionRead?.(), utcDay=Math.floor(now/day)*day;
     const cut=Math.floor(now/3600000)*3600000;
@@ -4436,10 +4439,12 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       const reclaim=excursion&&stopValid&&bar.close>v.VAL&&bar.close<v.VAH&&(down?bar.close<bar.open:bar.close>bar.open);
       const rotation=reclaim&&!dual;
       const beforePoc=valid&&(down?bar.close>v.POC:bar.close<v.POC);
-      const proximity=at(level)?"Level tested":near(level)?"Approaching":"";
+      const beyondValue=!paper&&withinPriorEdgeAndExtreme(trade?.price,level,stop,down?1:-1);
+      const proximity=at(level)?"Level tested":near(level)?"Approaching":beyondValue?"Reclaim pending":"";
       if(!reclaim&&!proximity)continue;
       const color=down?"red":"green", dir=down?"below":"above";
       if(reclaim)notes.push("The "+candleTime.format(cut)+" IST "+color+" 1H close returned inside value from "+(down?"above ":"below ")+from+".");
+      else if(beyondValue)notes.push("Price is "+(down?"above prior VAH and below PDH":"below prior VAL and above PDL")+". A Failed Auction still needs a "+color+" 1H close back inside value.");
       else notes.push(proximity+" prior "+from+" "+formatPrice(level)+". Without an excursion and a "+color+" 1H close inside value, neither Failed Auction path is confirmed.");
       const pastTarget=target=>trade&&(down?trade.price<=v[target]:trade.price>=v[target]);
       const baseStop=v[down?"PDH":"PDL"]??null;
@@ -4772,7 +4777,8 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
         if(prev&&(!prev.finish||prev.finish[0].t*1000>=path.closeAt))continue;
         const finish=stopTargetSince(path,rows);
         filled.set(key,{finish});
-        if(path.closeAt>=latestHour*1000)ranked.push({...path,finish:finish?.[1]??null});
+        const activeValueBreakout=!finish&&(path.mode==="tc-direct-vah"||path.mode==="tc-direct-val");
+        if(path.closeAt>=latestHour*1000||activeValueBreakout)ranked.push({...path,finish:finish?.[1]??null});
       }
       return ranked;
     }
@@ -4786,10 +4792,12 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const trend=cached?.trend??[];
     for(const [mode,level,stopName,targetRef,sign,direct] of reviewedTrendPaperSpecs){
       const matches=trend.filter(x=>x.mode===mode),open=matches.filter(x=>!x.finish);
-      if(!matches.length&&!near(level))continue;
+      const valueBreakout=direct&&(level==="VAH"||level==="VAL");
+      const between=valueBreakout&&withinPriorEdgeAndExtreme(trade?.price,levels[level],levels[targetRef],sign);
+      if(!matches.length&&!near(level)&&!between)continue;
       const selected=open.find(x=>x.frame===60)??open.at(-1)??matches.find(x=>x.frame===60)??matches.at(-1);
-      const side=sign>0?"long":"short",title="Trend Continuation · "+trendNames[mode];
-      const guide=direct?"Needs a completed 1H breakout close.":"Needs a completed 1H breakout, then a color-matched 1H retest close.";
+      const side=sign>0?"long":"short",title="Trend Continuation · "+(valueBreakout?level+" → "+targetRef+" · "+(sign>0?"Long":"Short")+" · No retest":trendNames[mode]);
+      const guide=direct?(between?"Price is between "+level+" and "+targetRef+". This is historical context until a qualifying 1H breakout close is verified.":"Needs a completed 1H breakout close."):"Needs a completed 1H breakout, then a color-matched 1H retest close.";
       paths.push({
         mode,side,title,level,price:levels[level],stopName,targetName:targetRef??"2R",readOnly:true,family:"trend",
         stage:selected?.finish??(selected?"Setup confirmed":rows?"Watching":"Waiting for candles"),
