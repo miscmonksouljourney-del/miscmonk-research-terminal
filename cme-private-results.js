@@ -143,8 +143,8 @@ function chart(series,mc=false){
   node('text',{x:610,y:148,fill:'#c8bed3','font-size':11,'text-anchor':'end'},mc?'20,000 sessions':(series.length-1).toLocaleString()+' trades');
   return svg;
 }
-function optionList(sel,values,value){
-  sel.replaceChildren(...values.map(v=>{const o=el('option','',v);o.value=v;return o;}));
+function optionList(sel,values,value,display=v=>v){
+  sel.replaceChildren(...values.map(v=>{const o=el('option','',display(v));o.value=v;return o;}));
   if(values.includes(value))sel.value=value;
 }
 function card(parent,title){
@@ -170,8 +170,8 @@ function card(parent,title){
   return {box,heading,msg,filters,body,clear};
 }
 function reset(){for(const x of [performance,research])if(x)x.variant='';}
-function makeSelect(to,labelText,values,wanted,change){
-  const wrapper=el('label','',labelText),s=el('select');optionList(s,values,wanted);
+function makeSelect(to,labelText,values,wanted,change,display){
+  const wrapper=el('label','',labelText),s=el('select');optionList(s,values,wanted,display);
   wrapper.append(s);to.append(wrapper);s.addEventListener('change',()=>change(s.value));return s.value;
 }
 function showMonte(to,a,rows,rBasis,scope=''){
@@ -243,7 +243,9 @@ function render(){
     selection.setup=makeSelect(target.filters,'Setup',setups,selection.setup,k=>update('setup',k));
     const choices=a.cohorts.filter(c=>c.playbook===selection.book&&c.setup===selection.setup);
     const available=frames.filter(f=>choices.some(c=>c.timeframe===f));
-    selection.frame=makeSelect(target.filters,'Timeframe',available,selection.frame,k=>update('frame',k));
+    const migration=selection.setup.startsWith('Developing Value Migrates');
+    const entryLabel=f=>migration?(f==='1H'?'1H-aligned checkpoint':f+' study · 30m checkpoints'):(f==='1H'?'1H close':f+' BOS/CHoCH');
+    selection.frame=makeSelect(target.filters,migration?'Study timeframe':'Entry timeframe',available,selection.frame,k=>update('frame',k),entryLabel);
     const c=choices.find(c=>c.timeframe===selection.frame);
     if(page==='Performance'){
       const link=el('button','','Open in Research');link.type='button';link.onclick=()=>byId('tab-stop-research')?.click();target.filters.append(link);
