@@ -1853,6 +1853,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
       <option value="failed">Failed Auction</option>
       <option value="profile">Volume Profile / Value Migration</option>
       <option value="trend">Trend Continuation</option>
+      <option value="reversal">Order Flow Reversal</option>
     </select>
   </label>
   <div id="reviewed-forward-journal"><p class="comparison-note">No active forward tests.</p></div>
@@ -4932,6 +4933,55 @@ function migrationStop(setup,entry){
     });
     return null;
   }
+  function manualChartAvailability(path,trade,now){
+    if(path.stage!=="Setup confirmed"||
+      ![path.entry,path.stop,path.target,path.closeAt].every(x=>Number.isFinite(x)&&x>0))return "invalid";
+    const dir=path.side==="short"?-1:1,interval=path.mode==="vp-migrate"?1800000:3600000;
+    if(path.closeAt>now||now-path.closeAt>=interval||Math.floor(path.closeAt/day)!==Math.floor(now/day))return "expired";
+    if(!Number.isFinite(trade?.price))return "waiting";
+    if(dir*(path.entry-path.stop)<=0||dir*(path.target-path.entry)<=0)return "invalid";
+    return dir*(trade.price-path.stop)<=0||dir*(path.target-trade.price)<=0?"reached":"ready";
+  }
+  function appendManualChartTrade(item,path,el,symbol,availability){
+    if(path.stage!=="Setup confirmed"||availability==="invalid")return;
+    const actions=el("span","");actions.className="review-paper-actions";
+    const button=el("button","Trade");button.type="button";
+    button.setAttribute("aria-label","Log paper trade for "+path.title);
+    const status=el("small","");status.setAttribute("role","status");
+    const labels={ready:"Paper only · modeled setup prices",waiting:"Waiting for a fresh price",reached:"Price is at or beyond the stop or target",expired:"This confirmation has expired",invalid:"Entry, stop or target is unavailable"};
+    const setAvailability=state=>{status.textContent=labels[state];button.disabled=state!=="ready";};
+    setAvailability(availability);
+    button.addEventListener("click",async()=>{
+      const current=()=>symbol===activeSymbol&&analyticsVisible();
+      if(!current()){status.textContent="The selected setup has changed.";return;}
+      const check=()=>{const t=Date.now();return manualChartAvailability(path,window.miscMonkChartTrade.recent(symbol,t),t);};
+      const before=check();
+      if(before!=="ready"){setAvailability(before);return;}
+      button.disabled=true;status.textContent="Checking the stop and target…";
+      try{
+        const now=Date.now(),cut=Math.floor(now/60000)*60;
+        if(cut*1000>path.closeAt){
+          const feed=liveReturnFeed(symbol,Math.floor(now/day)*day/1000,cut);
+          await feed.ready;
+          if(!feed.rows){status.textContent="Waiting for verified candles; nothing was logged.";button.disabled=false;return;}
+          if(stopTargetSince(path,feed.rows)){status.textContent="The stop or target was already touched. Nothing was logged.";return;}
+        }
+        if(!current()){status.textContent="The selected setup has changed.";return;}
+        const after=check();
+        if(after!=="ready"){setAvailability(after);return;}
+        const frame=path.frame??(path.liveFrames?.includes(60)?60:path.liveFrames?.[0]??60);
+        const result=await window.miscMonkLogManualPaperTrade?.(symbol,path,frame);
+        status.textContent=result==="saved"?"Logged in Forward-Tested Results":
+          result==="duplicate"?"This signal is already in the paper journal":
+          result==="open"?"This setup already has an open paper trade":
+          result==="expired"?"This confirmation has expired":"Paper trade could not be saved";
+        button.disabled=result==="saved"||result==="duplicate"||result==="expired";
+      }catch{
+        status.textContent="Paper trade could not be saved";button.disabled=false;
+      }
+    });
+    actions.append(button,status);item.append(actions);
+  }
   function appendConfirmedChartRules(item,path,el){
     if(path.stage!=="Setup confirmed")return;
     const migration=path.mode==="vp-migrate";
@@ -4962,7 +5012,8 @@ function migrationStop(setup,entry){
     const paths=[...(auctionSetup?.paths??[]),...(migration??[]),...extra];
     const setup=paths.length?{paths,notes:auctionSetup?.notes??[]}:null;
     const host=$("chart-read-setup"), evidence=$("chart-read-evidence");
-    const key=JSON.stringify([activeSymbol,setup,!!trade,chartReadTape?.through,chartReadTapeFailed,!!window.miscMonkPerformanceEvidence,
+    const availability=paths.map(path=>manualChartAvailability(path,trade,now));
+    const key=JSON.stringify([activeSymbol,setup,availability,!!trade,chartReadTape?.through,chartReadTapeFailed,!!window.miscMonkPerformanceEvidence,
       ...Object.values(reviewedLiveArchives).map(x=>!!x.data)]);
     if(key===setupReadKey)return;
     setupReadKey=key;
@@ -4974,8 +5025,9 @@ function migrationStop(setup,entry){
       host.append(document.createTextNode(" POC and the opposite value edge are alternative targets, not independent signals."));
     const list=el("ul","");
     list.className="chart-read-paths";
-    for(const path of setup.paths){
-      const item=el("li","");item.append(el("strong",path.title+" · "+path.stage+". "),document.createTextNode(path.status));appendConfirmedChartRules(item,path,el);list.append(item);
+    for(const [i,path] of setup.paths.entries()){
+      const item=el("li","");item.append(el("strong",path.title+" · "+path.stage+". "),document.createTextNode(path.status));
+      appendConfirmedChartRules(item,path,el);appendManualChartTrade(item,path,el,activeSymbol,availability[i]);list.append(item);
     }
     host.append(list);
     if(!chartReadTape&&!chartReadTapePending&&!chartReadTapeFailed){
@@ -5010,33 +5062,6 @@ function migrationStop(setup,entry){
         const copy=n?"Historically, "+wins+" of "+n+" resolved "+frameTitle+" trades won ("+pct(wins,n)+"). Average "+avg(mean)+" per trade before fees; maximum historical drawdown "+drawdown.toFixed(2)+"R.":"No resolved history for this timeframe.";
         card.append(el("p",copy));
         if(path.family)card.append(el("small",history.from+" to "+history.through+" UTC · "+history.sessions+" eligible sessions"));
-        if(!path.readOnly&&n&&[path.entry,path.stop,path.target,path.closeAt].every(Number.isFinite)){
-          const actions=el("div","");
-          actions.className="review-paper-actions";
-          const button=el("button","Trade");
-          button.type="button";
-          button.setAttribute("aria-label","Log paper trade for "+path.title);
-          const status=el("small","Paper only · modeled setup prices");
-          status.setAttribute("role","status");
-          button.addEventListener("click",async()=>{
-            if(symbol!==activeSymbol||!analyticsVisible()){
-              status.textContent="The selected setup has changed.";return;
-            }
-            button.disabled=true;
-            try{
-              const result=await window.miscMonkLogManualPaperTrade?.(symbol,path,activeTf);
-              status.textContent=result==="saved"?"Logged in Forward-Tested Results":
-                result==="duplicate"?"This signal is already in the paper journal":
-                result==="open"?"This setup already has an open paper trade":
-                result==="expired"?"This confirmation has expired":"Paper trade could not be saved";
-              button.disabled=result==="saved"||result==="duplicate";
-            }catch{
-              status.textContent="Paper trade could not be saved";
-              button.disabled=false;
-            }
-          });
-          actions.append(button,status);card.append(actions);
-        }
       }
       grid.append(card);
       const table=el("table","");
@@ -9717,7 +9742,8 @@ main>#panel-performance{
   const storageKey = "miscmonk-manual-paper-v1";
   const supported = new Set(["base","rotation","close","vp-edge","vp-rotation"]);
   const trendModes=new Set(["tc-pdh-long","tc-pdl-short","tc-vah-long","tc-val-short","tc-direct-pdh","tc-direct-pdl","tc-direct-vah","tc-direct-val"]);
-  const trackBook = track => trendModes.has(track.mode)?"trend":track.mode?.startsWith("vp-")?"profile":"failed";
+  const reversalModes=new Set(["rf-pdh-short","rf-pdl-long"]);
+  const trackBook = track => trendModes.has(track.mode)?"trend":reversalModes.has(track.mode)?"reversal":track.mode?.startsWith("vp-")?"profile":"failed";
   const symbols = new Set(["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"]);
   const money = value => Number.isFinite(value) ? value.toLocaleString("en-IN",{maximumFractionDigits:8}) : "—";
   const stamp = value => new Date(value).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"});
@@ -9890,7 +9916,8 @@ main>#panel-performance{
   window.miscMonkLogManualPaperTrade=async(symbol,path,frame)=>{
     const {mode,side,entry,stop,target,closeAt,title}=path;
     const direction=side==="long"?1:-1;
-    if(!symbols.has(symbol)||!paperFrames.has(frame)||(!supported.has(mode)&&mode!=="vp-migrate")||
+    if(!symbols.has(symbol)||!paperFrames.has(frame)||(!supported.has(mode)&&mode!=="vp-migrate"&&!trendModes.has(mode)&&!reversalModes.has(mode))||
+       (reversalModes.has(mode)&&(frame!==60||(mode==="rf-pdh-short")!==(side==="short")))||
        (side!=="long"&&side!=="short")||path.stage!=="Setup confirmed"||
        ![entry,stop,target,closeAt].every(value=>Number.isFinite(value)&&value>0)||
        direction*(entry-stop)<=0||direction*(target-entry)<=0)return "invalid";
@@ -9977,13 +10004,13 @@ main>#panel-performance{
             if(!bar||[bar.high,bar.low,bar.close].some(value=>value==null||!Number.isFinite(Number(value))))throw Error("Minute candle missing");
             const stop=direction>0?bar.low<=row.stop:bar.high>=row.stop;
             const target=direction>0?bar.high>=row.target:bar.low<=row.target;
-            const trend=trendModes.has(track.mode),open=Number(bar.open);
-            if(trend&&(!Number.isFinite(open)||open<=0))throw Error("Minute open missing");
-            const gapStop=trend&&direction*(open-row.stop)<=0,gapTarget=trend&&direction*(open-row.target)>=0;
+            const gapAware=trendModes.has(track.mode)||reversalModes.has(track.mode),open=Number(bar.open);
+            if(gapAware&&(!Number.isFinite(open)||open<=0))throw Error("Minute open missing");
+            const gapStop=gapAware&&direction*(open-row.stop)<=0,gapTarget=gapAware&&direction*(open-row.target)>=0;
             const hitStop=gapStop||!gapTarget&&stop,hitTarget=gapTarget||!gapStop&&!stop&&target;
             const raw=hitStop?(gapStop?open:row.stop):hitTarget?row.target:t+60===cutoff?Number(bar.close):null;
             if(raw==null)continue;
-            const exit=trend&&!hitTarget?raw*(1-direction*.0001):raw;
+            const exit=gapAware&&!hitTarget?raw*(1-direction*.0001):raw;
             result={outcome:hitStop?(!gapStop&&!gapTarget&&target?"Stop first · same minute":"Stop"):hitTarget?"Target":"Session cutoff",exitAt:(t+60)*1000,exit,
               r:direction*(exit-row.entry)/Math.abs(row.entry-row.stop)};
             break;
