@@ -53,22 +53,6 @@ if(require.main===module){
       }
     }
   }
-  const reversalSource=html.match(/id="rf-reviewed-bundle"[^>]*>([\s\S]*?)<\/script>/)?.[1]?.trim();
-  if(reversalSource){
-    const reversal=JSON.parse(z.gunzipSync(Buffer.from(reversalSource,'base64')));
-    for(const [asset,tape] of Object.entries(reversal.assets)){
-      for(const [id,event] of Object.entries(tape.events)){
-        const side=id.endsWith('-long')?'long':'short';
-        for(const [tf,cohort] of Object.entries(event.variants??{})){
-          const rows=cohort.rows;
-          const result=output.results[[asset,id,side,tf].join('|')]={n:rows.length,sessions:tape.coverage.length};
-          const {blocks,reason}=sessionBlocks(tape.coverage,rows.map(row=>[row[1],row[3]]));
-          if(reason)result.reason=reason;
-          else result.m=simulate(blocks);
-        }
-      }
-    }
-  }
   const results=Object.values(output.results);
   assert(results.some(r=>r.m),'Monte Carlo has no usable cohort');
   assert(results.every(r=>!r.m||JSON.stringify(r.m.end)===JSON.stringify(r.m.series.at(-1))),'Chart finish differs from result');

@@ -1807,13 +1807,11 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
     </div>
     <div id="rf-performance-controls" class="fa-mc-selectors" hidden>
       <label id="rf-event-control">Event <select id="rf-selected-event"><option value="rf-pdh-short">PDH failed breakout → VAH · Short</option><option value="rf-pdl-long">PDL failed breakout → VAL · Long</option></select></label>
-      <label id="rf-frame-control">Entry timeframe <select id="rf-selected-frame" aria-label="Reversal entry timeframe"><option value="60">1H close</option><option value="1">1m BOS/CHoCH</option><option value="2">2m BOS/CHoCH</option><option value="3">3m BOS/CHoCH</option><option value="5">5m BOS/CHoCH</option><option value="15">15m BOS/CHoCH</option></select></label>
      <button type="button" id="rf-rulebook">Open rulebook</button>
-      <button type="button" id="rf-archive-toggle">Show archived reversal studies</button>
     </div>
     <style>
       #panel-performance #rf-performance-controls{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;margin:5px 0}
-      #panel-performance #rf-performance-controls[hidden],#rf-event-control[hidden],#rf-frame-control[hidden],#rf-rulebook[hidden],#rf-results-matrix[hidden]{display:none!important}
+      #panel-performance #rf-performance-controls[hidden],#rf-event-control[hidden],#rf-rulebook[hidden],#rf-results-matrix[hidden]{display:none!important}
       #panel-performance[data-rf-reviewed] :is(#performance-selection,#manual-paper-setup){display:none!important}
       #panel-performance[data-rf-reviewed] #fa-directional-fills:not([hidden]){display:block!important}
       #panel-performance #rf-results-matrix{margin:8px 0;background:transparent}
@@ -2004,8 +2002,8 @@ function miscMonkTradeSharpe(values){
 <div class="fa-structure-scroll"><table aria-label="Gross R by event and entry timeframe"><thead><tr><th scope="col">Events</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="fa-directional-summary"></tbody></table></div>
 <p class="comparison-note">Gross R before costs. Overall rows combine both directions per event family. Each cell shows the total before costs and how many trades it comes from. Select a cell to see its win rate, average result per trade and biggest drawdown. A dash means no resolved trades. The full sample shows what happened historically; it does not validate an edge on new data.</p></section></div>
 <section id="rf-results-matrix" aria-labelledby="rf-results-heading" hidden>
- <h4 id="rf-results-heading">Playbook events</h4><div class="fa-structure-scroll"><table aria-labelledby="rf-results-heading"><thead><tr><th scope="col">Event</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="rf-results-rows"></tbody></table></div>
- <p class="comparison-note">Gross R after modeled exit slippage, before fees and funding. The lower-timeframe columns replay the same confirmed 1H setups, with entry at the BOS/CHoCH candle close. A dash means no resolved trades.</p>
+ <h4 id="rf-results-heading">Playbook events</h4><div class="fa-structure-scroll"><table aria-labelledby="rf-results-heading"><thead><tr><th scope="col">Event</th><th scope="col">1H close</th></tr></thead><tbody id="rf-results-rows"></tbody></table></div>
+ <p class="comparison-note">Gross R after modeled exit slippage, before fees and funding. Reviewed 1H failed breakouts only. Wick sweeps are a separate research topic in Playbook. A dash means no resolved trades.</p>
 </section>
 <details id="fa-directional-fills" hidden><summary>Reviewed fills</summary><div class="fa-structure-scroll"><table aria-label="Resolved reviewed fills"><thead><tr><th>Entry · IST</th><th>Side</th><th>Exit · IST</th><th>Outcome</th><th>Gross R</th></tr></thead><tbody id="fa-directional-log"></tbody></table></div><button type="button" id="fa-directional-more" hidden>More fills</button></details>
 <p class="comparison-note">Open and ambiguous outcomes are unscored.</p>
@@ -4820,7 +4818,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const coverage=tape.coverage.map(x=>typeof x==="number"?new Date(x*1000).toISOString().slice(0,10):x);
     const replay=path.family==="reversal"?tape.events[path.mode]:null;
     if(path.family==="reversal"&&!replay)return null;
-    const stats=(replay?[60,...reviewedLiveTimeframes.filter(tf=>tf!==60&&replay.variants?.[tf])]:reviewedLiveTimeframes).map(tf=>{
+    const stats=(replay?[60]:reviewedLiveTimeframes).map(tf=>{
       const reversalGroup=tf===60?replay:replay?.variants?.[tf];
       const rows=reversalGroup?.rows??(tape.tapes[path.mode+":"+tf]?.rows??[]).map(t=>
         [t.entryAt,t.exitAt%86400===0&&t.exitAt>t.entryAt?t.exitAt-1:t.exitAt,Number(t.outcome==="target"),t.side*(t.exit-t.entry)/t.unit,
@@ -5971,6 +5969,24 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     {id:"rf-pdh-short",edge:"PDH",target:"VAH",down:true,title:"PDH failed breakout → VAH · Short"},
     {id:"rf-pdl-long",edge:"PDL",target:"VAL",down:false,title:"PDL failed breakout → VAL · Long"}
   ];
+  function wickResearchChart(down){
+    const level=down?"PDH":"PDL",outside=down?"above":"below",inside=down?"below":"above";
+    const rows=[
+      ["Mark prior "+level,"Use the completed prior UTC day’s "+(down?"high":"low")+".",0],
+      ["Observe the wick sweep","Price moves "+outside+" "+level+" but the same 1H candle closes strictly "+inside+" it. A previous 1H close outside during this excursion is not wick-only.",2],
+      ["Log it as research","Record the sweep without assuming an entry, stop, or target. Compare it with the reviewed 1H failed breakout without counting the same occurrence twice.",5]
+    ];
+    return {profile:true,kind:"wick-research",down,rows,
+      detail:"Wick sweep · Research only",
+      path:[.47,.50,.52,.48,.36,.31],wick:{anchor:2,price:.80},
+      levels:[[.58,"Prior "+level]],markerOffsets:[-24,-24,-24],
+      points:rows.map(r=>r[2]),shortLabels:rows.map(r=>r[0]),rules:rows.map(r=>r[0]+": "+r[1]),
+      assumptions:[
+        ["Sample","Tag each wick-only occurrence once, even if it also meets the reviewed failed-breakout rule."],
+        ["Ideas to compare","Entry at the 1H close versus a later structure break; stop beyond the wick versus the confirmed 1H swing; target at the nearest value edge versus POC. Test one change at a time."],
+        ["Status","Research only. No changes to the reviewed 1H backtest or paper testing."]
+      ]};
+  }
   function rangeFailureChart(spec,frame){
     const {edge,target,down}=spec, through=down?"above":"below", inside=down?"below":"above";
     const swing=down?"high":"low", side=down?"short":"long",hour=frame===60,entryPoint=hour?3:5,targetPoint=hour?6:8;
@@ -6647,7 +6663,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     ],
     "Order Flow Reversal": [
       "What is an Order Flow Reversal?",
-      "An order flow reversal starts with evidence that the side pushing price is losing control. Heavy aggressive volume with little price progress may indicate absorption; fading aggression may indicate exhaustion. Neither alone confirms a turn. MiscMonk’s backtest uses price-only reclaims of the prior UTC high or low, with separate wick, close-and-reclaim, and retest variants. It does not test footprint or delta confirmation."
+      "The reviewed setup is a failed break of the prior UTC day’s high (PDH) or low (PDL), confirmed by a 1H close back inside. These backtests use price only, not footprint or delta. PDH and PDL wick sweeps remain visible as research ideas, not additional approved setups."
     ],
     "Trend Continuation": [
       "What is Trend Continuation?",
@@ -6710,7 +6726,8 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     const isProfile=rulebookName==="research-profile", isTrend=rulebookName==="Trend Continuation";
     const directTrend=isTrend?trendDirect.find(x=>x.id===rulebookEvent):null;
     const failedExtreme=rulebookName==="Order Flow Reversal"?rangeFailure.find(x=>x.id===rulebookEvent):null;
-    const compactGuide=!!failedExtreme||isProfile||isTrend;
+    const wickResearch=rulebookName==="Order Flow Reversal"&&["rv-wick-short","rv-wick-long"].includes(rulebookEvent);
+    const compactGuide=!!failedExtreme||wickResearch||isProfile||isTrend;
     const selectedEvent=rulebookGroups().flatMap(group=>group.events).find(([id])=>id===rulebookEvent)?.[1];
     const context=byId("performance-guide-event");
     context.hidden=!selectedEvent;
@@ -6732,7 +6749,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     byId("fa-variant-rules").hidden=!variantGuide;
     byId("fa-former-retest").hidden=!formerRetest;
     byId("vwap-guide-rules").hidden=rulebookName!=="VWAP";
-    byId("reversal-guide-rules").hidden=rulebookName!=="Order Flow Reversal"||!!failedExtreme;
+    byId("reversal-guide-rules").hidden=true;
     byId("catalog-guide-rules").hidden=!catalogEvent||isProfile;
     byId("vp-guide-summary").hidden=!compactGuide;
     byId("vp-guide-assumptions").hidden=!compactGuide;
@@ -6751,7 +6768,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       syncPlayback();
       return;
     }
-    const model=failedExtreme?rangeFailureChart(failedExtreme,frame):directTrend?trendDirectChart(directTrend,frame):isProfile?vpProfileGuide(rulebookEvent,frame):variantGuide?faVariantGuide(guide.variant,singleSide??"long",guideFrame).model:reclaimGuide?faExample(singleSide??"long",guideFrame):chartModel(rulebookName,rulebookEvent,frame,catalogEvent);
+    const model=failedExtreme?rangeFailureChart(failedExtreme,60):wickResearch?wickResearchChart(rulebookEvent==="rv-wick-short"):directTrend?trendDirectChart(directTrend,frame):isProfile?vpProfileGuide(rulebookEvent,frame):variantGuide?faVariantGuide(guide.variant,singleSide??"long",guideFrame).model:reclaimGuide?faExample(singleSide??"long",guideFrame):chartModel(rulebookName,rulebookEvent,frame,catalogEvent);
     const signature=[rulebookName,rulebookEvent,catalogEvent&&!isProfile?"study":rulebookTiming].join("|");
     if(playback?.signature!==signature){
       const displayStatic=reducedEventMotion.matches;
@@ -7510,7 +7527,10 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   const reversalGroups=[
     ["wick","Wick-only sweep"],["close","Hourly close outside → reclaim"],["retest","Failed breakout → retest"]
   ].map(([mode,title])=>({id:"reversal-"+mode,title,events:reversalSpecs.filter(x=>x.mode===mode).map(x=>[x.id,x.label])}));
-  const reversalRulebookGroups=[{id:"reversal-extreme-failure",title:"PDH / PDL failed breakout",events:rangeFailure.map(x=>[x.id,x.title])},...reversalGroups];
+  const reversalRulebookGroups=[
+    {id:"reversal-extreme-failure",title:"Reviewed · PDH / PDL failed breakout · 1H close",events:rangeFailure.map(x=>[x.id,x.title])},
+    {id:"reversal-wick",title:"Research · PDH / PDL wick sweep",events:[["rv-wick-short","PDH wick sweep · Short research"],["rv-wick-long","PDL wick sweep · Long research"]]}
+  ];
   const trendGroups=[
     ["prior","Prior-day extreme breakout → retest"],["value","Value boundary acceptance → retest"]
   ].map(([mode,title])=>({id:"trend-"+mode,title,events:trendSpecs.filter(x=>x.mode===mode).map(x=>[x.id,x.label])}));
@@ -7561,7 +7581,9 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     syncRulebookEvent(rulebookEvent,!hasEvent,hasEvent?"":"Definition only",eventTracks(groups));
     const profile=rulebookName==="research-profile",showStudy=profile&&rulebookEvent!=="vp-poc"&&!profileEdgeDrafts.has(rulebookEvent);
     const profileEntryVariants=profile&&profileEdgeDrafts.has(rulebookEvent);
-    const timingHidden=(study&&!showStudy&&!profileEntryVariants)||!hasEvent;
+    const reversalOnly=rulebookName==="Order Flow Reversal";
+    if(reversalOnly)rulebookTiming="original";
+    const timingHidden=(study&&!showStudy&&!profileEntryVariants)||!hasEvent||reversalOnly;
     byId("rulebook-entry-label").textContent=showStudy?"Study timeframe":"Entry timeframe";
     const frameGroup=byId("rulebook-entry-choice-group-guide-frames");
     if(frameGroup)frameGroup.textContent=showStudy?"Study timeframe":"Entry timeframe";
@@ -7579,10 +7601,10 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     rulebookName="Trend Continuation";rulebookEvent=id;rulebookTiming=frame===60?"original":String(frame);eventChartOpen=true;
     byId("tab-playbook").click();refreshRulebook();
   };
-  window.miscMonkOpenRangeFailureGuide=(id,frame=60)=>{
+  window.miscMonkOpenRangeFailureGuide=id=>{
     if(!rangeFailure.some(x=>x.id===id))return;
     rulebookSelections.set(rulebookName,[rulebookEvent,rulebookTiming]);
-    rulebookName="Order Flow Reversal";rulebookEvent=id;rulebookTiming=frame===60?"original":String(frame);eventChartOpen=true;
+    rulebookName="Order Flow Reversal";rulebookEvent=id;rulebookTiming="original";eventChartOpen=true;
     byId("tab-playbook").click();refreshRulebook();
   };
 
@@ -8864,12 +8886,11 @@ setInterval(load,15*60*1000);
    $("vp-results-rows").replaceChildren(...rows);
  }
 
- const rfSelect=$("rf-selected-event"),rfFrame=$("rf-selected-frame"),rfToggle=$("rf-archive-toggle"),rfMatrix=$("rf-results-matrix");
+ const rfSelect=$("rf-selected-event"),rfMatrix=$("rf-results-matrix");
  const rfEvents=[["rf-pdh-short","PDH failed breakout → VAH · Short","rf-pdh-short","short"],["rf-pdl-long","PDL failed breakout → VAL · Long","rf-pdl-long","long"]];
- let rfArchive=false,rfData,rfLoading,rfFailed=false;
- rfSelect.onchange=rfFrame.onchange=()=>{limit=20;render();};
- rfToggle.onclick=()=>{rfArchive=!rfArchive;limit=20;render();};
- $("rf-rulebook").onclick=()=>window.miscMonkOpenRangeFailureGuide?.(rfSelect.value,Number(rfFrame.value));
+ let rfData,rfLoading,rfFailed=false;
+ rfSelect.onchange=()=>{limit=20;render();};
+ $("rf-rulebook").onclick=()=>window.miscMonkOpenRangeFailureGuide?.(rfSelect.value);
  const trendFrame=$("trend-reviewed-frame");
  trendFrame.onchange=()=>{limit=20;render();};
  const trendSelect=$("trend-reviewed-event"),trendMatrix=$("trend-results-matrix");
@@ -8934,22 +8955,22 @@ setInterval(load,15*60*1000);
    table.hidden=vpMatrix.hidden=true;rfMatrix.hidden=fills.hidden=charts.hidden=headerStats.hidden=!tape;
    if(!tape){status.textContent=rfFailed?"Revised reversal backtest unavailable.":"Loading reviewed reversal results…";return;}
    const first=tape.coverage[0],last=tape.coverage.at(-1),start=sec(first),end=sec(last)+86400;
-   const tf=Number(rfFrame.value),tfLabel=tf===60?"1H close":tf+"m BOS/CHoCH";
-   const getGroup=(key,frame)=>frame===60?tape.events[key]:tape.events[key]?.variants?.[frame];
+   const tf=60,tfLabel="1H close";
+   const getGroup=key=>tape.events[key];
    const info=getGroup(selected[0],tf),s=info?.skips??{};
    status.textContent="Full sample · "+first+" to "+last+" UTC · "+tape.coverage.length+" verified sessions. "+tfLabel+" · Original 1H swing "+(selected[3]==="short"?"high":"low")+" stop and prior "+(selected[3]==="short"?"VAH":"VAL")+" target. "+
-     (!info?"A refreshed replay is not available for this timeframe.":tf===60?(s.noSwing??0)+" skipped without a swing · "+(s.wrongSide??0)+" without a valid stop/target.":info.arms+" confirmed 1H setups · "+(s.cancelledBeforeEntry??0)+" reached the stop or target before a fill · "+(s.noBreak??0)+" had no qualifying structure break before expiry or replacement.");
+     (!info?"The reviewed replay is unavailable.":(s.noSwing??0)+" skipped without a swing · "+(s.wrongSide??0)+" without a valid stop/target.");
    $("fa-validation-summary").textContent="Full-sample historical replay only. No independent validation or paper activation for this rule.";
    if(scorecard.parentElement!==headerStats)headerStats.append(scorecard);
    $("rf-results-rows").replaceChildren(...rfEvents.map(item=>{
      const row=el("tr",""),th=el("th",item[1]);th.scope="row";row.append(th);
-     for(const [frame,label] of frames){
-       const cell=el("td",""),group=getGroup(item[0],frame),sample=group?.rows??[];
+     for(const [frame,label] of [[60,"1H close"]]){
+       const cell=el("td",""),group=getGroup(item[0]),sample=group?.rows??[];
        const btn=el("button",sample.length?r(sum(sample)):"—");
        btn.type="button";btn.setAttribute("aria-pressed",String(item[0]===selected[0]&&frame===tf));
        btn.setAttribute("aria-label",item[1]+" · "+label+" · "+(group?sample.length+" resolved trades":"replay unavailable"));
        btn.append(el("small",group?sample.length+" trades":"Unavailable"));
-       btn.onclick=()=>{rfSelect.value=item[0];rfFrame.value=String(frame);limit=20;render();};
+       btn.onclick=()=>{rfSelect.value=item[0];limit=20;render();};
        cell.append(btn);row.append(cell);
      }
      return row;
@@ -8961,7 +8982,7 @@ setInterval(load,15*60*1000);
    if(panel.dataset.resultsView==="forward")return;
    window.miscMonkClearManualPaperSelection?.();
    const fa=book.value==="Failed Auction",profile=book.value==="research-profile";
-   const rfSupported=book.value==="Order Flow Reversal"&&["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"].includes(asset.value),rf=rfSupported&&!rfArchive;
+   const rfSupported=book.value==="Order Flow Reversal"&&["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"].includes(asset.value),rf=rfSupported;
    const trendSupported=book.value==="Trend Continuation"&&["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"].includes(asset.value);
    const trend=trendSupported;
    $("trend-reviewed-controls").hidden=!trendSupported;
@@ -8970,8 +8991,7 @@ setInterval(load,15*60*1000);
    trendMatrix.hidden=!trend;
    const show=fa&&active||profile||rf||trend;
    $("rf-performance-controls").hidden=!rfSupported;
-   $("rf-event-control").hidden=$("rf-frame-control").hidden=$("rf-rulebook").hidden=!rf;
-   rfToggle.textContent=rfArchive?"Show reviewed failed-breakout results":"Show archived reversal studies";
+   $("rf-event-control").hidden=$("rf-rulebook").hidden=!rf;
    panel.toggleAttribute("data-rf-reviewed",rf);
    rfMatrix.hidden=!rf;
    $("vp-reviewed-side-label").hidden=!profile||!["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"].includes(asset.value);
