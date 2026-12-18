@@ -467,8 +467,9 @@ tr.is-live-stat .live-stat-badge{display:inline-block;margin:0 7px 0 0;vertical-
 html[data-asset-kind="cme"] :is(#panel-heatmap,#panel-overview,#panel-performance,#panel-research,#sequence-visible,#panel-research-chat)>:not(.cme-availability){display:none!important}
 
 html[data-asset-kind="delta-qqq"] :is(#panel-research,#sequence-visible,#panel-research-chat)>:not(.qqq-availability){display:none!important}
-html[data-asset-kind="delta-qqq"] #panel-performance>:not(.performance-toolbar,#fa-directional-history){display:none!important}
-html[data-asset-kind="delta-qqq"] #panel-performance :is(.performance-results-switch,#manual-paper-setup,#fa-selection-mc,#fa-usd-results,#fa-paper-candidate-legend){display:none!important}
+html[data-asset-kind="delta-qqq"] #panel-performance>:not(.performance-toolbar,#fa-directional-history,#reviewed-forward-results){display:none!important}
+html[data-asset-kind="delta-qqq"] #panel-performance:not([data-rf-reviewed]) :is(.performance-results-switch,#manual-paper-setup,#fa-selection-mc){display:none!important}
+html[data-asset-kind="delta-qqq"] #panel-performance :is(#fa-usd-results,#fa-paper-candidate-legend){display:none!important}
 
 html[data-asset-kind="delta-qqq"] #panel-performance #fa-directional-fills:not([hidden]){display:block!important}
 
@@ -4623,8 +4624,8 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     const [levels]=await Promise.all([window.miscMonkDeltaPriorLevels?.(symbol),feed.ready]);
     if(!levels||!feed.rows)return [];
     const trend=modes?.some(mode=>mode.startsWith("tc-"))?reviewedTrendPaperPaths(feed.rows,levels,start,frames):[];
-    const prior=frames.includes(60)&&modes?.some(mode=>mode.startsWith("rf-"))?priorReviewedHours(symbol,start):null;
-    const reversal=prior?reviewedReversalRead(feed.rows,prior,levels,start).results.filter(path=>modes.includes(path.mode)):[];
+    const prior=modes?.some(mode=>mode.startsWith("rf-"))?priorReviewedHours(symbol,start):null;
+    const reversal=prior?reviewedReversalPaperPaths(feed.rows,prior,levels,start,frames,modes):[];
     if(modes?.every(mode=>mode.startsWith("tc-")||mode.startsWith("rf-")))return [...trend,...reversal];
     const latest=paperHourPaths(symbol,levels,feed.rows,start,hourlyCut);
     const results=frames.includes(60)?latest.map(path=>({...path,frame:60})):[];
@@ -4676,6 +4677,12 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       previous=b.c;
     }
     return {results,states:specs};
+  }
+  function reviewedReversalPaperPaths(rows,prior,levels,start,frames,modes){
+    const arms=reviewedReversalRead(rows,prior,levels,start).results.filter(path=>modes.includes(path.mode));
+    return [...(frames.includes(60)?arms:[]),...frames.filter(frame=>frame!==60)
+      .flatMap(frame=>paperStructureEntries(rows,arms,frame))
+      .filter(path=>path.closeAt<(start+86400)*1000)];
   }
   const reviewedPathsCache=new WeakMap();
   const reviewedLiveTimeframes=[60,1,2,3,5,15];
@@ -9049,7 +9056,7 @@ setInterval(load,15*60*1000);
      (!info?"The reviewed replay is unavailable.":(s.noSwing??0)+" skipped without a swing · "+(s.wrongSide??0)+" without a valid stop/target.");
    $("fa-validation-status").textContent="Not yet validated";
    $("fa-validation-status").dataset.evidence="not-tested";
-   $("fa-validation-summary").textContent="Full-sample historical replay only. "+(tf===60?"Paper testing is opt-in.":"Lower-timeframe entries are backtest-only; select 1H for paper testing.");
+   $("fa-validation-summary").textContent="Full-sample historical replay only. Paper testing is opt-in for each setup and timeframe.";
    if(scorecard.parentElement!==headerStats)headerStats.append(scorecard);
    $("rf-results-rows").replaceChildren(...rfEvents.map(item=>{
      const row=el("tr",""),th=el("th",item[1]);th.scope="row";row.append(th);
@@ -9174,12 +9181,14 @@ setInterval(load,15*60*1000);
      fills.hidden=charts.hidden=headerStats.hidden=true;
      return;
    }
-   renderSelection(selected,selected[2]==="vp-migrate"?(currentFrame===60?"1H":currentFrame+"m")+" study":frameName(currentFrame),currentFrame,rows,sec(first),sec(last)+86400,coverage,{qqq:true,disablePaper:true,monteCarlo:rf?{reason:"At least 10 resolved trades are needed."}:undefined});
+   renderSelection(selected,selected[2]==="vp-migrate"?(currentFrame===60?"1H":currentFrame+"m")+" study":frameName(currentFrame),currentFrame,rows,sec(first),sec(last)+86400,coverage,{qqq:true,disablePaper:!rf,
+     ...(rf?{paperAnchor:"rf-performance-controls",directionalSelection:true,cutoffOutcomes:true,
+       monteCarlo:{reason:"At least 10 resolved trades are needed."}}:{})});
  }
  function render(){
    const qqq=asset.value==="QQQBUSD";
    for(const [picker,key] of [[faTimeframe,"Failed Auction"],[vpFrame,"research-profile"],[trendFrame,"Trend Continuation"]])for(const option of picker.options)if(option.value!=="60")option.disabled=qqq&&!qqqPerformance.lowerFrames?.[option.value]?.[key];
-   if(qqq&&panel.dataset.resultsView==="forward"){switchButtons[0].click();return;}
+   if(qqq&&book.value!=="Order Flow Reversal"&&panel.dataset.resultsView==="forward"){switchButtons[0].click();return;}
    if(panel.dataset.resultsView==="forward")return;
    window.miscMonkClearManualPaperSelection?.();
    if(qqq){renderQqqPerformance();return;}
@@ -9905,7 +9914,7 @@ main>#panel-performance{
   const trendModes=new Set(["tc-pdh-long","tc-pdl-short","tc-vah-long","tc-val-short","tc-direct-pdh","tc-direct-pdl","tc-direct-vah","tc-direct-val"]);
   const reversalModes=new Set(["rf-pdh-short","rf-pdl-long"]);
   const trackBook = track => trendModes.has(track.mode)?"trend":reversalModes.has(track.mode)?"reversal":track.mode?.startsWith("vp-")?"profile":"failed";
-  const symbols = new Set(["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"]);
+  const symbols = new Set(["XAUTUSD","BTCUSD","ETHUSD","SOLUSD","QQQBUSD"]);
   const money = value => Number.isFinite(value) ? value.toLocaleString("en-IN",{maximumFractionDigits:8}) : "—";
   const stamp = value => new Date(value).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"});
   const pct = value => (100*value).toFixed(1)+"%";
@@ -9936,7 +9945,7 @@ main>#panel-performance{
     if(!selection){
       status.textContent="Select a reviewed setup to see paper-testing controls.";
     }else if(!count){
-      status.textContent=selection.reversal?"Select 1H close for paper testing. This timeframe is backtest-only.":"Paper recording is unavailable for this event and timeframe.";
+      status.textContent="Paper recording is unavailable for this event and timeframe.";
     }else{
       status.textContent=activeCount+" of "+count+" enabled"+(count===1?".":" for this selection.");
     }
@@ -10035,11 +10044,12 @@ main>#panel-performance{
     const choices=paperFrames.has(frame)&&symbols.has(symbol)?events.flatMap(([,name,mode,side])=>{
       if((!supported.has(mode)&&!trendModes.has(mode)&&!reversalModes.has(mode))||
          (mode==="vp-edge"&&frame!==60)||
-         (reversalModes.has(mode)&&(frame!==60||(mode==="rf-pdh-short")!==(side==="short")))||
+         (symbol==="QQQBUSD"&&!reversalModes.has(mode))||
+         (reversalModes.has(mode)&&(mode==="rf-pdh-short")!==(side==="short"))||
          (side!=="long"&&side!=="short"))return [];
       return [{key:trackKey(symbol,mode,side,frame),symbol,mode,side,frame,label:name}];
     }):[];
-    selection={choices,keys:choices.map(choice=>choice.key),reversal:book==="Order Flow Reversal"};
+    selection={choices,keys:choices.map(choice=>choice.key)};
     const playbook=book==="research-profile"?"Volume Profile / Value Migration":book;
     id("manual-paper-context").textContent="Paper testing · "+symbol+" · "+playbook+" · "+label+" · "+(frame===60?"1H":frame+"m");
     host.hidden=false;
@@ -10080,7 +10090,8 @@ main>#panel-performance{
   window.miscMonkLogManualPaperTrade=async(symbol,path,frame)=>{
     const {mode,side,entry,stop,target,closeAt,title}=path;
     const direction=side==="long"?1:-1;
-    if(!symbols.has(symbol)||!paperFrames.has(frame)||(!supported.has(mode)&&mode!=="vp-migrate"&&!trendModes.has(mode)&&!reversalModes.has(mode))||
+    if(!symbols.has(symbol)||(symbol==="QQQBUSD"&&!reversalModes.has(mode))||!paperFrames.has(frame)||
+       (!supported.has(mode)&&mode!=="vp-migrate"&&!trendModes.has(mode)&&!reversalModes.has(mode))||
        (reversalModes.has(mode)&&(frame!==60||(mode==="rf-pdh-short")!==(side==="short")))||
        (side!=="long"&&side!=="short")||path.stage!=="Setup confirmed"||
        ![entry,stop,target,closeAt].every(value=>Number.isFinite(value)&&value>0)||
