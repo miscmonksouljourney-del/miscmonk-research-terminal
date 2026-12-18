@@ -9972,7 +9972,7 @@ main>#panel-performance{
       const card=node("div");card.className="fa-paper-journal-card";
       const group=node("details");
       group.open=openJournals.has(track.key);
-      const summary=node("summary",track.symbol+" · "+track.label+" · "+frameLabel(track.frame));
+      const summary=node("summary",track.symbol+" · "+track.label+" · "+frameLabel(track.frame)+" ("+journalRows.length+")");
       summary.addEventListener("click",()=>{
         if(group.open)openJournals.delete(track.key);else openJournals.add(track.key);
       });
