@@ -8727,7 +8727,9 @@ setInterval(load,15*60*1000);
    svg("text",{x:27,y:139},"Start");
    svg("text",{x:420,y:139,"text-anchor":"end"},h.toLocaleString("en-IN")+" sessions");
  }
- function makeMonteCarloAnswers(rows,coverage,validationCopy){
+ function makeMonteCarloAnswers(rows,coverage,validationCopy,options={}){
+   const {segments=null,hasTargetHits=true,basis="gross"}=options;
+   const basisLabel=basis[0].toUpperCase()+basis.slice(1);
    let samples;
    const ordered=rows.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
    const wins=ordered.filter(t=>t[3]>0), losses=ordered.filter(t=>t[3]<0);
@@ -8740,7 +8742,9 @@ setInterval(load,15*60*1000);
    const fmt=x=>Number.isFinite(x)?r(x):"—";
    const pct=x=>Number.isFinite(x)?(x*100).toFixed(1)+"%":"—";
    const quantile=(a,p)=>a.length?a.slice().sort((x,y)=>x-y)[Math.floor((a.length-1)*p)]:NaN;
-   const blocks=days.slice(0,-4).flatMap((d,i)=>days[i+4]===d+4?[days.slice(i,i+5).map(k=>daily.get(k))]:[]);
+   const blocks=Array.isArray(segments)
+     ?segments.flatMap(segment=>segment.slice(0,-4).map((_,i)=>segment.slice(i,i+5).map(date=>daily.get(day(sec(date)))??[])))
+     :days.slice(0,-4).flatMap((d,i)=>days[i+4]===d+4?[days.slice(i,i+5).map(k=>daily.get(k))]:[]);
    const filled=blocks.filter(block=>block.some(values=>values.length));
    function simulate(){
      if(rows.length<10||blocks.length<3||!filled.length||ordered.some(t=>!daily.has(day(t[1]))))return null;
@@ -8782,13 +8786,20 @@ setInterval(load,15*60*1000);
    return function answer(q,horizonIndex,line,note){
      if(!rows.length){note("No resolved trades for this selection.");return;}
      if(q===1){
-       line(rows.length<10?"Observed gross win rate":"Estimated gross win probability",pct(wins.length/rows.length));
+       line(rows.length<10?"Observed "+basis+" win rate":"Estimated "+basis+" win probability",pct(wins.length/rows.length));
        if(rows.length<10)note("Too few resolved trades to use this as a next-trade estimate.");
-       line("Gross expectancy",fmt(mean(rows.map(t=>t[3]))));
+       line(basisLabel+" expectancy",fmt(mean(rows.map(t=>t[3]))));
        note("Historical baseline · "+wins.length+" wins / "+rows.length+" resolved trades. See question 7 for the uncertainty range.");
        return;
      }
      if(q===2){
+       if(!hasTargetHits){
+         line(basisLabel+" win rate",pct(wins.length/rows.length));
+         line("Historical average win / loss",fmt(mean(wins.map(t=>t[3])))+" / "+fmt(mean(losses.map(t=>t[3]))));
+         line(basisLabel+" expectancy",fmt(mean(rows.map(t=>t[3]))));
+         note("The private file contains final R outcomes, not target-hit flags or planned reward-to-risk ratios. It cannot compare untested targets.");
+         return;
+       }
        const hits=rows.filter(t=>t[2]===1);
        line("Target-hit rate · current stop policy",pct(hits.length/rows.length));
        line("Gross win rate",pct(wins.length/rows.length));
@@ -8800,14 +8811,14 @@ setInterval(load,15*60*1000);
      if(q===7){
        const rate=wins.length/rows.length,z=1.96,n=rows.length,den=1+z*z/n;
        const center=(rate+z*z/(2*n))/den,margin=z*Math.sqrt(rate*(1-rate)/n+z*z/(4*n*n))/den;
-       line("Resolved trades / distinct UTC exit sessions",n+" / "+distinct);
-       line("Gross win rate · approximate 95% interval",pct(center-margin)+" to "+pct(center+margin));
+       line("Resolved trades / distinct "+(segments?"CME trade dates":"UTC exit sessions"),n+" / "+distinct);
+       line(basisLabel+" win rate · approximate 95% interval",pct(center-margin)+" to "+pct(center+margin));
        note("The Wilson interval treats trades as independent. Clustering may widen uncertainty.");
        note(validationCopy);
        return;
      }
      if(samples===undefined)samples=simulate();
-     if(!samples){note("Simulation needs at least 10 resolved trades, verified exit dates, and three five-session blocks.");return;}
+     if(!samples){note("Simulation needs at least 10 resolved trades, verified session dates, and three five-session blocks.");return;}
      const horizon=q===3?1:horizonIndex===2?2:horizonIndex===1?1:0;
      const paths=samples[horizon];
      const targets=paths.filter(p=>p.first==="target"),limits=paths.filter(p=>p.first==="limit"),neither=paths.filter(p=>!p.first);
@@ -8833,7 +8844,7 @@ setInterval(load,15*60*1000);
        line("Longest losing run · 90th percentile",quantile(paths.map(p=>p.streak),.9)+" trades");
        line("Longest losing run observed",Math.max(...paths.map(p=>p.streak))+" trades");
      }
-     note("1,500 gross-R paths · five-session historical blocks · "+(horizon===0?"30 sessions, including eligible quiet days. Boundaries checked at session close.":(horizon===2?"60":"30")+" resolved trades. Boundaries checked at trade exit. Empty blocks are skipped.")+" Open-trade excursions and exchange fees are outside this dataset.");
+     note("1,500 "+basis+"-R paths · five-session historical blocks · "+(horizon===0?"30 sessions, including eligible quiet days. Boundaries checked at session close.":(horizon===2?"60":"30")+" resolved trades. Boundaries checked at trade exit. Empty blocks are skipped.")+" Open-trade excursions are not modeled."+(basis==="gross"?" Exchange fees are excluded.":""));
    }
  }
  function renderMonteCarloAnswer(output,answer,q,horizonIndex){
@@ -8857,12 +8868,12 @@ setInterval(load,15*60*1000);
    metrics:scoreMetrics,
    gross:sum,
    loadMonteCarloOverview,
-   attachQuestions(host,rows,coverage,validationCopy){
+   attachQuestions(host,rows,coverage,validationCopy,options){
      const group=$("fa-mc-question").closest(".fa-mc-selectors").cloneNode(true);
      const [picker,horizonPicker]=group.querySelectorAll("select"), horizon=horizonPicker.parentElement;
      for(const x of [picker,horizon])x.removeAttribute("id");
      const output=el("div","");output.className="fa-live-mc-answer";output.setAttribute("aria-live","polite");
-     const answer=makeMonteCarloAnswers(rows,coverage,validationCopy);
+     const answer=makeMonteCarloAnswers(rows,coverage,validationCopy,options);
      function display(){
        const q=Number(picker.value);
        horizon.hidden=q<4||q>6;
@@ -10278,4 +10289,4 @@ main>#panel-performance{
 #panel-overview .review-paper-actions small{color:#bdc6d7;font-size:11px}
 </style>
 
-<script src="cme-private-results.js?v=20261216-1" defer></script>
+<script src="cme-private-results.js?v=20261218-mc-questions" defer></script>

@@ -200,6 +200,19 @@ function showMonte(to,a,rows,rBasis,scope=''){
   };
   if(cache.has(rows))btn.onclick();
 }
+function showQuestions(to,a,rows,rBasis){
+  const wrap=el('section','cme-pr-questions'), host=el('div');
+  wrap.append(el('h4','','Monte Carlo questions'),host);
+  to.append(wrap);
+  const shared=root.miscMonkPerformanceEvidence;
+  if(!shared?.attachQuestions){host.append(el('p','comparison-note','Reload to load the current question panel.'));return;}
+  // Bucket by the session already supplied by the private import. No exit-time
+  // or target-hit data is inferred. Equal timestamps retain file order.
+  const tape=rows.map(([date,value])=>{const t=Date.parse(date+'T00:00:00Z')/1000;return [t,t,null,value];});
+  shared.attachQuestions(host,tape,[...a.covered],
+    'Historical resampling of the private CME backtest, not a live forecast or out-of-sample validation.',
+    {segments:a.segments,hasTargetHits:false,basis:rBasis});
+}
 function resultMatrix(to, a, book, current, jump){
   const wrap=el('div','cme-pr-matrix'),table=el('table'),head=el('thead'),hdr=el('tr'),body=el('tbody');
   wrap.setAttribute('aria-label','Results by setup and timeframe');wrap.tabIndex=0;
@@ -260,6 +273,7 @@ function render(){
         trend.append(el('h4','','Cumulative '+c.rBasis+' R'),chart(stats(c.trades).curve));
         charts.append(trend);target.body.append(charts);
       }else target.body.append(el('p','comparison-note','Backtest ran. No resolved trades in this selection.'));
+      showQuestions(target.body,a,c.trades,c.rBasis);
       resultMatrix(target.body,a,selection.book,c,(name,frame)=>{selection.setup=name;selection.frame=frame;reset();render();});
     }else{
       if(!c.variants.some(v=>v.name===target.variant))target.variant='';
@@ -282,7 +296,7 @@ function render(){
 function init(){
   const asset=byId('asset'),pp=byId('panel-performance'),rr=byId('panel-research');
   if(!asset||!pp||!rr)return;
-  const st=el('style');st.textContent='.cme-private-result[hidden]{display:none!important}html[data-asset-kind="cme"] :is(#panel-performance,#panel-research)>.cme-availability:not(.cme-private-result){display:none!important}.cme-private-result .cme-pr-controls{display:flex;gap:6px 10px;align-items:end;flex-wrap:wrap;margin:8px 0}.cme-private-result .cme-pr-controls label{display:grid;gap:3px;color:#d5c8e5;font-size:12px;min-width:0}.cme-private-result .cme-pr-controls a{padding:.35em;color:#ebd0a2}.cme-private-result input[type="file"]{max-width:100%;color:inherit}.cme-private-result .cme-pr-body{margin-top:9px}.cme-private-result svg{display:block;max-width:100%;height:auto;max-height:225px}.cme-private-result .cme-pr-mc{margin-top:8px}.cme-private-result .cme-pr-charts{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;margin:8px 0 12px}.cme-private-result .cme-pr-charts .cme-pr-mc,.cme-private-result .cme-pr-charts .cme-pr-trend{min-width:0;margin-top:0}@media(max-width:640px){.cme-private-result .cme-pr-charts{grid-template-columns:minmax(0,1fr)}}.cme-private-result .cme-pr-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px}.cme-private-result .cme-pr-metrics div{border-inline-start:1px solid #7d6b9159;padding-inline-start:5px}.cme-private-result dt{color:#c8bed3;font-size:11px}.cme-private-result dd{margin:3px 0;color:#edce99;font-variant-numeric:tabular-nums}.cme-private-result .cme-pr-matrix{overflow-x:auto}.cme-private-result .cme-pr-matrix table{width:100%;min-width:650px;font-size:12px}.cme-private-result .cme-pr-matrix th,.cme-private-result .cme-pr-matrix td{padding:4px}.cme-private-result .cme-pr-matrix button[aria-pressed="true"]{border-color:#d9b875;color:#edce99}.cme-private-result .rs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:640px){.cme-private-result .rs-grid{grid-template-columns:minmax(0,1fr)}}';
+  const st=el('style');st.textContent='.cme-private-result[hidden]{display:none!important}html[data-asset-kind="cme"] :is(#panel-performance,#panel-research)>.cme-availability:not(.cme-private-result){display:none!important}.cme-private-result .cme-pr-controls{display:flex;gap:6px 10px;align-items:end;flex-wrap:wrap;margin:8px 0}.cme-private-result .cme-pr-controls label{display:grid;gap:3px;color:#d5c8e5;font-size:12px;min-width:0}.cme-private-result .cme-pr-controls a{padding:.35em;color:#ebd0a2}.cme-private-result input[type="file"]{max-width:100%;color:inherit}.cme-private-result .cme-pr-body{margin-top:9px}.cme-private-result svg{display:block;max-width:100%;height:auto;max-height:225px}.cme-private-result .cme-pr-mc{margin-top:8px}.cme-private-result .cme-pr-questions{margin:10px 0 12px;padding-top:8px;border-top:1px solid #7d6b9159}.cme-private-result .cme-pr-questions .fa-mc-selectors{display:flex;flex-wrap:wrap;gap:8px 12px;margin-bottom:6px}.cme-private-result .cme-pr-questions label{display:grid;gap:3px;min-width:0;color:#d5c8e5;font-size:12px}.cme-private-result .cme-pr-questions label:first-child{flex:1 1 230px}.cme-private-result .cme-pr-questions label[hidden]{display:none}.cme-private-result .cme-pr-questions select{max-width:100%;min-width:0}.cme-private-result .cme-pr-questions .fa-mc-answer-row{display:flex;justify-content:space-between;gap:8px}.cme-private-result .cme-pr-questions .fa-mc-answer-value{color:#edce99;text-align:right}.cme-private-result .cme-pr-charts{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;margin:8px 0 12px}.cme-private-result .cme-pr-charts .cme-pr-mc,.cme-private-result .cme-pr-charts .cme-pr-trend{min-width:0;margin-top:0}@media(max-width:640px){.cme-private-result .cme-pr-charts{grid-template-columns:minmax(0,1fr)}}.cme-private-result .cme-pr-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px}.cme-private-result .cme-pr-metrics div{border-inline-start:1px solid #7d6b9159;padding-inline-start:5px}.cme-private-result dt{color:#c8bed3;font-size:11px}.cme-private-result dd{margin:3px 0;color:#edce99;font-variant-numeric:tabular-nums}.cme-private-result .cme-pr-matrix{overflow-x:auto}.cme-private-result .cme-pr-matrix table{width:100%;min-width:650px;font-size:12px}.cme-private-result .cme-pr-matrix th,.cme-private-result .cme-pr-matrix td{padding:4px}.cme-private-result .cme-pr-matrix button[aria-pressed="true"]{border-color:#d9b875;color:#edce99}.cme-private-result .rs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:640px){.cme-private-result .rs-grid{grid-template-columns:minmax(0,1fr)}}';
   doc.head.append(st);
   performance=card(pp,'Performance');research=card(rr,'Research');
   asset.addEventListener('change',render);render();
