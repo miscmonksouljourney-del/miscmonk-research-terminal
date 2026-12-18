@@ -468,8 +468,8 @@ html[data-asset-kind="cme"] :is(#panel-heatmap,#panel-overview,#panel-performanc
 
 html[data-asset-kind="delta-qqq"] :is(#panel-research,#sequence-visible,#panel-research-chat)>:not(.qqq-availability){display:none!important}
 html[data-asset-kind="delta-qqq"] #panel-performance>:not(.performance-toolbar,#fa-directional-history,#reviewed-forward-results){display:none!important}
-html[data-asset-kind="delta-qqq"] #panel-performance:not([data-rf-reviewed]) :is(.performance-results-switch,#manual-paper-setup),
-html[data-asset-kind="delta-qqq"] #panel-performance:not([data-rf-reviewed]):not([data-mm-basket]) #fa-selection-mc{display:none!important}
+html[data-asset-kind="delta-qqq"] #panel-performance:not([data-rf-reviewed]) .performance-results-switch,
+html[data-asset-kind="delta-qqq"] #panel-performance:not([data-rf-reviewed]):not([data-mm-basket]) :is(#fa-selection-mc,#manual-paper-setup){display:none!important}
 html[data-asset-kind="delta-qqq"] #panel-performance :is(#fa-usd-results,#fa-paper-candidate-legend){display:none!important}
 
 html[data-asset-kind="delta-qqq"] #panel-performance #fa-directional-fills:not([hidden]){display:block!important}
@@ -9491,7 +9491,20 @@ setInterval(load,15*60*1000);
    const allEvents=!picked.size&&(options.qqq&&book.value==="Failed Auction"||!isProfile)&&eventFilter==="all";
    const paperLabel=allEvents?"All events":selected[1];
    let paperEvents=[selected];
-   if(!isProfile&&!selected[3]){
+   if(basket){
+     paperEvents=components.map(({id,label})=>{
+       if(book.value==="Failed Auction"){
+         const setup=groups.slice(1).flatMap(([,items])=>items).find(item=>item[0]===id);
+         return setup??[id,label,null,null];
+       }
+       if(book.value==="research-profile"){
+         const [mode,side]=id.split("|");
+         return [id,label,mode,side];
+       }
+       if(book.value==="Trend Continuation")return [id,label,id,directRisk[id]?.[0]??(id.endsWith("long")?"long":"short")];
+       return rfEvents.find(item=>item[0]===id)??[id,label,null,null];
+     });
+   }else if(!isProfile&&!selected[3]){
      const tracks=new Map();
      for(const [,items] of groups.slice(1))for(const item of items){
        if(!allEvents&&item[2]!==selected[2])continue;
@@ -9501,9 +9514,9 @@ setInterval(load,15*60*1000);
      paperEvents=[...tracks.values()];
    }
    const paperHost=$("manual-paper-setup");
-   const anchor=$(options.paperAnchor??(isProfile?"vp-reviewed-frame-label":"manual-paper-home"));
+   const anchor=$(options.paperAnchor??(basket&&book.value==="Failed Auction"?"manual-paper-home":isProfile?"vp-reviewed-frame-label":"manual-paper-home"));
    if(anchor.nextElementSibling!==paperHost)anchor.after(paperHost);
-   if(!options.disablePaper)window.miscMonkManualPaperSelection?.(asset.value,paperEvents,selectedFrame,paperLabel,book.value);
+   if(basket||!options.disablePaper)window.miscMonkManualPaperSelection?.(asset.value,paperEvents,selectedFrame,paperLabel,book.value,!!basket);
    const label=(allEvents?"All events · preview: ":emptyPicked?"Default preview · ":"")+selected[1]+" · "+tfLabel+" · Full sample";
    get("trend-context").textContent=label+" · "+selectedRows.length+" resolved "+(selectedRows.length===1?"trade":"trades")+" · by exit time";
    get("trend-result").textContent=selectedRows.length?r(sum(selectedRows)):"—";
@@ -10107,12 +10120,14 @@ main>#panel-performance{
     const activeCount=tracks.filter(track=>track.active&&selection?.keys.includes(track.key)).length;
     if(!selection){
       status.textContent="Select a reviewed setup to see paper-testing controls.";
+    }else if(selection.blocked?.length){
+      status.textContent="Play is unavailable for this full selection. Remove backtest-only setups: "+selection.blocked.join(", ")+".";
     }else if(!count){
       status.textContent="Paper recording is unavailable for this event and timeframe.";
     }else{
       status.textContent=activeCount+" of "+count+" enabled"+(count===1?".":" for this selection.");
     }
-    id("manual-paper-play").disabled=!count||activeCount===count||storageError;
+    id("manual-paper-play").disabled=!count||activeCount===count||storageError||!!selection?.blocked?.length;
     id("manual-paper-pause").disabled=!activeCount||storageError;
     const heading=node("h3","Paper-trade journal");
     const note=node("p","Tracks are stored in this browser. Keep the dashboard open to capture new signals for all enabled assets, regardless of the asset you’re viewing. Fills use the modeled signal close and completed minute candles, before costs. Pausing blocks new entries and keeps existing positions under review.");
@@ -10203,16 +10218,18 @@ main>#panel-performance{
     }
     journal.replaceChildren(...children);
   }
-  window.miscMonkManualPaperSelection=(symbol,events,frame,label,book)=>{
+  window.miscMonkManualPaperSelection=(symbol,events,frame,label,book,requireAll=false)=>{
+    const skipped=[];
     const choices=paperFrames.has(frame)&&symbols.has(symbol)?events.flatMap(([,name,mode,side])=>{
       if((!supported.has(mode)&&!trendModes.has(mode)&&!reversalModes.has(mode))||
          (mode==="vp-edge"&&frame!==60)||
          (symbol==="QQQBUSD"&&!reversalModes.has(mode))||
          (reversalModes.has(mode)&&(mode==="rf-pdh-short")!==(side==="short"))||
-         (side!=="long"&&side!=="short"))return [];
+         (side!=="long"&&side!=="short")){skipped.push(name);return [];}
       return [{key:trackKey(symbol,mode,side,frame),symbol,mode,side,frame,label:name}];
     }):[];
-    selection={choices,keys:choices.map(choice=>choice.key)};
+    selection={choices,keys:choices.map(choice=>choice.key),blocked:!requireAll?[]:
+      choices.length===events.length?[]:skipped.length?skipped:events.map(item=>item[1])};
     const playbook=book==="research-profile"?"Volume Profile / Value Migration":book;
     id("manual-paper-context").textContent="Paper testing · "+symbol+" · "+playbook+" · "+label+" · "+(frame===60?"1H":frame+"m");
     host.hidden=false;
@@ -10232,9 +10249,12 @@ main>#panel-performance{
       }
     });
   }
-  const changeCurrent=playing=>void setPlaying(playing).catch(()=>{
-    id("manual-paper-setup-status").textContent="Could not save strategies. Try again in this browser.";
-  });
+  const changeCurrent=playing=>{
+    if(playing&&selection?.blocked?.length)return;
+    void setPlaying(playing).catch(()=>{
+      id("manual-paper-setup-status").textContent="Could not save strategies. Try again in this browser.";
+    });
+  };
   id("manual-paper-play").addEventListener("click",()=>changeCurrent(true));
   id("manual-paper-pause").addEventListener("click",()=>changeCurrent(false));
   forwardBook.addEventListener("change",render);
