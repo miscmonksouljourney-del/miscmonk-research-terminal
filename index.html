@@ -1990,7 +1990,7 @@ function miscMonkTradeSharpe(values){
 <section class="fa-matrix-events" aria-labelledby="fa-directional-events-title">
 <h4 id="fa-directional-events-title">Playbook events</h4>
 <div class="fa-structure-scroll"><table aria-label="Gross R by event and entry timeframe"><thead><tr><th scope="col">Events</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="fa-directional-summary"></tbody></table></div>
-<p class="comparison-note">Gross R before costs. Overall rows combine both directions per event family. Each cell shows the total before costs and how many trades it comes from. Select a cell to see its win rate, average result per trade and biggest drawdown. A dash means no resolved trades. The full sample shows what happened historically; it does not validate an edge on new data.</p></section></div>
+<p class="comparison-note">Gross R before costs. Overall rows combine both directions per event family. Each cell shows total Gross R, trade count, and gross expectancy (R per trade). Select a cell to see its win rate, average result per trade and biggest drawdown. A dash means no resolved trades. The full sample shows what happened historically; it does not validate an edge on new data.</p></section></div>
 <section id="rf-results-matrix" aria-labelledby="rf-results-heading" hidden>
  <h4 id="rf-results-heading">Playbook events</h4><div class="fa-structure-scroll"><table aria-labelledby="rf-results-heading"><thead><tr><th scope="col">Event</th><th scope="col">1H close</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="rf-results-rows"></tbody></table></div>
  <p class="comparison-note">Gross R after modeled exit slippage, before fees and funding. The 1H reclaim arms lower-timeframe entries. Wick-only sweeps are a subtype, not a separate result. A dash means no resolved trades.</p>
@@ -8550,6 +8550,19 @@ setInterval(load,15*60*1000);
  const r=x=>(x<0?"−":x>0?"+":"")+Math.abs(x).toFixed(2)+"R";
  const el=(tag,value)=>Object.assign(document.createElement(tag),{textContent:value});
  const sum=rows=>rows.reduce((a,x)=>a+x[3],0);
+ const expectancyLine=(gross,n)=>{
+   if(!n||!Number.isFinite(gross))return "";
+   const value=gross/n;
+   if(value&&Math.abs(value)<.0005)return value>0?"+<0.001R/trade":"−<0.001R/trade";
+   return (value<0?"−":value>0?"+":"")+Math.abs(value).toFixed(3)+"R/trade";
+ };
+ const addCellExpectancy=(btn,gross,n)=>{
+   const text=expectancyLine(gross,n);
+   if(!text)return;
+   const small=el("small",text);small.title="Gross expectancy: average R per resolved trade.";
+   btn.append(small);
+   btn.setAttribute("aria-label",(btn.getAttribute("aria-label")??"")+" · Gross expectancy "+text);
+ };
  function evidenceStatus(study){
    if(!study)return ["not-tested","Not yet validated"];
    if(study.state==="insufficient")return ["inconclusive","Inconclusive · insufficient fresh data"];
@@ -9040,6 +9053,7 @@ setInterval(load,15*60*1000);
          button.setAttribute("aria-label",option.textContent+", "+label+", "+count+(trades.length?", "+result:""));
          button.setAttribute("aria-pressed",String(chosenCell(option.value,tf,vpSide.value===option.value&&selectedFrame===tf)));
          button.append(el("small",count));
+         addCellExpectancy(button,sum(trades),trades.length);
          button.addEventListener("click",()=>{
            vpSide.value=togglePick(option.value,tf);
            vpFrame.value=String(tf);
@@ -9109,6 +9123,7 @@ setInterval(load,15*60*1000);
        button.setAttribute("aria-label",option.textContent+" · "+label+" · "+sample.length+" resolved trades");
        button.setAttribute("aria-pressed",String(chosenCell(option.value,frame,option.value===id&&frame===tf)));
        button.append(el("small",sample.length+" trades"));
+       addCellExpectancy(button,sum(sample),sample.length);
        button.onclick=()=>{trendSelect.value=togglePick(option.value,frame);trendFrame.value=String(frame);limit=20;render();};
        cell.append(button);row.append(cell);
      }
@@ -9162,6 +9177,7 @@ setInterval(load,15*60*1000);
        btn.type="button";btn.setAttribute("aria-pressed",String(chosenCell(item[0],frame,item[0]===selected[0]&&frame===tf)));
        btn.setAttribute("aria-label",item[1]+" · "+label+" · "+(group?sample.length+" resolved trades":"replay unavailable"));
        btn.append(el("small",group?sample.length+" trades":"Unavailable"));
+       addCellExpectancy(btn,sum(sample),sample.length);
        btn.disabled=!group;
        btn.onclick=()=>{rfSelect.value=togglePick(item[0],frame);rfFrame.value=String(frame);limit=20;render();};
        cell.append(btn);row.append(cell);
@@ -9238,7 +9254,7 @@ setInterval(load,15*60*1000);
        const button=el("button",group.length?r(sum(group)):"—");button.type="button";button.disabled=!exists;
        button.setAttribute("aria-label",label+" · "+frameName(tf,id==="vp-migrate|both")+" · "+(exists?group.length+" resolved trades":"No reviewed backtest"));
        button.setAttribute("aria-pressed",String(chosenCell(id,tf,id===activeId&&tf===currentFrame)));
-       button.append(el("small",exists?group.length+(group.length===1?" trade":" trades"):"Not tested"));button.onclick=()=>choose(id,tf);cell.append(button);tr.append(cell);
+       button.append(el("small",exists?group.length+(group.length===1?" trade":" trades"):"Not tested"));addCellExpectancy(button,sum(group),group.length);button.onclick=()=>choose(id,tf);cell.append(button);tr.append(cell);
      }
      return tr;
    };
@@ -9404,6 +9420,7 @@ setInterval(load,15*60*1000);
         btn.append(el("span",result));
         if(candidate)btn.dataset.paperCandidate=candidate.toLowerCase();
         if(n)btn.append(el("small",n+" "+(n===1?"trade":"trades")));
+        addCellExpectancy(btn,gross,n);
         btn.onclick=()=>{
           pickFA(id,tf);
         };
@@ -10509,4 +10526,4 @@ main>#panel-performance{
 #panel-overview .review-paper-actions small{color:#bdc6d7;font-size:11px}
 </style>
 
-<script src="cme-private-results.js?v=20261218-setup-basket" defer></script>
+<script src="cme-private-results.js?v=20261218-expectancy" defer></script>
