@@ -129,7 +129,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports={parse,stats,makeS
 if(!root||!root.document)return;
 const doc=root.document, cache=new WeakMap(), performanceScopes=new WeakMap();
 let bundle=null, selection=null, generation=0, performance,research, mixScope='';
-const mixes=new Set();
+const mixes=new Map();
+const cellKey=c=>JSON.stringify([c.setup,c.timeframe]);
 function clearMix(){mixes.clear();mixScope='';}
 function poolByDay(a,rows){
   const daily=new Map([...a.covered].map(d=>[d,0]));
@@ -281,7 +282,7 @@ function resultMatrix(to, a, book, current, jump){
     for(const f of frames){
       const td=el('td'), c=list.find(x=>x.setup===name&&x.timeframe===f);
       if(!c){td.textContent='—';}else{
-        const b=el('button','','');b.type='button';b.setAttribute('aria-pressed',String(mixes.size?mixes.has(c.setup)&&c.timeframe===current.timeframe:c===current));
+        const b=el('button','','');b.type='button';b.setAttribute('aria-pressed',String(mixes.size?mixes.has(cellKey(c)):c===current));
         b.disabled=c.status!=='tested';
         const n=c.trades?.length??0;
         const total=c.status==='tested'&&n?c.trades.reduce((sum,t)=>sum+t[1],0):null;
@@ -329,25 +330,25 @@ function render(){
     }
     if(page==='Performance')dateControls(target.body,a,period);
     const jump=other=>{
-      const scope=[symbol,selection.book,other.timeframe,other.rBasis].join('|');
+      const scope=[symbol,selection.book,other.rBasis].join('|'),key=cellKey(other);
       if(mixScope!==scope){clearMix();mixScope=scope;}
-      if(mixes.has(other.setup))mixes.delete(other.setup);else mixes.add(other.setup);
-      selection.setup=mixes.has(other.setup)?other.setup:[...mixes].at(-1)??other.setup;
-      selection.frame=other.timeframe;reset();render();
+      if(mixes.has(key))mixes.delete(key);else mixes.set(key,other);
+      const chosen=mixes.get(key)??[...mixes.values()].at(-1)??other;
+      selection.setup=chosen.setup;selection.frame=chosen.timeframe;reset();render();
     };
     if(c.status==='unavailable'){target.body.append(el('p','comparison-note','Not backtested. '+(c.reason||'No verified results for this selection.')));if(page==='Performance')resultMatrix(target.body,view,selection.book,c,jump);continue;}
     const stop=c.stop?' · Playbook stop: '+c.stop:'';
     if(page==='Performance'){
-      const components=view.cohorts.filter(o=>o.status==='tested'&&o.playbook===c.playbook&&o.timeframe===c.timeframe&&o.rBasis===c.rBasis&&mixes.has(o.setup));
+      const components=view.cohorts.filter(o=>o.status==='tested'&&o.playbook===c.playbook&&o.rBasis===c.rBasis&&mixes.has(cellKey(o)));
       const mixed=components.length>1;
       const trades=mixed?components.flatMap(o=>o.trades).sort((a,b)=>a[0].localeCompare(b[0])):c.trades;
       const daily=mixed?poolByDay(view,trades):null;
       const basis=c.rBasis==='gross'?'Gross R before fees':'Net R as modeled';
-      const note=mixed?components.map(o=>o.setup).join(' + ')+' · '+basis+
+      const note=mixed?components.map(o=>o.setup+' ('+o.timeframe+')').join(' + ')+' · '+basis+
         ' · Session Sharpe: '+(root.miscMonkTradeSharpe?.(daily.map(t=>t[1]))??'—')+
-        ' (not annualized). Same-date results are pooled; trades can overlap. Click a highlighted cell to remove it.'
+        ' (not annualized). Selected versions are counted separately, even when trades overlap. Click a highlighted cell to remove it.'
         :basis+stop+(c.reason?' · '+c.reason:'');
-      target.body.append(el('h3','',(mixed?components.length+' selected setups':c.setup)+' · '+c.timeframe),el('p','comparison-note',note),metric(trades,c.rBasis,daily));
+      target.body.append(el('h3','',(mixed?components.length+' selected setups':c.setup)+' · '+(mixed?[...new Set(components.map(o=>o.timeframe))].join(' + '):c.timeframe)),el('p','comparison-note',note),metric(trades,c.rBasis,daily));
       if(trades.length){
         const charts=el('div','cme-pr-charts'), trend=el('div','cme-pr-trend');
         showMonte(charts,view,trades,c.rBasis,'',mixed||mixScope!=='');
