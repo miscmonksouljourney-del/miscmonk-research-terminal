@@ -468,7 +468,8 @@ html[data-asset-kind="cme"] :is(#panel-heatmap,#panel-overview,#panel-performanc
 
 html[data-asset-kind="delta-qqq"] :is(#panel-research,#sequence-visible,#panel-research-chat)>:not(.qqq-availability){display:none!important}
 html[data-asset-kind="delta-qqq"] #panel-performance>:not(.performance-toolbar,#fa-directional-history,#reviewed-forward-results){display:none!important}
-html[data-asset-kind="delta-qqq"] #panel-performance:not([data-rf-reviewed]) :is(.performance-results-switch,#manual-paper-setup,#fa-selection-mc){display:none!important}
+html[data-asset-kind="delta-qqq"] #panel-performance:not([data-rf-reviewed]) :is(.performance-results-switch,#manual-paper-setup),
+html[data-asset-kind="delta-qqq"] #panel-performance:not([data-rf-reviewed]):not([data-mm-basket]) #fa-selection-mc{display:none!important}
 html[data-asset-kind="delta-qqq"] #panel-performance :is(#fa-usd-results,#fa-paper-candidate-legend){display:none!important}
 
 html[data-asset-kind="delta-qqq"] #panel-performance #fa-directional-fills:not([hidden]){display:block!important}
@@ -8510,6 +8511,21 @@ setInterval(load,15*60*1000);
  const reviewedValidation=new Map();
  let active=true,bundle,loading,failed=false,limit=20,event="base",frame=60;
  const eventPicker=get("event-picker"),overallSection=table.querySelector(".fa-matrix-overall");
+ const picked=new Set(),mixCache=new Map();
+ let pickFrame=null,pendingMix=null,emptyPicked=false;
+ function clearPicks(){picked.clear();pickFrame=null;emptyPicked=false;pendingMix?.worker.terminate();pendingMix=null;panel.removeAttribute("data-mm-basket");}
+ function togglePick(id,tf){
+   if(pickFrame!==tf){clearPicks();pickFrame=tf;}
+   if(picked.has(id))picked.delete(id);else picked.add(id);
+   emptyPicked=!picked.size;
+   if(picked.size<=1){pendingMix?.worker.terminate();pendingMix=null;}
+   return picked.has(id)?id:[...picked].at(-1)??id;
+ }
+ const chosenCell=(id,tf,single)=>picked.size?pickFrame===tf&&picked.has(id):!emptyPicked&&single;
+ function pickFA(id,tf){
+   if(families.some(row=>row[0]===id)){selectEvent(id,tf);return;}
+   event=togglePick(id,tf);if(!picked.size)event="base";frame=tf;eventFilter="all";syncDirectionalEvent("all");limit=20;render();
+ }
  let eventFilter="all";
  const families=groups[0][1];
  const familyGroup=new Map([["base","base"],["rotation","rotate"],["close","close"]]);
@@ -8518,6 +8534,7 @@ setInterval(load,15*60*1000);
    ...playbookGroups
  ],id=>selectEvent(id));
  function selectEvent(id,tf=frame){
+   clearPicks();
    eventFilter=id;
    event=id==="all"?"base":id;
    frame=tf;
@@ -9021,14 +9038,14 @@ setInterval(load,15*60*1000);
          const button=el("button",result);
          button.type="button";
          button.setAttribute("aria-label",option.textContent+", "+label+", "+count+(trades.length?", "+result:""));
-         button.setAttribute("aria-pressed",String(vpSide.value===option.value&&selectedFrame===tf));
+         button.setAttribute("aria-pressed",String(chosenCell(option.value,tf,vpSide.value===option.value&&selectedFrame===tf)));
          button.append(el("small",count));
          button.addEventListener("click",()=>{
-           vpSide.value=option.value;
+           vpSide.value=togglePick(option.value,tf);
            vpFrame.value=String(tf);
            limit=20;
            render();
-           if(!selectedMC.hidden)selectedMC.scrollIntoView({block:"start"});
+
          });
          cell.append(button);
        }
@@ -9048,14 +9065,14 @@ setInterval(load,15*60*1000);
  const rfEvents=[["rf-pdh-short","PDH failed breakout → VAH · Short","rf-pdh-short","short"],["rf-pdl-long","PDL failed breakout → VAL · Long","rf-pdl-long","long"]];
  let rfData,rfLoading,rfFailed=false;
  const rfFrame=$("rf-reviewed-frame");
- rfSelect.onchange=rfFrame.onchange=()=>{limit=20;render();};
+ rfSelect.onchange=rfFrame.onchange=()=>{clearPicks();limit=20;render();};
  $("rf-rulebook").onclick=()=>window.miscMonkOpenRangeFailureGuide?.(rfSelect.value,Number(rfFrame.value));
  const trendFrame=$("trend-reviewed-frame");
- trendFrame.onchange=()=>{limit=20;render();};
+ trendFrame.onchange=()=>{clearPicks();limit=20;render();};
  const trendSelect=$("trend-reviewed-event"),trendMatrix=$("trend-results-matrix");
  const directRisk={"tc-direct-pdh":["long","VAH","2R"],"tc-direct-pdl":["short","VAL","2R"],"tc-direct-vah":["long","POC","PDH"],"tc-direct-val":["short","POC","PDL"]};
  let trendData,trendLoading,trendFailed=false;
- trendSelect.onchange=()=>{limit=20;render();};
+ trendSelect.onchange=()=>{clearPicks();limit=20;render();};
  $("trend-reviewed-guide").onclick=()=>window.miscMonkOpenTrendGuide?.(trendSelect.value,Number(trendFrame.value));
  function trendScoreRows(trades){
    return trades.map(t=>[t.entryAt,t.exitAt%86400===0&&t.exitAt>t.entryAt?t.exitAt-1:t.exitAt,Number(t.outcome==="target"),t.side*(t.exit-t.entry)/t.unit,
@@ -9090,9 +9107,9 @@ setInterval(load,15*60*1000);
        const cell=el("td",""),button=el("button",sample.length?r(sum(sample)):"—");
        button.type="button";
        button.setAttribute("aria-label",option.textContent+" · "+label+" · "+sample.length+" resolved trades");
-       button.setAttribute("aria-pressed",String(option.value===id&&frame===tf));
+       button.setAttribute("aria-pressed",String(chosenCell(option.value,frame,option.value===id&&frame===tf)));
        button.append(el("small",sample.length+" trades"));
-       button.onclick=()=>{trendSelect.value=option.value;trendFrame.value=String(frame);limit=20;render();};
+       button.onclick=()=>{trendSelect.value=togglePick(option.value,frame);trendFrame.value=String(frame);limit=20;render();};
        cell.append(button);row.append(cell);
      }
      return row;
@@ -9101,7 +9118,8 @@ setInterval(load,15*60*1000);
    bandTitle.colSpan=frames.length+1;band.append(bandTitle);
    band.className="fa-matrix-band";
    $("trend-results-rows").replaceChildren(...scored.slice(0,4),band,...scored.slice(4));
-   renderSelection([id,activeOption.textContent,id,direction],tfLabel,tf,rows,sec(first),sec(last)+86400,coverage,{paperAnchor:"trend-reviewed-controls",directionalSelection:true});
+   renderSelection([id,activeOption.textContent,id,direction],tfLabel,tf,rows,sec(first),sec(last)+86400,coverage,{paperAnchor:"trend-reviewed-controls",directionalSelection:true,
+     mix:Array.from(trendSelect.options).flatMap(o=>{const g=tape.tapes[o.value+":"+tf];return g?[{id:o.value,label:o.textContent,rows:trendScoreRows(g.rows)}]:[];})});
  }
  let reversalMC,reversalMCPending,reversalMCFailed=false;
  function loadReversalMC(encoded){
@@ -9141,11 +9159,11 @@ setInterval(load,15*60*1000);
      for(const [frame,label] of frames){
        const cell=el("td",""),group=getGroup(item[0],frame),sample=group?.rows??[];
        const btn=el("button",sample.length?r(sum(sample)):"—");
-       btn.type="button";btn.setAttribute("aria-pressed",String(item[0]===selected[0]&&frame===tf));
+       btn.type="button";btn.setAttribute("aria-pressed",String(chosenCell(item[0],frame,item[0]===selected[0]&&frame===tf)));
        btn.setAttribute("aria-label",item[1]+" · "+label+" · "+(group?sample.length+" resolved trades":"replay unavailable"));
        btn.append(el("small",group?sample.length+" trades":"Unavailable"));
        btn.disabled=!group;
-       btn.onclick=()=>{rfSelect.value=item[0];rfFrame.value=String(frame);limit=20;render();};
+       btn.onclick=()=>{rfSelect.value=togglePick(item[0],frame);rfFrame.value=String(frame);limit=20;render();};
        cell.append(btn);row.append(cell);
      }
      return row;
@@ -9155,10 +9173,11 @@ setInterval(load,15*60*1000);
      (tf===60&&info?.mc?.n===info?.rows?.length?info?.mc:null)??
      {reason:!info?"No reviewed backtest for this selection.":reversalMCFailed||reversalMC?"Simulation unavailable for this selection.":"Loading simulation…"};
    renderSelection(selected,tfLabel,tf,info?.rows??[],start,end,tape.coverage,{
-     monteCarlo,paperAnchor:"rf-performance-controls",directionalSelection:true,disablePaper:!info,cutoffOutcomes:true
+     monteCarlo,paperAnchor:"rf-performance-controls",directionalSelection:true,disablePaper:!info,cutoffOutcomes:true,
+     mix:rfEvents.flatMap(([id,label])=>{const g=getGroup(id,tf);return g?[{id,label,rows:g.rows}]:[];})
    });
  }
- for(const control of [vpSide,vpFrame])control.addEventListener("change",()=>{limit=20;render();});
+ for(const control of [vpSide,vpFrame])control.addEventListener("change",()=>{clearPicks();limit=20;render();});
  function renderQqqPerformance(){
    const fa=book.value==="Failed Auction",profile=book.value==="research-profile",trend=book.value==="Trend Continuation",rf=book.value==="Order Flow Reversal";
    const booksAt=tf=>tf===60?qqqPerformance.books:qqqPerformance.lowerFrames?.[tf];
@@ -9218,7 +9237,7 @@ setInterval(load,15*60*1000);
        const cell=el("td",""),group=sample(id,tf),exists=available(id,tf);
        const button=el("button",group.length?r(sum(group)):"—");button.type="button";button.disabled=!exists;
        button.setAttribute("aria-label",label+" · "+frameName(tf,id==="vp-migrate|both")+" · "+(exists?group.length+" resolved trades":"No reviewed backtest"));
-       button.setAttribute("aria-pressed",String(id===activeId&&tf===currentFrame));
+       button.setAttribute("aria-pressed",String(chosenCell(id,tf,id===activeId&&tf===currentFrame)));
        button.append(el("small",exists?group.length+(group.length===1?" trade":" trades"):"Not tested"));button.onclick=()=>choose(id,tf);cell.append(button);tr.append(cell);
      }
      return tr;
@@ -9226,11 +9245,12 @@ setInterval(load,15*60*1000);
    const band=title=>{
      const tr=el("tr",""),th=el("th",title);th.colSpan=visibleFrames.length+1;tr.className="fa-matrix-band";tr.append(th);return tr;
    };
-   let selected;
+   let selected,mixItems=[];
    if(fa){
      const shown=groups.flatMap(([,items])=>items);
+     mixItems=shown.filter(i=>!isFamily(i[0]));
      selected=shown.find(item=>item[0]===event)??shown[0];
-     const row=item=>cellFor(item,selected[0],(id,tf)=>selectEvent(id,tf));
+     const row=item=>cellFor(item,selected[0],pickFA);
      const family=familyGroup.get(eventFilter),allEvents=eventFilter==="all",visible=allEvents?families:families.filter(([id])=>id===eventFilter);
      overallSection.hidden=!visible.length;
      get("overall").replaceChildren(...visible.map(row));
@@ -9244,14 +9264,16 @@ setInterval(load,15*60*1000);
        const [id,side]=option.value.split("|");
        return [option.value,option.textContent,id,side??(id.endsWith("long")||["tc-direct-pdh","tc-direct-vah"].includes(id)?"long":"short")];
      });
+     mixItems=items;
      selected=items.find(item=>item[0]===select.value)??items[0];
-     const row=item=>cellFor(item,selected[0],(id,tf)=>{select.value=id;picker.value=String(tf);limit=20;render();});
+     const row=item=>cellFor(item,selected[0],(id,tf)=>{select.value=togglePick(id,tf);picker.value=String(tf);limit=20;render();});
      const blocks=profile?[band("Rejection to POC"),...items.slice(0,2).map(row),band("Inside-value rotation"),...items.slice(2,4).map(row),band("Value migration"),...items.slice(4).map(row)]
        :[...items.slice(0,4).map(row),band("Breakout close · No retest"),...items.slice(4).map(row)];
      $(profile?"vp-results-rows":"trend-results-rows").replaceChildren(...blocks);
    }else if(rf){
+     mixItems=rfEvents;
      selected=rfEvents.find(item=>item[0]===rfSelect.value)??rfEvents[0];
-     $("rf-results-rows").replaceChildren(...rfEvents.map(item=>cellFor(item,selected[0],(id,tf)=>{rfSelect.value=id;rfFrame.value=String(tf);limit=20;render();})));
+     $("rf-results-rows").replaceChildren(...rfEvents.map(item=>cellFor(item,selected[0],(id,tf)=>{rfSelect.value=togglePick(id,tf);rfFrame.value=String(tf);limit=20;render();})));
    }else throw Error("QQQ backtest configuration is invalid");
    const rows=sample(selected[0],currentFrame);
    if(!available(selected[0],currentFrame)){
@@ -9260,10 +9282,12 @@ setInterval(load,15*60*1000);
      return;
    }
    renderSelection(selected,selected[2]==="vp-migrate"?(currentFrame===60?"1H":currentFrame+"m")+" study":frameName(currentFrame),currentFrame,rows,sec(first),sec(last)+86400,coverage,{qqq:true,disablePaper:!rf,
+     mix:mixItems.flatMap(([id,label])=>available(id,currentFrame)?[{id,label,rows:sample(id,currentFrame)}]:[]),
      ...(rf?{paperAnchor:"rf-performance-controls",directionalSelection:true,cutoffOutcomes:true,
        monteCarlo:{reason:"At least 10 resolved trades are needed."}}:{})});
  }
  function render(){
+   panel.removeAttribute("data-mm-basket");
    const qqq=asset.value==="QQQBUSD";
    for(const [picker,key] of [[faTimeframe,"Failed Auction"],[vpFrame,"research-profile"],[trendFrame,"Trend Continuation"]])for(const option of picker.options)if(option.value!=="60")option.disabled=qqq&&!qqqPerformance.lowerFrames?.[option.value]?.[key];
    if(qqq&&book.value!=="Order Flow Reversal"&&panel.dataset.resultsView==="forward"){switchButtons[0].click();return;}
@@ -9319,13 +9343,17 @@ setInterval(load,15*60*1000);
    const start=sec(firstDay),end=sec(lastDay)+86400,n=new Set(tape.coverage).size,span=(end-start)/86400;
    status.textContent="Full sample · "+firstDay+(firstDay===lastDay?"":" to "+lastDay)+" UTC · "+n+" available "+(n===1?"session":"sessions")+(n<span?" out of "+span:"")+".";
    if(profile){
+     const mix=Array.from(vpSide.options).flatMap(o=>{
+       const [mode,side]=o.value.split("|");
+       return reviewedValueRejection(tape,mode,side,vpTF)?[{id:o.value,label:o.textContent,rows:reviewedRows(tape,"directional",mode,vpTF,side)}]:[];
+     });
      if(vpMode==="vp-migrate"){
        const timing=vpTF===60?"1H study":" "+vpTF+"m study";
        const selected=["vp-migrate","Developing Value Migrates","vp-migrate","both"];
        status.textContent=selected[1]+" · "+timing.trim()+" · nearest adverse key level, target 2R. "+status.textContent+
          " Gross R after modeled slippage, before fees and funding. The 1–15m study views share the same 30-minute checkpoints. "+vpInfo.noStop+" skipped without a valid stop · "+vpInfo.cutoffBeforeEntry+" signals at cutoff · "+vpInfo.ambiguous+" same-minute outcomes scored stop-first.";
        $("fa-validation-summary").textContent="No independent validation is shown for this rule. Forward testing is paused.";
-       renderSelection(selected,timing.trim(),vpTF,reviewedRows(tape,"directional","vp-migrate",vpTF,"both"),start,end,tape.coverage);
+       renderSelection(selected,timing.trim(),vpTF,reviewedRows(tape,"directional","vp-migrate",vpTF,"both"),start,end,tape.coverage,{mix});
        return;
      }
      const side=vpDirection,down=side==="short",rotation=vpMode==="vp-rotation",info=vpInfo;
@@ -9335,7 +9363,7 @@ setInterval(load,15*60*1000);
        " "+info.opened+" modeled entries · "+info.overlap+" retests skipped while a related "+side+" was open · "+(info.ambiguous+info.unresolved)+" unscored."+
        (info.rows.length<10?" Too few resolved trades for Monte Carlo or a reliable win-rate estimate.":"");
      $("fa-validation-summary").textContent="No independent validation is shown for this rule. Forward testing is paused.";
-     renderSelection(selected,timing,vpTF,reviewedRows(tape,"directional",vpMode,vpTF,side),start,end,tape.coverage,{disablePaper:vpMode==="vp-edge"&&vpTF!==60});
+     renderSelection(selected,timing,vpTF,reviewedRows(tape,"directional",vpMode,vpTF,side),start,end,tape.coverage,{disablePaper:vpMode==="vp-edge"&&vpTF!==60,mix});
      return;
    }
    const read=(kind,study,tf,only)=>reviewedRows(tape,kind,study,tf,only);
@@ -9365,7 +9393,7 @@ setInterval(load,15*60*1000);
         .filter(x=>x.tf!==60&&x.n&&x.gross/x.n>baseline.gross/baseline.n)
         .sort((a,b)=>b.gross-a.gross||b.n-a.n||a.tf-b.tf)[0]:null;
       for(const entry of results){
-        const {tf,tfLabel,n,gross}=entry,chosen=event===id&&frame===tf;
+        const {tf,tfLabel,n,gross}=entry,chosen=chosenCell(id,tf,event===id&&frame===tf);
         const td=el("td",""),stack=el("div","");stack.className="fa-matrix-windows";
         const candidate=entry===baseline?"Baseline":entry===challenger?"Challenger":"";
         const result=n?r(gross):"—",btn=el("button","");
@@ -9377,8 +9405,7 @@ setInterval(load,15*60*1000);
         if(candidate)btn.dataset.paperCandidate=candidate.toLowerCase();
         if(n)btn.append(el("small",n+" "+(n===1?"trade":"trades")));
         btn.onclick=()=>{
-          selectEvent(id,tf);
-          if(!selectedMC.hidden)selectedMC.scrollIntoView({block:"start"});
+          pickFA(id,tf);
         };
         stack.append(btn);
         td.append(stack);tr.append(td);
@@ -9401,11 +9428,67 @@ setInterval(load,15*60*1000);
    if(focusKey)table.querySelector('button[data-cell="'+focusKey+'"]')?.focus({preventScroll:true});
    const tfLabel=frames.find(x=>x[0]===frame)[1];
    showEvidence(selected,tfLabel);
-   renderSelection(selected,tfLabel,frame,selectedRows,start,end,tape.coverage);
+   const mix=groups.slice(1).flatMap(([,items])=>items.map(([id,label,mode,side])=>({id,label,rows:read("directional",mode,frame,side)})));
+   renderSelection(selected,tfLabel,frame,selectedRows,start,end,tape.coverage,{mix});
+ }
+ function mixRows(candidateRows,coverage){
+   const validDays=new Set(coverage),daily=new Map(coverage.map(d=>[d,0]));
+   const sample=candidateRows.flatMap(c=>c.rows.map(t=>{
+     const row=[...t];
+     // A cutoff exactly at midnight belongs to the session that is ending.
+     if(row[1]>row[0]&&row[1]%86400===0&&
+       (row[9]==="session cutoff"||!validDays.has(date(row[1]))))row[1]--;
+     if(daily.has(date(row[1])))daily.set(date(row[1]),daily.get(date(row[1]))+row[3]);
+     row.basketLabel=c.label;
+     return row;
+   }));
+   const outside=sample.some(row=>!validDays.has(date(row[1])));
+   return {sample,outside,sessionSharpe:outside||!sample.length?"—":miscMonkTradeSharpe([...daily.values()])};
+ }
+ function mixedMonteCarlo(key,rows,coverage){
+   if(rows.length<10)return {reason:"At least 10 resolved trades are needed."};
+   if(mixCache.has(key))return mixCache.get(key);
+   if(pendingMix?.key!==key){
+     pendingMix?.worker.terminate();
+     try{
+       const url=new URL("monte-carlo-core.js",location.href).href;
+       const source="importScripts("+JSON.stringify(url)+"); self.onmessage=({data})=>{const {sessionBlocks,simulate}=self.miscMonkMonteCarlo; const {blocks,reason}=sessionBlocks(data.coverage,data.rows); self.postMessage(reason?{reason}:{m:simulate(blocks)});};";
+       const object=URL.createObjectURL(new Blob([source],{type:"application/javascript"}));
+       let worker;
+       try{worker=new Worker(object);}finally{URL.revokeObjectURL(object);}
+       pendingMix={key,worker};
+       const done=data=>{
+         worker.terminate();
+         if(pendingMix?.worker!==worker)return;
+         pendingMix=null;
+         if(mixCache.size>=16)mixCache.delete(mixCache.keys().next().value);
+         mixCache.set(key,{...data,n:rows.length,sessions:coverage.length});
+         render();
+       };
+       worker.onmessage=e=>done(e.data);
+       worker.onerror=()=>done({reason:"Simulation could not run in this browser."});
+       worker.postMessage({coverage,rows:rows.map(t=>[t[1],t[3]])});
+     }catch{return {reason:"Simulation could not run in this browser."};}
+   }
+   return {reason:"Simulating these setups together…"};
  }
  function renderSelection(selected,tfLabel,selectedFrame,selectedRows,start,end,coverage,options={}){
+   const components=pickFrame===selectedFrame&&picked.size>1?options.mix?.filter(x=>picked.has(x.id)):[];
+   const basket=components?.length>1;
+   panel.toggleAttribute("data-mm-basket",!!basket);
+   if(basket){
+     const {sample,outside,sessionSharpe}=mixRows(components,coverage);
+     selectedRows=sample;
+     const key=[asset.value,book.value,selectedFrame,components.map(c=>c.id).sort().join(","),coverage[0],coverage.at(-1),coverage.length,sample.length,sum(sample)].join("|");
+     options={...options,qqq:false,disablePaper:true,cutoffOutcomes:true,
+       monteCarlo:outside?{reason:"Some exits fall outside the verified session history."}:mixedMonteCarlo(key,sample,coverage)};
+     selected=["basket",components.length+" selected setups","basket"];
+     status.textContent=components.map(c=>c.label).join(" + ")+" · "+tfLabel+" · Session Sharpe: "+sessionSharpe+
+       " (not annualized). Same-date results are pooled at 1R risk per trade. Overlapping trades can add exposure; this is not an account-level return. Click a highlighted cell to remove it.";
+     $("fa-validation-summary").textContent="Combined historical replays, not independent validation. Session Sharpe uses daily gross R including verified days with no exits; the scorecard still reports per-trade Sharpe.";
+   }
    const isProfile=book.value==="research-profile"||options.disablePaper||options.directionalSelection;
-   const allEvents=(options.qqq&&book.value==="Failed Auction"||!isProfile)&&eventFilter==="all";
+   const allEvents=!picked.size&&(options.qqq&&book.value==="Failed Auction"||!isProfile)&&eventFilter==="all";
    const paperLabel=allEvents?"All events":selected[1];
    let paperEvents=[selected];
    if(!isProfile&&!selected[3]){
@@ -9421,7 +9504,7 @@ setInterval(load,15*60*1000);
    const anchor=$(options.paperAnchor??(isProfile?"vp-reviewed-frame-label":"manual-paper-home"));
    if(anchor.nextElementSibling!==paperHost)anchor.after(paperHost);
    if(!options.disablePaper)window.miscMonkManualPaperSelection?.(asset.value,paperEvents,selectedFrame,paperLabel,book.value);
-   const label=(allEvents?"All events · preview: ":"")+selected[1]+" · "+tfLabel+" · Full sample";
+   const label=(allEvents?"All events · preview: ":emptyPicked?"Default preview · ":"")+selected[1]+" · "+tfLabel+" · Full sample";
    get("trend-context").textContent=label+" · "+selectedRows.length+" resolved "+(selectedRows.length===1?"trade":"trades")+" · by exit time";
    get("trend-result").textContent=selectedRows.length?r(sum(selectedRows)):"—";
    plot(selectedRows,start,end,label,coverage);
@@ -9433,12 +9516,14 @@ setInterval(load,15*60*1000);
      plotMonteCarloOverview(selectedRows,label,[asset.value,selected[2],selected[3]??"both",selectedFrame].join("|"),options.monteCarlo);
    }
    const sorted=selectedRows.slice().sort((a,b)=>b[0]-a[0]);
-   get("log").replaceChildren(...sorted.slice(0,limit).map(([entry,exit,target,rr,d,level,fill,stop,tp,why,ambiguous,fillOrPivot,...provenance])=>{
+   get("log").replaceChildren(...sorted.slice(0,limit).map(row=>{
+     const [entry,exit,target,rr,d,level,fill,stop,tp,why,ambiguous,fillOrPivot,...provenance]=row;
      const exitFill=selected[0].startsWith("rf-")&&!options.qqq?provenance[1]:fillOrPivot;
      const tr=el("tr","");
      const outcome=(selected[2]==="vp-migrate"||options.disablePaper||options.cutoffOutcomes)?why==="session cutoff"?"Session cutoff":target?"Target first":ambiguous?"Stop first · same-minute assumption":"Stop first":target?"Target first":"Stop first";
      for(const x of [ist.format(new Date(entry*1000)),d==="long"?"Long":"Short",ist.format(new Date(exit*1000)),outcome,r(rr)])tr.append(el("td",x));
-     if(Number.isFinite(exitFill)){const price=new Intl.NumberFormat("en-US",{maximumFractionDigits:asset.value==="SOLUSD"?4:2});const detail=el("small"," · Entry "+price.format(fill)+" / Stop "+price.format(stop)+" / Target "+price.format(tp)+" / Fill "+price.format(exitFill));tr.children[3].append(detail);}
+     if(basket&&row.basketLabel)tr.children[1].append(el("small"," · "+row.basketLabel));
+     if(Number.isFinite(exitFill)&&!basket){const price=new Intl.NumberFormat("en-US",{maximumFractionDigits:asset.value==="SOLUSD"?4:2});const detail=el("small"," · Entry "+price.format(fill)+" / Stop "+price.format(stop)+" / Target "+price.format(tp)+" / Fill "+price.format(exitFill));tr.children[3].append(detail);}
      else if(level){const detail=el("small"," · "+level+" "+stop+" → "+tp);detail.title="Modeled entry "+fill;tr.children[3].append(detail);}
      return tr;
    }));
@@ -9446,7 +9531,7 @@ setInterval(load,15*60*1000);
  }
  view.addEventListener("click",()=>{active=!active;render();});
  document.addEventListener("miscmonk:fa-legacy",()=>{active=false;render();});
- for(const x of [asset,book])x.addEventListener("change",()=>{limit=20;render();});
+ for(const x of [asset,book])x.addEventListener("change",()=>{clearPicks();limit=20;render();});
  more.addEventListener("click",()=>{limit+=20;render();});
  new MutationObserver(render).observe(panel,{attributes:true,attributeFilter:["hidden"]});
  if(new URLSearchParams(location.search).get("playbook")==="volume-profile"){
@@ -10404,4 +10489,4 @@ main>#panel-performance{
 #panel-overview .review-paper-actions small{color:#bdc6d7;font-size:11px}
 </style>
 
-<script src="cme-private-results.js?v=20261218-date-filters" defer></script>
+<script src="cme-private-results.js?v=20261218-setup-basket" defer></script>
