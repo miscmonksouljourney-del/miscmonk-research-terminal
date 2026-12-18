@@ -8509,7 +8509,7 @@ setInterval(load,15*60*1000);
  const frames=[[60,"1H"],[1,"1m"],[2,"2m"],[3,"3m"],[5,"5m"],[15,"15m"]];
  // Only separately reviewed, frozen-rule out-of-sample results belong here. The backtest and paper browser cache must never populate this registry.
  const reviewedValidation=new Map();
- let active=true,bundle,loading,failed=false,limit=20,event="base",frame=60;
+ let active=true,bundle,loading,failed=false,limit=20,event="base",frame=60,eventFilter="all";
  const eventPicker=get("event-picker"),overallSection=table.querySelector(".fa-matrix-overall");
  const picked=new Map(),mixCache=new Map();
  let pendingMix=null,emptyPicked=false;
