@@ -128,17 +128,24 @@ function dateScope(asset,mode='all',from=asset.start,to=asset.end){
 if(typeof module!=='undefined'&&module.exports)module.exports={parse,stats,makeSampler,dateScope};
 if(!root||!root.document)return;
 const doc=root.document, cache=new WeakMap(), performanceScopes=new WeakMap();
-let bundle=null, selection=null, generation=0, performance,research;
+let bundle=null, selection=null, generation=0, performance,research, mixScope='';
+const mixes=new Set();
+function clearMix(){mixes.clear();mixScope='';}
+function poolByDay(a,rows){
+  const daily=new Map([...a.covered].map(d=>[d,0]));
+  for(const [d,value] of rows)daily.set(d,(daily.get(d)??0)+value);
+  return [...daily].sort((a,b)=>a[0].localeCompare(b[0]));
+}
 const byId=id=>doc.getElementById(id);
 function el(tag,cls,txt){
   const e=doc.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=String(txt);return e;
 }
 const r=(n,dp=2)=>n==null?'—':(n>0?'+':'')+n.toFixed(dp)+'R';
 const pct=n=>n==null?'—':(100*n).toFixed(1)+'%';
-const metric=(rows,basis)=>{
+const metric=(rows,basis,dailyRows=null)=>{
   const d=el('dl','rs-stats cme-pr-metrics'),s=stats(rows);
   const n=k=>k==null?'—':k.toLocaleString();
-  for(const [key,value] of [['Resolved',n(s.n)],['Win rate',pct(s.win)],[(basis==='gross'?'Gross':'Net')+' R',r(s.total)],['Avg R / trade',r(s.expect,3)],['Max drawdown',r(-s.maxDD)],['Profit factor',s.pf==null?'—':s.pf.toFixed(2)]]){
+  for(const [key,value] of [['Resolved',n(s.n)],['Win rate',pct(s.win)],[(basis==='gross'?'Gross':'Net')+' R',r(s.total)],['Avg R / trade',r(s.expect,3)],[dailyRows?'Max drawdown · session close':'Max drawdown',r(-(dailyRows?stats(dailyRows).maxDD:s.maxDD))],['Profit factor',s.pf==null?'—':s.pf.toFixed(2)]]){
     const wrap=el('div');wrap.append(el('dt','',key),el('dd','',value));d.append(wrap);
   }
   return d;
@@ -179,12 +186,12 @@ function card(parent,title){
   const clear=el('button','','Clear imported data');clear.type='button';
   msg.setAttribute('role','status');
   tools.append(source,labelImport,clear);box.append(heading,tools,msg,filters,body);parent.prepend(box);
-  clear.addEventListener('click',()=>{bundle=null;selection=null;generation++;reset();render();});
+  clear.addEventListener('click',()=>{bundle=null;selection=null;clearMix();generation++;reset();render();});
   file.addEventListener('change',async()=>{
     const f=file.files?.[0];file.value='';if(!f)return;
     try{
       assertion(f.size<=64*1024*1024,'Use a results JSON up to 64 MB.');
-      const fresh=parse(await f.text());bundle=fresh;selection=null;generation++;reset();render();
+      const fresh=parse(await f.text());bundle=fresh;selection=null;clearMix();generation++;reset();render();
     }catch(e){msg.textContent='File not loaded. '+e.message+(bundle?' The previous file is still loaded.':'');}
   });
   return {box,heading,msg,filters,body,clear};
@@ -225,7 +232,7 @@ function dateControls(to,asset,state){
   caption.setAttribute('role','status');
   group.append(presets,form,caption,error);to.append(group);
 }
-function showMonte(to,a,rows,rBasis,scope=''){
+function showMonte(to,a,rows,rBasis,scope='',auto=false){
   const wrap=el('div','cme-pr-mc'),btn=el('button','','Run Monte Carlo'),out=el('div'),note=el('p','comparison-note');
   wrap.append(el('h4','','Monte Carlo'+scope),note,btn,out);to.append(wrap);
   btn.type='button';
@@ -249,7 +256,7 @@ function showMonte(to,a,rows,rBasis,scope=''){
     };
     root.setTimeout(tick,0);
   };
-  if(cache.has(rows))btn.onclick();
+  if(auto||cache.has(rows))btn.onclick();
 }
 function showQuestions(to,a,rows,rBasis){
   const wrap=el('section','cme-pr-questions'), host=el('div');
@@ -274,11 +281,12 @@ function resultMatrix(to, a, book, current, jump){
     for(const f of frames){
       const td=el('td'), c=list.find(x=>x.setup===name&&x.timeframe===f);
       if(!c){td.textContent='—';}else{
-        const b=el('button','','');b.type='button';b.setAttribute('aria-pressed',String(c===current));
+        const b=el('button','','');b.type='button';b.setAttribute('aria-pressed',String(mixes.size?mixes.has(c.setup)&&c.timeframe===current.timeframe:c===current));
+        b.disabled=c.status!=='tested';
         const n=c.trades?.length??0;
         const total=c.status==='tested'&&n?c.trades.reduce((sum,t)=>sum+t[1],0):null;
         b.textContent=c.status!=='tested'?'Not tested':n?r(total)+' · '+n.toLocaleString():'0 trades';
-        b.setAttribute('aria-label',name+', '+f+': '+b.textContent);b.onclick=()=>jump(name,f);td.append(b);
+        b.setAttribute('aria-label',name+', '+f+': '+b.textContent);b.onclick=()=>jump(c);td.append(b);
       }
       row.append(td);
     }
@@ -298,10 +306,10 @@ function render(){
     target.msg.textContent=a?(bundle.source+' · '+a.start+' to '+a.end+' (CME trade dates). '+(a.note?a.note+' ':'')+'Private file loaded for this page only.'):(bundle?'No results for '+symbol+' in this file. ':'No private results loaded. ')+'Download the JSON from the private repo and open it here. Nothing is uploaded or stored by this page.';
   }
   if(!cme||!a)return;
-  if(selection?.symbol!==symbol)selection={symbol};
+  if(selection?.symbol!==symbol){selection={symbol};clearMix();}
   const books=[...new Set(a.cohorts.map(c=>c.playbook))];
   const period=performanceScopes.get(a)??{mode:'all',view:a};
-  const update=(key,value)=>{selection[key]=value;reset();render();};
+  const update=(key,value)=>{clearMix();selection[key]=value;reset();render();};
   for(const [target,page] of [[performance,'Performance'],[research,'Research']]){
     selection.book=makeSelect(target.filters,'Playbook',books,selection.book,k=>{selection.setup=null;selection.frame=null;update('book',k);});
     const setups=[...new Set(a.cohorts.filter(c=>c.playbook===selection.book).map(c=>c.setup))];
@@ -317,18 +325,34 @@ function render(){
       const link=el('button','','Open in Research');link.type='button';link.onclick=()=>byId('tab-stop-research')?.click();target.filters.append(link);
     }
     if(page==='Performance')dateControls(target.body,a,period);
-    if(c.status==='unavailable'){target.body.append(el('p','comparison-note','Not backtested. '+(c.reason||'No verified results for this selection.')));if(page==='Performance')resultMatrix(target.body,view,selection.book,c,(name,frame)=>{selection.setup=name;selection.frame=frame;reset();render();});continue;}
+    const jump=other=>{
+      const scope=[symbol,selection.book,other.timeframe,other.rBasis].join('|');
+      if(mixScope!==scope){clearMix();mixScope=scope;}
+      if(mixes.has(other.setup))mixes.delete(other.setup);else mixes.add(other.setup);
+      selection.setup=mixes.has(other.setup)?other.setup:[...mixes].at(-1)??other.setup;
+      selection.frame=other.timeframe;reset();render();
+    };
+    if(c.status==='unavailable'){target.body.append(el('p','comparison-note','Not backtested. '+(c.reason||'No verified results for this selection.')));if(page==='Performance')resultMatrix(target.body,view,selection.book,c,jump);continue;}
     const stop=c.stop?' · Playbook stop: '+c.stop:'';
     if(page==='Performance'){
-      target.body.append(el('h3','',c.setup+' · '+c.timeframe),el('p','comparison-note',(c.rBasis==='gross'?'Gross R before fees':'Net R as modeled')+stop+(c.reason?' · '+c.reason:'')),metric(c.trades,c.rBasis));
-      if(c.trades.length){
+      const components=view.cohorts.filter(o=>o.status==='tested'&&o.playbook===c.playbook&&o.timeframe===c.timeframe&&o.rBasis===c.rBasis&&mixes.has(o.setup));
+      const mixed=components.length>1;
+      const trades=mixed?components.flatMap(o=>o.trades).sort((a,b)=>a[0].localeCompare(b[0])):c.trades;
+      const daily=mixed?poolByDay(view,trades):null;
+      const basis=c.rBasis==='gross'?'Gross R before fees':'Net R as modeled';
+      const note=mixed?components.map(o=>o.setup).join(' + ')+' · '+basis+
+        ' · Session Sharpe: '+(root.miscMonkTradeSharpe?.(daily.map(t=>t[1]))??'—')+
+        ' (not annualized). Same-date results are pooled; trades can overlap. Click a highlighted cell to remove it.'
+        :basis+stop+(c.reason?' · '+c.reason:'');
+      target.body.append(el('h3','',(mixed?components.length+' selected setups':c.setup)+' · '+c.timeframe),el('p','comparison-note',note),metric(trades,c.rBasis,daily));
+      if(trades.length){
         const charts=el('div','cme-pr-charts'), trend=el('div','cme-pr-trend');
-        showMonte(charts,view,c.trades,c.rBasis);
-        trend.append(el('h4','','Cumulative '+c.rBasis+' R'),chart(stats(c.trades).curve));
+        showMonte(charts,view,trades,c.rBasis,'',mixed||mixScope!=='');
+        trend.append(el('h4','','Cumulative '+c.rBasis+' R'+(mixed?' by session':'')),chart(stats(daily??trades).curve));
         charts.append(trend);target.body.append(charts);
       }else target.body.append(el('p','comparison-note','No resolved trades in this setup, timeframe and date range.'));
-      showQuestions(target.body,view,c.trades,c.rBasis);
-      resultMatrix(target.body,view,selection.book,c,(name,frame)=>{selection.setup=name;selection.frame=frame;reset();render();});
+      showQuestions(target.body,view,trades,c.rBasis);
+      resultMatrix(target.body,view,selection.book,c,jump);
     }else{
       if(!c.variants.some(v=>v.name===target.variant))target.variant='';
       const afterChoices=['No alternative loaded',...c.variants.map(v=>v.name)];
