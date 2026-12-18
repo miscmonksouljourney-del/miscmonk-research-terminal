@@ -1910,7 +1910,7 @@ function miscMonkTradeSharpe(values){
   </div>
   <details><summary>How to read this</summary><p id="fa-selection-mc-underwater"></p><p>The model builds 1,500 paths of 20,000 sessions each by repeatedly drawing five consecutive sessions from the selected setup’s full backtest. Eligible no-trade sessions count as zero; gaps break a block.</p><p>The same historical sessions can repeat, so this is a long-horizon stress test, not 20,000 days of observed data or a forecast. There is no compounding. Gross R excludes exchange fees and funding; Developing Value Migrates retains its modeled slippage.</p></details>
   <div class="fa-mc-selectors">
-    <label>Question<select id="fa-mc-question"><option value="1" selected>1. Next qualifying trade win probability</option><option value="2">2. Reward-to-risk and winners</option><option value="3">3. Expected winners in the next 30 trades</option><option value="4">4. Which happens first?</option><option value="5">5. If neither happens, where do we finish?</option><option value="6">6. Time to outcome and losing streaks</option><option value="7">7. How much confidence should we place in the results?</option></select></label>
+    <label>Question<select id="fa-mc-question"><option value="1" selected>1. Next qualifying trade win probability</option><option value="2">2. Reward-to-risk and winners</option><option value="3">3. Expected winners in the next 30 trades</option><option value="4">4. Which happens first?</option><option value="5">5. If neither happens, where do we finish?</option><option value="6">6. Time to outcome and losing streaks</option><option value="7">7. How much confidence should we place in the results?</option><option value="8">8. What if I take more trades under the same rules?</option><option value="9">9. Do the extra entries earn their keep?</option></select></label>
     <label id="fa-mc-horizon">Horizon<select><option value="0">30 sessions</option><option value="1">30 trades</option><option value="2">60 trades</option></select></label>
   </div>
   <div id="fa-mc-answer" aria-live="polite"></div>
@@ -8756,6 +8756,83 @@ setInterval(load,15*60*1000);
      ?segments.flatMap(segment=>segment.slice(0,-4).map((_,i)=>segment.slice(i,i+5).map(date=>daily.get(day(sec(date)))??[])))
      :days.slice(0,-4).flatMap((d,i)=>days[i+4]===d+4?[days.slice(i,i+5).map(k=>daily.get(k))]:[]);
    const filled=blocks.filter(block=>block.some(values=>values.length));
+   const nPaths=1500, eps=1e-9;
+   const newPicker=()=>{
+     let seed=29019;
+     return a=>a[Math.floor(((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)*a.length)];
+   };
+   const summarizePaths=(pairs,before,after,line,drawLabel="Large drawdown (90th percentile)")=>{
+     const show=(key,p)=>[0,1].map(i=>quantile(pairs.map(x=>x[i][key]),p));
+     const pair=(values,format)=>values.map(format).join(" / ");
+     line(before+" / "+after+" · median ending R",pair(show("total",.5),fmt));
+     line("Chance of finishing below 0R",pair([0,1].map(i=>pairs.filter(x=>x[i].total< -eps).length/nPaths),pct));
+     line(drawLabel,pair(show("draw",.9),x=>x.toFixed(2)+"R"));
+     line("Chance the extra trades reduce ending R",pct(pairs.filter(([a,b])=>b.total<a.total-eps).length/nPaths));
+   };
+   const accumulator=()=>({total:0,draw:0,peak:0,count:0});
+   const apply=(a,v)=>{a.total+=v;a.peak=Math.max(a.peak,a.total);a.draw=Math.max(a.draw,a.peak-a.total);a.count++;};
+   let longerPaths, extraPaths;
+   function tradeFrequency(q,line,note){
+     if(rows.length<10||blocks.length<3||!filled.length||(q===8&&ordered.some(t=>!daily.has(day(t[1]))))){
+       note("Simulation needs at least 10 resolved trades, verified session dates, and three five-session blocks.");return;
+     }
+     if(q===8){
+       if(!longerPaths){
+         const pick=newPicker();
+         longerPaths=Array.from({length:nPaths},()=>{
+           const a=accumulator();let at30;
+           while(a.count<60){
+             for(const values of pick(filled)){
+               for(const v of values){
+                 if(a.count===60)break;
+                 apply(a,v);if(a.count===30)at30={...a};
+               }
+             }
+           }
+           return [at30,a];
+         });
+       }
+       summarizePaths(longerPaths,"30 trades","60 trades",line);
+       line("Historical "+basis+" expectancy (same rules)",fmt(mean(ordered.map(t=>t[3])))+" / trade");
+       note("Same entry rules, not looser ones. The first 30 trades are identical in each pair. This runs the setup for longer; it does not squeeze 60 trades into the same number of days.");
+       note("1,500 paired paths from five-session blocks. Drawdown is measured at trade exits, not while positions are open."+(basis==="gross"?" Before fees and funding.":""));
+       return;
+     }
+     if(!hasTargetHits||segments){
+       note("This import has trade dates and final R, but not entry timestamps. It cannot identify the first trade of a session reliably.");return;
+     }
+     if(ordered.some(t=>!Number.isFinite(t[0])||!daily.has(day(t[0])))){
+       note("This comparison needs verified entry dates for all logged trades.");return;
+     }
+     const first=new Map();
+     for(const t of rows.slice().sort((a,b)=>a[0]-b[0])){
+       const d=day(t[0]);
+       if(!first.has(d))first.set(d,t);
+     }
+     const capped=ordered.filter(t=>first.get(day(t[0]))===t);
+     const extras=ordered.filter(t=>first.get(day(t[0]))!==t);
+     if(!extras.length){note("No extra entries to compare: this selection already had no more than one resolved trade per session.");return;}
+     const selected=new Set(capped), scoped=new Map(days.map(d=>[d,[]]));
+     for(const t of ordered)scoped.get(day(t[0])).push([t[3],selected.has(t)]);
+     const pairedBlocks=days.slice(0,-4).flatMap((d,i)=>days[i+4]===d+4?[days.slice(i,i+5).map(k=>scoped.get(k))]:[]);
+     if(!extraPaths){
+       const pick=newPicker();
+       extraPaths=Array.from({length:nPaths},()=>{
+         const a=accumulator(), b=accumulator();
+         for(let block=0;block<6;block++)for(const session of pick(pairedBlocks)){
+           apply(a,session.reduce((total,[v,kept])=>total+(kept?v:0),0));
+           apply(b,session.reduce((total,[v])=>total+v,0));
+         }
+         return [a,b];
+       });
+     }
+     line("Historical trades · 1 per session / all",capped.length+" / "+ordered.length);
+     line("Historical "+basis+" expectancy · cap / all",fmt(mean(capped.map(t=>t[3])))+" / "+fmt(mean(ordered.map(t=>t[3]))));
+     line("Extra entries only · count / total / per trade",extras.length+" / "+fmt(extras.reduce((v,t)=>v+t[3],0))+" / "+fmt(mean(extras.map(t=>t[3]))));
+     summarizePaths(extraPaths,"1 per session","All entries",line,"Drawdown by entry session (90th percentile)");
+     note("Only the entry cap changes. Compare the earliest logged entry per UTC session with every logged entry, using the same historical fills. Tied entries use the journal’s stable order after sorting by entry time.");
+     note("1,500 paired 30-session paths with the same five-session blocks for both policies. Final R is assigned to the entry session, so this is not live account drawdown. It uses logged trades only and does not model the effect of skipped trades on later fills."+(basis==="gross"?" Before fees and funding.":""));
+   }
    function simulate(){
      if(rows.length<10||blocks.length<3||!filled.length||ordered.some(t=>!daily.has(day(t[1]))))return null;
      let state=62147;
@@ -8827,6 +8904,7 @@ setInterval(load,15*60*1000);
        note(validationCopy);
        return;
      }
+     if(q===8||q===9){tradeFrequency(q,line,note);return;}
      if(samples===undefined)samples=simulate();
      if(!samples){note("Simulation needs at least 10 resolved trades, verified session dates, and three five-session blocks.");return;}
      const horizon=q===3?1:horizonIndex===2?2:horizonIndex===1?1:0;
