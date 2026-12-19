@@ -65,7 +65,18 @@ function utcSegments(days){
   }
   return result;
 }
-const api={sampleVariance,varianceLabel,tradePaths,utcSegments};
+function winInterval(wins,n){
+  if(!Number.isInteger(n)||!Number.isInteger(wins)||n<=0||wins<0||wins>n)return null;
+  const p=wins/n,z=1.96,den=1+z*z/n;
+  const center=(p+z*z/(2*n))/den;
+  const margin=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/den;
+  return [Math.max(0,center-margin),Math.min(1,center+margin)];
+}
+function winIntervalLabel(wins,n){
+  if(n<10)return "—";
+  return winInterval(wins,n)?.map(p=>(p*100).toFixed(1)+"%").join(" to ")??"—";
+}
+const api={sampleVariance,varianceLabel,tradePaths,utcSegments,winInterval,winIntervalLabel};
 if(typeof module==="object"&&module.exports)module.exports=api;
 else root.miscMonkTradeAnalytics=api;
 })(typeof globalThis==="undefined"?this:globalThis);

@@ -1862,7 +1862,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 #panel-performance .fa-manual-paper-score dd{margin:0;color:var(--perf-gold);font-weight:650}
 </style>
 <div id="fa-directional-charts" hidden>
-<script src="trade-analytics.js?v=trade-horizons-2"></script>
+<script src="trade-analytics.js?v=trade-horizons-3"></script>
 <script>
 function miscMonkTradeSharpe(values){
   if(values.length<2||values.some(value=>!Number.isFinite(value)))return "—";
@@ -1876,6 +1876,7 @@ function miscMonkTradeSharpe(values){
 <div><span class="fa-metric-label">Profit factor <button type="button" class="fa-metric-help" aria-label="About Profit factor" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Total gross R from winning trades divided by the absolute gross R lost on losing trades. A value above 1 means gross gains exceeded gross losses. ∞ means there were gains and no losses.">!</button></span><strong id="fa-score-pf"></strong><small>Gross gains ÷ gross losses</small></div>
 <div><span class="fa-metric-label">Sharpe ratio <button type="button" class="fa-metric-help" aria-label="About Sharpe ratio" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Average gross R per resolved trade divided by the sample standard deviation of those trade returns, using a zero benchmark. This is a per-trade ratio, without annualization. A dash appears with fewer than two trades or zero variation.">!</button></span><strong id="fa-score-sharpe"></strong><small>Per trade · gross R</small></div>
 <div><span class="fa-metric-label">Trade variance <button type="button" class="fa-metric-help" aria-label="About Trade variance" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="How widely resolved trade returns spread around their average, measured in R squared. Higher means more spread, not higher profit. This is the sample variance used by Sharpe. A dash means fewer than two resolved trades.">!</button></span><strong id="fa-score-variance"></strong><small>Sample variance · gross R²</small></div>
+<div><span class="fa-metric-label">Win-rate uncertainty <button type="button" class="fa-metric-help" aria-label="About win-rate uncertainty" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Approximate 95% Wilson interval for the historical win rate. It describes how precisely the win rate was estimated, not the outcome of the next trade. Clustering can make this interval too narrow. Hidden below ten resolved trades.">!</button></span><strong id="fa-score-win-uncertainty"></strong><small id="fa-score-win-uncertainty-note"></small></div>
 <div><span class="fa-metric-label">Trade expectancy <button type="button" class="fa-metric-help" aria-label="About Trade expectancy" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Average gross R per resolved trade. Divide total gross R by the number of resolved trades, including breakevens. A value of +0.14R means an average gain of 0.14 times initial risk per trade before costs.">!</button></span><strong id="fa-score-expectancy"></strong><small>Gross R per resolved trade</small></div>
 <div><span class="fa-metric-label">Avg. win / loss trade <button type="button" class="fa-metric-help" aria-label="About Avg. win / loss trade" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Average winning trade divided by the absolute size of the average losing trade, both measured in R. The ratio requires at least one win and one loss.">!</button></span><strong id="fa-score-payoff"></strong><small id="fa-score-avg"></small></div>
 <div><span class="fa-metric-label">Gross P&amp;L <button type="button" class="fa-metric-help" aria-label="About Gross P&amp;L" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Sum of the resolved trades’ profit and loss before costs, expressed in R. For each trade, 1R is the risk from entry to its initial stop.">!</button></span><strong id="fa-score-pnl"></strong><small>Before costs · in R</small></div>
@@ -7274,6 +7275,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       ["Profitable trades",vals.length?pct(wins.length):"—",wins.length+" / "+vals.length+" resolved"],
       ["Sharpe ratio",miscMonkTradeSharpe(vals),"Per trade · "+basis.toLowerCase()+" R"],
       ["Trade variance",miscMonkTradeAnalytics.varianceLabel(vals),"Sample variance · "+basis.toLowerCase()+" R²"],
+      ["Win-rate uncertainty",miscMonkTradeAnalytics.winIntervalLabel(wins.length,vals.length),vals.length<10?"Needs at least 10 closed trades":"Approx. 95% range · trades assumed independent"],
       ["Profit factor",loss.length?(sum(wins)/-sum(loss)).toFixed(2):"—",basis+" wins ÷ "+basis.toLowerCase()+" losses"]
     ]);
     byId("fa-donut-count").textContent=String(vals.length);
@@ -8841,6 +8843,8 @@ setInterval(load,15*60*1000);
    const returns=rows.map(row=>row[3]);
    set("sharpe",miscMonkTradeSharpe(returns));
    set("variance",miscMonkTradeAnalytics.varianceLabel(returns));
+   set("win-uncertainty",miscMonkTradeAnalytics.winIntervalLabel(wins,total));
+   set("win-uncertainty-note",total<10?"Needs at least 10 closed trades":"Approx. 95% range · "+total+" trades");
    const decimal=value=>value.toFixed(2);
    const rate=total?decimal(wins/total*100)+"%":"—";
    const gauge=$("fa-score-win-gauge");
@@ -9144,12 +9148,11 @@ setInterval(load,15*60*1000);
    return function answer(q,horizonIndex,line,note){
      if(!rows.length){note("No resolved trades for this selection.");return;}
      if(q===1){
-       const n=rows.length,rate=wins.length/n,z=1.96,den=1+z*z/n;
-       const center=(rate+z*z/(2*n))/den,margin=z*Math.sqrt(rate*(1-rate)/n+z*z/(4*n*n))/den;
+       const n=rows.length,rate=wins.length/n;
        line("Observed "+basis+" win rate",pct(rate));
        line("Wins / breakevens / losses",wins.length+" / "+(n-wins.length-losses.length)+" / "+losses.length);
        line("Resolved trades / "+(segments?"CME trade dates":"UTC exit sessions"),n+" / "+distinct);
-       if(n>=10)line("Approximate 95% win-rate range",pct(Math.max(0,center-margin))+" to "+pct(Math.min(1,center+margin)));
+       if(n>=10)line("Approximate 95% win-rate range",miscMonkTradeAnalytics.winIntervalLabel(wins.length,n));
        const payoff=mean(wins.map(t=>t[3])),loss=-mean(losses.map(t=>t[3]));
        if(Number.isFinite(payoff)&&Number.isFinite(loss)){
          line("Win rate excluding breakevens",pct(wins.length/(wins.length+losses.length)));
@@ -9178,10 +9181,10 @@ setInterval(load,15*60*1000);
        return;
      }
      if(q===7){
-       const rate=wins.length/rows.length,z=1.96,n=rows.length,den=1+z*z/n;
-       const center=(rate+z*z/(2*n))/den,margin=z*Math.sqrt(rate*(1-rate)/n+z*z/(4*n*n))/den;
+       const n=rows.length;
        line("Resolved trades / distinct "+(segments?"CME trade dates":"UTC exit sessions"),n+" / "+distinct);
-       line(basisLabel+" win rate · approximate 95% interval",pct(center-margin)+" to "+pct(center+margin));
+       if(n>=10)line(basisLabel+" win rate · approximate 95% interval",miscMonkTradeAnalytics.winIntervalLabel(wins.length,n));
+       else note("At least 10 resolved trades are needed to display the range.");
        note("The Wilson interval treats trades as independent. Clustering may widen uncertainty.");
        note(validationCopy);
        return;
@@ -10044,7 +10047,7 @@ main>#panel-performance{
 #panel-performance #fa-directional-clear-dates[hidden]{display:none}
 #fa-directional-outcome-legend li :not(:first-child){text-align:right}
 .fa-outcome-label::before{content:"";display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--outcome)}
-#fa-directional-scorecard{grid-column:1/-1;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:0;border-block:1px solid var(--perf-line)}
+#fa-directional-scorecard{grid-column:1/-1;display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:0;border-block:1px solid var(--perf-line)}
 #fa-directional-scorecard>div{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:5px 8px;border-inline-end:1px solid var(--perf-line);min-width:0}
 #fa-directional-scorecard>div:last-child{border-inline-end:0}
 #panel-performance #fa-directional-scorecard,#panel-performance #fa-directional-scorecard>div{background:transparent;box-shadow:none}
@@ -10371,7 +10374,7 @@ main>#panel-performance{
 #panel-performance .fa-matrix-windows button{font-variant-numeric:tabular-nums}
 #panel-performance #reviewed-forward-results .fa-structure-scroll{min-width:0;max-width:100%}
 @media(min-width:1100px){
-  #panel-performance #fa-header-stats #fa-directional-scorecard{grid-template-columns:repeat(10,minmax(0,1fr))}
+  #panel-performance #fa-header-stats #fa-directional-scorecard{grid-template-columns:repeat(11,minmax(0,1fr))}
   #panel-performance #fa-header-stats #fa-directional-scorecard>div:nth-child(n){border-block-start:0;border-inline-end:1px solid var(--perf-line)}
   #panel-performance #fa-header-stats #fa-directional-scorecard>div:last-child{border-inline-end:0}
 }
@@ -10890,4 +10893,4 @@ main>#panel-performance{
 #panel-overview .review-paper-actions small{color:#bdc6d7;font-size:11px}
 </style>
 
-<script src="cme-private-results.js?v=trade-horizons-2" defer></script>
+<script src="cme-private-results.js?v=trade-horizons-3" defer></script>
