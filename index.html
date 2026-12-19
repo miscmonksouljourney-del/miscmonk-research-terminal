@@ -469,7 +469,7 @@ html[data-asset-kind="cme"] :is(#panel-heatmap,#panel-overview,#panel-performanc
 html[data-asset-kind="delta-qqq"] :is(#panel-research,#sequence-visible,#panel-research-chat)>:not(.qqq-availability){display:none!important}
 html[data-asset-kind="delta-qqq"] #panel-performance:not(:has(#performance-playbook option[value="VWAP"]:checked))>:not(.performance-toolbar,#fa-directional-history,#reviewed-forward-results){display:none!important}
 html[data-asset-kind="delta-qqq"] #panel-performance:not([data-rf-reviewed]) .performance-results-switch,
-html[data-asset-kind="delta-qqq"] #panel-performance:not([data-rf-reviewed]):not([data-mm-basket]) :is(#fa-selection-mc,#manual-paper-setup){display:none!important}
+html[data-asset-kind="delta-qqq"] #panel-performance:not([data-rf-reviewed]):not([data-vwap-reviewed]):not([data-mm-basket]) :is(#fa-selection-mc,#manual-paper-setup){display:none!important}
 html[data-asset-kind="delta-qqq"] #panel-performance :is(#fa-usd-results,#fa-paper-candidate-legend){display:none!important}
 
 html[data-asset-kind="delta-qqq"] #panel-performance #fa-directional-fills:not([hidden]){display:block!important}
@@ -9291,7 +9291,7 @@ setInterval(load,15*60*1000);
    fills.hidden=true;
    if(!dates?.length||!bounds){status.textContent=archive.failed()?"Reviewed VWAP replay unavailable. Legacy results are not substituted.":"Loading reviewed VWAP history…";return;}
    const coverage=dates.map(date),[start,end]=bounds;
-   const id=selection.id,tf=selection.frame,label=timeframeName(tf);
+   const id=selection.id,tf=selection.frame,label=tf===60?"1H candle close":tf+"m BOS/CHoCH";
    const items=MMVwap.reviewedSpecs.map(s=>[s.id,s.label,s.id,s.side>0?"long":"short"]);
    const active=items.find(x=>x[0]===id);
    if(!active)return;
