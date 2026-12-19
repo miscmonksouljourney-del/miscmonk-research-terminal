@@ -9443,7 +9443,7 @@ setInterval(load,15*60*1000);
  }
  function render(){
    panel.removeAttribute("data-mm-basket");
-   const qqq=asset.value==="QQQBUSD";
+   const qqq=asset.value==="QQQBUSD"&&book.value!=="VWAP";
    for(const [picker,key] of [[faTimeframe,"Failed Auction"],[vpFrame,"research-profile"],[trendFrame,"Trend Continuation"]])for(const option of picker.options)if(option.value!=="60")option.disabled=qqq&&!qqqPerformance.lowerFrames?.[option.value]?.[key];
    if(qqq&&book.value!=="Order Flow Reversal"&&panel.dataset.resultsView==="forward"){switchButtons[0].click();return;}
    if(panel.dataset.resultsView==="forward")return;
