@@ -1,13 +1,13 @@
 /* Reviewed VWAP replay loader. Never falls back to legacy results. */
 (()=> {
 "use strict";
-const ids=["hold-long","hold-short","cross-long","cross-short","fail-long","fail-short"];
+const ids=MMVwap.reviewedSpecs.map(x=>x.id);
 const frames=[60,1,2,3,5,15], assets=new Set(["XAUTUSD","BTCUSD","ETHUSD","SOLUSD","QQQBUSD"]);
 const history=new Map(), loading=new Map(), failures=new Map(), DAY=86400;
 function ensure(symbol){
   if(!assets.has(symbol)||history.has(symbol)||loading.has(symbol)||Date.now()-(failures.get(symbol)||0)<60000)return;
   const task=(async()=>{
-    const r=await fetch("vwap-reviewed-"+symbol+".txt?v=fixed-entry-v1");
+    const r=await fetch("vwap-reviewed-"+symbol+".txt?v=band-reject-v2");
     if(!r.ok)throw Error("Reviewed archive unavailable");
     const raw=Uint8Array.from(atob((await r.text()).trim()),x=>x.charCodeAt(0));
     const d=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
