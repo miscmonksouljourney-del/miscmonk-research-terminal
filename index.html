@@ -467,7 +467,7 @@ tr.is-live-stat .live-stat-badge{display:inline-block;margin:0 7px 0 0;vertical-
 html[data-asset-kind="cme"] :is(#panel-heatmap,#panel-overview,#panel-performance,#panel-research,#sequence-visible,#panel-research-chat)>:not(.cme-availability){display:none!important}
 
 html[data-asset-kind="delta-qqq"] :is(#panel-research,#sequence-visible,#panel-research-chat)>:not(.qqq-availability){display:none!important}
-html[data-asset-kind="delta-qqq"] #panel-performance>:not(.performance-toolbar,#fa-directional-history,#reviewed-forward-results){display:none!important}
+html[data-asset-kind="delta-qqq"] #panel-performance:not(:has(#performance-playbook option[value="VWAP"]:checked))>:not(.performance-toolbar,#fa-directional-history,#reviewed-forward-results){display:none!important}
 html[data-asset-kind="delta-qqq"] #panel-performance:not([data-rf-reviewed]) .performance-results-switch,
 html[data-asset-kind="delta-qqq"] #panel-performance:not([data-rf-reviewed]):not([data-mm-basket]) :is(#fa-selection-mc,#manual-paper-setup){display:none!important}
 html[data-asset-kind="delta-qqq"] #panel-performance :is(#fa-usd-results,#fa-paper-candidate-legend){display:none!important}
@@ -7414,7 +7414,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     const cashSpec={mode:"vwap",frame};
     visibleRows=vwapRows(study,frame);
     result.setAttribute("aria-label","Historical "+q.name+": "+study.label);
-    const note=reviewed?(vwapBounds?dateISO(vwapBounds[0])+" to "+dateISO(vwapBounds[1]-dayLength)+" UTC · "+coverage+" verified sessions · Full sample · Net of modeled fees and slippage.":
+    const note=reviewed?(vwapBounds?dateISO(vwapBounds[0])+(vwapBounds[1]-vwapBounds[0]===dayLength?"":" to "+dateISO(vwapBounds[1]-dayLength))+" UTC · "+coverage+" verified "+(coverage===1?"session":"sessions")+" · Full sample · Net of modeled fees and slippage.":
       archive?.failed()?"Reviewed VWAP replay is not available for this asset. Legacy results are not substituted.":"Loading reviewed VWAP history…"):revised?(coverage==null?(revisedTrendFailed?"Revised 1H backtest unavailable.":"Loading revised 1H backtest…"):
       revisedTrendData.from+" to "+revisedTrendData.through+" UTC · "+coverage+" usable sessions · Full sample · Net of modeled costs."):
       coverage==null?(archive?.failed()?q.name+" historical archive unavailable.":"Loading "+q.name+" history…"):
