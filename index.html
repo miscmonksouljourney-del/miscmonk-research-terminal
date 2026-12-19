@@ -1944,7 +1944,34 @@ function winIntervalLabel(wins,n){
 function sampleUncertaintyLabel(n){
   return Number.isSafeInteger(n)&&n>0?(100/Math.sqrt(n)).toFixed(1)+"%":"—";
 }
-const api={sampleVariance,varianceLabel,tradePaths,utcSegments,winInterval,winIntervalLabel,sampleUncertaintyLabel};
+const horizons=[100,500,1000];
+function renderTradeComparison(host,results){
+  host.replaceChildren();
+  if(!results||!horizons.every(n=>results[n]?.m))return;
+  const doc=host.ownerDocument,make=(tag,copy)=>{const el=doc.createElement(tag);if(copy!=null)el.textContent=copy;return el;};
+  const table=make("table"),caption=make("caption","Compare simulated trade counts");
+  const head=make("thead"),row=make("tr"),heading=make("th","Metric");
+  heading.scope="col";row.append(heading);
+  for(const n of horizons){const th=make("th",n.toLocaleString("en-IN")+" trades");th.scope="col";row.append(th);}
+  head.append(row);table.append(caption,head);
+  const body=make("tbody"),r=n=>(n>0?"+":"")+n.toFixed(2)+"R",p=n=>(n*100).toFixed(1)+"%";
+  for(const [label,get] of [
+    ["Median ending R",m=>r(m.end[1])],
+    ["Middle 80% of endings",m=>r(m.end[0])+" to "+r(m.end[2])],
+    ["Runs ending below 0R",m=>p(m.negative)],
+    ["Large drawdown (P90)",m=>r(m.draw)],
+    ["Losing trades (typical / P90)",m=>m.lossCount[1]+" / "+m.lossCount[2]],
+    ["Longest losing streak (typical / P90)",m=>m.lossStreak[1]+" / "+m.lossStreak[2]]
+  ]){
+    const tr=make("tr"),th=make("th",label);th.scope="row";tr.append(th);
+    for(const n of horizons)tr.append(make("td",get(results[n].m)));
+    body.append(tr);
+  }
+  table.append(body);host.append(table);
+  const note=make("p","These runs resample the same history. Trade variance and historical sample uncertainty do not change when you change the simulated trade count.");
+  note.className="comparison-note";host.append(note);
+}
+const api={sampleVariance,varianceLabel,tradePaths,utcSegments,winInterval,winIntervalLabel,sampleUncertaintyLabel,horizons,renderTradeComparison};
 if(typeof module==="object"&&module.exports)module.exports=api;
 else root.miscMonkTradeAnalytics=api;
 })(typeof globalThis==="undefined"?this:globalThis);
@@ -1976,6 +2003,12 @@ function miscMonkTradeSharpe(values){
     <label class="comparison-note">Simulation length <select id="fa-mc-trade-length"><option value="sessions">20,000 sessions</option><option value="100">100 trades</option><option value="500">500 trades</option><option value="1000">1,000 trades</option></select></label>
   </div>
   <style>
+    .mm-trade-comparison{overflow-x:auto;margin-block:8px;max-width:100%}
+    .mm-trade-comparison:empty{display:none}
+    .mm-trade-comparison table{width:100%;background:transparent;font-size:11px;font-variant-numeric:tabular-nums}
+    .mm-trade-comparison :is(th,td){padding:3px 5px;text-align:right;white-space:normal;background:transparent}
+    .mm-trade-comparison th:first-child{text-align:left}
+    .mm-trade-comparison caption{text-align:left;color:var(--perf-gold,#edce99);font-weight:650;padding-bottom:4px}
     #fa-selection-mc .fa-mc-selectors{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:10px;padding-top:8px;border-top:1px solid var(--perf-line);font-size:11px;line-height:1.4;color:var(--perf-gold)}
     #fa-selection-mc .fa-mc-selectors label{display:grid;gap:3px;min-width:0}
     #fa-selection-mc .fa-mc-selectors label:first-child{flex:1 1 220px}
@@ -2002,6 +2035,7 @@ function miscMonkTradeSharpe(values){
     </dl>
     <svg id="fa-selection-mc-chart" role="img" aria-label="Monte Carlo: middle 80 percent of simulated paths and their median by session" viewBox="0 0 430 144"></svg>
   </div>
+  <div id="fa-mc-trade-comparison" class="mm-trade-comparison"></div>
   <details><summary>How to read this</summary><p id="fa-selection-mc-underwater"></p><p id="fa-selection-mc-method">1,500 paths draw five consecutive historical sessions at a time and stop after 20,000 sessions. Eligible no-trade sessions count as zero; gaps break a block.</p><p>The same historical sessions can repeat, so this is a long-horizon stress test, not 20,000 days of observed data or a forecast. There is no compounding. Gross R excludes exchange fees and funding; Developing Value Migrates retains its modeled slippage.</p></details>
   <div class="fa-mc-selectors">
     <label>Question<select id="fa-mc-question"><option value="1" selected>1. How often did this setup win?</option><option value="2">2. Reward-to-risk and winners</option><option value="3">3. Expected winners in the next 30 trades</option><option value="4">4. Which happens first?</option><option value="5">5. If neither happens, where do we finish?</option><option value="6">6. Time to outcome and losing streaks</option><option value="7">7. How much confidence should we place in the results?</option><option value="8">8. What if I take more trades under the same rules?</option><option value="9">9. Do the extra entries earn their keep?</option></select></label>
@@ -9056,15 +9090,22 @@ setInterval(load,15*60*1000);
    const tradeMode=tradeLength.value!=="sessions", unit=tradeMode?"trades":"sessions";
    const h=tradeMode?Number(tradeLength.value):mcData?.horizon??20000;
    const lengthLabel=h.toLocaleString("en-IN")+" "+unit;
-   let trades;
+   let trades,tradeComparison;
    if(tradeMode){
      const ordered=[...rows].sort((a,b)=>a[1]-b[1]||a[0]-b[0]).map(t=>[date(t[1]),t[3]]);
-     const token=JSON.stringify([h,coverage,ordered]);
+     const token=JSON.stringify([coverage,ordered]);
+     const engine=miscMonkTradeAnalytics;
      if(latestTradeResult?.token!==token){
-       latestTradeResult={token,data:miscMonkTradeAnalytics.tradePaths(ordered,miscMonkTradeAnalytics.utcSegments(coverage),h)};
+       const segments=engine.utcSegments(coverage);
+       latestTradeResult={token,data:Object.fromEntries(engine.horizons.map(n=>[n,engine.tradePaths(ordered,segments,n)]))};
      }
-     trades=latestTradeResult.data;
+     tradeComparison=latestTradeResult.data;
+     trades=tradeComparison[h];
    }else if(!supplied)loadMonteCarloOverview();
+   if($("fa-mc-trade-comparison").mmResult!==tradeComparison){
+     miscMonkTradeAnalytics.renderTradeComparison($("fa-mc-trade-comparison"),tradeComparison);
+     $("fa-mc-trade-comparison").mmResult=tradeComparison;
+   }
    $("fa-selection-mc-method").textContent=tradeMode
      ?"1,500 paths draw blocks of up to five consecutive historical sessions and stop after exactly "+lengthLabel+". Short coverage runs stay separate. Drawdown is measured at trade close. Sample uncertainty uses historical trades, not simulated trades."
      :"1,500 paths draw five consecutive historical sessions at a time and stop after 20,000 sessions. Eligible no-trade sessions count as zero; gaps break a block. Drawdown is measured at session close.";
@@ -10979,4 +11020,4 @@ main>#panel-performance{
 #panel-overview .review-paper-actions small{color:#bdc6d7;font-size:11px}
 </style>
 
-<script src="cme-private-results.js?v=trade-horizons-6" defer></script>
+<script src="cme-private-results.js?v=trade-horizons-7" defer></script>

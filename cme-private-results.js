@@ -269,7 +269,7 @@ function dateControls(to,asset,state){
   caption.setAttribute('role','status');
   group.append(presets,form,caption,error);to.append(group);
 }
-let performanceHorizon='sessions';
+let performanceHorizon='sessions',tradeComparisonCache;
 function showMonte(to,a,rows,rBasis,scope='',auto=false,performanceMode=false){
   const wrap=el('div','cme-pr-mc'),btn=el('button','','Run Monte Carlo'),out=el('div'),note=el('p','comparison-note');
   wrap.append(el('h4','','Monte Carlo'+scope),note,btn,out);to.append(wrap);
@@ -287,13 +287,16 @@ function showMonte(to,a,rows,rBasis,scope='',auto=false,performanceMode=false){
       const n=Number(performanceHorizon),length=n.toLocaleString('en-IN')+' trades';
       btn.hidden=true;
       note.textContent='1,500 paths · '+length+' per path · blocks of up to five consecutive sessions. Drawdown is measured at trade close. Not a forecast.';
-      const data=root.miscMonkTradeAnalytics.tradePaths(rows,a.segments,n);
-      const m=data.m;
+      const engine=root.miscMonkTradeAnalytics;
+      const key=JSON.stringify([a.segments,rows]);
+      if(tradeComparisonCache?.key!==key)tradeComparisonCache={key,results:Object.fromEntries(engine.horizons.map(h=>[h,engine.tradePaths(rows,a.segments,h)]))};
+      const results=tradeComparisonCache.results,data=results[n],m=data.m;
       if(!m){out.textContent=data.reason;return;}
       out.append(el('p','',rBasis+' R finish (P10 / P50 / P90): '+m.end.map(v=>r(v)).join(' / ')+
         ' · Finish below zero: '+pct(m.negative)+' · Drawdown P90: '+r(-m.draw)),
         el('p','','Losing trades (typical / P90): '+m.lossCount.slice(1).join(' / ')+' · Longest losing streak (typical / P90): '+m.lossStreak.slice(1).join(' / ')),
-        chart(m.series,true,length));return;
+        chart(m.series,true,length));
+      const comparison=el('div','mm-trade-comparison');engine.renderTradeComparison(comparison,results);out.append(comparison);return;
     }
   }
   const sampler=makeSampler(a,rows);
