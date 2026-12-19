@@ -1675,11 +1675,6 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
     </div>
     <div id="reversal-guide-rules" hidden><p>Uses fixed prior UTC session PDH, PDL and estimated POC. The wick and hourly-close cohorts are distinct; the retest is a separate execution variant and may overlap. The 1H variant enters at the reclaim or retest close. Lower-timeframe variants require a fresh directional BOS or CHoCH, then use the next minute open. A same-minute stop and target is scored stop first. Exit at UTC cutoff when still open.</p><p>Price-only results. Absorption and exhaustion require verified footprint and delta and are not backtested here.</p></div>
     <div id="vwap-guide-rules" hidden>
-      <div data-vwap-reviewed hidden>
-        <p><strong>Session and entry.</strong> VWAP resets with the instrument’s trading session (00:00 UTC for Delta; the exchange session for CME). A lower-timeframe setup waits for a fresh directional breakout close after the 1H confirmation.</p>
-        <p><strong>Fixed bracket.</strong> Use the ±1σ prices available at the actual entry close. Long: −1σ stop / +1σ target. Short: +1σ stop / −1σ target. Skip if entry is not strictly between them. Never move either level as VWAP changes.</p>
-        <p><strong>Fill assumptions.</strong> For detection, compare each minute’s traded range with the previous completed minute’s VWAP rounded to the instrument tick. At entry, use the bands calculated through the confirming close. Score from the next minute onward using the fixed bracket. When both levels are touched in a minute and their order cannot be verified, score the stop first. The results indicate historical cutoff and modeled cost treatment.</p>
-      </div>
       <div data-vwap-legacy>      <p>VWAP and its bands reset every UTC session. The study uses completed 1H setups and closed lower-timeframe structure, with entry modeled at the next minute open. Stop and target are fixed at entry. Open paper trades exit at the UTC session cutoff.</p>
       <p>The 1-minute archive tests price only. Net results include modeled fees and slippage. Funding, liquidation and footprint confirmation are outside this model.</p>
       </div>
@@ -1969,16 +1964,21 @@ function miscMonkTradeSharpe(values){
   <div class="fa-structure-scroll"><table aria-labelledby="trend-results-title"><thead><tr><th scope="col">Event</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="trend-results-rows"></tbody></table></div>
   <p class="comparison-note">Gross R uses modeled exit prices before fees. Lower timeframes require a fresh BOS/CHoCH after the qualifying 1H retest close. Earlier variants remain available in archived trend studies.</p>
 </section>
+<section id="vwap-results-matrix" aria-labelledby="vwap-results-title" hidden>
+  <h4 id="vwap-results-title">Playbook events</h4>
+  <div class="fa-structure-scroll"><table aria-labelledby="vwap-results-title"><thead><tr><th scope="col">Event</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="vwap-results-rows"></tbody></table></div>
+  <p class="comparison-note">Each cell shows net R after modeled costs, resolved trades, and net expectancy per trade. Select cells to update the scorecard, charts, and Monte Carlo. A dash means no resolved trades.</p>
+</section>
 <style>
-#panel-performance :is(#trend-reviewed-controls,#trend-reviewed-event-label,#trend-reviewed-frame-label,#trend-reviewed-guide,#trend-results-matrix)[hidden]{display:none!important}
+#panel-performance :is(#trend-reviewed-controls,#trend-reviewed-event-label,#trend-reviewed-frame-label,#trend-reviewed-guide,:is(#trend-results-matrix,#vwap-results-matrix))[hidden]{display:none!important}
 #panel-performance #trend-reviewed-controls{margin:5px 0}
-#panel-performance #trend-results-matrix{margin:8px 0;background:transparent;box-shadow:none}
-#panel-performance #trend-results-title{margin:3px 0;color:var(--perf-gold)}
-#panel-performance #trend-results-matrix th{text-align:left}
-#panel-performance #trend-results-matrix td{text-align:center}
-#panel-performance #trend-results-matrix button{width:100%;background:transparent;border-color:transparent;font:inherit}
-#panel-performance #trend-results-matrix button:is(:hover,[aria-pressed="true"]){background:#edce9910;border-color:#edce9980}
-#panel-performance #trend-results-matrix button small{display:block;color:var(--perf-muted)}
+#panel-performance :is(#trend-results-matrix,#vwap-results-matrix){margin:8px 0;background:transparent;box-shadow:none}
+#panel-performance :is(#trend-results-title,#vwap-results-title){margin:3px 0;color:var(--perf-gold)}
+#panel-performance :is(#trend-results-matrix,#vwap-results-matrix) th{text-align:left}
+#panel-performance :is(#trend-results-matrix,#vwap-results-matrix) td{text-align:center}
+#panel-performance :is(#trend-results-matrix,#vwap-results-matrix) button{width:100%;background:transparent;border-color:transparent;font:inherit}
+#panel-performance :is(#trend-results-matrix,#vwap-results-matrix) button:is(:hover,[aria-pressed="true"]){background:#edce9910;border-color:#edce9980}
+#panel-performance :is(#trend-results-matrix,#vwap-results-matrix) button small{display:block;color:var(--perf-muted)}
 #panel-performance[data-trend-reviewed] #performance-selection{display:none!important}
 #panel-performance[data-trend-reviewed] #fa-directional-fills:not([hidden]){display:block!important}
 </style>
@@ -6042,17 +6042,32 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     const {mode,side,band,goal}=spec;
     const entryFrame=frameLabel(frame);
     if(reviewedVwap(spec.id)){
-      const down=side<0,direction=down?"below":"above",opposite=down?"above":"below",body=down?"bearish":"bullish";
-      const stop=down?"+1σ":"−1σ",target=down?"−1σ":"+1σ",hour=frame===60;
-      const trigger=mode==="hold"?"Approach VWAP from "+direction+" and touch it without trading through. The first "+body+" 1H close strictly "+direction+" VWAP qualifies, on the touch candle or a later one. A 1H close "+opposite+" VWAP cancels the wait."
-        :mode==="cross"?"Approach VWAP from "+opposite+" and cross it. The crossing 1H candle must close "+body+" and strictly "+direction+" VWAP. No retest."
-        :"Start "+direction+" VWAP, trade "+opposite+" it, then close "+body+" and strictly back "+direction+" VWAP in that same 1H candle. Do not also count this as a Hold.";
-      const entry=hour?"Enter at the qualifying 1H close.":"Enter at the first later "+entryFrame+" directional BOS/CHoCH breakout candle close after the 1H confirmation.";
-      const lock="Freeze the "+stop+" stop and "+target+" target from the session VWAP bands at the actual entry close. Neither trails.";
-      const exit="Exit at the fixed target or stop. If neither is hit, the historical replay closes at session end.";
-      const path=mode==="hold"?[.44,.52,.45,.42,.45,.36,.34,.30]:mode==="cross"?[.65,.56,.46,.42,.46,.36,.33,.30]:[.45,.60,.47,.42,.45,.36,.32,.30];
-      return {down,variant:!hour,levels:[[.52,"Session VWAP"],[.74,stop+" · Fixed stop",hour?2:5],[.30,target+" · Fixed target",hour?2:5]],
-        points:[1,hour?2:5,hour?3:6,7],path,rules:[trigger,entry,lock,exit],structure:hour?null:{from:2,bar:5,price:.42}};
+      const down=side<0,direction=down?"below":"above",opposite=down?"above":"below",body=down?"red":"green",trade=down?"short":"long";
+      const stop=down?"+1σ":"−1σ",target=down?"−1σ":"+1σ",hour=frame===60,at=hour?2:5;
+      const setup=mode==="hold"?"Price approaches VWAP from "+direction+" and touches it without trading through.":mode==="cross"?"Price starts "+opposite+" VWAP. Watch for a cross to the "+trade+" side.":"Price starts "+direction+" VWAP. Watch for a move through VWAP that fails to hold.";
+      const confirm=mode==="hold"?"The first "+body+" 1H candle to close strictly "+direction+" VWAP qualifies. It can be the touch candle or a later one."
+        :mode==="cross"?"The crossing candle must close "+body+" and strictly "+direction+" VWAP. No retest is required."
+        :"Price trades through VWAP and the same 1H candle must close "+body+" and strictly back "+direction+" VWAP. A later return after a confirmed cross is not this setup.";
+      const rows=[
+        [mode==="hold"?"Touch VWAP":mode==="cross"?"Approach from the opposite side":"Watch for a failed cross",setup,1],
+        [hour?"Enter at the 1H close":"Confirm the 1H setup",confirm+(hour?" Enter "+trade+" at that close.":" This arms the setup; it is not the entry."),2],
+        ...(!hour?[["Enter at the "+frame+"m BOS/CHoCH close","Enter "+trade+" at the first later directional "+frame+"m candle close through a confirmed swing "+(down?"low":"high")+". No next-candle entry.",5]]:[]),
+        ["Objective Stop","Set the stop at the "+stop+" VWAP band as it stands at entry. Do not trail it.",at+1],
+        ["Target and exit","Set the target at the "+target+" VWAP band as it stands at entry. Exit at the fixed stop or target, or at session cutoff if neither is hit.",7]
+      ];
+      const path=mode==="hold"?[.44,.49,.43,.444,.466,.39,.345,.30]:mode==="cross"?[.66,.58,.43,.444,.466,.39,.345,.30]:[.45,.475,.42,.444,.466,.39,.345,.30];
+      return {profile:true,down,variant:!hour,rows,detail:hour?"Reviewed rule · 1H candle close":"Reviewed rule · "+frame+"m BOS/CHoCH after the 1H confirmation",
+        levels:[[.52,"Session VWAP"],[.74,"Stop · "+stop,at],[.30,"Target · "+target,at]],
+        points:rows.map(x=>x[2]),path,wicks:mode==="hold"?{1:[.431,.52]}:mode==="fail"?{2:[.405,.58]}:null,rules:rows.map(x=>x[1]),shortLabels:rows.map(x=>x[0]),
+        structure:hour?null:{from:2,bar:5,price:path[2]},
+        assumptions:[
+          ["Reference level","VWAP resets at 00:00 UTC on Delta and at the exchange session start on CME. For a touch or cross, compare the minute’s traded range with the prior completed minute’s VWAP, rounded to the instrument tick."],
+          ["Confirmation and fill",hour?"The qualifying 1H candle close is the modeled entry. A doji does not qualify.":"A directional 1H close arms the setup. The first later directional structure-break candle close is the modeled entry. A swing is confirmed by two completed candles on each side."],
+          ...((mode==="hold"||!hour)?[["While waiting",(mode==="hold"?"Before confirmation, trading through VWAP or a wrong-side 1H close clears the Hold. ":"")+(!hour?"Once armed, a wrong-side 1H close, a missing hour, or session cutoff cancels the pending lower-timeframe entry.":"")]]:[]),
+          ["Objective stop and target","Calculate both bands through the actual entry close and freeze their prices. Skip if the entry is not strictly between the bands or a bracket leg is less than one tick."],
+          ["Exit and scoring","Start checking exits from the minute after entry. Check each minute open first; if both levels trade later in that minute and their order is unknown, score the stop first. If neither level is hit, exit at session cutoff."],
+          ["Reporting","Delta results include modeled fees and slippage; the current private CME replay is before costs. Funding and footprint filters are not modeled."]
+        ]};
     }
     const label=n=>n===0?"VWAP":n===9?"Prior extreme":(n>0?"+":"−")+Math.abs(n)+"σ";
     const ref=band*side,target=goal===9?1.55:goal*side;
@@ -6861,7 +6876,8 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     wickButton.hidden=!failedExtreme;
     wickButton.setAttribute("aria-pressed",String(wickResearch));
     wickButton.textContent=wickResearch?"Show standard example":"Show wick-only example";
-    const compactGuide=!!failedExtreme||isProfile||isTrend;
+    const reviewed=rulebookName==="VWAP"&&reviewedVwap(rulebookEvent);
+    const compactGuide=!!failedExtreme||isProfile||isTrend||reviewed;
     const selectedEvent=rulebookGroups().flatMap(group=>group.events).find(([id])=>id===rulebookEvent)?.[1];
     const context=byId("performance-guide-event");
     context.hidden=!selectedEvent;
@@ -6882,10 +6898,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     byId("fa-baseline-rules").hidden=!both||!!guideFrame;
     byId("fa-variant-rules").hidden=!variantGuide;
     byId("fa-former-retest").hidden=!formerRetest;
-    const vwapGuide=byId("vwap-guide-rules"),reviewed=rulebookName==="VWAP"&&reviewedVwap(rulebookEvent);
-    vwapGuide.hidden=rulebookName!=="VWAP";
-    vwapGuide.querySelector("[data-vwap-reviewed]").hidden=!reviewed;
-    vwapGuide.querySelector("[data-vwap-legacy]").hidden=reviewed;
+    byId("vwap-guide-rules").hidden=rulebookName!=="VWAP"||reviewed;
     byId("reversal-guide-rules").hidden=true;
     byId("catalog-guide-rules").hidden=!catalogEvent||isProfile;
     byId("vp-guide-summary").hidden=!compactGuide;
@@ -6902,6 +6915,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       }
     }
     if(chartPanel.hidden){
+      if(reviewed)renderProfileGuide(vwapChartModel(vwapSpecs.find(s=>s.id===rulebookEvent),frame),selectedEvent);
       syncPlayback();
       return;
     }
@@ -7760,6 +7774,17 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   ],value=>{
     rulebookTiming=value;refreshRulebook();
   });
+  window.miscMonkReviewedVwapChoice={
+    get:()=>playbook.value==="VWAP"&&reviewedVwap(currentResearch().key)?{id:currentResearch().key,frame:specificFrame()}:null,
+    set:(id,frame)=>{
+      if(playbook.value!=="VWAP"||!reviewedVwap(id)||![60,1,2,3,5,15].includes(frame))return;
+      timing.value=frame===60?"original":String(frame);
+      if(cryptoFamily()){cryptoKey.vwap=id;cryptoFrame.vwap=timing.value;}
+      else{vwapKey=id;structureDefaults.vwap=timing.value;}
+      syncEvent(id,false,"",eventTracks(vwapGroups));
+      syncEntry();
+    }
+  };
   function refreshRulebook(){
     const groups=rulebookGroups(),hasEvent=groups.some(group=>group.events.length>0);
     const study=!!MMCatalog.books[rulebookName];
@@ -8573,11 +8598,12 @@ setInterval(load,15*60*1000);
 <style>
 #panel-performance[data-fa-directional] :is(#fa-date-controls,#performance-scope,#fa-paper-results,#mm-stop-unavailable,#playbook-live-match,#fa-stats-toggle,#fa-log-toggle,#fa-monte-carlo-toggle,#fa-monte-carlo){display:none}
 #panel-performance[data-fa-directional] :is(#fa-directional-view,#fa-forward-toggle,#outlier-events-toggle){display:none!important}
-#panel-performance[data-fa-directional]:not([data-vp-reviewed]):not([data-rf-reviewed]):not([data-trend-reviewed]) #fa-directional-fills{display:none!important}
+#panel-performance[data-vwap-reviewed] :is(#manual-paper-setup,#fa-trend-export){display:none!important}
+#panel-performance[data-fa-directional]:not([data-vp-reviewed]):not([data-rf-reviewed]):not([data-trend-reviewed]):not([data-vwap-reviewed]) #fa-directional-fills{display:none!important}
 #panel-performance :is(#vp-reviewed-side-label,#vp-reviewed-frame-label)[hidden]{display:none}
 #panel-performance :is(#vp-reviewed-side-label,#vp-reviewed-frame-label){display:flex;align-items:center;gap:5px;font-size:11px}
 #panel-performance :is(#vp-reviewed-side,#vp-reviewed-frame){padding:3px 5px;min-height:27px;font:inherit;max-width:100%}
-#panel-performance[data-fa-directional] .performance-controls :is(.performance-picker:has(#performance-event),.performance-picker:has(#performance-entry-choice)){display:none}
+#panel-performance[data-fa-directional]:not([data-vwap-reviewed]) .performance-controls :is(.performance-picker:has(#performance-event),.performance-picker:has(#performance-entry-choice)){display:none}
 #panel-performance :is(#fa-directional-view,#fa-legacy-note){justify-self:start}
 #panel-performance :is(#fa-directional-view,#fa-legacy-note,#fa-directional-table,#fa-directional-fills,#fa-directional-more,#fa-directional-filters)[hidden]{display:none}
 #fa-directional-return-wrap[hidden]{display:none}
@@ -8707,9 +8733,10 @@ setInterval(load,15*60*1000);
  const addCellExpectancy=(btn,gross,n)=>{
    const text=expectancyLine(gross,n);
    if(!text)return;
-   const small=el("small",text);small.title="Gross expectancy: average R per resolved trade.";
+   const basis=returnBasis()==="net"?"Net":"Gross";
+   const small=el("small",text);small.title=basis+" expectancy: average R per resolved trade.";
    btn.append(small);
-   btn.setAttribute("aria-label",(btn.getAttribute("aria-label")??"")+" · Gross expectancy "+text);
+   btn.setAttribute("aria-label",(btn.getAttribute("aria-label")??"")+" · "+basis+" expectancy "+text);
  };
  function evidenceStatus(study){
    if(!study)return ["not-tested","Not yet validated"];
@@ -8776,7 +8803,8 @@ setInterval(load,15*60*1000);
    gauge.textContent=rate;gauge.parentElement.setAttribute("aria-hidden","false");
    set("win-counts",wins+" W · "+even+" BE · "+losses+" L");
    const comparison=breakEven(gain,loss,wins,losses);
-   set("break-even",comparison?decimal(comparison.winPercent)+"% observed vs "+decimal(comparison.threshold)+"% gross break-even":"Gross break-even: "+(total?"needs both wins and losses":"no resolved trades"));
+   const basis=returnBasis();
+   set("break-even",comparison?decimal(comparison.winPercent)+"% observed vs "+decimal(comparison.threshold)+"% "+basis+" break-even":(basis==="net"?"Net":"Gross")+" break-even: "+(total?"needs both wins and losses":"no resolved trades"));
    set("win-gap",comparison?(Math.abs(comparison.gap)<.005?"0.00":(comparison.gap>0?"+":"−")+decimal(Math.abs(comparison.gap)))+" pp · "+comparison.n+" trades excluding flats":"");
    let offset=0;
    $("fa-score-gauge-segments").replaceChildren(...counts.flatMap((n,i)=>{
@@ -8851,7 +8879,7 @@ setInterval(load,15*60*1000);
    const last=Math.max(end,ordered.at(-1)[1]);pts.push([last,level]);
    const values=pts.map(x=>x[1]),top=Math.max(0,...values),bottom=Math.min(0,...values),pad=Math.max((top-bottom)*.08,.05);
    const x=t=>54+410*(t-start)/(last-start),y=v=>14+101*(top+pad-v)/(top-bottom+2*pad);
-   const children=[node("title",{id:"fa-directional-trend-caption"},label+" cumulative gross R by exit time. Ends at "+r(level)+".")];
+   const children=[node("title",{id:"fa-directional-trend-caption"},label+" cumulative "+returnBasis()+" R by exit time. Ends at "+r(level)+".")];
    const formatAxis=v=>(Math.abs(v)<10?v.toFixed(1):v.toFixed(0))+"R";
    const refs=[top,0,bottom].filter((v,i,list)=>list.indexOf(v)===i);
    for(const val of refs){children.push(node("line",{x1:54,x2:464,y1:y(val),y2:y(val),class:val===0?"fa-matrix-zero":"fa-matrix-grid"}),node("text",{x:48,y:y(val)+3,"text-anchor":"end"},formatAxis(val)));}
@@ -8894,7 +8922,7 @@ setInterval(load,15*60*1000);
    const h=mcData?.horizon??20000;
    $("fa-selection-mc-context").textContent=label+" · "+rows.length+" resolved "+(rows.length===1?"trade":"trades")+(result.sessions?" · "+result.sessions+" historical sessions":"")+(result.reason?" · "+result.reason:"");
    const m=result.m,chart=$("fa-selection-mc-chart");
-   chart.setAttribute("aria-label","20,000-session block simulation: median and middle 80 percent of gross R");
+   chart.setAttribute("aria-label","20,000-session block simulation: median and middle 80 percent of "+returnBasis()+" R");
    $("fa-selection-mc-body").hidden=!m;
    chart.replaceChildren();
    if(!m)return;
@@ -9068,7 +9096,7 @@ setInterval(load,15*60*1000);
        const hits=rows.filter(t=>t[2]===1);
        line("Target-hit rate · current stop policy",pct(hits.length/rows.length));
        line("Gross win rate",pct(wins.length/rows.length));
-       line("Median gross R on target hits",fmt(quantile(hits.map(t=>t[3]),.5)));
+       line("Median "+basis+" R on target hits",fmt(quantile(hits.map(t=>t[3]),.5)));
        line("Gross expectancy",fmt(mean(rows.map(t=>t[3]))));
        note("A comparison by reward-to-risk ratio requires planned entry, stop and target prices plus matched replays for approved stop variants. This selection supplies resolved outcomes for the current policy.");
        return;
@@ -9153,7 +9181,7 @@ setInterval(load,15*60*1000);
  });
  function plotSelectionMC(rows,label,coverage){
    const picker=$("fa-mc-question"), horizon=$("fa-mc-horizon"), output=$("fa-mc-answer");
-   const answer=makeMonteCarloAnswers(rows,coverage,$("fa-validation-summary").textContent);
+   const answer=makeMonteCarloAnswers(rows,coverage,$("fa-validation-summary").textContent,{basis:returnBasis()});
    function display(){
      const q=Number(picker.value);
      horizon.hidden=q<4||q>6;
@@ -9163,6 +9191,23 @@ setInterval(load,15*60*1000);
    display();
  }
  const charts=get("charts"),scorecard=get("scorecard"),headerStats=$("fa-header-stats");
+ const vwapMatrix=$("vwap-results-matrix");
+ const returnBasis=()=>panel.hasAttribute("data-vwap-reviewed")?"net":"gross";
+ // Keep the shared tables, metric hints and chart captions on the same return basis as the selected replay.
+ const returnCopy=[...scorecard.querySelectorAll(".fa-metric-label,[data-explanation],small"),
+   ...$("fa-directional-trend").querySelectorAll("h4"),$("fa-underwater").querySelector("p"),
+   $("fa-directional-outcomes").querySelector("figcaption p"),fills.querySelector("thead th:last-child"),
+   $("fa-selection-mc").querySelector("details p:last-child"),$("fa-validation").querySelector("details p")].filter(Boolean)
+   .map(node=>({node,children:[...node.childNodes].filter(x=>x.nodeType===3).map(x=>[x,x.textContent]),attrs:["aria-label","data-explanation"].map(k=>[k,node.getAttribute(k)])}));
+ function updateReturnCopy(net){
+   const convert=s=>!net?s:s.replace(/Gross R excludes exchange fees and funding; Developing Value Migrates retains its modeled slippage\./g,"Net R includes modeled trading fees and slippage; funding is excluded.")
+     .replace(/before (?:trading )?costs/gi,m=>m[0]==="B"?"After modeled costs":"after modeled costs")
+     .replace(/gross/gi,m=>m[0]==="G"?"Net":"net");
+   for(const {node,children,attrs} of returnCopy){
+     for(const [child,s] of children)if(child.textContent!==convert(s))child.textContent=convert(s);
+     for(const [k,s] of attrs)if(s&&node.getAttribute(k)!==convert(s))node.setAttribute(k,convert(s));
+   }
+ }
  const forwardSection=$("reviewed-forward-results");
  const switchButtons=panel.querySelectorAll(".performance-results-switch button");
  for(const button of switchButtons)button.addEventListener("click",()=>{
@@ -9238,6 +9283,53 @@ setInterval(load,15*60*1000);
  function trendScoreRows(trades){
    return trades.map(t=>[t.entryAt,t.exitAt%86400===0&&t.exitAt>t.entryAt?t.exitAt-1:t.exitAt,Number(t.outcome==="target"),t.side*(t.exit-t.entry)/t.unit,
      t.side===1?"long":"short",null,t.entry,t.stop,t.target,t.outcome,t.amb,t.exit]);
+ }
+ function renderReviewedVwap(selection){
+   table.hidden=vpMatrix.hidden=rfMatrix.hidden=trendMatrix.hidden=true;
+   const api=window.miscMonkReviewedVwap,archive=api.archive(asset.value),dates=archive.dates(),bounds=archive.bounds();
+   vwapMatrix.hidden=charts.hidden=headerStats.hidden=!dates?.length;
+   fills.hidden=true;
+   if(!dates?.length||!bounds){status.textContent=archive.failed()?"Reviewed VWAP replay unavailable. Legacy results are not substituted.":"Loading reviewed VWAP history…";return;}
+   const coverage=dates.map(date),[start,end]=bounds;
+   const id=selection.id,tf=selection.frame,label=timeframeName(tf);
+   const items=MMVwap.reviewedSpecs.map(s=>[s.id,s.label,s.id,s.side>0?"long":"short"]);
+   const active=items.find(x=>x[0]===id);
+   if(!active)return;
+   const read=(key,frame)=>archive.read(key,frame).rows
+     .filter(t=>Number.isFinite(t.netR))
+     .map(t=>{
+       const safeExit=t.exitAt>t.entryAt&&t.exitAt%86400===0?t.exitAt-1:t.exitAt;
+       const row=[t.entryAt,safeExit,t.outcome==="target",window.miscMonkDeltaFees?.repricedR(asset.value,t)??t.netR,key.endsWith("-long")?"long":"short",null,t.entry,t.stop,t.target,t.outcome,t.amb,t.exit];
+       row.actualExit=t.exitAt;row.trigger=t.trigger;return row;
+     });
+   const replay=new Map();
+   const rowsFor=(key,frame)=>{const k=key+":"+frame;if(!replay.has(k))replay.set(k,read(key,frame));return replay.get(k);};
+   const rows=rowsFor(id,tf);
+   status.textContent="Full sample · "+coverage[0]+(coverage.length>1?" to "+coverage.at(-1):"")+" UTC · "+coverage.length+" verified "+(coverage.length===1?"session":"sessions")+". Net of modeled fees and slippage. Funding and footprint filters are excluded.";
+   $("fa-validation-status").textContent="Not yet validated";
+   $("fa-validation-status").dataset.evidence="not-tested";
+   $("fa-validation-summary").textContent="Full-sample historical replay; independent validation is unavailable.";
+   if(scorecard.parentElement!==headerStats)headerStats.append(scorecard);
+   const body=$("vwap-results-rows"),focus=document.activeElement?.dataset?.vwapCell;
+   body.replaceChildren(...items.map(item=>{
+     const row=el("tr",""),th=el("th",item[1]);th.scope="row";row.append(th);
+     for(const [f,fl] of frames){
+       const sample=rowsFor(item[0],f),cell=el("td",""),button=el("button",sample.length?r(sum(sample)):"—");
+       button.type="button";button.dataset.vwapCell=item[0]+":"+f;
+       button.setAttribute("aria-label",item[1]+" · "+fl+" · "+sample.length+" resolved trades");
+       button.setAttribute("aria-pressed",String(chosenCell(item[0],f,item[0]===id&&f===tf)));
+       button.append(el("small",sample.length+" trades"));
+       addCellExpectancy(button,sum(sample),sample.length);
+       button.onclick=()=>{const pick=togglePick(item[0],f);limit=20;window.miscMonkReviewedVwapChoice.set(pick.id,pick.tf);render();};
+       cell.append(button);row.append(cell);
+     }
+     return row;
+   }));
+   if(focus)body.querySelector('button[data-vwap-cell="'+focus+'"]')?.focus({preventScroll:true});
+   const mix=pickedMix((key,f)=>{const item=items.find(x=>x[0]===key);return item?{label:item[1],rows:rowsFor(key,f)}:null;});
+   const token=[asset.value,"vwap-net",id,tf,coverage.at(-1),rows.length,sum(rows)].join("|");
+   renderSelection(active,label,tf,rows,start,end,coverage,{disablePaper:true,directionalSelection:true,cutoffOutcomes:true,mix,
+     monteCarlo:mix?.length>1?{}:mixedMonteCarlo(token,rows,coverage)});
  }
  function renderReviewedTrend(){
    if(!trendData&&!trendLoading&&!trendFailed)trendLoading=(async()=>{
@@ -9451,6 +9543,11 @@ setInterval(load,15*60*1000);
  }
  function render(){
    panel.removeAttribute("data-mm-basket");
+   const vwap=book.value==="VWAP"&&window.miscMonkReviewedVwap?.assets.has(asset.value)?window.miscMonkReviewedVwapChoice?.get():null;
+   const wasVwap=panel.hasAttribute("data-vwap-reviewed");
+   panel.toggleAttribute("data-vwap-reviewed",!!vwap);
+   if(wasVwap!==!!vwap)updateReturnCopy(!!vwap);
+   if(!vwap)vwapMatrix.hidden=true;
    const qqq=asset.value==="QQQBUSD"&&book.value!=="VWAP";
    for(const [picker,key] of [[faTimeframe,"Failed Auction"],[vpFrame,"research-profile"],[trendFrame,"Trend Continuation"]])for(const option of picker.options)if(option.value!=="60")option.disabled=qqq&&!qqqPerformance.lowerFrames?.[option.value]?.[key];
    if(qqq&&book.value!=="Order Flow Reversal"&&panel.dataset.resultsView==="forward"){switchButtons[0].click();return;}
@@ -9465,7 +9562,7 @@ setInterval(load,15*60*1000);
    $("trend-reviewed-event-label").hidden=$("trend-reviewed-frame-label").hidden=$("trend-reviewed-guide").hidden=!trend;
    panel.toggleAttribute("data-trend-reviewed",trend);
    trendMatrix.hidden=!trend;
-   const show=fa&&active||profile||rf||trend;
+   const show=fa&&active||profile||rf||trend||!!vwap;
    $("rf-performance-controls").hidden=!rfSupported;
    $("rf-event-control").hidden=$("rf-rulebook").hidden=!rf;
    panel.toggleAttribute("data-rf-reviewed",rf);
@@ -9477,14 +9574,15 @@ setInterval(load,15*60*1000);
    frameLabel.firstChild.textContent=vpMode==="vp-migrate"?"Study timeframe ":"Entry timeframe ";
    for(const option of vpFrame.options)option.textContent=option.value==="60"?(vpMode==="vp-migrate"?"1H study":"1H close"):option.value+(vpMode==="vp-migrate"?"m study":"m BOS/CHoCH");
    panel.toggleAttribute("data-vp-reviewed",show&&profile);
-   card.setAttribute("aria-label",rf?"Reviewed reversal results":trend?"Reviewed Trend Continuation results":profile?"Volume Profile results":"Failed Auction results");
+   card.setAttribute("aria-label",vwap?"Reviewed VWAP results":rf?"Reviewed reversal results":trend?"Reviewed Trend Continuation results":profile?"Volume Profile results":"Failed Auction results");
    view.hidden=!fa;view.textContent=active?"Show legacy research":"Show reviewed results";
    $("fa-legacy-note").hidden=!fa||active;panel.toggleAttribute("data-fa-directional",show);card.hidden=!show;
-   eventPicker.hidden=profile||rf||trend||!show||!!bundle&&!bundle.assets[asset.value];
+   eventPicker.hidden=!!vwap||profile||rf||trend||!show||!!bundle&&!bundle.assets[asset.value];
    $("fa-reviewed-timeframe-label").hidden=eventPicker.hidden;
    faTimeframe.value=String(frame);
    headerStats.hidden=!show||!bundle?.assets[asset.value];
    if(!show||panel.hidden)return;
+   if(vwap){renderReviewedVwap(vwap);return;}
    if(rf){renderRangeFailure();return;}
    if(trend){renderReviewedTrend();return;}
    if(!bundle&&!loading)loading=(async()=>{
@@ -9608,6 +9706,7 @@ setInterval(load,15*60*1000);
        (row[9]==="session cutoff"||!validDays.has(date(row[1]))))row[1]--;
      if(daily.has(date(row[1])))daily.set(date(row[1]),daily.get(date(row[1]))+row[3]);
      row.basketLabel=c.label+" · "+timeframeName(c.tf);
+     if(t.actualExit!=null){row.actualExit=t.actualExit;row.trigger=t.trigger;}
      return row;
    }));
    const outside=sample.some(row=>!validDays.has(date(row[1])));
@@ -9655,7 +9754,7 @@ setInterval(load,15*60*1000);
      selected=["basket",components.length+" selected setups","basket"];
      status.textContent=components.map(c=>c.label+" ("+timeframeName(c.tf)+")").join(" + ")+" · "+tfLabel+" · Session Sharpe: "+sessionSharpe+
        " (not annualized). Selected versions are counted separately, even when they overlap. Each trade uses 1R risk; this is not an account-level return. Click a highlighted cell to remove it.";
-     $("fa-validation-summary").textContent="Combined historical replays, not independent validation. Session Sharpe uses daily gross R including verified days with no exits; the scorecard still reports per-trade Sharpe.";
+     $("fa-validation-summary").textContent="Combined historical replays, not independent validation. Session Sharpe uses daily "+returnBasis()+" R including verified days with no exits; the scorecard still reports per-trade Sharpe.";
    }
    const isProfile=book.value==="research-profile"||options.disablePaper||options.directionalSelection;
    const allEvents=!picked.size&&(options.qqq&&book.value==="Failed Auction"||!isProfile)&&eventFilter==="all";
@@ -9688,13 +9787,14 @@ setInterval(load,15*60*1000);
    const paperHost=$("manual-paper-setup");
    const anchor=$(options.paperAnchor??(basket&&book.value==="Failed Auction"?"manual-paper-home":isProfile?"vp-reviewed-frame-label":"manual-paper-home"));
    if(anchor.nextElementSibling!==paperHost)anchor.after(paperHost);
-   if(basket||!options.disablePaper)window.miscMonkManualPaperSelection?.(asset.value,paperEvents,selectedFrame,paperLabel,book.value,!!basket);
+   if(!panel.hasAttribute("data-vwap-reviewed")&&(basket||!options.disablePaper))window.miscMonkManualPaperSelection?.(asset.value,paperEvents,selectedFrame,paperLabel,book.value,!!basket);
    const label=(allEvents?"All events · preview: ":emptyPicked?"Default preview · ":"")+selected[1]+" · "+tfLabel+" · Full sample";
    get("trend-context").textContent=label+" · "+selectedRows.length+" resolved "+(selectedRows.length===1?"trade":"trades")+" · by exit time";
    get("trend-result").textContent=selectedRows.length?r(sum(selectedRows)):"—";
    plot(selectedRows,start,end,label,coverage);
    plotOutcomes(selectedRows);
    plotScorecard(selectedRows);
+   if(panel.hasAttribute("data-vwap-reviewed"))updateReturnCopy(true);
    if(options.qqq&&!options.monteCarlo){selectedMC.hidden=true;}
    else{
      plotSelectionMC(selectedRows,label,coverage);
@@ -9706,9 +9806,10 @@ setInterval(load,15*60*1000);
      const exitFill=selected[0].startsWith("rf-")&&!options.qqq?provenance[1]:fillOrPivot;
      const tr=el("tr","");
      const outcome=(selected[2]==="vp-migrate"||options.disablePaper||options.cutoffOutcomes)?why==="session cutoff"?"Session cutoff":target?"Target first":ambiguous?"Stop first · same-minute assumption":"Stop first":target?"Target first":"Stop first";
-     for(const x of [ist.format(new Date(entry*1000)),d==="long"?"Long":"Short",ist.format(new Date(exit*1000)),outcome,r(rr)])tr.append(el("td",x));
+     for(const x of [ist.format(new Date(entry*1000)),d==="long"?"Long":"Short",ist.format(new Date((row.actualExit??exit)*1000)),outcome,r(rr)])tr.append(el("td",x));
      if(basket&&row.basketLabel)tr.children[1].append(el("small"," · "+row.basketLabel));
-     if(Number.isFinite(exitFill)&&!basket){const price=new Intl.NumberFormat("en-US",{maximumFractionDigits:asset.value==="SOLUSD"?4:2});const detail=el("small"," · Entry "+price.format(fill)+" / Stop "+price.format(stop)+" / Target "+price.format(tp)+" / Fill "+price.format(exitFill));tr.children[3].append(detail);}
+     if(row.trigger)tr.children[1].append(el("small"," · "+row.trigger));
+     if(Number.isFinite(exitFill)&&(!basket||panel.hasAttribute("data-vwap-reviewed"))){const price=new Intl.NumberFormat("en-US",{maximumFractionDigits:asset.value==="SOLUSD"?4:2});const detail=el("small"," · Entry "+price.format(fill)+" / Stop "+price.format(stop)+" / Target "+price.format(tp)+" / Fill "+price.format(exitFill));tr.children[3].append(detail);}
      else if(level){const detail=el("small"," · "+level+" "+stop+" → "+tp);detail.title="Modeled entry "+fill;tr.children[3].append(detail);}
      return tr;
    }));
@@ -9717,6 +9818,13 @@ setInterval(load,15*60*1000);
  view.addEventListener("click",()=>{active=!active;render();});
  document.addEventListener("miscmonk:fa-legacy",()=>{active=false;render();});
  for(const x of [asset,book])x.addEventListener("change",()=>{clearPicks();limit=20;render();});
+ for(const event of ["miscmonk:vwap-selection","miscmonk:crypto-selection"])document.addEventListener(event,()=>{
+   if(book.value!=="VWAP")return;
+   clearPicks();limit=20;render();
+ });
+ document.addEventListener("miscmonk:vwap-reviewed-history",e=>{
+   if(book.value==="VWAP"&&e.detail.symbol===asset.value)render();
+ });
  more.addEventListener("click",()=>{limit+=20;render();});
  new MutationObserver(render).observe(panel,{attributes:true,attributeFilter:["hidden"]});
  if(new URLSearchParams(location.search).get("playbook")==="volume-profile"){
@@ -9807,7 +9915,7 @@ main>#panel-performance{
 #panel-performance :is(button[data-paper-candidate="challenger"],.fa-candidate-challenger){--fa-candidate-line:#a9caf4;--fa-candidate-fill:#a9caf424}
 #panel-performance #fa-directional-table .fa-matrix-windows button[data-paper-candidate]{background:var(--fa-candidate-fill);border-color:var(--fa-candidate-line)}
 #panel-performance #fa-directional-table .fa-matrix-windows button[data-paper-candidate][aria-pressed="true"]{background:var(--fa-candidate-fill);border-color:var(--fa-candidate-line);box-shadow:inset 0 -2px var(--perf-gold)}
-#panel-performance[data-mm-basket] :is(#fa-directional-table,#vp-results-matrix,#rf-results-matrix,#trend-results-matrix) button[aria-pressed="true"]{outline:1px solid var(--perf-gold);outline-offset:-2px}
+#panel-performance[data-mm-basket] :is(#fa-directional-table,#vp-results-matrix,#rf-results-matrix,:is(#trend-results-matrix,#vwap-results-matrix)) button[aria-pressed="true"]{outline:1px solid var(--perf-gold);outline-offset:-2px}
 #panel-performance #fa-paper-candidate-legend{display:none;flex-wrap:wrap;align-items:center;gap:5px 12px;margin-top:12px;padding-top:8px;border-top:1px solid var(--perf-line);color:var(--perf-muted);font-size:11px}
 #panel-performance[data-fa-directional]:not([data-results-view="forward"]):has(#fa-directional-table:not([hidden]) button[data-paper-candidate])>#fa-paper-candidate-legend{display:flex}
 #fa-paper-candidate-legend>span{display:inline-flex;align-items:center;gap:5px}
