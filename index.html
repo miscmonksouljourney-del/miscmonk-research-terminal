@@ -1862,7 +1862,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 #panel-performance .fa-manual-paper-score dd{margin:0;color:var(--perf-gold);font-weight:650}
 </style>
 <div id="fa-directional-charts" hidden>
-<script src="trade-analytics.js?v=trade-horizons-1"></script>
+<script src="trade-analytics.js?v=trade-horizons-2"></script>
 <script>
 function miscMonkTradeSharpe(values){
   if(values.length<2||values.some(value=>!Number.isFinite(value)))return "—";
@@ -8976,7 +8976,7 @@ setInterval(load,15*60*1000);
      trades=latestTradeResult.data;
    }else if(!supplied)loadMonteCarloOverview();
    $("fa-selection-mc-method").textContent=tradeMode
-     ?"1,500 paths draw five consecutive historical sessions at a time and stop after exactly "+lengthLabel+". Drawdown is measured at trade close."
+     ?"1,500 paths draw blocks of up to five consecutive historical sessions and stop after exactly "+lengthLabel+". Short coverage runs stay separate. Drawdown is measured at trade close."
      :"1,500 paths draw five consecutive historical sessions at a time and stop after 20,000 sessions. Eligible no-trade sessions count as zero; gaps break a block. Drawdown is measured at session close.";
    const result=trades??supplied??mcData?.results[key]??{reason:mcFailed?"Simulation unavailable for this release.":mcData?"No simulation for this selection.":"Loading simulation…"};
    if(result.n!=null&&rows.length!==result.n){$("fa-selection-mc-body").hidden=true;$("fa-selection-mc-context").textContent=label+" · Overview dataset mismatch";return;}
@@ -10044,7 +10044,7 @@ main>#panel-performance{
 #panel-performance #fa-directional-clear-dates[hidden]{display:none}
 #fa-directional-outcome-legend li :not(:first-child){text-align:right}
 .fa-outcome-label::before{content:"";display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--outcome)}
-#fa-directional-scorecard{grid-column:1/-1;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:0;border-block:1px solid var(--perf-line)}
+#fa-directional-scorecard{grid-column:1/-1;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:0;border-block:1px solid var(--perf-line)}
 #fa-directional-scorecard>div{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:5px 8px;border-inline-end:1px solid var(--perf-line);min-width:0}
 #fa-directional-scorecard>div:last-child{border-inline-end:0}
 #panel-performance #fa-directional-scorecard,#panel-performance #fa-directional-scorecard>div{background:transparent;box-shadow:none}
@@ -10371,7 +10371,7 @@ main>#panel-performance{
 #panel-performance .fa-matrix-windows button{font-variant-numeric:tabular-nums}
 #panel-performance #reviewed-forward-results .fa-structure-scroll{min-width:0;max-width:100%}
 @media(min-width:1100px){
-  #panel-performance #fa-header-stats #fa-directional-scorecard{grid-template-columns:repeat(9,minmax(0,1fr))}
+  #panel-performance #fa-header-stats #fa-directional-scorecard{grid-template-columns:repeat(10,minmax(0,1fr))}
   #panel-performance #fa-header-stats #fa-directional-scorecard>div:nth-child(n){border-block-start:0;border-inline-end:1px solid var(--perf-line)}
   #panel-performance #fa-header-stats #fa-directional-scorecard>div:last-child{border-inline-end:0}
 }
@@ -10890,4 +10890,4 @@ main>#panel-performance{
 #panel-overview .review-paper-actions small{color:#bdc6d7;font-size:11px}
 </style>
 
-<script src="cme-private-results.js?v=trade-horizons-1" defer></script>
+<script src="cme-private-results.js?v=trade-horizons-2" defer></script>

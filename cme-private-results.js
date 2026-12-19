@@ -270,7 +270,7 @@ function showMonte(to,a,rows,rBasis,scope='',auto=false,performanceMode=false){
     if(performanceHorizon!=='sessions'){
       const n=Number(performanceHorizon),length=n.toLocaleString('en-IN')+' trades';
       btn.hidden=true;
-      note.textContent='1,500 paths · '+length+' per path · five-session historical blocks. Drawdown is measured at trade close. Not a forecast.';
+      note.textContent='1,500 paths · '+length+' per path · blocks of up to five consecutive sessions. Drawdown is measured at trade close. Not a forecast.';
       const data=root.miscMonkTradeAnalytics.tradePaths(rows,a.segments,n);
       const m=data.m;
       if(!m){out.textContent=data.reason;return;}

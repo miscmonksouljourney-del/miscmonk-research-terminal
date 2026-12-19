@@ -21,15 +21,17 @@ function tradePaths(rows,segments,horizon){
   }
   const blocks=[];
   let verifiedBlocks=0;
-  const included=new Set();
-  for(const segment of segments)for(let i=0;i+5<=segment.length;i++){
-    const days=segment.slice(i,i+5);
-    const block=days.flatMap(d=>daily.get(d));
-    verifiedBlocks++;
-    if(block.length){blocks.push(block);for(const day of days)included.add(day);}
+  for(const segment of segments){
+    if(!segment.length)continue;
+    // Keep short verified runs intact (e.g. between CME coverage gaps).
+    const size=Math.min(segment.length,5);
+    for(let i=0;i+size<=segment.length;i++){
+      const block=segment.slice(i,i+size).flatMap(d=>daily.get(d));
+      verifiedBlocks++;
+      if(block.length)blocks.push(block);
+    }
   }
-  if(verifiedBlocks<3||!blocks.length)return {reason:"At least three verified five-session blocks are needed."};
-  if(rows.some(([day])=>!included.has(day)))return {reason:"Some selected trades are outside complete five-session blocks. No trades were silently dropped."};
+  if(verifiedBlocks<3||!blocks.length)return {reason:"At least three verified session blocks are needed."};
   const count=1500,step=horizon/100,marks=Array.from({length:101},()=>[]),finish=[],draw=[],underwater=[],losses=[],streaks=[];
   let negative=0;
   for(let p=0;p<count;p++){
