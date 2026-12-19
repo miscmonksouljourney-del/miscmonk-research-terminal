@@ -278,7 +278,10 @@ function showMonte(to,a,rows,rBasis,scope='',auto=false,performanceMode=false){
     const holder=el('div','cme-pr-controls');
     const select=el('label','','Simulation length'),picker=el('select');
     optionList(picker,['sessions','100','500','1000'],performanceHorizon,v=>v==='sessions'?'20,000 sessions':Number(v).toLocaleString('en-IN')+' trades');
-    select.append(picker);holder.append(select);note.before(holder);
+    select.append(picker);holder.append(select);
+    const uncertainty=el('small','comparison-note','Historical sample uncertainty '+root.miscMonkTradeAnalytics.sampleUncertaintyLabel(rows.length));
+    uncertainty.title='Uses the number of actual resolved trades in the selected backtest, not the simulation length.';
+    holder.append(uncertainty);note.before(holder);
     picker.onchange=()=>{performanceHorizon=picker.value;render();};
     if(performanceHorizon!=='sessions'){
       const n=Number(performanceHorizon),length=n.toLocaleString('en-IN')+' trades';

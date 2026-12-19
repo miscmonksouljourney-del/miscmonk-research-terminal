@@ -7324,7 +7324,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     const tradesPerPath=Number(horizon.value);
     const {p10,median,p90,drawdown,lossRate}=simulateReturns(returns,tradesPerPath,5000);
     sample.textContent=returns.length+" resolved "+(returns.length===1?"trade":"trades")+" in the current selection."+
-      (returns.length<10?" Small sample.":"");
+      " Historical sample uncertainty: "+miscMonkTradeAnalytics.sampleUncertaintyLabel(returns.length)+"."+(returns.length<10?" Small sample.":"");
     cards("fa-monte-carlo-kpis",[
       ["Median finish",rText(median),"P50 ending P&L"],
       ["Ending P&L range",rText(p10)+" to "+rText(p90),"P10 to P90"],
@@ -9066,12 +9066,12 @@ setInterval(load,15*60*1000);
      trades=latestTradeResult.data;
    }else if(!supplied)loadMonteCarloOverview();
    $("fa-selection-mc-method").textContent=tradeMode
-     ?"1,500 paths draw blocks of up to five consecutive historical sessions and stop after exactly "+lengthLabel+". Short coverage runs stay separate. Drawdown is measured at trade close."
+     ?"1,500 paths draw blocks of up to five consecutive historical sessions and stop after exactly "+lengthLabel+". Short coverage runs stay separate. Drawdown is measured at trade close. Sample uncertainty uses historical trades, not simulated trades."
      :"1,500 paths draw five consecutive historical sessions at a time and stop after 20,000 sessions. Eligible no-trade sessions count as zero; gaps break a block. Drawdown is measured at session close.";
    const result=trades??supplied??mcData?.results[key]??{reason:mcFailed?"Simulation unavailable for this release.":mcData?"No simulation for this selection.":"Loading simulation…"};
    if(result.n!=null&&rows.length!==result.n){$("fa-selection-mc-body").hidden=true;$("fa-selection-mc-context").textContent=label+" · Overview dataset mismatch";return;}
    selectedMC.hidden=false;
-   $("fa-selection-mc-context").textContent=label+" · "+rows.length+" resolved "+(rows.length===1?"trade":"trades")+(result.sessions?" · "+result.sessions+" historical sessions":"")+(result.reason?" · "+result.reason:"");
+   $("fa-selection-mc-context").textContent=label+" · "+rows.length+" resolved "+(rows.length===1?"trade":"trades")+(result.sessions?" · "+result.sessions+" historical sessions":"")+" · Historical sample uncertainty "+miscMonkTradeAnalytics.sampleUncertaintyLabel(rows.length)+(result.reason?" · "+result.reason:"");
    const m=result.m,chart=$("fa-selection-mc-chart");
    chart.setAttribute("aria-label",lengthLabel+" per path: median and middle 80 percent of "+returnBasis()+" R");
    $("fa-selection-mc-body").hidden=!m;
@@ -10979,4 +10979,4 @@ main>#panel-performance{
 #panel-overview .review-paper-actions small{color:#bdc6d7;font-size:11px}
 </style>
 
-<script src="cme-private-results.js?v=trade-horizons-5" defer></script>
+<script src="cme-private-results.js?v=trade-horizons-6" defer></script>
