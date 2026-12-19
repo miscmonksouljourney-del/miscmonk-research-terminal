@@ -1862,18 +1862,20 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
 #panel-performance .fa-manual-paper-score dd{margin:0;color:var(--perf-gold);font-weight:650}
 </style>
 <div id="fa-directional-charts" hidden>
+<script src="trade-analytics.js?v=trade-horizons-1"></script>
 <script>
 function miscMonkTradeSharpe(values){
   if(values.length<2||values.some(value=>!Number.isFinite(value)))return "—";
   const average=values.reduce((sum,value)=>sum+value,0)/values.length;
-  const variance=values.reduce((sum,value)=>sum+(value-average)**2,0)/(values.length-1);
-  return variance>0&&values.some(value=>value!==values[0])?(average/Math.sqrt(variance)).toFixed(2):"—";
+  const variance=miscMonkTradeAnalytics.sampleVariance(values);
+  return variance>0?(average/Math.sqrt(variance)).toFixed(2):"—";
 }
 </script>
 <section id="fa-directional-scorecard" aria-label="Backtest scorecard">
 <div class="fa-score-win"><span class="fa-metric-label">Trade win rate <button type="button" class="fa-metric-help" aria-label="About Trade win rate" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="The percentage of resolved trades with positive gross R. Breakeven trades count in the total but not as wins. W, BE and L are the win, breakeven and loss counts.">!</button></span><div class="fa-score-gauge" aria-hidden="true"><svg viewBox="0 0 108 58"><path d="M 6,54 A 48,48 0 0 1 102,54" pathLength="100"/><g id="fa-score-gauge-segments"></g></svg><strong id="fa-score-win-gauge"></strong></div><small id="fa-score-win-counts"></small><small id="fa-score-break-even"></small><small id="fa-score-win-gap"></small></div>
 <div><span class="fa-metric-label">Profit factor <button type="button" class="fa-metric-help" aria-label="About Profit factor" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Total gross R from winning trades divided by the absolute gross R lost on losing trades. A value above 1 means gross gains exceeded gross losses. ∞ means there were gains and no losses.">!</button></span><strong id="fa-score-pf"></strong><small>Gross gains ÷ gross losses</small></div>
 <div><span class="fa-metric-label">Sharpe ratio <button type="button" class="fa-metric-help" aria-label="About Sharpe ratio" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Average gross R per resolved trade divided by the sample standard deviation of those trade returns, using a zero benchmark. This is a per-trade ratio, without annualization. A dash appears with fewer than two trades or zero variation.">!</button></span><strong id="fa-score-sharpe"></strong><small>Per trade · gross R</small></div>
+<div><span class="fa-metric-label">Trade variance <button type="button" class="fa-metric-help" aria-label="About Trade variance" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="How widely resolved trade returns spread around their average, measured in R squared. Higher means more spread, not higher profit. This is the sample variance used by Sharpe. A dash means fewer than two resolved trades.">!</button></span><strong id="fa-score-variance"></strong><small>Sample variance · gross R²</small></div>
 <div><span class="fa-metric-label">Trade expectancy <button type="button" class="fa-metric-help" aria-label="About Trade expectancy" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Average gross R per resolved trade. Divide total gross R by the number of resolved trades, including breakevens. A value of +0.14R means an average gain of 0.14 times initial risk per trade before costs.">!</button></span><strong id="fa-score-expectancy"></strong><small>Gross R per resolved trade</small></div>
 <div><span class="fa-metric-label">Avg. win / loss trade <button type="button" class="fa-metric-help" aria-label="About Avg. win / loss trade" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Average winning trade divided by the absolute size of the average losing trade, both measured in R. The ratio requires at least one win and one loss.">!</button></span><strong id="fa-score-payoff"></strong><small id="fa-score-avg"></small></div>
 <div><span class="fa-metric-label">Gross P&amp;L <button type="button" class="fa-metric-help" aria-label="About Gross P&amp;L" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Sum of the resolved trades’ profit and loss before costs, expressed in R. For each trade, 1R is the risk from entry to its initial stop.">!</button></span><strong id="fa-score-pnl"></strong><small>Before costs · in R</small></div>
@@ -1884,7 +1886,7 @@ function miscMonkTradeSharpe(values){
 <section id="fa-selection-mc" aria-labelledby="fa-selection-mc-title" hidden>
   <div class="fa-selection-mc-head">
     <div class="fa-selection-mc-heading"><h4 id="fa-selection-mc-title">Monte Carlo</h4><p id="fa-selection-mc-context" class="comparison-note" aria-live="polite"></p></div>
-    <span class="comparison-note">20,000 simulated sessions</span>
+    <label class="comparison-note">Simulation length <select id="fa-mc-trade-length"><option value="sessions">20,000 sessions</option><option value="100">100 trades</option><option value="500">500 trades</option><option value="1000">1,000 trades</option></select></label>
   </div>
   <style>
     #fa-selection-mc .fa-mc-selectors{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:10px;padding-top:8px;border-top:1px solid var(--perf-line);font-size:11px;line-height:1.4;color:var(--perf-gold)}
@@ -1908,12 +1910,14 @@ function miscMonkTradeSharpe(values){
       <div><dt>Middle 80% of finishes</dt><dd id="fa-selection-mc-range"></dd></div>
       <div><dt>Finished at a loss</dt><dd id="fa-selection-mc-loss"></dd></div>
       <div><dt>Large drawdown (90th percentile)</dt><dd id="fa-selection-mc-drawdown"></dd></div>
+      <div id="fa-mc-loss-count-card" hidden><dt>Losing trades (typical / P90)</dt><dd id="fa-mc-loss-count"></dd></div>
+      <div id="fa-mc-loss-streak-card" hidden><dt>Longest losing streak (typical / P90)</dt><dd id="fa-mc-loss-streak"></dd></div>
     </dl>
     <svg id="fa-selection-mc-chart" role="img" aria-label="Monte Carlo: middle 80 percent of simulated paths and their median by session" viewBox="0 0 430 144"></svg>
   </div>
-  <details><summary>How to read this</summary><p id="fa-selection-mc-underwater"></p><p>The model builds 1,500 paths of 20,000 sessions each by repeatedly drawing five consecutive sessions from the selected setup’s full backtest. Eligible no-trade sessions count as zero; gaps break a block.</p><p>The same historical sessions can repeat, so this is a long-horizon stress test, not 20,000 days of observed data or a forecast. There is no compounding. Gross R excludes exchange fees and funding; Developing Value Migrates retains its modeled slippage.</p></details>
+  <details><summary>How to read this</summary><p id="fa-selection-mc-underwater"></p><p id="fa-selection-mc-method">1,500 paths draw five consecutive historical sessions at a time and stop after 20,000 sessions. Eligible no-trade sessions count as zero; gaps break a block.</p><p>The same historical sessions can repeat, so this is a long-horizon stress test, not 20,000 days of observed data or a forecast. There is no compounding. Gross R excludes exchange fees and funding; Developing Value Migrates retains its modeled slippage.</p></details>
   <div class="fa-mc-selectors">
-    <label>Question<select id="fa-mc-question"><option value="1" selected>1. Next qualifying trade win probability</option><option value="2">2. Reward-to-risk and winners</option><option value="3">3. Expected winners in the next 30 trades</option><option value="4">4. Which happens first?</option><option value="5">5. If neither happens, where do we finish?</option><option value="6">6. Time to outcome and losing streaks</option><option value="7">7. How much confidence should we place in the results?</option><option value="8">8. What if I take more trades under the same rules?</option><option value="9">9. Do the extra entries earn their keep?</option></select></label>
+    <label>Question<select id="fa-mc-question"><option value="1" selected>1. How often did this setup win?</option><option value="2">2. Reward-to-risk and winners</option><option value="3">3. Expected winners in the next 30 trades</option><option value="4">4. Which happens first?</option><option value="5">5. If neither happens, where do we finish?</option><option value="6">6. Time to outcome and losing streaks</option><option value="7">7. How much confidence should we place in the results?</option><option value="8">8. What if I take more trades under the same rules?</option><option value="9">9. Do the extra entries earn their keep?</option></select></label>
     <label id="fa-mc-horizon">Horizon<select><option value="0">30 sessions</option><option value="1">30 trades</option><option value="2">60 trades</option></select></label>
   </div>
   <div id="fa-mc-answer" aria-live="polite"></div>
@@ -2102,7 +2106,7 @@ function miscMonkTradeSharpe(values){
   <div class="fa-monte-carlo-head">
     <h3 id="fa-monte-carlo-title">Monte Carlo · Gross R</h3>
     <label for="fa-monte-carlo-horizon">Trades per path</label>
-    <select id="fa-monte-carlo-horizon"><option value="25">25</option><option value="50" selected>50</option><option value="100">100</option></select>
+    <select id="fa-monte-carlo-horizon"><option value="100" selected>100</option><option value="500">500</option><option value="1000">1,000</option></select>
   </div>
   <p id="fa-monte-carlo-sample" role="status"></p>
   <dl class="fa-kpis" id="fa-monte-carlo-kpis" aria-label="Simulated outcomes"></dl>
@@ -7269,6 +7273,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       ["Max drawdown",vals.length?dd.toFixed(2)+"R":"—","Peak-to-trough at trade close"],
       ["Profitable trades",vals.length?pct(wins.length):"—",wins.length+" / "+vals.length+" resolved"],
       ["Sharpe ratio",miscMonkTradeSharpe(vals),"Per trade · "+basis.toLowerCase()+" R"],
+      ["Trade variance",miscMonkTradeAnalytics.varianceLabel(vals),"Sample variance · "+basis.toLowerCase()+" R²"],
       ["Profit factor",loss.length?(sum(wins)/-sum(loss)).toFixed(2):"—",basis+" wins ÷ "+basis.toLowerCase()+" losses"]
     ]);
     byId("fa-donut-count").textContent=String(vals.length);
@@ -8833,7 +8838,9 @@ setInterval(load,15*60*1000);
  function plotScorecard(rows){
    const stats=scoreMetrics(rows),{gain,loss,counts,drawdown,trade,day}=stats,[wins,losses,even]=counts,total=rows.length;
    const set=(key,value)=>{$("fa-score-"+key).textContent=value;};
-   set("sharpe",miscMonkTradeSharpe(rows.map(row=>row[3])));
+   const returns=rows.map(row=>row[3]);
+   set("sharpe",miscMonkTradeSharpe(returns));
+   set("variance",miscMonkTradeAnalytics.varianceLabel(returns));
    const decimal=value=>value.toFixed(2);
    const rate=total?decimal(wins/total*100)+"%":"—";
    const gauge=$("fa-score-win-gauge");
@@ -8951,15 +8958,32 @@ setInterval(load,15*60*1000);
      return mcData=data;
    })().catch(()=>{mcFailed=true;return null;}).finally(render);
  }
- function plotMonteCarloOverview(rows,label,key,supplied){
-   if(!supplied)loadMonteCarloOverview();
-   const result=supplied??mcData?.results[key]??{reason:mcFailed?"Simulation unavailable for this release.":mcData?"No simulation for this selection.":"Loading simulation…"};
+ const tradeLength=$("fa-mc-trade-length");
+ let latestOverview,latestTradeResult;
+ tradeLength.addEventListener("change",()=>{if(latestOverview)plotMonteCarloOverview(...latestOverview);});
+ function plotMonteCarloOverview(rows,label,key,supplied,coverage){
+   latestOverview=[rows,label,key,supplied,coverage];
+   const tradeMode=tradeLength.value!=="sessions", unit=tradeMode?"trades":"sessions";
+   const h=tradeMode?Number(tradeLength.value):mcData?.horizon??20000;
+   const lengthLabel=h.toLocaleString("en-IN")+" "+unit;
+   let trades;
+   if(tradeMode){
+     const ordered=[...rows].sort((a,b)=>a[1]-b[1]||a[0]-b[0]).map(t=>[date(t[1]),t[3]]);
+     const token=JSON.stringify([h,coverage,ordered]);
+     if(latestTradeResult?.token!==token){
+       latestTradeResult={token,data:miscMonkTradeAnalytics.tradePaths(ordered,miscMonkTradeAnalytics.utcSegments(coverage),h)};
+     }
+     trades=latestTradeResult.data;
+   }else if(!supplied)loadMonteCarloOverview();
+   $("fa-selection-mc-method").textContent=tradeMode
+     ?"1,500 paths draw five consecutive historical sessions at a time and stop after exactly "+lengthLabel+". Drawdown is measured at trade close."
+     :"1,500 paths draw five consecutive historical sessions at a time and stop after 20,000 sessions. Eligible no-trade sessions count as zero; gaps break a block. Drawdown is measured at session close.";
+   const result=trades??supplied??mcData?.results[key]??{reason:mcFailed?"Simulation unavailable for this release.":mcData?"No simulation for this selection.":"Loading simulation…"};
    if(result.n!=null&&rows.length!==result.n){$("fa-selection-mc-body").hidden=true;$("fa-selection-mc-context").textContent=label+" · Overview dataset mismatch";return;}
    selectedMC.hidden=false;
-   const h=mcData?.horizon??20000;
    $("fa-selection-mc-context").textContent=label+" · "+rows.length+" resolved "+(rows.length===1?"trade":"trades")+(result.sessions?" · "+result.sessions+" historical sessions":"")+(result.reason?" · "+result.reason:"");
    const m=result.m,chart=$("fa-selection-mc-chart");
-   chart.setAttribute("aria-label","20,000-session block simulation: median and middle 80 percent of "+returnBasis()+" R");
+   chart.setAttribute("aria-label",lengthLabel+" per path: median and middle 80 percent of "+returnBasis()+" R");
    $("fa-selection-mc-body").hidden=!m;
    chart.replaceChildren();
    if(!m)return;
@@ -8967,7 +8991,11 @@ setInterval(load,15*60*1000);
    $("fa-selection-mc-range").textContent=r(m.end[0])+" to "+r(m.end[2]);
    $("fa-selection-mc-loss").textContent=(100*m.negative).toFixed(1)+"%";
    $("fa-selection-mc-drawdown").textContent=m.draw.toFixed(2)+"R";
-   $("fa-selection-mc-underwater").textContent="Time below peak (90th percentile): longest stretch of "+m.underwater90.toLocaleString("en-IN")+" sessions over the full 20,000-session run. A stretch still open at the end is counted up to that point.";
+   for(const [id,values] of [["loss-count",m.lossCount],["loss-streak",m.lossStreak]]){
+     $("fa-mc-"+id+"-card").hidden=!values;
+     if(values)$("fa-mc-"+id).textContent=values[1]+" / "+values[2]+" trades";
+   }
+   $("fa-selection-mc-underwater").textContent="Time below peak (90th percentile): longest stretch of "+m.underwater90.toLocaleString("en-IN")+" "+unit+" over each "+lengthLabel+" path. A stretch still open at the end is counted up to that point.";
    const svg=(tag,attrs,copy)=>{const node=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));if(copy)node.textContent=copy;chart.append(node);};
    const lo=Math.min(-.01,...m.series.map(q=>q[0])),hi=Math.max(.01,...m.series.map(q=>q[2]));
    const x=i=>27+393*i/(m.series.length-1),y=v=>122-112*(v-lo)/(hi-lo);
@@ -8978,7 +9006,7 @@ setInterval(load,15*60*1000);
    svg("polyline",{points:line(1).join(" "),fill:"none",stroke:"#edce99","stroke-width":"1.5"});
    svg("text",{x:23,y:y(0)+3,"text-anchor":"end"},"0R");
    svg("text",{x:27,y:139},"Start");
-   svg("text",{x:420,y:139,"text-anchor":"end"},h.toLocaleString("en-IN")+" sessions");
+   svg("text",{x:420,y:139,"text-anchor":"end"},lengthLabel);
  }
  function makeMonteCarloAnswers(rows,coverage,validationCopy,options={}){
    const {segments=null,hasTargetHits=true,basis="gross"}=options;
@@ -9116,10 +9144,21 @@ setInterval(load,15*60*1000);
    return function answer(q,horizonIndex,line,note){
      if(!rows.length){note("No resolved trades for this selection.");return;}
      if(q===1){
-       line(rows.length<10?"Observed "+basis+" win rate":"Estimated "+basis+" win probability",pct(wins.length/rows.length));
-       if(rows.length<10)note("Too few resolved trades to use this as a next-trade estimate.");
+       const n=rows.length,rate=wins.length/n,z=1.96,den=1+z*z/n;
+       const center=(rate+z*z/(2*n))/den,margin=z*Math.sqrt(rate*(1-rate)/n+z*z/(4*n*n))/den;
+       line("Observed "+basis+" win rate",pct(rate));
+       line("Wins / breakevens / losses",wins.length+" / "+(n-wins.length-losses.length)+" / "+losses.length);
+       line("Resolved trades / "+(segments?"CME trade dates":"UTC exit sessions"),n+" / "+distinct);
+       if(n>=10)line("Approximate 95% win-rate range",pct(Math.max(0,center-margin))+" to "+pct(Math.min(1,center+margin)));
+       const payoff=mean(wins.map(t=>t[3])),loss=-mean(losses.map(t=>t[3]));
+       if(Number.isFinite(payoff)&&Number.isFinite(loss)){
+         line("Win rate excluding breakevens",pct(wins.length/(wins.length+losses.length)));
+         line("Break-even win rate excluding breakevens",pct(loss/(loss+payoff)));
+       }
        line(basisLabel+" expectancy",fmt(mean(rows.map(t=>t[3]))));
-       note("Historical baseline · "+wins.length+" wins / "+rows.length+" resolved trades. See question 7 for the uncertainty range.");
+       note(n<10?"Fewer than 10 trades. Treat the observed rate as descriptive only."
+         :"The range assumes independent trades; clustered outcomes can make it too narrow.");
+       note("This is a historical baseline, not a live probability for the next trade.");
        return;
      }
      if(q===2){
@@ -9857,7 +9896,7 @@ setInterval(load,15*60*1000);
    if(options.qqq&&!options.monteCarlo){selectedMC.hidden=true;}
    else{
      plotSelectionMC(selectedRows,label,coverage);
-     plotMonteCarloOverview(selectedRows,label,[asset.value,selected[2],selected[3]??"both",selectedFrame].join("|"),options.monteCarlo);
+     plotMonteCarloOverview(selectedRows,label,[asset.value,selected[2],selected[3]??"both",selectedFrame].join("|"),options.monteCarlo,coverage);
    }
    const sorted=selectedRows.slice().sort((a,b)=>b[0]-a[0]);
    get("log").replaceChildren(...sorted.slice(0,limit).map(row=>{
@@ -10851,4 +10890,4 @@ main>#panel-performance{
 #panel-overview .review-paper-actions small{color:#bdc6d7;font-size:11px}
 </style>
 
-<script src="cme-private-results.js?v=20261219-vwap-bands" defer></script>
+<script src="cme-private-results.js?v=trade-horizons-1" defer></script>
