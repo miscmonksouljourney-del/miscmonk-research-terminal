@@ -369,7 +369,6 @@ function render(){
         trend.append(el('h4','','Cumulative '+c.rBasis+' R'+(mixed?' by session':'')),chart(stats(daily??trades).curve));
         charts.append(trend);target.body.append(charts);
       }else target.body.append(el('p','comparison-note','No resolved trades in this setup, timeframe and date range.'));
-      root.miscMonkRiskScore?.mount(target.body,c.rBasis==='net'?trades:null,[...view.covered],view.segments);
       showQuestions(target.body,view,trades,c.rBasis);
       resultMatrix(target.body,view,selection.book,c,jump);
     }else{

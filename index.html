@@ -1834,74 +1834,6 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
   <p id="fa-date-note" aria-live="polite"></p>
 </div>
 <p id="performance-scope" class="comparison-note" role="status"></p>
-<style>
-#panel-performance .mm-score-card{min-width:0;margin:7px 0;padding:6px 8px;border:1px solid var(--perf-line,#a8bdda32);border-radius:8px;background:transparent;color:var(--perf-text,#eaf0fb)}
-#panel-performance .mm-score-card h4{margin:0 0 2px;color:var(--perf-gold,#edce99);font-size:12px}
-#panel-performance .mm-score-card strong{font-size:15px;margin-right:8px;font-variant-numeric:tabular-nums}
-#panel-performance .mm-score-card small,#panel-performance .mm-score-card p{font-size:11px;color:var(--perf-muted,#b2bfd1)}
-#panel-performance .mm-score-card details{margin:2px 0 0;font-size:11px}
-#panel-performance #fa-risk-adjusted-score{grid-column:1/-1}
-</style>
-<script>
-(()=>{
-"use strict";
-const TRADES=100,PATHS=1500,WEIGHT=.5,BLOCK=5;
-function calculate(rows,coverage,segments){
-  if(!Array.isArray(rows))return {reason:"Verified net returns are unavailable for this selection."};
-  if(rows.length<10)return {reason:"At least 10 resolved net trades are needed."};
-  const days=[...new Set(coverage)].sort(),daily=new Map(days.map(date=>[date,[]]));
-  for(const [d,value] of rows){
-    if(!daily.has(d)||!Number.isFinite(value))return {reason:"Verified net returns and session dates are required for every trade."};
-    daily.get(d).push(value);
-  }
-  const validSegments=Array.isArray(segments)?segments:[days];
-  const blocks=[];
-  for(const segment of validSegments){
-    for(let i=0;i+BLOCK<=segment.length;i++){
-      const span=segment.slice(i,i+BLOCK);
-      if(!span.every(d=>daily.has(d)))continue;
-      if(!segments&&Date.parse(span.at(-1)+"T00:00:00Z")-Date.parse(span[0]+"T00:00:00Z")!==(BLOCK-1)*86400000)continue;
-      const block=span.flatMap(d=>daily.get(d));
-      if(block.length)blocks.push(block);
-    }
-  }
-  if(blocks.length<3)return {reason:"At least three five-session blocks with net trades are needed."};
-  const drawdowns=[];let seed=29019;
-  for(let p=0;p<PATHS;p++){
-    let count=0,total=0,peak=0,draw=0;
-    while(count<TRADES){
-      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-      for(const value of blocks[Math.floor(seed/4294967296*blocks.length)]){
-        total+=value;peak=Math.max(peak,total);draw=Math.max(draw,peak-total);
-        if(++count===TRADES)break;
-      }
-    }
-    drawdowns.push(draw);
-  }
-  drawdowns.sort((a,b)=>a-b);
-  const expectancy=rows.reduce((total,[,value])=>total+value,0)/rows.length;
-  const draw=drawdowns[Math.ceil(.9*PATHS)-1];
-  return {expectancy,draw,score:TRADES*expectancy-WEIGHT*draw};
-}
-const fmt=(v,places=2)=>(Math.abs(v)<.5*10**-places?"":v<0?"−":"+")+Math.abs(v).toFixed(places)+"R";
-function display(host,rows,coverage=[],segments){
-  const result=calculate(rows,coverage,segments);
-  const value=host.querySelector("[data-mm-score-value]"),note=host.querySelector("[data-mm-score-note]");
-  value.textContent=result.reason?"Not scored":fmt(result.score);
-  note.textContent=result.reason??("100 × "+fmt(result.expectancy,4)+"/trade − 0.5 × "+result.draw.toFixed(2)+"R");
-}
-const explanation="Score = (100 × net expectancy per trade) − (0.5 × P90 maximum drawdown over 100 simulated trades). The first term is average net R scaled to 100 trades. The second subtracts half of a large simulated peak-to-trough loss: 90% of the simulated drawdowns are at or below it. The model draws five-session blocks across 1,500 paths to preserve clusters. The 0.5 weight is fixed for every asset. This is a comparison metric, not a trade signal.";
-function mount(host,rows,coverage,segments){
-  const card=document.createElement("section");card.className="mm-score-card";
-  const label=document.createElement("h4"),detail=document.createElement("details"),toggle=document.createElement("summary"),copy=document.createElement("p");
-  label.textContent="MiscMonk Score";toggle.textContent="How to read the score";copy.textContent=explanation;
-  const strong=document.createElement("strong"),note=document.createElement("small");
-  strong.dataset.mmScoreValue="";note.dataset.mmScoreNote="";
-  detail.append(toggle,copy);card.append(label,strong,note,detail);host.append(card);display(card,rows,coverage,segments);
-}
-window.miscMonkRiskScore=Object.freeze({calculate,display,mount});
-})();
-</script>
 <section id="reviewed-forward-results" class="fa-detail-panel" aria-label="Forward-Tested Results" hidden>
   <label class="reviewed-forward-filter" for="forward-playbook-filter">Playbook
     <select id="forward-playbook-filter">
@@ -7307,16 +7239,6 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       ["Sharpe ratio",miscMonkTradeSharpe(vals),"Per trade · "+basis.toLowerCase()+" R"],
       ["Profit factor",loss.length?(sum(wins)/-sum(loss)).toFixed(2):"—",basis+" wins ÷ "+basis.toLowerCase()+" losses"]
     ]);
-    const legacyStats=byId("fa-top-kpis");
-    const isReviewedVwap=playbook.value==="VWAP"&&reviewedVwap(currentResearch().key);
-    // Reviewed VWAP uses the shared scorecard instead. Archive views have no verified comparable net risk model here.
-    if(!isReviewedVwap){
-      let card=byId("fa-legacy-risk-score");
-      if(!card){
-        window.miscMonkRiskScore.mount(legacyStats.parentElement,null);
-        card=legacyStats.parentElement.lastElementChild;card.id="fa-legacy-risk-score";
-      }else card.hidden=false;
-    }else if(byId("fa-legacy-risk-score"))byId("fa-legacy-risk-score").hidden=true;
     byId("fa-donut-count").textContent=String(vals.length);
     byId("fa-donut").style.background=vals.length?"conic-gradient("+colors[0]+" 0 "+pct(wins.length)+", "+colors[1]+" "+pct(wins.length)+" "+pct(wins.length+loss.length)+", "+colors[2]+" "+pct(wins.length+loss.length)+" 100%)":"#4a3b55";
     const legend=byId("fa-dist-legend");legend.replaceChildren();
@@ -9873,12 +9795,6 @@ setInterval(load,15*60*1000);
    plotOutcomes(selectedRows);
    plotScorecard(selectedRows);
    if(panel.hasAttribute("data-vwap-reviewed"))updateReturnCopy(true);
-   const scoreRows=returnBasis()==="net"?selectedRows.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0]).map(row=>[date(row[1]),row[3]]):null;
-   let score=$("fa-risk-adjusted-score");
-   if(!score){
-     window.miscMonkRiskScore.mount(headerStats,scoreRows,coverage);
-     headerStats.lastElementChild.id="fa-risk-adjusted-score";
-   }else window.miscMonkRiskScore.display(score,scoreRows,coverage);
    if(options.qqq&&!options.monteCarlo){selectedMC.hidden=true;}
    else{
      plotSelectionMC(selectedRows,label,coverage);
