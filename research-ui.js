@@ -26,6 +26,16 @@ const cache=new Map(), workers=new Map();
 let data, baseline, beforePromise, seq=0, changeScope="", selected=null;
 const el=(tag,txt)=>Object.assign(document.createElement(tag),{textContent:txt});
 function options(sel,arr,wanted=sel.value){sel.replaceChildren(...arr.map(([v,n])=>Object.assign(el("option",n),{value:v})));if(arr.some(([v])=>String(v)===String(wanted)))sel.value=wanted;}
+const vwap=window.miscMonkReviewedVwap;
+const vwapSpecs=typeof MMVwap==="undefined"?[]:MMVwap.reviewedSpecs;
+const bandLabel=n=>n===0?"Session VWAP":(n>0?"+":"−")+Math.abs(n)+"σ VWAP band";
+if(vwap&&vwapSpecs.length){
+ config.vwap=vwapSpecs.map(spec=>{
+  const n=/^rotate([123])-/.exec(spec.id);
+  return [spec.id,spec.label,bandLabel(n?-spec.side*(Number(n[1])+1):-spec.side),bandLabel(n?-spec.side*(Number(n[1])-1):spec.side)];
+ });
+ group.append(Object.assign(el("option","VWAP"),{value:"vwap"}));
+}
 function setupControls(){
  options(setup,config[group.value].map(([key,name])=>[key,name]));
  timeframes();
@@ -59,20 +69,20 @@ function metrics(rows){
  }
  return {n:rows.length,sum,mean:rows.length?sum/rows.length:null,win:rows.length?wins/rows.length:null,dd:rows.length?dd:null};
 }
-function stats(host,rows){
+function stats(host,rows,basis="gross"){
  const m=metrics(rows);host.replaceChildren();
- for(const [label,value] of [["Resolved trades",num(m.n)],["Gross expectancy",r(m.mean)+(m.n?" / trade":"")],["Cumulative gross R",m.n?r(m.sum):"—"],["Win rate",pct(m.win)],["Max drawdown",r(m.dd)]]){
+ for(const [label,value] of [["Resolved trades",num(m.n)],[basis==="net"?"Net expectancy":"Gross expectancy",r(m.mean)+(m.n?" / trade":"")],["Cumulative "+basis+" R",m.n?r(m.sum):"—"],["Win rate",pct(m.win)],["Max drawdown",r(m.dd)]]){
   const cell=el("div","");cell.append(el("dt",label),el("dd",value));host.append(cell);
  }
  return m;
 }
-function nextGraph(host,own){
+function nextGraph(host,own,basis){
  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
  const line=(tag,atts)=>{const node=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(atts))node.setAttribute(k,v);svg.append(node);return node;};
  const ext=own.series.flat(), low=Math.min(0,...ext),high=Math.max(0,...ext);
  const x=i=>47+i*306/(own.series.length-1), y=v=>12+111*(high-v)/(high-low||1);
  svg.setAttribute("viewBox","0 0 363 151");svg.setAttribute("role","img");
- svg.setAttribute("aria-label","Cumulative gross R, 10th, 50th, and 90th percentile over 20,000 simulated sessions. Scale shown on each chart.");
+ svg.setAttribute("aria-label","Cumulative "+basis+" R, 10th, 50th, and 90th percentile over 20,000 simulated sessions. Scale shown on each chart.");
  const points=(j,reverse=false)=>(reverse?own.series.map((_,i)=>i).reverse():own.series.map((_,i)=>i)).map(i=>x(i)+","+y(own.series[i][j])).join(" ");
  line("line",{x1:47,y1:y(0),x2:353,y2:y(0),stroke:"#a19aab","stroke-dasharray":"4 3"});
  line("polygon",{points:points(2)+" "+points(0,true),fill:"currentColor","fill-opacity":".20"});
@@ -85,14 +95,14 @@ function cancelMC(side){
  const w=workers.get(side);
  if(w){workers.delete(side);w.terminate();}
 }
-function showMC(side,rows,cover,key){
+function showMC(side,rows,cover,key,basis="gross"){
  cancelMC(side);
  const v=by("rs-"+side+"-mc");
  const draw=item=>{
    v.replaceChildren();
    if(item.reason){v.append(el("p",item.reason));return;}
    const [p10,median,p90]=item.end;
-   nextGraph(v,item);
+   nextGraph(v,item,basis);
    const dl=el("dl","");dl.className="rs-stats";
    for(const [label,val] of [["Typical finish",r(median)],["Middle 80% finish",r(p10)+" to "+r(p90)],["Finish below 0R",pct(item.negative)],["P90 max drawdown",r(item.draw)]]){
     const d=el("div","");d.append(el("dt",label),el("dd",val));dl.append(d);
@@ -191,6 +201,26 @@ function renderAfter(){
    :"Selected: "+pick.name+". No resolved replays for this stop.";
  showMC("after",right,cover,"after:"+scope+":"+pick.key);
 }
+function renderVwap(symbol){
+ const [id,name,original,target]=chosen(),tf=Number(frame.value);
+ const archive=vwap.archive(symbol),cover=archive.dates(),read=archive.read(id,tf);
+ const entry=tf===60?"Qualifying 1H close":tf+"m BOS/CHoCH breakout close after 1H confirmation";
+ by("rs-locked").textContent=name+" · Entry: "+entry+" · Target: "+target+" (frozen at entry)";
+ by("rs-original").textContent="Objective stop: "+original+" (frozen at entry)";
+ options(stop,[["","No alternative replay"]],"");
+ by("rs-stop-description").textContent="No same-entry alternate-stop replay is available for this VWAP setup.";
+ by("rs-after-mc").replaceChildren(el("p","Monte Carlo is unavailable until an alternate stop is replayed on the same entries."));
+ by("rs-stop-leader").textContent="Before is the reviewed performance baseline. After and stop rankings are withheld until a matching replay is available.";
+ if(!cover?.length||!read){
+   status.textContent=!vwap.assets.has(symbol)?"No reviewed VWAP history for this asset.":archive.failed()?"Reviewed VWAP history unavailable. Legacy data is not substituted.":"Loading reviewed VWAP history…";
+   return;
+ }
+ const rows=read.rows.filter(t=>Number.isFinite(t.netR)).map(t=>[t.exitAt>t.entryAt&&t.exitAt%86400===0?t.exitAt-1:t.exitAt,window.miscMonkDeltaFees?.repricedR(symbol,t)??t.netR]);
+ stats(by("rs-before-stats"),rows,"net");
+ const date=t=>new Date(t*1000).toISOString().slice(0,10);
+ status.textContent="Full current backtest · "+date(cover[0])+(cover.length>1?" to "+date(cover.at(-1)):"")+" UTC · "+num(cover.length)+" verified sessions. Net of modeled fees and slippage.";
+ showMC("before",rows,cover,["vwap",symbol,id,tf,cover[0],cover.at(-1),rows.length,rows.reduce((a,x)=>a+x[1],0)].join(":"),"net");
+}
 async function render(){
  if(panel.hidden)return;
  const token=++seq,symbol=asset.value;
@@ -198,6 +228,8 @@ async function render(){
  for(const side of ["before","after"])cancelMC(side);
  for(const id of ["rs-before-stats","rs-after-stats","rs-before-mc","rs-after-mc","rs-delta","rs-stop-description","rs-locked","rs-original","rs-stop-leader","rs-stop-selected"])by(id).replaceChildren();
  stop.disabled=true;
+ if(group.value==="vwap"){renderVwap(symbol);return;}
+ options(stop,[["","Loading stops…"]],"");
  status.textContent="Loading the current backtest…";
  try{await loadBefore();}catch{if(token===seq)status.textContent="The current backtest could not load. Reopen Research to retry.";return;}
  if(token!==seq||panel.hidden)return;
@@ -246,6 +278,7 @@ group.addEventListener("change",()=>{setupControls();render();});
 setup.addEventListener("change",()=>{timeframes();render();});
 frame.addEventListener("change",render);stop.addEventListener("change",renderAfter);asset.addEventListener("change",render);
 tab.addEventListener("click",render);
+document.addEventListener("miscmonk:vwap-reviewed-history",e=>{if(!panel.hidden&&group.value==="vwap"&&e.detail.symbol===asset.value)render();});
 document.addEventListener("miscmonk:stop-catalog-updated",()=>{if(panel.hidden||!selected)return;const current=stop.value;updateChoices();if(current!==stop.value)renderAfter();});
 new MutationObserver(()=>{if(!panel.hidden)render();else{seq++;selected=null;cancelMC("before");cancelMC("after");}}).observe(panel,{attributes:true,attributeFilter:["hidden"]});
 setupControls();if(!panel.hidden)render();
