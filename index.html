@@ -6991,9 +6991,21 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     return spec.rows.filter(row=>row[1]===side&&[1,2].includes(row[2]))
       .map(row=>({entryAt:row[0],exitAt:row[4],side,outcome:row[2]===1?"target":"stop"}));
   };
+  let catalogDateChoice={preset:22,start:null,end:null};
+  const catalogBounds=()=>window.miscMonkCatalog?.archive(asset.value)?.bounds?.()??null;
+  function researchRange(){
+    if(!catalogBook())return [from,to];
+    const bounds=catalogBounds();
+    if(!bounds)return [from,to];
+    if(catalogDateChoice.preset!=null)return [Math.max(bounds[0],bounds[1]-catalogDateChoice.preset*dayLength),bounds[1]];
+    const start=Math.max(bounds[0],catalogDateChoice.start),end=Math.min(bounds[1],catalogDateChoice.end);
+    return start<end?[start,end]:bounds;
+  }
   function selectDates(start,finish,days){
-    from=start;to=finish;preset=days;limit=20;
-    for(const b of lookbacks.querySelectorAll("button[data-days]"))b.setAttribute("aria-pressed",String(+b.dataset.days===preset));
+    if(catalogBook())catalogDateChoice={preset:days,start,end:finish};
+    else{from=start;to=finish;preset=days;}
+    limit=20;
+    for(const b of lookbacks.querySelectorAll("button[data-days]"))b.setAttribute("aria-pressed",String(+b.dataset.days===days));
     dateNote.textContent="Filters entry sessions in UTC; the log timestamps remain in IST. Positions are not reset at the date boundary.";
     render();
   }
@@ -7001,13 +7013,15 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     const b=ev.target.closest("button[data-days]");if(!b||!lookbacks.contains(b))return;
     const days=Number(b.dataset.days);
     dateFrom.value=dateTo.value="";
-    selectDates(archiveEnd-days*dayLength,archiveEnd,days);
+    const [min,max]=catalogBook()?(catalogBounds()??[archiveStart,archiveEnd]):[archiveStart,archiveEnd];
+    selectDates(Math.max(min,max-days*dayLength),max,days);
   });
   calendar.addEventListener("submit",ev=>{
     ev.preventDefault();
     const start=dateSec(dateFrom.value),end=dateSec(dateTo.value||dateFrom.value);
-    if(!Number.isFinite(start)||!Number.isFinite(end)||end<start||start<archiveStart||end>=archiveEnd){
-      dateNote.textContent="Choose a valid date or range between 25 May and 10 Dec 2026. The end cannot be before the start.";return;
+    const [min,max]=catalogBook()?(catalogBounds()??[archiveStart,archiveEnd]):[archiveStart,archiveEnd];
+    if(!Number.isFinite(start)||!Number.isFinite(end)||end<start||start<min||end>=max){
+      dateNote.textContent="Choose a valid UTC date or range between "+dateISO(min)+" and "+dateISO(max-dayLength)+".";return;
     }
     selectDates(start,end+dayLength,null);
   });
@@ -7413,7 +7427,8 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
         });
     }
     const q=currentResearch(),revised=revisedTrendSelection(q,frame,study.id);
-    const {rows=[],skip=[],observations=[]}=(revised?ensureRevisedTrend()?.tapes[study.id]:researchArchive(q,frame,study.id)?.read(study.id,frame,from,to))??{};
+    const [rangeFrom,rangeTo]=researchRange();
+    const {rows=[],skip=[],observations=[]}=(revised?ensureRevisedTrend()?.tapes[study.id]:researchArchive(q,frame,study.id)?.read(study.id,frame,rangeFrom,rangeTo))??{};
     return [
       ...rows.map(trade=>[trade.signal,trade.side??study.side,trade.outcome==="target"?1:2,window.miscMonkDeltaFees?.repricedR(asset.value,trade)??trade.netR,trade.exitAt,trade,trade.trigger]),
       ...skip.map(([signal,exit,reason])=>[signal,study.side,4,null,exit,null,reason]),
@@ -7423,7 +7438,9 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   function renderVwap(){
     const q=currentResearch(),study=q.list.find(item=>item.id===q.key),frame=specificFrame();
     const revised=revisedTrendSelection(q,frame,study.id),newTape=revised?ensureRevisedTrend():null;
-    const archive=revised?null:researchArchive(q,frame),coverage=revised?newTape?.coverage.length:archive?.coverage(from,to);
+    const [rangeFrom,rangeTo]=researchRange(),shownPreset=q.catalog?catalogDateChoice.preset:preset;
+    const archive=revised?null:researchArchive(q,frame),coverage=revised?newTape?.coverage.length:archive?.coverage(rangeFrom,rangeTo);
+    if(q.catalog&&coverage!=null)for(const b of lookbacks.querySelectorAll("button[data-days]"))b.setAttribute("aria-pressed",String(+b.dataset.days===shownPreset));
     const reviewed=q.name==="VWAP"&&reviewedVwap(study.id),vwapBounds=reviewed?archive?.bounds():null;
     dateControls.hidden=revised||reviewed;
     const cashSpec={mode:"vwap",frame};
@@ -7433,7 +7450,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       archive?.failed()?"Reviewed VWAP replay is not available for this asset. Legacy results are not substituted.":"Loading reviewed VWAP history…"):revised?(coverage==null?(revisedTrendFailed?"Revised 1H backtest unavailable.":"Loading revised 1H backtest…"):
       revisedTrendData.from+" to "+revisedTrendData.through+" UTC · "+coverage+" usable sessions · Full sample · Net of modeled costs."):
       coverage==null?(archive?.failed()?q.name+" historical archive unavailable.":"Loading "+q.name+" history…"):
-      dateISO(from)+" to "+dateISO(to-dayLength)+" UTC sessions · "+coverage+" of "+((to-from)/dayLength)+" usable · net of modeled fees and slippage.";
+      dateISO(rangeFrom)+" to "+dateISO(rangeTo-dayLength)+" UTC sessions · "+coverage+" of "+((rangeTo-rangeFrom)/dayLength)+" usable · net of modeled fees and slippage.";
     const caveat=reviewed?" Price-only replay; excludes funding and footprint filters.":q.catalog?" Price-only catalog replay. Full archive spans 22 UTC sessions.":q.crypto?" Asset-specific net R; USD sizing is not applied.":reversalSelected()?" Price-only. Absorption and exhaustion await verified footprint data.":trendSelected()?" Price-only. Fixed 2R before costs; no new alerts.":"";
     const isTrendStudy=q.name==="Trend Continuation"||cryptoFamily()==="trend";
     const entryNote=reviewed?(frame===60?" Entry on the confirmed 1H close.":" Entry on the "+frame+"m BOS/CHoCH breakout close, after 1H confirmation.")+" Stop and target stay fixed at the entry-time ±1σ bands.":revised?" Revised rule · Retest, then "+(study.side===1?"green 1H close above PDH · prior VAH stop.":"red 1H close below PDL · prior VAL stop.")+" Target 2R. UTC close if neither level is hit. If both hit in the same minute in unknown order, score stop first and flag it. Fees and modeled exit slippage included; funding excluded.":isTrendStudy?(frame===60?" Archived price-only rule · 1H retest-close entry.":" Archived price-only rule · "+frame+"m retest, then fresh BOS/CHoCH and next-minute fill.") :q.catalog?" "+frameLabel(frame)+" study candles.":frame===60?(cryptoFamily()==="failed"?" Original event fill applies, including the separate POC-retest rule.":" Entry at the qualifying 1H close; required retests still apply."):"";
@@ -7461,7 +7478,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     const wins=resolved.filter(row=>row[2]===1).length,stops=resolved.filter(row=>row[5].outcome==="stop").length;
     const net=resolved.reduce((sum,row)=>sum+row[3],0);
     statRows.replaceChildren();
-    const tr=add(statRows,"tr","");add(tr,"th",revised||reviewed?"Full sample":preset?preset+" days":"Calendar").scope="row";
+    const tr=add(statRows,"tr","");add(tr,"th",revised||reviewed?"Full sample":shownPreset?shownPreset+" days":"Calendar").scope="row";
     for(const value of [wins,stops,resolved.length?(100*wins/resolved.length).toFixed(1)+"%":"—",rText(resolved.length?net:null)])add(tr,"td",value);
     byId("fa-overlap-col").hidden=true;
     const matrix=byId("fa-event-comparison");matrix.replaceChildren();
@@ -7471,7 +7488,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       const tr=add(matrix,"tr","");add(tr,"th",event.label).scope="row";
       for(const value of [rows.length?rows.filter(row=>row[2]===1).length+"/"+rows.length:"—",rText(rows.length?total:null),rText(rows.length?total/rows.length:null),usd(cash?.n?cash.net:null)])add(tr,"td",value);
     }
-    renderScore(vwapBounds??(revised&&newTape?[dateSec(revisedTrendData.from),dateSec(revisedTrendData.through)+dayLength]:null));
+    renderScore(vwapBounds??(revised&&newTape?[dateSec(revisedTrendData.from),dateSec(revisedTrendData.through)+dayLength]:q.catalog?[rangeFrom,rangeTo]:null));
     byId("fa-usd-results").hidden=reviewed;
     if(!reviewed)renderCash(cashSpec);
     renderLog();updateLivePlaybookTag();renderMonteCarlo();
@@ -8254,7 +8271,7 @@ if(params.get("study")==="delta-logs"){
 sync();})();</script>
 <style>#outlook-paper-events{margin-top:8px}#outlook-paper-events .seq-head{align-items:center}#outlook-paper-events .scroll{max-height:250px;overflow:auto}#live-paper-event-narrative:empty{display:none}#playbook-journal-evidence .fa-structure-scroll{max-height:270px;overflow:auto}#playbook-journal-evidence th,#playbook-journal-evidence td{padding:4px 6px;vertical-align:top}</style>
 <pre id="catalog-paper-snapshot" hidden aria-label="Catalog paper verification"></pre>
-<script src="naked-poc-study-data.js?v=1"></script>
+<script src="naked-poc-study-data.js?v=2026-12-18"></script>
 <script>(() => {
 "use strict";
 const M=MMCatalog, byId=id=>document.getElementById(id), asset=byId("asset"), picker=byId("performance-playbook");
@@ -8272,7 +8289,7 @@ const selected=()=>window.miscMonkCatalogSelection?.();
 function ensure(symbol){
  if(!M.assets[symbol]||history.has(symbol)||getting.has(symbol))return getting.get(symbol);
  const task=(async()=>{
-  const r=await fetch("catalog-"+symbol+".txt");if(!r.ok)throw Error("Missing replay");
+  const r=await fetch("catalog-"+symbol+".txt",{cache:"no-store"});if(!r.ok)throw Error("Missing replay");
   const bytes=Uint8Array.from(atob((await r.text()).trim()),x=>x.charCodeAt(0));
   const a=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
   const extra=MMNakedPOCArchive[symbol];
@@ -8290,6 +8307,7 @@ function ensure(symbol){
 function archive(symbol){
  return {
   failed:()=>failed.has(symbol),
+  bounds:()=>{const a=history.get(symbol);return a?[a.start,a.end]:null;},
   coverage:(a,b)=>history.get(symbol)?.usable.filter(t=>within(t,a,b)).length,
   read(id,frame,a,b){
    const h=history.get(symbol),t=h?.tapes[id+":"+frame];
