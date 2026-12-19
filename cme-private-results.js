@@ -18,7 +18,16 @@ function parse(file){
   const input=JSON.parse(file);
   assertion(record(input)&&input.version===1&&record(input.assets),'This is not a version 1 CME results bundle.');
   const out={source:label(input.source),assets:Object.create(null),vwapOnly:input.kind==='reviewed-vwap'};
-  if(out.vwapOnly)assertion(Object.values(input.assets).every(a=>Array.isArray(a?.cohorts)&&a.cohorts.length===36&&a.cohorts.every(c=>c.playbook==='VWAP')),'Expected the 36 reviewed VWAP cohorts.');
+  if(out.vwapOnly) {
+    const base=['VWAP Hold','VWAP Cross','VWAP Failure'].flatMap(k=>['Long','Short'].map(side=>k+' · '+side));
+    const rotations=[['−','Long'],['+','Short']].flatMap(([sign,side])=>[1,2,3].map(n=>sign+n+'σ Rejection → '+(n===1?'VWAP':sign+(n-1)+'σ')+' · '+side));
+    assertion(Object.values(input.assets).every(a=>{
+      if(!Array.isArray(a?.cohorts)||![36,72].includes(a.cohorts.length)||a.cohorts.some(c=>c?.playbook!=='VWAP'))return false;
+      const expected=a.cohorts.length===36?base:[...base,...rotations];
+      const keys=new Set(a.cohorts.map(c=>JSON.stringify([c.setup,c.timeframe])));
+      return keys.size===a.cohorts.length&&expected.every(setup=>frames.every(f=>keys.has(JSON.stringify([setup,f]))));
+    }),'Expected a complete reviewed VWAP results bundle (36 or 72 cohorts per asset).');
+  }
   let rowCount=0;
   for(const symbol of Object.keys(input.assets)){
     assertion(assets.includes(symbol),'CME bundle assets must be MGC or MNQ.');
