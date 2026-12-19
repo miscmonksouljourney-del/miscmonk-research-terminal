@@ -304,7 +304,6 @@ main>:is(#panel-performance,#panel-playbook){
 .performance-picker-group[data-track="swing"]{--event-accent:#8ee5c3}
 .performance-picker-group[data-track="structure"]{--event-accent:#8ee5c3}
 .performance-picker-group[data-track="vwap-rotation"]{--event-accent:#c8abf5}
-.performance-picker-group[data-track="vwap-inner"]{--event-accent:#8ee5c3}
 .performance-picker-group[data-track="vwap-extension"]{--event-accent:#f5c68d}
 @media(max-width:1300px){.performance-picker[data-picker="playbook"]{position:static}}
 @media(max-width:1100px){.performance-picker-compact{position:static}}
@@ -6156,7 +6155,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       ?{name:"Order Flow Reversal",list:reversalSpecs,key:reversalKey,archive:window.miscMonkReversal}
       :{name:"VWAP",list:vwapSpecs,key:vwapKey,archive:window.miscMonkVwapHistory};
   }
-  const vwapSpecs=typeof MMVwap==="undefined"?[]:MMVwap.specs.map(spec=>reviewedVwap(spec.id)?{
+  const vwapSpecs=typeof MMVwap==="undefined"?[]:MMVwap.specs.filter(spec=>!/^inner[23]-/.test(spec.id)).map(spec=>reviewedVwap(spec.id)?{
     ...spec,...MMVwap.reviewedSpecs.find(candidate=>candidate.id===spec.id)
   }:spec);
   let vwapKey=vwapSpecs[0]?.id;
@@ -7877,7 +7876,6 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   const vwapGroups=[
     ["vwap-core","Reviewed · VWAP Hold / Cross / Failure",["hold","cross","fail"]],
     ["vwap-band-reject","Reviewed · VWAP band rejections",["rotate1","rotate2","rotate3"]],
-    ["vwap-inner","Archived · Next-inner-band exits",["inner2","inner3"]],
     ["vwap-extension","Archived · Band continuation",["extend1","extend2"]]
   ].map(([id,title,prefixes])=>({
     id,title,events:prefixes.flatMap(prefix=>vwapSpecs.filter(spec=>spec.id.startsWith(prefix+"-")).map(spec=>[spec.id,spec.label]))
