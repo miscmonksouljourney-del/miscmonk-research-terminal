@@ -1941,7 +1941,10 @@ function winIntervalLabel(wins,n){
   if(n<10)return "—";
   return winInterval(wins,n)?.map(p=>(p*100).toFixed(1)+"%").join(" to ")??"—";
 }
-const api={sampleVariance,varianceLabel,tradePaths,utcSegments,winInterval,winIntervalLabel};
+function sampleUncertaintyLabel(n){
+  return Number.isSafeInteger(n)&&n>0?(1/Math.sqrt(n)).toFixed(3):"—";
+}
+const api={sampleVariance,varianceLabel,tradePaths,utcSegments,winInterval,winIntervalLabel,sampleUncertaintyLabel};
 if(typeof module==="object"&&module.exports)module.exports=api;
 else root.miscMonkTradeAnalytics=api;
 })(typeof globalThis==="undefined"?this:globalThis);
@@ -1959,7 +1962,7 @@ function miscMonkTradeSharpe(values){
 <div><span class="fa-metric-label">Profit factor <button type="button" class="fa-metric-help" aria-label="About Profit factor" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Total gross R from winning trades divided by the absolute gross R lost on losing trades. A value above 1 means gross gains exceeded gross losses. ∞ means there were gains and no losses.">!</button></span><strong id="fa-score-pf"></strong><small>Gross gains ÷ gross losses</small></div>
 <div><span class="fa-metric-label">Sharpe ratio <button type="button" class="fa-metric-help" aria-label="About Sharpe ratio" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Average gross R per resolved trade divided by the sample standard deviation of those trade returns, using a zero benchmark. This is a per-trade ratio, without annualization. A dash appears with fewer than two trades or zero variation.">!</button></span><strong id="fa-score-sharpe"></strong><small>Per trade · gross R</small></div>
 <div><span class="fa-metric-label">Trade variance <button type="button" class="fa-metric-help" aria-label="About Trade variance" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="How widely resolved trade returns spread around their average, measured in R squared. Higher means more spread, not higher profit. This is the sample variance used by Sharpe. A dash means fewer than two resolved trades.">!</button></span><strong id="fa-score-variance"></strong><small>Sample variance · gross R²</small></div>
-<div><span class="fa-metric-label">Win-rate uncertainty <button type="button" class="fa-metric-help" aria-label="About win-rate uncertainty" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Approximate 95% Wilson interval for the historical win rate. It describes how precisely the win rate was estimated, not the outcome of the next trade. Clustering can make this interval too narrow. Hidden below ten resolved trades.">!</button></span><strong id="fa-score-win-uncertainty"></strong><small id="fa-score-win-uncertainty-note"></small></div>
+<div><span class="fa-metric-label">Uncertainty <button type="button" class="fa-metric-help" aria-label="About uncertainty" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="A sample-size indicator: 1 divided by the square root of resolved trades. Lower means more trades, not a higher win probability. This does not account for clustered trades or market changes and is not a 95% interval.">!</button></span><strong id="fa-score-win-uncertainty"></strong><small id="fa-score-win-uncertainty-note"></small></div>
 <div><span class="fa-metric-label">Trade expectancy <button type="button" class="fa-metric-help" aria-label="About Trade expectancy" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Average gross R per resolved trade. Divide total gross R by the number of resolved trades, including breakevens. A value of +0.14R means an average gain of 0.14 times initial risk per trade before costs.">!</button></span><strong id="fa-score-expectancy"></strong><small>Gross R per resolved trade</small></div>
 <div><span class="fa-metric-label">Avg. win / loss trade <button type="button" class="fa-metric-help" aria-label="About Avg. win / loss trade" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Average winning trade divided by the absolute size of the average losing trade, both measured in R. The ratio requires at least one win and one loss.">!</button></span><strong id="fa-score-payoff"></strong><small id="fa-score-avg"></small></div>
 <div><span class="fa-metric-label">Gross P&amp;L <button type="button" class="fa-metric-help" aria-label="About Gross P&amp;L" aria-controls="fa-metric-info" aria-expanded="false" data-explanation="Sum of the resolved trades’ profit and loss before costs, expressed in R. For each trade, 1R is the risk from entry to its initial stop.">!</button></span><strong id="fa-score-pnl"></strong><small>Before costs · in R</small></div>
@@ -7358,7 +7361,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       ["Profitable trades",vals.length?pct(wins.length):"—",wins.length+" / "+vals.length+" resolved"],
       ["Sharpe ratio",miscMonkTradeSharpe(vals),"Per trade · "+basis.toLowerCase()+" R"],
       ["Trade variance",miscMonkTradeAnalytics.varianceLabel(vals),"Sample variance · "+basis.toLowerCase()+" R²"],
-      ["Win-rate uncertainty",miscMonkTradeAnalytics.winIntervalLabel(wins.length,vals.length),vals.length<10?"Needs at least 10 closed trades":"Approx. 95% range · trades assumed independent"],
+      ["Uncertainty",miscMonkTradeAnalytics.sampleUncertaintyLabel(vals.length),"1 ÷ √(resolved trades)"],
       ["Profit factor",loss.length?(sum(wins)/-sum(loss)).toFixed(2):"—",basis+" wins ÷ "+basis.toLowerCase()+" losses"]
     ]);
     byId("fa-donut-count").textContent=String(vals.length);
@@ -8926,8 +8929,8 @@ setInterval(load,15*60*1000);
    const returns=rows.map(row=>row[3]);
    set("sharpe",miscMonkTradeSharpe(returns));
    set("variance",miscMonkTradeAnalytics.varianceLabel(returns));
-   set("win-uncertainty",miscMonkTradeAnalytics.winIntervalLabel(wins,total));
-   set("win-uncertainty-note",total<10?"Needs at least 10 closed trades":"Approx. 95% range · "+total+" trades");
+   set("win-uncertainty",miscMonkTradeAnalytics.sampleUncertaintyLabel(total));
+   set("win-uncertainty-note","1 ÷ √"+total.toLocaleString("en-IN")+" resolved trades");
    const decimal=value=>value.toFixed(2);
    const rate=total?decimal(wins/total*100)+"%":"—";
    const gauge=$("fa-score-win-gauge");
@@ -10976,4 +10979,4 @@ main>#panel-performance{
 #panel-overview .review-paper-actions small{color:#bdc6d7;font-size:11px}
 </style>
 
-<script src="cme-private-results.js?v=trade-horizons-3" defer></script>
+<script src="cme-private-results.js?v=trade-horizons-4" defer></script>

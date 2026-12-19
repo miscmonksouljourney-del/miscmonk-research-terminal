@@ -169,8 +169,8 @@ const pct=n=>n==null?'—':(100*n).toFixed(1)+'%';
 const metric=(rows,basis,dailyRows=null)=>{
   const d=el('dl','rs-stats cme-pr-metrics'),s=stats(rows);
   const n=k=>k==null?'—':k.toLocaleString();
-  for(const [key,value] of [['Resolved',n(s.n)],['Win rate',pct(s.win)],[(basis==='gross'?'Gross':'Net')+' R',r(s.total)],['Avg R / trade',r(s.expect,3)],[dailyRows?'Max drawdown · session close':'Max drawdown',r(-(dailyRows?stats(dailyRows).maxDD:s.maxDD))],['Profit factor',s.pf==null?'—':s.pf.toFixed(2)],['Trade variance · '+basis,root.miscMonkTradeAnalytics.varianceLabel(rows.map(t=>t[1]))],['Win-rate uncertainty · 95%',root.miscMonkTradeAnalytics.winIntervalLabel(rows.filter(t=>t[1]>0).length,rows.length)]]){
-    const wrap=el('div');wrap.append(el('dt','',key),el('dd','',value));if(key.startsWith('Win-rate uncertainty'))wrap.title='Approximate Wilson range. Assumes independent trades and needs at least 10 resolved trades.';d.append(wrap);
+  for(const [key,value] of [['Resolved',n(s.n)],['Win rate',pct(s.win)],[(basis==='gross'?'Gross':'Net')+' R',r(s.total)],['Avg R / trade',r(s.expect,3)],[dailyRows?'Max drawdown · session close':'Max drawdown',r(-(dailyRows?stats(dailyRows).maxDD:s.maxDD))],['Profit factor',s.pf==null?'—':s.pf.toFixed(2)],['Trade variance · '+basis,root.miscMonkTradeAnalytics.varianceLabel(rows.map(t=>t[1]))],['Uncertainty',root.miscMonkTradeAnalytics.sampleUncertaintyLabel(rows.length)]]){
+    const wrap=el('div');wrap.append(el('dt','',key),el('dd','',value));if(key==='Uncertainty')wrap.title='1 ÷ √(resolved trades). A sample-size indicator, not a confidence interval.';d.append(wrap);
   }
   return d;
 };
