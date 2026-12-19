@@ -13,6 +13,8 @@ const definitions={
  "vw-p1":["VWAP +1σ","One volume-weighted standard deviation above UTC session VWAP."],
  "vw-p2":["VWAP +2σ","Two volume-weighted standard deviations above UTC session VWAP."],
  "vw-p3":["VWAP +3σ","Three volume-weighted standard deviations above UTC session VWAP."],
+ "vw-p4":["VWAP +4σ","Four volume-weighted standard deviations above session VWAP. Objective stop for the reviewed +3σ short rejection, fixed at its entry-time value."],
+ "vw-m4":["VWAP −4σ","Four volume-weighted standard deviations below session VWAP. Objective stop for the reviewed −3σ long rejection, fixed at its entry-time value."],
  "vw-m1":["VWAP −1σ","One volume-weighted standard deviation below UTC session VWAP."],
  "vw-m2":["VWAP −2σ","Two volume-weighted standard deviations below UTC session VWAP."],
  "vw-m3":["VWAP −3σ","Three volume-weighted standard deviations below UTC session VWAP."],
@@ -101,6 +103,7 @@ function render(){
  const asset=document.getElementById("asset"),wrap=document.getElementById("mm-stop-catalog");
  if(!asset||!wrap)return;
  wrap.replaceChildren(...list(asset.value).map(item=>Object.assign(document.createElement("li"),{
+  title:item.method,
   textContent:item.name+(item.replayed?"":" · "+(definitions[item.key]?"Replay availability varies":"Awaiting matching replay"))})));
 }
 document.addEventListener("miscmonk:stop-catalog-updated",render);
