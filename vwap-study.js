@@ -151,7 +151,7 @@ function stats(rows){
  }
  return {n:rows.length,wins,targets,amb,net,equity,dd};
 }
-const reviewedFrames=[60,...frames], reviewedSpecs=specs.filter(x=>["hold","cross","fail"].includes(x.mode)).map(x=>({...x,goal:x.side,label:"VWAP "+({hold:"Hold",cross:"Cross",fail:"Failure"}[x.mode])+" · "+(x.side>0?"Long":"Short")}));
+const reviewedFrames=[60,...frames], reviewedSpecs=specs.filter(x=>["hold","cross","fail"].includes(x.mode)||x.id.startsWith("rotate")).map(x=>({...x,goal:x.mode==="reject"?x.band+x.side:x.side,stopBand:x.mode==="reject"?x.band-x.side:-x.side,label:x.mode==="reject"?((x.side>0?"−":"+")+Math.abs(x.band)+"σ Rejection → "+(Math.abs(x.band)===1?"VWAP":(x.side>0?"−":"+")+(Math.abs(x.band)-1)+"σ")+" · "+(x.side>0?"Long":"Short")):"VWAP "+({hold:"Hold",cross:"Cross",fail:"Failure"}[x.mode])+" · "+(x.side>0?"Long":"Short")}));
 const reviewedKeys=()=>reviewedSpecs.flatMap(x=>reviewedFrames.map(f=>x.id+":"+f));
 function reviewedStructure(b,frame){
  const out=new Map(),q=[];let ph=null,pl=null,prev=null,regime=0;
@@ -172,12 +172,13 @@ function reviewedStructure(b,frame){
 function reviewedSignals(b,z,tick){
  const out=new Map(),pending={1:false,"-1":false};
  let previous=null;
+ const bandPending=[{},{},{},{}];
  for(let begin=0;begin+60<=b.length;begin+=60){
   const end=begin+60, observed=b.slice(begin,end).filter(x=>!x.missing);
-  if(!observed.length){pending[1]=pending[-1]=false;previous=null;continue;}
+  if(!observed.length){pending[1]=pending[-1]=false;for(const p of bandPending)p[1]=p[-1]=false;previous=null;continue;}
   const open=observed[0].o,close=observed.at(-1).c,q=z[end-1];
   const start=Math.sign(open-z[begin-1]?.[0]),finish=Math.sign(close-q?.[0]),body=Math.sign(close-open);
-  const touch={1:false,"-1":false},through={1:false,"-1":false};
+  const touch={1:false,"-1":false},through={1:false,"-1":false},bandTouch=[{},{},{},{}];
   for(let i=begin;i<end;i++){
    if(b[i].missing||b[i].volume<=0)continue;
    const ref=z[i-1]?.[0];
@@ -187,11 +188,25 @@ function reviewedSignals(b,z,tick){
      const edge=s>0?lo:hi;
      if((edge-target)*s<0)through[s]=true;
      if(edge===target&&Math.sign(previous-ref)===s)touch[s]=true;
+     for(const n of [1,2,3]){
+      const band=level(z[i-1],-n*s),ticks=Math.round(band/tick);
+      if(Number.isFinite(band)&&(previous-band)*s>0&&(edge-ticks)*s<=0)bandTouch[n][s]=true;
+     }
     }
    }
    previous=b[i].c;
   }
   for(const s of [1,-1]){
+   for(const n of [1,2,3]){
+   const bandFinish=s*(close-level(q,-n*s));
+   if(bandFinish<0)bandPending[n][s]=false;
+   else if(Number.isFinite(bandFinish)&&bandTouch[n][s])bandPending[n][s]=true;
+   if(bandPending[n][s]&&bandFinish>0&&body===s){
+    bandPending[n][s]=false;
+    if(!out.has(end))out.set(end,[]);
+    out.get(end).push({id:"rotate"+n+"-"+(s>0?"long":"short"),side:s});
+   }
+   }
    if(finish===-s||through[s])pending[s]=false;
    else if(touch[s]&&start!==-s&&Number.isFinite(finish))pending[s]=true;
    let mode=null;
@@ -224,7 +239,7 @@ function reviewedDay(b,opts={}){
    const skip=(signal,reason,i)=>out.skip.push([signal,at(i),reason]);
    function enter(i,signal,kind){
     if(complete&&i===n){skip(signal,"no time before session cutoff",i);return;}
-    const k=observedClose[i-1],entry=k?.c,q=z[i-1],stop=level(q,-s),target=level(q,s);
+    const k=observedClose[i-1],entry=k?.c,q=z[i-1],stop=level(q,spec.stopBand),target=level(q,spec.goal);
     if(![entry,stop,target].every(Number.isFinite)||s*(entry-stop)<=0||s*(target-entry)<=0){skip(signal,"entry outside fixed band bracket",i);return;}
     if(minDistance>0&&(s*(entry-stop)<minDistance-1e-8||s*(target-entry)<minDistance-1e-8)){skip(signal,"insufficient executable band distance",i);return;}
     if(requireTrade&&(b[i-1].missing||!k.volume)){skip(signal,"no recorded trade in entry minute",i);return;}
@@ -242,7 +257,7 @@ function reviewedDay(b,opts={}){
     }
     if(pending&&x%60===0){
      const close=observedClose[i];
-     if(!close||close.t<at(x-60)||s*(close.c-level(z[i],0))<0){skip(at(pending.i),"1H invalidation or missing hour before entry",x);pending=null;}
+     if(!close||close.t<at(x-60)||s*(close.c-level(z[i],spec.band))<0){skip(at(pending.i),"1H invalidation or missing hour before entry",x);pending=null;}
     }
     const br=breaks?.get(x);
     if(pending&&br?.side===s&&x>pending.i){enter(x,at(pending.i),br.kind);pending=null;}
