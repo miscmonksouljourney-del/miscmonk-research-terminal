@@ -2012,7 +2012,7 @@ function miscMonkTradeSharpe(values){
   <div class="fa-structure-scroll"><table aria-label="Historical outlier events by occurrence"><thead><tr><th scope="col">Asset</th><th scope="col">Playbook</th><th scope="col">Event</th><th scope="col">Detected · IST</th><th scope="col">Sessions observed / eligible</th><th scope="col" aria-sort="descending">Occurrence %</th></tr></thead><tbody id="outlier-event-rows"></tbody></table></div>
 </section>
 <script src="catalog-study.js?v=naked-poc-1"></script>
-<script src="vwap-study.js?v=fixed-entry-v1"></script>
+<script src="vwap-study.js?v=band-reject-v2"></script>
 <script src="vwap-reviewed-ui.js?v=1"></script>
 <script src="reversal-data.js?v=1"></script>
 <script src="trend-data.js?v=hourly-1"></script>
@@ -4741,27 +4741,31 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       if(!today.length||today.some(x=>!Number.isFinite(x.volume)||x.volume<0))return [];
       try{
         const replay=engine.reviewedDay(today,{tick,fee:0,slip:0,minDistance:tick,complete:false});
-        let volume=0,pv=0;for(const b of today){volume+=b.volume;pv+=(b.h+b.l+b.c)*b.volume/3;}
-        state={replay,vwap:volume>0?pv/volume:NaN};
+        let volume=0,vwap=0,variance=0;
+        for(const b of today)if(b.volume>0){const weight=volume+b.volume,price=(b.h+b.l+b.c)/3,delta=price-vwap;vwap+=delta*b.volume/weight;variance+=b.volume*delta*(price-vwap);volume=weight;}
+        state={replay,vwap:volume>0?vwap:NaN,sigma:volume>0?Math.sqrt(Math.max(0,variance/volume)):NaN};
         liveVwapCache.set(rows,state);
       }catch{return [];}
     }
     if(!Number.isFinite(state.vwap))return [];
-    const latestHour=Math.floor(cut/3600)*3600,price=quote?.price,near=Number.isFinite(price)&&Math.abs(price-state.vwap)<=radius();
+    const latestHour=Math.floor(cut/3600)*3600,price=quote?.price;
     const result=[];
     for(const spec of engine.reviewedSpecs){
       const activeFrames=engine.reviewedFrames.flatMap(tf=>{const p=state.replay[spec.id+":"+tf]?.open;return p?[{...p,tf}]:[];});
       const latest=state.replay[spec.id+":60"]?.lastConfirmation;
       const waiting=engine.reviewedFrames.some(tf=>state.replay[spec.id+":"+tf]?.pending);
-      const nearSide=near&&(spec.mode==="cross"?-spec.side:spec.side)*(price-state.vwap)>0;
+      const band=spec.id.startsWith("rotate1-"),level=band?(spec.side>0?"−1σ":"+1σ"):"VWAP";
+      const reference=band?state.vwap-spec.side*state.sigma:state.vwap;
+      const near=Number.isFinite(price)&&Math.abs(price-reference)<=radius();
+      const nearSide=near&&(spec.mode==="cross"?-spec.side:spec.side)*(price-reference)>0;
       if(!activeFrames.length&&latest?.time<latestHour&&!nearSide||!activeFrames.length&&!latest&&!nearSide)continue;
       const live=activeFrames[0],short=spec.side<0;
       const status=live?(live.tf===60?"1H":live.tf+"m BOS/CHoCH")+" close at "+candleTime.format(live.entryAt*1000)+" IST. Stop and target are fixed at entry. Read-only."
         :waiting?"The 1H setup confirmed. Waiting for a fresh lower-timeframe directional breakout close."
         :latest?.time>=latestHour?"1H confirmation observed. No active modeled entry; check bracket or the next trigger."
-        :"Near session VWAP. Wait for the reviewed "+spec.mode+" and directional 1H close.";
-      result.push({mode:spec.id,side:short?"short":"long",title:spec.label,level:"VWAP",price:state.vwap,
-        stopName:short?"+1σ":"−1σ",targetName:short?"−1σ":"+1σ",readOnly:true,family:"vwap",
+        :(band?"Near "+level+". Watch for a touch and a directional 1H close back on the approach side.":"Near session VWAP. Wait for the reviewed "+spec.mode+" and directional 1H close.");
+      result.push({mode:spec.id,side:short?"short":"long",title:spec.label,level,price:reference,
+        stopName:band?(short?"+2σ":"−2σ"):(short?"+1σ":"−1σ"),targetName:band?"VWAP":(short?"−1σ":"+1σ"),readOnly:true,family:"vwap",
         stage:live?"Setup confirmed":waiting?"Waiting for structure":"Watching",status,
         ...(live?{entry:live.entry,stop:live.stop,target:live.target,closeAt:live.entryAt*1000,frame:live.tf,liveFrames:activeFrames.map(x=>x.tf)}:{})});
     }
@@ -6028,7 +6032,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       :{name:"VWAP",list:vwapSpecs,key:vwapKey,archive:window.miscMonkVwapHistory};
   }
   const vwapSpecs=typeof MMVwap==="undefined"?[]:MMVwap.specs.map(spec=>reviewedVwap(spec.id)?{
-    ...spec,label:"VWAP "+({hold:"Hold",cross:"Cross",fail:"Failure"}[spec.mode])+" · "+(spec.side>0?"Long":"Short")
+    ...spec,...MMVwap.reviewedSpecs.find(candidate=>candidate.id===spec.id)
   }:spec);
   let vwapKey=vwapSpecs[0]?.id;
   function vwapSelection(){
@@ -6044,6 +6048,19 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     const entryFrame=frameLabel(frame);
     if(reviewedVwap(spec.id)){
       const down=side<0,direction=down?"below":"above",opposite=down?"above":"below",body=down?"red":"green",trade=down?"short":"long";
+      if(spec.id.startsWith("rotate1-")){
+        const band=down?"+1σ":"−1σ",stop=down?"+2σ":"−2σ",hour=frame===60,at=hour?2:5;
+        const path=[.54,.60,.49,.51,.54,.44,.37,.29];
+        const rows=[
+          ["Touch "+band,"Price approaches "+band+" from "+direction+" and touches it. A wick through the band is allowed.",1],
+          [hour?"Enter at the 1H close":"Confirm the 1H setup","The first "+body+" 1H candle closing strictly "+direction+" "+band+" while the setup is held "+(hour?"triggers the "+trade+" entry at that close.":"arms the setup; it is not the entry."),2],
+          ...(!hour?[["Enter at the "+frame+"m BOS/CHoCH close","Enter at the first later "+body+" "+frame+"m candle close through a confirmed swing "+(down?"low":"high")+". No next-candle entry.",5]]:[]),
+          ["Objective Stop","Freeze the "+stop+" VWAP band as it stands at entry.",at+1],
+          ["Target and exit","Freeze session VWAP as it stands at entry. Exit at the stop, target, or session cutoff.",7]
+        ];
+        return {profile:true,down,variant:!hour,rows,detail:hour?"Reviewed rule · 1H candle close":"Reviewed rule · "+frame+"m BOS/CHoCH after the 1H confirmation",levels:[[.60,band],[.80,"Stop · "+stop,at],[.29,"Target · VWAP",at]],path,wicks:{1:[.52,.65]},points:rows.map(x=>x[2]),rules:rows.map(x=>x[1]),shortLabels:rows.map(x=>x[0]),structure:hour?null:{from:2,bar:5,price:path[2]},
+          assumptions:[["Reference level","Compare the traded minute range with the prior completed minute’s tick-rounded band. VWAP resets at 00:00 UTC on Delta and at the exchange session start on CME."],["Confirmation and fill","A doji does not qualify. "+(hour?"The qualifying 1H close is the modeled entry.":"After the qualifying 1H close, the first later directional structure-break close is the modeled entry. A swing is confirmed by two completed candles on each side.")],["Objective stop and target","Freeze both prices at the actual entry close. Skip if the bracket is invalid, either leg is less than one tick, or the target already traded before entry."],["Exit and scoring","Check exits from the minute after entry. Check the minute open first, then stop first if both levels trade in a minute and their order is unknown. Close at session cutoff otherwise."],["Reporting","Delta results include modeled fees and slippage. Funding and footprint filters are not modeled."]]}; 
+      }
       const stop=down?"+1σ":"−1σ",target=down?"−1σ":"+1σ",hour=frame===60,at=hour?2:5;
       const setup=mode==="hold"?"Price approaches VWAP from "+direction+" and touches it without trading through.":mode==="cross"?"Price starts "+opposite+" VWAP. Watch for a cross to the "+trade+" side.":"Price starts "+direction+" VWAP. Watch for a move through VWAP that fails to hold.";
       const confirm=mode==="hold"?"The first "+body+" 1H candle to close strictly "+direction+" VWAP qualifies. It can be the touch candle or a later one."
@@ -7732,7 +7749,8 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   }
   const vwapGroups=[
     ["vwap-core","Reviewed · VWAP Hold / Cross / Failure",["hold","cross","fail"]],
-    ["vwap-rotation","Archived · Full band → VWAP rotations",["rotate1","rotate2","rotate3"]],
+    ["vwap-band-reject","Reviewed · ±1σ rejection → VWAP",["rotate1"]],
+    ["vwap-rotation","Archived · Full band → VWAP rotations",["rotate2","rotate3"]],
     ["vwap-inner","Archived · Next-inner-band exits",["inner2","inner3"]],
     ["vwap-extension","Archived · Band continuation",["extend1","extend2"]]
   ].map(([id,title,prefixes])=>({
