@@ -5923,6 +5923,14 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   };
   const playbookPanel=byId("panel-playbook"),performanceSelection=byId("performance-selection");
   performanceSelection.addEventListener("click",()=>{
+    if(playbook.value==="VWAP"){
+      const event=currentResearch().key;
+      if(vwapSpecs.some(s=>s.id===event)){
+        rulebookSelections.set(rulebookName,[rulebookEvent,rulebookTiming]);
+        rulebookName="VWAP";rulebookEvent=event;rulebookTiming=timing.value;eventChartOpen=true;
+        byId("tab-playbook").click();refreshRulebook();return;
+      }
+    }
     if(panel.hasAttribute("data-vp-reviewed")){
       rulebookName="research-profile";
       const [mode,side]=byId("vp-reviewed-side").value.split("|");
