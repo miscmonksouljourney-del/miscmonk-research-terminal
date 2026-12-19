@@ -22,11 +22,11 @@ function parse(file){
     const base=['VWAP Hold','VWAP Cross','VWAP Failure'].flatMap(k=>['Long','Short'].map(side=>k+' · '+side));
     const rotations=[['−','Long'],['+','Short']].flatMap(([sign,side])=>[1,2,3].map(n=>sign+n+'σ Rejection → '+(n===1?'VWAP':sign+(n-1)+'σ')+' · '+side));
     assertion(Object.values(input.assets).every(a=>{
-      if(!Array.isArray(a?.cohorts)||![36,72].includes(a.cohorts.length)||a.cohorts.some(c=>c?.playbook!=='VWAP'))return false;
-      const expected=a.cohorts.length===36?base:[...base,...rotations];
+      if(!Array.isArray(a?.cohorts)||![36,72,96].includes(a.cohorts.length)||a.cohorts.some(c=>c?.playbook!=='VWAP'))return false;
+      const expected=a.cohorts.length===36?base:[...base,...rotations,...(a.cohorts.length===96?MMVwapContinuation.reviewedSpecs.map(s=>s.label):[])];
       const keys=new Set(a.cohorts.map(c=>JSON.stringify([c.setup,c.timeframe])));
       return keys.size===a.cohorts.length&&expected.every(setup=>frames.every(f=>keys.has(JSON.stringify([setup,f]))));
-    }),'Expected a complete reviewed VWAP results bundle (36 or 72 cohorts per asset).');
+    }),'Expected a complete reviewed VWAP results bundle (36, 72 or 96 cohorts per asset).');
   }
   let rowCount=0;
   for(const symbol of Object.keys(input.assets)){

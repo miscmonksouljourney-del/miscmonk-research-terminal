@@ -27,10 +27,11 @@ let data, baseline, beforePromise, seq=0, changeScope="", selected=null;
 const el=(tag,txt)=>Object.assign(document.createElement(tag),{textContent:txt});
 function options(sel,arr,wanted=sel.value){sel.replaceChildren(...arr.map(([v,n])=>Object.assign(el("option",n),{value:v})));if(arr.some(([v])=>String(v)===String(wanted)))sel.value=wanted;}
 const vwap=window.miscMonkReviewedVwap;
-const vwapSpecs=typeof MMVwap==="undefined"?[]:MMVwap.reviewedSpecs;
+const vwapSpecs=typeof MMVwap==="undefined"?[]:[...MMVwap.reviewedSpecs,...MMVwapContinuation.reviewedSpecs];
 const bandLabel=n=>n===0?"Session VWAP":(n>0?"+":"−")+Math.abs(n)+"σ VWAP band";
 if(vwap&&vwapSpecs.length){
  config.vwap=vwapSpecs.map(spec=>{
+  if(spec.mode==="continuation")return [spec.id,spec.label,bandLabel(spec.stopBand),bandLabel(spec.goal)];
   const n=/^rotate([123])-/.exec(spec.id);
   return [spec.id,spec.label,bandLabel(n?-spec.side*(Number(n[1])+1):-spec.side),bandLabel(n?-spec.side*(Number(n[1])-1):spec.side)];
  });
@@ -203,7 +204,7 @@ function renderAfter(){
 }
 function renderVwap(symbol){
  const [id,name,original,target]=chosen(),tf=Number(frame.value);
- const archive=vwap.archive(symbol),cover=archive.dates(),read=archive.read(id,tf);
+ const archive=vwap.archive(symbol),cover=archive.dates(id),read=archive.read(id,tf);
  const entry=tf===60?"Qualifying 1H close":tf+"m BOS/CHoCH breakout close after 1H confirmation";
  by("rs-locked").textContent=name+" · Entry: "+entry+" · Target: "+target+" (frozen at entry)";
  by("rs-original").textContent="Objective stop: "+original+" (frozen at entry)";
@@ -212,7 +213,7 @@ function renderVwap(symbol){
  by("rs-after-mc").replaceChildren(el("p","Monte Carlo is unavailable until an alternate stop is replayed on the same entries."));
  by("rs-stop-leader").textContent="Before is the reviewed performance baseline. After and stop rankings are withheld until a matching replay is available.";
  if(!cover?.length||!read){
-   status.textContent=!vwap.assets.has(symbol)?"No reviewed VWAP history for this asset.":archive.failed()?"Reviewed VWAP history unavailable. Legacy data is not substituted.":"Loading reviewed VWAP history…";
+   status.textContent=!vwap.assets.has(symbol)?"No reviewed VWAP history for this asset.":archive.failed(id)?"Reviewed VWAP history unavailable. Legacy data is not substituted.":"Loading reviewed VWAP history…";
    return;
  }
  const rows=read.rows.filter(t=>Number.isFinite(t.netR)).map(t=>[t.exitAt>t.entryAt&&t.exitAt%86400===0?t.exitAt-1:t.exitAt,window.miscMonkDeltaFees?.repricedR(symbol,t)??t.netR]);
