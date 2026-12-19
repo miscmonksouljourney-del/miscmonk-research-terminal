@@ -1675,8 +1675,14 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
     </div>
     <div id="reversal-guide-rules" hidden><p>Uses fixed prior UTC session PDH, PDL and estimated POC. The wick and hourly-close cohorts are distinct; the retest is a separate execution variant and may overlap. The 1H variant enters at the reclaim or retest close. Lower-timeframe variants require a fresh directional BOS or CHoCH, then use the next minute open. A same-minute stop and target is scored stop first. Exit at UTC cutoff when still open.</p><p>Price-only results. Absorption and exhaustion require verified footprint and delta and are not backtested here.</p></div>
     <div id="vwap-guide-rules" hidden>
-      <p>VWAP and its bands reset every UTC session. The study uses completed 1H setups and closed lower-timeframe structure, with entry modeled at the next minute open. Stop and target are fixed at entry. Open paper trades exit at the UTC session cutoff.</p>
+      <div data-vwap-reviewed hidden>
+        <p><strong>Session and entry.</strong> VWAP resets with the instrument’s trading session (00:00 UTC for Delta; the exchange session for CME). A lower-timeframe setup waits for a fresh directional breakout close after the 1H confirmation.</p>
+        <p><strong>Fixed bracket.</strong> Use the ±1σ prices available at the actual entry close. Long: −1σ stop / +1σ target. Short: +1σ stop / −1σ target. Skip if entry is not strictly between them. Never move either level as VWAP changes.</p>
+        <p><strong>Fill assumptions.</strong> For detection, compare each minute’s traded range with the previous completed minute’s VWAP rounded to the instrument tick. At entry, use the bands calculated through the confirming close. Score from the next minute onward using the fixed bracket. When both levels are touched in a minute and their order cannot be verified, score the stop first. The results indicate historical cutoff and modeled cost treatment.</p>
+      </div>
+      <div data-vwap-legacy>      <p>VWAP and its bands reset every UTC session. The study uses completed 1H setups and closed lower-timeframe structure, with entry modeled at the next minute open. Stop and target are fixed at entry. Open paper trades exit at the UTC session cutoff.</p>
       <p>The 1-minute archive tests price only. Net results include modeled fees and slippage. Funding, liquidation and footprint confirmation are outside this model.</p>
+      </div>
     </div>
     <div id="fa-both-structure-rules" hidden>
       <p><strong>Reference levels and setup.</strong> Use the prior completed UTC session’s estimated 70% value area and POC. A wick beyond the tested edge or a previous 1H close beyond it can qualify. The completed reclaim must be green for longs or red for shorts and close strictly inside value, with POC still ahead.</p>
@@ -2005,7 +2011,8 @@ function miscMonkTradeSharpe(values){
   <div class="fa-structure-scroll"><table aria-label="Historical outlier events by occurrence"><thead><tr><th scope="col">Asset</th><th scope="col">Playbook</th><th scope="col">Event</th><th scope="col">Detected · IST</th><th scope="col">Sessions observed / eligible</th><th scope="col" aria-sort="descending">Occurrence %</th></tr></thead><tbody id="outlier-event-rows"></tbody></table></div>
 </section>
 <script src="catalog-study.js?v=naked-poc-1"></script>
-<script src="vwap-study.js?v=1"></script>
+<script src="vwap-study.js?v=fixed-entry-v1"></script>
+<script src="vwap-reviewed-ui.js?v=1"></script>
 <script src="reversal-data.js?v=1"></script>
 <script src="trend-data.js?v=hourly-1"></script>
 <script src="hourly-close-data.js?v=1"></script>
@@ -4386,9 +4393,9 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       const raw=await response.json(), rows=raw.result;
       if(!raw.success||!Array.isArray(rows))throw Error("Minute series unavailable");
       const values=rows.filter(x=>Number(x.time)>=begin&&Number(x.time)<=end)
-        .map(x=>[x.time,x.open,x.high,x.low,x.close].map(v=>v==null||v===""?NaN:Number(v))).sort((a,b)=>a[0]-b[0]);
+        .map(x=>[x.time,x.open,x.high,x.low,x.close,x.volume].map(v=>v==null||v===""?NaN:Number(v))).sort((a,b)=>a[0]-b[0]);
       if(values.length!==(cut-begin)/60||!values.every(([t,o,h,l,c],i)=>t===begin+i*60&&[o,h,l,c].every(Number.isFinite)&&l>0&&l<=Math.min(o,c)&&h>=Math.max(o,c)))throw Error("Incomplete minute series");
-      state.rows=values.map(([t,o,h,l,c])=>({t,o,h,l,c}));
+      state.rows=values.map(([t,o,h,l,c,volume])=>({t,o,h,l,c,volume}));
     })().catch(()=>{}).finally(()=>{
       state.busy=false;
       if(chartReturnFeeds.get(key)===state&&symbol===activeSymbol&&analyticsVisible())renderChartRead(Date.now());
@@ -4719,7 +4726,53 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     });
     return null;
   }
-  const reviewedLiveArchives={trend:{},reversal:{}};
+  const reviewedLiveArchives={trend:{},reversal:{},vwap:{}};
+  const liveVwapCache=new WeakMap(),vwapTicks={XAUTUSD:.01,BTCUSD:.5,ETHUSD:.05,SOLUSD:.0001};
+  function collectVwapLive(now,quote){
+    const tick=vwapTicks[activeSymbol],engine=typeof MMVwap==="undefined"?null:MMVwap;
+    const start=Math.floor(now/day)*day/1000,cut=Math.floor(now/60000)*60;
+    if(!tick||!engine?.reviewedDay||cut-start<60)return [];
+    const rows=liveReturnFeed(activeSymbol,start,cut).rows;
+    if(!rows)return [];
+    let state=liveVwapCache.get(rows);
+    if(!state){
+      const today=rows.filter(x=>x.t>=start);
+      if(!today.length||today.some(x=>!Number.isFinite(x.volume)||x.volume<0))return [];
+      try{
+        const replay=engine.reviewedDay(today,{tick,fee:0,slip:0,minDistance:tick,complete:false});
+        let volume=0,pv=0;for(const b of today){volume+=b.volume;pv+=(b.h+b.l+b.c)*b.volume/3;}
+        state={replay,vwap:volume>0?pv/volume:NaN};
+        liveVwapCache.set(rows,state);
+      }catch{return [];}
+    }
+    if(!Number.isFinite(state.vwap))return [];
+    const latestHour=Math.floor(cut/3600)*3600,price=quote?.price,near=Number.isFinite(price)&&Math.abs(price-state.vwap)<=radius();
+    const result=[];
+    for(const spec of engine.reviewedSpecs){
+      const activeFrames=engine.reviewedFrames.flatMap(tf=>{const p=state.replay[spec.id+":"+tf]?.open;return p?[{...p,tf}]:[];});
+      const latest=state.replay[spec.id+":60"]?.lastConfirmation;
+      const waiting=engine.reviewedFrames.some(tf=>state.replay[spec.id+":"+tf]?.pending);
+      const nearSide=near&&(spec.mode==="cross"?-spec.side:spec.side)*(price-state.vwap)>0;
+      if(!activeFrames.length&&latest?.time<latestHour&&!nearSide||!activeFrames.length&&!latest&&!nearSide)continue;
+      const live=activeFrames[0],short=spec.side<0;
+      const status=live?(live.tf===60?"1H":live.tf+"m BOS/CHoCH")+" close at "+candleTime.format(live.entryAt*1000)+" IST. Stop and target are fixed at entry. Read-only."
+        :waiting?"The 1H setup confirmed. Waiting for a fresh lower-timeframe directional breakout close."
+        :latest?.time>=latestHour?"1H confirmation observed. No active modeled entry; check bracket or the next trigger."
+        :"Near session VWAP. Wait for the reviewed "+spec.mode+" and directional 1H close.";
+      result.push({mode:spec.id,side:short?"short":"long",title:spec.label,level:"VWAP",price:state.vwap,
+        stopName:short?"+1σ":"−1σ",targetName:short?"−1σ":"+1σ",readOnly:true,family:"vwap",
+        stage:live?"Setup confirmed":waiting?"Waiting for structure":"Watching",status,
+        ...(live?{entry:live.entry,stop:live.stop,target:live.target,closeAt:live.entryAt*1000,frame:live.tf,liveFrames:activeFrames.map(x=>x.tf)}:{})});
+    }
+    return result;
+  }
+  document.addEventListener("miscmonk:vwap-reviewed-history",e=>{
+    if(e.detail.symbol!==activeSymbol)return;
+    const archive=window.miscMonkReviewedVwap?.archive(activeSymbol);
+    reviewedLiveArchives.vwap.data=archive?.dates()?.length?true:null;
+    reviewedLiveArchives.vwap.pending=false;
+    if(analyticsVisible()){setupReadKey="";renderChartRead(Date.now());}
+  });
   function chartReviewedArchive(family){
     const state=reviewedLiveArchives[family];
     if(state.data||state.pending||Date.now()-(state.checked??0)<60000)return state.data;
@@ -4816,6 +4869,19 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   }
   function chartReviewedHistory(symbol,path,shared){
     if(!shared)return null;
+    if(path.family==="vwap"){
+      const archive=window.miscMonkReviewedVwap?.archive(symbol),days=archive?.dates();
+      reviewedLiveArchives.vwap.pending=!days&&!archive?.failed();
+      if(!days?.length)return null;
+      const coverage=days.map(x=>new Date(x*1000).toISOString().slice(0,10));
+      const stats=reviewedLiveTimeframes.map(tf=>{
+        const rr=archive.read(path.mode,tf)?.rows??[];
+        const rows=rr.map(t=>[t.entryAt,t.exitAt%86400===0&&t.exitAt>t.entryAt?t.exitAt-1:t.exitAt,Number(t.outcome==="target"),t.grossR,path.side,null,t.entry,t.stop,t.target,t.outcome,t.amb,t.exit]);
+        const {counts,drawdown}=shared.metrics(rows),gross=shared.gross(rows);
+        return {tf,rows,gross,n:rows.length,mean:rows.length?gross/rows.length:null,wins:counts[0],drawdown};
+      });
+      return {coverage,sessions:coverage.length,stats,from:coverage[0],through:coverage.at(-1)};
+    }
     const tape=chartReviewedArchive(path.family)?.assets[symbol];
     if(!tape)return null;
     const coverage=tape.coverage.map(x=>typeof x==="number"?new Date(x*1000).toISOString().slice(0,10):x);
@@ -5010,7 +5076,7 @@ function migrationStop(setup,entry){
     }
     const auctionSetup=buildChartSetups(now,trade),migration=readLiveMigration(activeSymbol,now);
     const extra=supportedDepth(activeSymbol)?collectReviewedLive(now,trade):[];
-    const paths=[...(auctionSetup?.paths??[]),...(migration??[]),...extra];
+    const paths=[...(auctionSetup?.paths??[]),...(migration??[]),...extra,...collectVwapLive(now,trade)];
     const setup=paths.length?{paths,notes:auctionSetup?.notes??[]}:null;
     const host=$("chart-read-setup"), evidence=$("chart-read-evidence");
     const availability=paths.map(path=>manualChartAvailability(path,trade,now));
@@ -5921,7 +5987,8 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   let key="all",limit=20;
   function add(host,tag,value){const el=document.createElement(tag);el.textContent=value;host.append(el);return el;}
 
-  function vwapSelected(){return playbook.value==="VWAP"&&asset.value==="XAUTUSD";}
+  const reviewedVwap=id=>window.miscMonkReviewedVwap?.reviewed(id)===true;
+  function vwapSelected(){return playbook.value==="VWAP"&&["XAUTUSD","QQQBUSD"].includes(asset.value);}
   const reversalSelected=()=>playbook.value==="Order Flow Reversal"&&asset.value==="XAUTUSD";
   const trendSelected=()=>playbook.value==="Trend Continuation"&&asset.value==="XAUTUSD";
   const cryptoFamily=()=>["BTCUSD","ETHUSD","SOLUSD"].includes(asset.value)?({"Failed Auction":"failed","VWAP":"vwap","Order Flow Reversal":"reversal","Trend Continuation":"trend"})[playbook.value]??null:null;
@@ -5951,7 +6018,9 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       ?{name:"Order Flow Reversal",list:reversalSpecs,key:reversalKey,archive:window.miscMonkReversal}
       :{name:"VWAP",list:vwapSpecs,key:vwapKey,archive:window.miscMonkVwapHistory};
   }
-  const vwapSpecs=typeof MMVwap==="undefined"?[]:MMVwap.specs;
+  const vwapSpecs=typeof MMVwap==="undefined"?[]:MMVwap.specs.map(spec=>reviewedVwap(spec.id)?{
+    ...spec,label:"VWAP "+({hold:"Hold",cross:"Cross",fail:"Failure"}[spec.mode])+" · "+(spec.side>0?"Long":"Short")
+  }:spec);
   let vwapKey=vwapSpecs[0]?.id;
   function vwapSelection(){
     return {key:vwapKey,frame:timing.value==="original"?0:Number(timing.value)};
@@ -5964,6 +6033,19 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   function vwapChartModel(spec,frame){
     const {mode,side,band,goal}=spec;
     const entryFrame=frameLabel(frame);
+    if(reviewedVwap(spec.id)){
+      const down=side<0,direction=down?"below":"above",opposite=down?"above":"below",body=down?"bearish":"bullish";
+      const stop=down?"+1σ":"−1σ",target=down?"−1σ":"+1σ",hour=frame===60;
+      const trigger=mode==="hold"?"Approach VWAP from "+direction+" and touch it without trading through. The first "+body+" 1H close strictly "+direction+" VWAP qualifies, on the touch candle or a later one. A 1H close "+opposite+" VWAP cancels the wait."
+        :mode==="cross"?"Approach VWAP from "+opposite+" and cross it. The crossing 1H candle must close "+body+" and strictly "+direction+" VWAP. No retest."
+        :"Start "+direction+" VWAP, trade "+opposite+" it, then close "+body+" and strictly back "+direction+" VWAP in that same 1H candle. Do not also count this as a Hold.";
+      const entry=hour?"Enter at the qualifying 1H close.":"Enter at the first later "+entryFrame+" directional BOS/CHoCH breakout candle close after the 1H confirmation.";
+      const lock="Freeze the "+stop+" stop and "+target+" target from the session VWAP bands at the actual entry close. Neither trails.";
+      const exit="Exit at the fixed target or stop. If neither is hit, the historical replay closes at session end.";
+      const path=mode==="hold"?[.44,.52,.45,.42,.45,.36,.34,.30]:mode==="cross"?[.65,.56,.46,.42,.46,.36,.33,.30]:[.45,.60,.47,.42,.45,.36,.32,.30];
+      return {down,variant:!hour,levels:[[.52,"Session VWAP"],[.74,stop+" · Fixed stop",hour?2:5],[.30,target+" · Fixed target",hour?2:5]],
+        points:[1,hour?2:5,hour?3:6,7],path,rules:[trigger,entry,lock,exit],structure:hour?null:{from:2,bar:5,price:.42}};
+    }
     const label=n=>n===0?"VWAP":n===9?"Prior extreme":(n>0?"+":"−")+Math.abs(n)+"σ";
     const ref=band*side,target=goal===9?1.55:goal*side;
     const y=n=>.52-.105*n;
@@ -6792,7 +6874,10 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     byId("fa-baseline-rules").hidden=!both||!!guideFrame;
     byId("fa-variant-rules").hidden=!variantGuide;
     byId("fa-former-retest").hidden=!formerRetest;
-    byId("vwap-guide-rules").hidden=rulebookName!=="VWAP";
+    const vwapGuide=byId("vwap-guide-rules"),reviewed=rulebookName==="VWAP"&&reviewedVwap(rulebookEvent);
+    vwapGuide.hidden=rulebookName!=="VWAP";
+    vwapGuide.querySelector("[data-vwap-reviewed]").hidden=!reviewed;
+    vwapGuide.querySelector("[data-vwap-legacy]").hidden=reviewed;
     byId("reversal-guide-rules").hidden=true;
     byId("catalog-guide-rules").hidden=!catalogEvent||isProfile;
     byId("vp-guide-summary").hidden=!compactGuide;
@@ -6992,6 +7077,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     if(cryptoFamily()||catalogBook()){cashDetails=null;return;}
     const start=paperAmount(),lev=+leverageInput.value,c=cashStats(visibleRows,spec,start,lev),box=byId("fa-usd-kpis");
     cashDetails=c;
+    byId("fa-usd-results").hidden=false;
     const riskSized=spec.frame||spec.mode==="vwap";
     byId("fa-sizing-indicator").textContent=riskSized?"1% planned stop risk · 50% margin ceiling":"50% of current equity as margin";
     box.replaceChildren();
@@ -7046,8 +7132,43 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     };
   }
 
+  const vwapSimCache=new Map();
+  let vwapSimActive=null;
+  function renderReviewedVwapMonte(){
+    const q=currentResearch(),archive=window.miscMonkReviewedVwap?.archive(asset.value);
+    const resume=()=>{if(playbook.value==="VWAP"&&reviewedVwap(currentResearch().key))renderMonteCarlo();};
+    const calendar=archive?.dates()?.map(t=>new Date(t*1000).toISOString().slice(0,10));
+    const rows=visibleRows.filter(x=>Number.isFinite(x[3])).map(x=>[x[4]%86400===0&&x[4]>x[5]?.entryAt?x[4]-1:x[4],x[3]]);
+    const key=[asset.value,q.key,specificFrame()].join("|");
+    byId("fa-monte-carlo-title").textContent="Monte Carlo · Net R";
+    byId("fa-monte-carlo-note").textContent="1,500 paths × 20,000 simulated sessions, sampled in five-session blocks from the verified historical dates. NET R uses modeled costs.";
+    horizon.parentElement.hidden=true;
+    const sample=byId("fa-monte-carlo-sample");
+    const show=v=>{
+      sample.textContent=v.reason??(rows.length+" resolved trades · "+calendar.length+" verified sessions.");
+      cards("fa-monte-carlo-kpis",v.m?[
+        ["Median finish",rText(v.m.end[1]),"P50 ending net R"],["Ending P&L range",rText(v.m.end[0])+" to "+rText(v.m.end[2]),"P10 to P90"],["Paths ending negative",(100*v.m.negative).toFixed(1)+"%","Ending net R below zero"],["Max drawdown",rText(v.m.draw),"P90 peak-to-trough loss"]]:[]);
+    };
+    if(!calendar||rows.length<10){show({reason:calendar?"At least 10 resolved trades are needed.":"Waiting for verified replay data."});return;}
+    if(vwapSimCache.has(key)){show(vwapSimCache.get(key));return;}
+    show({reason:"Simulating the selected VWAP setup…"});
+    if(vwapSimActive?.key===key)return;
+    vwapSimActive?.worker.terminate();
+    try{
+      const url=new URL("monte-carlo-core.js",location.href).href;
+      const source="importScripts("+JSON.stringify(url)+"); self.onmessage=({data})=>{const {sessionBlocks,simulate}=self.miscMonkMonteCarlo;const {blocks,reason}=sessionBlocks(data.calendar,data.rows);self.postMessage(reason?{reason}:{m:simulate(blocks)});}";
+      const object=URL.createObjectURL(new Blob([source],{type:"application/javascript"}));let worker;
+      try{worker=new Worker(object);}finally{URL.revokeObjectURL(object);}
+      vwapSimActive={worker,key};
+      const done=value=>{worker.terminate();if(vwapSimActive?.worker!==worker)return;vwapSimActive=null;if(vwapSimCache.size>=20)vwapSimCache.delete(vwapSimCache.keys().next().value);vwapSimCache.set(key,value);resume();};
+      worker.onmessage=e=>done(e.data);worker.onerror=()=>done({reason:"Simulation unavailable in this browser."});
+      worker.postMessage({calendar,rows});
+    }catch{vwapSimActive=null;show({reason:"Simulation unavailable in this browser."});}
+  }
   function renderMonteCarlo(){
     if(monteCarloPanel.hidden)return;
+    if(playbook.value==="VWAP"&&reviewedVwap(currentResearch().key)){renderReviewedVwapMonte();return;}
+    horizon.parentElement.hidden=false;
     const returns=visibleRows.map(row=>row[3]).filter(Number.isFinite);
     const sample=byId("fa-monte-carlo-sample");
     if(!returns.length){
@@ -7248,7 +7369,8 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     })().catch(()=>{revisedTrendFailed=true;}).finally(()=>{if(isNetResearch()&&revisedTrendSelection(currentResearch(),specificFrame()))render();});
     return revisedTrendData?.assets[asset.value];
   }
-  function researchArchive(q,frame){
+  function researchArchive(q,frame,id=q.key){
+    if(q.name==="VWAP"&&reviewedVwap(id))return window.miscMonkReviewedVwap?.archive(asset.value);
     if(q.crypto||q.catalog)return q.archive;
     if(frame===60){
       const p=window.miscMonkHourlyClose;
@@ -7268,7 +7390,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
         });
     }
     const q=currentResearch(),revised=revisedTrendSelection(q,frame,study.id);
-    const {rows=[],skip=[],observations=[]}=(revised?ensureRevisedTrend()?.tapes[study.id]:researchArchive(q,frame)?.read(study.id,frame,from,to))??{};
+    const {rows=[],skip=[],observations=[]}=(revised?ensureRevisedTrend()?.tapes[study.id]:researchArchive(q,frame,study.id)?.read(study.id,frame,from,to))??{};
     return [
       ...rows.map(trade=>[trade.signal,trade.side??study.side,trade.outcome==="target"?1:2,window.miscMonkDeltaFees?.repricedR(asset.value,trade)??trade.netR,trade.exitAt,trade,trade.trigger]),
       ...skip.map(([signal,exit,reason])=>[signal,study.side,4,null,exit,null,reason]),
@@ -7279,17 +7401,19 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     const q=currentResearch(),study=q.list.find(item=>item.id===q.key),frame=specificFrame();
     const revised=revisedTrendSelection(q,frame,study.id),newTape=revised?ensureRevisedTrend():null;
     const archive=revised?null:researchArchive(q,frame),coverage=revised?newTape?.coverage.length:archive?.coverage(from,to);
-    dateControls.hidden=revised;
+    const reviewed=q.name==="VWAP"&&reviewedVwap(study.id),vwapBounds=reviewed?archive?.bounds():null;
+    dateControls.hidden=revised||reviewed;
     const cashSpec={mode:"vwap",frame};
     visibleRows=vwapRows(study,frame);
     result.setAttribute("aria-label","Historical "+q.name+": "+study.label);
-    const note=revised?(coverage==null?(revisedTrendFailed?"Revised 1H backtest unavailable.":"Loading revised 1H backtest…"):
+    const note=reviewed?(vwapBounds?dateISO(vwapBounds[0])+" to "+dateISO(vwapBounds[1]-dayLength)+" UTC · "+coverage+" verified sessions · Full sample · Net of modeled fees and slippage.":
+      archive?.failed()?"Reviewed VWAP replay is not available for this asset. Legacy results are not substituted.":"Loading reviewed VWAP history…"):revised?(coverage==null?(revisedTrendFailed?"Revised 1H backtest unavailable.":"Loading revised 1H backtest…"):
       revisedTrendData.from+" to "+revisedTrendData.through+" UTC · "+coverage+" usable sessions · Full sample · Net of modeled costs."):
       coverage==null?(archive?.failed()?q.name+" historical archive unavailable.":"Loading "+q.name+" history…"):
       dateISO(from)+" to "+dateISO(to-dayLength)+" UTC sessions · "+coverage+" of "+((to-from)/dayLength)+" usable · net of modeled fees and slippage.";
-    const caveat=q.catalog?" Price-only catalog replay. Full archive spans 22 UTC sessions.":q.crypto?" Asset-specific net R; USD sizing is not applied.":reversalSelected()?" Price-only. Absorption and exhaustion await verified footprint data.":trendSelected()?" Price-only. Fixed 2R before costs; no new alerts.":"";
+    const caveat=reviewed?" Price-only replay; excludes funding and footprint filters.":q.catalog?" Price-only catalog replay. Full archive spans 22 UTC sessions.":q.crypto?" Asset-specific net R; USD sizing is not applied.":reversalSelected()?" Price-only. Absorption and exhaustion await verified footprint data.":trendSelected()?" Price-only. Fixed 2R before costs; no new alerts.":"";
     const isTrendStudy=q.name==="Trend Continuation"||cryptoFamily()==="trend";
-    const entryNote=revised?" Revised rule · Retest, then "+(study.side===1?"green 1H close above PDH · prior VAH stop.":"red 1H close below PDL · prior VAL stop.")+" Target 2R. UTC close if neither level is hit. If both hit in the same minute in unknown order, score stop first and flag it. Fees and modeled exit slippage included; funding excluded.":isTrendStudy?(frame===60?" Archived price-only rule · 1H retest-close entry.":" Archived price-only rule · "+frame+"m retest, then fresh BOS/CHoCH and next-minute fill.") :q.catalog?" "+frameLabel(frame)+" study candles.":frame===60?(cryptoFamily()==="failed"?" Original event fill applies, including the separate POC-retest rule.":" Entry at the qualifying 1H close; required retests still apply."):"";
+    const entryNote=reviewed?(frame===60?" Entry on the confirmed 1H close.":" Entry on the "+frame+"m BOS/CHoCH breakout close, after 1H confirmation.")+" Stop and target stay fixed at the entry-time ±1σ bands.":revised?" Revised rule · Retest, then "+(study.side===1?"green 1H close above PDH · prior VAH stop.":"red 1H close below PDL · prior VAL stop.")+" Target 2R. UTC close if neither level is hit. If both hit in the same minute in unknown order, score stop first and flag it. Fees and modeled exit slippage included; funding excluded.":isTrendStudy?(frame===60?" Archived price-only rule · 1H retest-close entry.":" Archived price-only rule · "+frame+"m retest, then fresh BOS/CHoCH and next-minute fill.") :q.catalog?" "+frameLabel(frame)+" study candles.":frame===60?(cryptoFamily()==="failed"?" Original event fill applies, including the separate POC-retest rule.":" Entry at the qualifying 1H close; required retests still apply."):"";
     const observation=q.catalog&&study.kind==="observation", missingPeer=q.catalog&&study.id==="ict-smt"&&!MMCatalog.peers[asset.value];
     const hits=new Set(visibleRows.filter(row=>row[2]===8).map(row=>Math.floor((row[0]-1)/dayLength))).size;
     const nakedPoc=q.catalog&&study.id.startsWith("vp-npoc-");
@@ -7307,24 +7431,27 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       summary.textContent=scope.textContent+" Prior UTC session only; estimated volume profile. Price-only, paper research.";
     }
     const resolved=visibleRows.filter(row=>Number.isFinite(row[3]));
-    if(revised&&coverage!=null){
+    if((revised||reviewed)&&coverage!=null){
       const n=resolved.length,total=resolved.reduce((sum,row)=>sum+row[3],0);
       summary.textContent=(n?n+" resolved trades · "+rText(total/n)+" net expectancy per trade. ":"No resolved trades. ")+scope.textContent;
     }
     const wins=resolved.filter(row=>row[2]===1).length,stops=resolved.filter(row=>row[5].outcome==="stop").length;
     const net=resolved.reduce((sum,row)=>sum+row[3],0);
     statRows.replaceChildren();
-    const tr=add(statRows,"tr","");add(tr,"th",revised?"Full sample":preset?preset+" days":"Calendar").scope="row";
+    const tr=add(statRows,"tr","");add(tr,"th",revised||reviewed?"Full sample":preset?preset+" days":"Calendar").scope="row";
     for(const value of [wins,stops,resolved.length?(100*wins/resolved.length).toFixed(1)+"%":"—",rText(resolved.length?net:null)])add(tr,"td",value);
     byId("fa-overlap-col").hidden=true;
     const matrix=byId("fa-event-comparison");matrix.replaceChildren();
-    if(frame&&coverage!=null)for(const event of (q.name==="Trend Continuation"&&frame===60?q.list.filter(e=>revisedTrendIds.has(e.id)===revised):q.list)){
+    if(frame&&coverage!=null)for(const event of (q.name==="VWAP"?q.list.filter(e=>reviewedVwap(e.id)===reviewed):q.name==="Trend Continuation"&&frame===60?q.list.filter(e=>revisedTrendIds.has(e.id)===revised):q.list)){
       const rows=vwapRows(event,frame).filter(row=>Number.isFinite(row[3]));
       const total=rows.reduce((sum,row)=>sum+row[3],0),cash=q.catalog?null:cashStats(rows,cashSpec,paperAmount(),+leverageInput.value);
       const tr=add(matrix,"tr","");add(tr,"th",event.label).scope="row";
       for(const value of [rows.length?rows.filter(row=>row[2]===1).length+"/"+rows.length:"—",rText(rows.length?total:null),rText(rows.length?total/rows.length:null),usd(cash?.n?cash.net:null)])add(tr,"td",value);
     }
-    renderScore(revised&&newTape?[dateSec(revisedTrendData.from),dateSec(revisedTrendData.through)+dayLength]:null);renderCash(cashSpec);renderLog();updateLivePlaybookTag();renderMonteCarlo();
+    renderScore(vwapBounds??(revised&&newTape?[dateSec(revisedTrendData.from),dateSec(revisedTrendData.through)+dayLength]:null));
+    byId("fa-usd-results").hidden=reviewed;
+    if(!reviewed)renderCash(cashSpec);
+    renderLog();updateLivePlaybookTag();renderMonteCarlo();
   }
   const stopsSample=byId("mm-stop-sample"),stopsSide=byId("mm-stop-side");
   const stopsPath=byId("mm-stop-path"),stopsWrap=byId("mm-stop-wrap"),stopsRows=byId("mm-stop-rows"),stopsMethod=byId("mm-stop-method");
@@ -7564,10 +7691,10 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     syncTiming(timing.value,timing.disabled,"",[study?"catalog-frames":"frames"]);
   }
   const vwapGroups=[
-    ["vwap-core","VWAP hold / cross / failure",["hold","cross","fail"]],
-    ["vwap-rotation","Full band → VWAP rotations",["rotate1","rotate2","rotate3"]],
-    ["vwap-inner","Next-inner-band exits",["inner2","inner3"]],
-    ["vwap-extension","Band continuation",["extend1","extend2"]]
+    ["vwap-core","Reviewed · VWAP Hold / Cross / Failure",["hold","cross","fail"]],
+    ["vwap-rotation","Archived · Full band → VWAP rotations",["rotate1","rotate2","rotate3"]],
+    ["vwap-inner","Archived · Next-inner-band exits",["inner2","inner3"]],
+    ["vwap-extension","Archived · Band continuation",["extend1","extend2"]]
   ].map(([id,title,prefixes])=>({
     id,title,events:prefixes.flatMap(prefix=>vwapSpecs.filter(spec=>spec.id.startsWith(prefix+"-")).map(spec=>[spec.id,spec.label]))
   }));
@@ -7697,6 +7824,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     }
     if(vwapSelected()){
       vwapKey=value;
+      byId("vwap-forward-content").hidden=asset.value!=="XAUTUSD"||reviewedVwap(vwapKey);
       syncEvent(vwapKey,false,"",eventTracks(vwapGroups));
       render();
       document.dispatchEvent(new Event("miscmonk:vwap-selection"));
@@ -7723,6 +7851,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   function updateLivePlaybookTag(){
     const node=byId("playbook-live-match");
     const current=isNetResearch()?currentResearch().key:key;
+    if(playbook.value==="VWAP"&&reviewedVwap(current)){node.hidden=true;return;}
     const frame=asset.value==="XAUTUSD"&&playbook.value==="Failed Auction"&&timing.value==="original"?0:specificFrame();
     const state=livePlaybookEvents?.symbol===asset.value?livePlaybookEvents:null;
     const ids=current===faCryptoBoth.id?["fa-base-long","fa-base-short"]:[current];
@@ -7787,7 +7916,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     byId("mm-stop-unavailable").hidden=!unsupported;
     panel.toggleAttribute("data-crypto-paper",!!f||!!catalog);byId("delta-forward-content").hidden=!f;
     for(const id of ["fa-structure-historical","fa-matched-evidence","fa-emerging-events","fa-forward-content"])byId(id).hidden=!!study||!!f||!!catalog;
-    byId("vwap-forward-content").hidden=!vwap;
+    byId("vwap-forward-content").hidden=!vwap||asset.value!=="XAUTUSD"||reviewedVwap(vwapKey);
     byId("extended-forward-content").hidden=true;
     const keepForward=!byId("fa-forward-journal").hidden;
     if(study||f||catalog){
@@ -7848,6 +7977,9 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     refresh();
   });
   document.addEventListener("miscmonk:vwap-history",()=>{if(vwapSelected()&&vwapSpecs.length)render();});
+  document.addEventListener("miscmonk:vwap-reviewed-history",e=>{
+    if(e.detail.symbol===asset.value&&playbook.value==="VWAP"&&reviewedVwap(currentResearch().key))render();
+  });
   document.addEventListener("miscmonk:reversal-history",()=>{if(reversalSelected()&&reversalSpecs.length)render();});
   document.addEventListener("miscmonk:trend-history",()=>{if(trendSelected()&&trendSpecs.length)render();});
   document.addEventListener("miscmonk:catalog-history",()=>{if(catalogBook())render();});
@@ -10544,4 +10676,4 @@ main>#panel-performance{
 #panel-overview .review-paper-actions small{color:#bdc6d7;font-size:11px}
 </style>
 
-<script src="cme-private-results.js?v=20261218-cross-timeframes" defer></script>
+<script src="cme-private-results.js?v=20261219-vwap" defer></script>

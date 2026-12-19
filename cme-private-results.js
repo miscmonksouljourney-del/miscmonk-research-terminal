@@ -17,7 +17,8 @@ function label(v,required=true){
 function parse(file){
   const input=JSON.parse(file);
   assertion(record(input)&&input.version===1&&record(input.assets),'This is not a version 1 CME results bundle.');
-  const out={source:label(input.source),assets:Object.create(null)};
+  const out={source:label(input.source),assets:Object.create(null),vwapOnly:input.kind==='reviewed-vwap'};
+  if(out.vwapOnly)assertion(Object.values(input.assets).every(a=>Array.isArray(a?.cohorts)&&a.cohorts.length===36&&a.cohorts.every(c=>c.playbook==='VWAP')),'Expected the 36 reviewed VWAP cohorts.');
   let rowCount=0;
   for(const symbol of Object.keys(input.assets)){
     assertion(assets.includes(symbol),'CME bundle assets must be MGC or MNQ.');
@@ -64,6 +65,19 @@ function parse(file){
   }
   assertion(Object.keys(out.assets).length>0,'No CME assets were provided.');
   return out;
+}
+function combine(existing,fresh){
+  if(!existing||(!existing.vwapOnly&&!fresh.vwapOnly))return fresh;
+  const base=fresh.vwapOnly?existing:fresh,extra=fresh.vwapOnly?fresh:existing;
+  const merged={...base,assets:{...base.assets},vwapOnly:base.vwapOnly&&extra.vwapOnly};
+  for(const [symbol,asset] of Object.entries(extra.assets)){
+    const prior=merged.assets[symbol];
+    if(!prior){merged.assets[symbol]=asset;continue;}
+    assertion(prior.start===asset.start&&prior.end===asset.end&&JSON.stringify(prior.segments)===JSON.stringify(asset.segments),
+      'VWAP and base files must cover the same verified CME sessions.');
+    merged.assets[symbol]={...prior,cohorts:[...prior.cohorts.filter(c=>c.playbook!=='VWAP'),...asset.cohorts]};
+  }
+  return merged;
 }
 function stats(rows){
   let total=0,peak=0,maxDD=0,wins=0,loss=0,profit=0,curve=[0],flats=0;
@@ -192,7 +206,7 @@ function card(parent,title){
     const f=file.files?.[0];file.value='';if(!f)return;
     try{
       assertion(f.size<=64*1024*1024,'Use a results JSON up to 64 MB.');
-      const fresh=parse(await f.text());bundle=fresh;selection=null;clearMix();generation++;reset();render();
+      const fresh=parse(await f.text());bundle=combine(bundle,fresh);selection=null;clearMix();generation++;reset();render();
     }catch(e){msg.textContent='File not loaded. '+e.message+(bundle?' The previous file is still loaded.':'');}
   });
   return {box,heading,msg,filters,body,clear};
