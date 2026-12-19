@@ -2013,7 +2013,7 @@ function miscMonkTradeSharpe(values){
 </section>
 <script src="catalog-study.js?v=naked-poc-1"></script>
 <script src="vwap-study.js?v=band-reject-v2"></script>
-<script src="vwap-reviewed-ui.js?v=1"></script>
+<script src="vwap-reviewed-ui.js?v=band-reject-v2"></script>
 <script src="reversal-data.js?v=1"></script>
 <script src="trend-data.js?v=hourly-1"></script>
 <script src="hourly-close-data.js?v=1"></script>
@@ -4728,7 +4728,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     return null;
   }
   const reviewedLiveArchives={trend:{},reversal:{},vwap:{}};
-  const liveVwapCache=new WeakMap(),vwapTicks={XAUTUSD:.01,BTCUSD:.5,ETHUSD:.05,SOLUSD:.0001};
+  const liveVwapCache=new WeakMap(),vwapTicks={XAUTUSD:.01,BTCUSD:.5,ETHUSD:.05,SOLUSD:.0001,QQQBUSD:.01};
   function collectVwapLive(now,quote){
     const tick=vwapTicks[activeSymbol],engine=typeof MMVwap==="undefined"?null:MMVwap;
     const start=Math.floor(now/day)*day/1000,cut=Math.floor(now/60000)*60;
@@ -6059,7 +6059,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
           ["Target and exit","Freeze "+target+" as it stands at entry. Exit at the stop, target, or session cutoff.",7]
         ];
         return {profile:true,down,variant:!hour,rows,detail:hour?"Reviewed rule · 1H candle close":"Reviewed rule · "+frame+"m BOS/CHoCH after the 1H confirmation",levels:[[.60,band],[.80,"Stop · "+stop,at],[.29,"Target · "+target,at]],path,wicks:{1:[.52,.65]},points:rows.map(x=>x[2]),rules:rows.map(x=>x[1]),shortLabels:rows.map(x=>x[0]),structure:hour?null:{from:2,bar:5,price:path[2]},
-          assumptions:[["Reference level","Compare the traded minute range with the prior completed minute’s tick-rounded band. VWAP resets at 00:00 UTC on Delta and at the exchange session start on CME."],["Confirmation and fill","A doji does not qualify. "+(hour?"The qualifying 1H close is the modeled entry.":"After the qualifying 1H close, the first later directional structure-break close is the modeled entry. A swing is confirmed by two completed candles on each side.")],["Objective stop and target","Freeze both prices at the actual entry close. Skip if the bracket is invalid, either leg is less than one tick, or the target already traded before entry."],["Exit and scoring","Check exits from the minute after entry. Check the minute open first, then stop first if both levels trade in a minute and their order is unknown. Close at session cutoff otherwise."],["Reporting","Delta results include modeled fees and slippage. Funding and footprint filters are not modeled."]]}; 
+          assumptions:[["Reference level","Compare the traded minute range with the prior completed minute’s tick-rounded band. VWAP resets at 00:00 UTC on Delta and at the exchange session start on CME."],["Confirmation and fill","A doji does not qualify. A wrong-side 1H close cancels the pending setup. "+(hour?"The qualifying 1H close is the modeled entry.":"Once armed, a missing hour also cancels the setup. The first later directional structure-break close is the modeled entry. A swing is confirmed by two completed candles on each side.")],["Objective stop and target","Freeze both prices at the actual entry close. Skip if the entry is outside the frozen bracket, either leg is less than one tick, no trade was recorded in the entry minute, or the session has ended."],["Exit and scoring","Check exits from the minute after entry. Check the minute open first, then stop first if both levels trade in a minute and their order is unknown. Close at session cutoff otherwise."],["Reporting","Delta results include modeled fees and slippage. Funding and footprint filters are not modeled."]]}; 
       }
       const stop=down?"+1σ":"−1σ",target=down?"−1σ":"+1σ",hour=frame===60,at=hour?2:5;
       const setup=mode==="hold"?"Price approaches VWAP from "+direction+" and touches it without trading through.":mode==="cross"?"Price starts "+opposite+" VWAP. Watch for a cross to the "+trade+" side.":"Price starts "+direction+" VWAP. Watch for a move through VWAP that fails to hold.";
