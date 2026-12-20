@@ -277,7 +277,7 @@ function showMonte(to,a,rows,rBasis,scope='',auto=false,performanceMode=false){
   if(performanceMode){
     const holder=el('div','cme-pr-controls');
     const select=el('label','','Simulation length'),picker=el('select');
-    optionList(picker,['sessions','100','500','1000'],performanceHorizon,v=>v==='sessions'?'20,000 sessions':Number(v).toLocaleString('en-IN')+' trades');
+    optionList(picker,['sessions',...root.miscMonkTradeAnalytics.horizons.map(String)],performanceHorizon,v=>v==='sessions'?'20,000 sessions':Number(v).toLocaleString('en-IN')+' trades');
     select.append(picker);holder.append(select);
     const uncertainty=el('small','comparison-note','Historical sample uncertainty '+root.miscMonkTradeAnalytics.sampleUncertaintyLabel(rows.length));
     uncertainty.title='Uses the number of actual resolved trades in the selected backtest, not the simulation length.';
@@ -289,7 +289,7 @@ function showMonte(to,a,rows,rBasis,scope='',auto=false,performanceMode=false){
       note.textContent='1,500 paths · '+length+' per path · blocks of up to five consecutive sessions. Drawdown is measured at trade close. Not a forecast.';
       const engine=root.miscMonkTradeAnalytics;
       const key=JSON.stringify([a.segments,rows]);
-      if(tradeComparisonCache?.key!==key)tradeComparisonCache={key,results:Object.fromEntries(engine.horizons.map(h=>[h,engine.tradePaths(rows,a.segments,h)]))};
+      if(tradeComparisonCache?.key!==key)tradeComparisonCache={key,results:engine.simulateTradeHorizons(rows,a.segments)};
       const results=tradeComparisonCache.results,data=results[n],m=data.m;
       if(!m){out.textContent=data.reason;return;}
       out.append(el('p','',rBasis+' R finish (P10 / P50 / P90): '+m.end.map(v=>r(v)).join(' / ')+
