@@ -1722,6 +1722,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
       <button type="button" data-results-view="forward" aria-pressed="false">Forward-Tested Results</button>
     </div>
   <div class="performance-controls">
+    <div class="performance-playbook-actions">
     <div class="performance-picker performance-picker-compact" data-picker="playbook">
       <span class="performance-picker-label" id="performance-playbook-label">Playbook</span>
       <select id="performance-playbook" aria-labelledby="performance-playbook-label">
@@ -1747,6 +1748,10 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
       </select>
 
     </div>
+      <button type="button" id="performance-selection">Open rulebook</button>
+      <button type="button" id="trend-reviewed-guide" hidden>Open rulebook</button>
+      <button type="button" id="rf-rulebook" hidden>Open rulebook</button>
+    </div>
     <div class="performance-picker" id="fa-directional-event-picker" hidden>
       <span class="performance-picker-label" id="fa-directional-event-label">Event</span>
       <button type="button" class="performance-picker-toggle" id="fa-directional-event" aria-labelledby="fa-directional-event-label fa-directional-event-value" aria-expanded="false" aria-controls="fa-directional-event-options">
@@ -1762,7 +1767,6 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
   <button type="button" id="manual-paper-pause" disabled>Ⅱ Pause</button>
   <small id="manual-paper-setup-status" role="status"></small>
 </div>
-    <button type="button" id="performance-selection">Open rulebook</button>
     <div class="performance-picker">
       <span class="performance-picker-label" id="performance-event-label">Backtested event</span>
       <button type="button" class="performance-picker-toggle" id="performance-event" aria-labelledby="performance-event-label performance-event-value" aria-expanded="false" aria-controls="performance-event-options" disabled>
@@ -1792,12 +1796,10 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
         <option value="tc-val-short">VAL acceptance → retest · Short</option>
       </optgroup><optgroup label="Breakout close · No retest"><option value="tc-direct-pdh">PDH breakout · Long</option><option value="tc-direct-pdl">PDL breakdown · Short</option><option value="tc-direct-vah">VAH breakout · Long</option><option value="tc-direct-val">VAL breakdown · Short</option></optgroup></select></label>
       <label id="trend-reviewed-frame-label">Entry timeframe <select id="trend-reviewed-frame"><option value="60">1H close</option><option value="1">1m BOS/CHoCH</option><option value="2">2m BOS/CHoCH</option><option value="3">3m BOS/CHoCH</option><option value="5">5m BOS/CHoCH</option><option value="15">15m BOS/CHoCH</option></select></label>
-      <button type="button" id="trend-reviewed-guide">Open rulebook</button>
     </div>
     <div id="rf-performance-controls" class="fa-mc-selectors" hidden>
       <label id="rf-event-control">Event <select id="rf-selected-event"><option value="rf-pdh-short">PDH failed breakout → VAH · Short</option><option value="rf-pdl-long">PDL failed breakout → VAL · Long</option></select></label>
       <label>Entry timeframe <select id="rf-reviewed-frame"><option value="60">1H close</option><option value="1">1m BOS/CHoCH</option><option value="2">2m BOS/CHoCH</option><option value="3">3m BOS/CHoCH</option><option value="5">5m BOS/CHoCH</option><option value="15">15m BOS/CHoCH</option></select></label>
-     <button type="button" id="rf-rulebook">Open rulebook</button>
     </div>
     <style>
       #panel-performance #rf-performance-controls{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;margin:5px 0}
@@ -10265,7 +10267,9 @@ main>#panel-performance{
 #fa-paper-candidate-legend .fa-candidate-legend-title{color:var(--perf-gold);font-weight:650}
 #fa-paper-candidate-legend i{width:11px;height:11px;border-radius:3px;border:1px solid var(--fa-candidate-line);background:var(--fa-candidate-fill)}
 #panel-performance #fa-directional-table tbody tr:not(.fa-matrix-band) :is(th,td){border-color:var(--perf-line)}
-#panel-performance .performance-controls #performance-selection{background:transparent}
+#panel-performance .performance-playbook-actions{display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px;min-width:0;max-width:100%}
+#panel-performance .performance-playbook-actions>button{background:transparent;white-space:nowrap}
+#panel-performance .performance-playbook-actions>button[hidden]{display:none!important}
 #fa-directional-outcomes{padding:6px 8px;border:1px solid var(--perf-line);border-radius:8px;background:var(--perf-surface)}
 #fa-directional-outcomes h4{margin:0}
 #fa-directional-outcomes figcaption p{margin:2px 0}
