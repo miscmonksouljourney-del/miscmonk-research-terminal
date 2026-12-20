@@ -1990,7 +1990,75 @@ function renderTradeComparison(host,results){
   const note=make("p","These runs resample the same history. Trade variance and historical sample uncertainty do not change when you change the simulated trade count.");
   note.className="comparison-note";host.append(note);
 }
-const api={sampleVariance,varianceLabel,tradePaths,simulateTradeHorizons,utcSegments,winInterval,winIntervalLabel,sampleUncertaintyLabel,horizons,renderTradeComparison};
+function markovOutcomes(rows,segments,unit="trade"){
+  const day=sec=>new Date(sec*1000).toISOString().slice(0,10);
+  const partition=new Map(segments.flatMap((s,i)=>s.map(d=>[d,i])));
+  const state=r=>r>0?"win":r<0?"loss":"flat";
+  const empty=()=>({n:0,win:0,loss:0,flat:0,sum:0});
+  const states={win:empty(),loss:empty(),flat:empty()},depth={one:empty(),two:empty(),three:empty(),fourToSeven:empty(),eightPlus:empty()},baseline=empty();
+  const add=(b,r)=>{b.n++;b[state(r)]++;b.sum+=r;};
+  let seq=[];
+  if(unit==="session"){
+    const totals=new Map();
+    for(const [d,r] of rows)if(partition.has(d)&&Number.isFinite(r))totals.set(d,(totals.get(d)??0)+r);
+    seq=[...totals].sort((a,b)=>a[0].localeCompare(b[0])).map(([d,r])=>({r,group:partition.get(d)}));
+  }else{
+    seq=rows.filter(x=>Number.isFinite(x[3])&&Number.isFinite(x[0])&&Number.isFinite(x.actualExit??x[1])&&(x.actualExit??x[1])>=x[0])
+      .map(x=>({in:x[0],out:x.actualExit??x[1],r:x[3],group:partition.get(day(x[0]))})).sort((a,b)=>a.in-b.in);
+  }
+  let pairs=0, streak=0;
+  const unique=i=>unit==="session"||(seq[i-1]?.in!==seq[i].in&&seq[i+1]?.in!==seq[i].in);
+  for(let i=0;i<seq.length;i++){
+    const x=seq[i],p=seq[i-1];
+    add(baseline,x.r);
+    if(!p||p.group===undefined||p.group!==x.group||!unique(i-1)||!unique(i)||(unit==="trade"&&p.out>=x.in)){
+      streak=0;
+      continue;
+    }
+    const s=state(p.r);
+    add(states[s],x.r);pairs++;
+    streak=s==="loss"?streak+1:0;
+    if(streak)add(depth[streak===1?"one":streak===2?"two":streak===3?"three":streak<8?"fourToSeven":"eightPlus"],x.r);
+  }
+  return {unit,baseline,states,depth,pairs,skipped:Math.max(0,seq.length-1-pairs)};
+}
+function renderMarkov(host,result,basis,selection){
+  const doc=host.ownerDocument,make=(tag,s)=>{const n=doc.createElement(tag);if(s!=null)n.textContent=s;return n;};
+  const {unit,baseline,states,depth,pairs,skipped}=result;
+  const wrap=make("details"),head=make("summary","Markov · What tends to happen next?");
+  const p=make("p",selection+" · "+(pairs?pairs+" eligible "+unit+"-to-"+unit+" pairs":"No eligible consecutive "+unit+" outcomes")+" · "+basis+" R");
+  p.className="comparison-note";p.setAttribute("role","status");
+  const tip=make("p",unit==="session"
+    ?"CME imports provide trade dates, not entry/exit times. This adds selected trades within each active session and compares the next active session in the same verified stretch. It is not a next-trade estimate."
+    :"Uses the selected historical trades only. The previous trade must have closed before the next entry; simultaneous signals, overlaps and unverified coverage breaks interrupt the sequence.");
+  tip.className="comparison-note";
+  const nums=new Intl.NumberFormat("en-IN"), label=b=>b.n?(b.win/b.n*100).toFixed(1)+"%":"—";
+  wrap.append(head,p,tip);
+  const makeTable=(title,list)=>{
+    const pane=make("div"),t=make("table"),thead=make("thead"),tr=make("tr"),body=make("tbody");
+    pane.className="mm-trade-comparison";t.append(make("caption",title));
+    for(const s of ["Prior outcome","Sample","Next win","Next loss","Next flat","Avg. next "+basis+" R"]){const th=make("th",s);th.scope="col";tr.append(th);}
+    thead.append(tr);t.append(thead);
+    for(const [s,b] of list){
+      const tr=make("tr"),th=make("th",s);th.scope="row";tr.append(th);
+      const pct=(k)=>b.n?(b[k]/b.n*100).toFixed(1)+"%":"—";
+      const avg=b.n?b.sum/b.n:0;
+      for(const v of [nums.format(b.n),label(b),pct("loss"),pct("flat"),b.n?(avg>0?"+":"")+avg.toFixed(3)+"R":"—"])tr.append(make("td",v));
+      body.append(tr);
+    }
+    t.append(body);pane.append(t);return pane;
+  };
+  wrap.append(makeTable("Next "+unit+" outcome",[
+    ["All scored "+unit+"s",baseline],["After a win",states.win],["After a loss",states.loss],["After a flat",states.flat]
+  ]),makeTable("Losing streak before the next "+unit,[
+    ["1 loss",depth.one],["2 losses",depth.two],["3 losses",depth.three],["4–7 losses",depth.fourToSeven],["8+ losses",depth.eightPlus]
+  ]));
+  const disclaimer=make("p",(skipped?nums.format(skipped)+" adjacent pairs excluded. ":"")+"Historical frequencies only; small samples can move sharply. No forecast, trade signal or sizing change.");
+  disclaimer.className="comparison-note";wrap.append(disclaimer);
+  const keep=host.querySelector("details")?.open;
+  host.classList.add("mm-markov");wrap.open=keep??true;host.replaceChildren(wrap);host.hidden=false;
+}
+const api={sampleVariance,varianceLabel,tradePaths,simulateTradeHorizons,utcSegments,winInterval,winIntervalLabel,sampleUncertaintyLabel,horizons,renderTradeComparison,markovOutcomes,renderMarkov};
 if(typeof module==="object"&&module.exports)module.exports=api;
 else root.miscMonkTradeAnalytics=api;
 })(typeof globalThis==="undefined"?this:globalThis);
@@ -2127,6 +2195,10 @@ function miscMonkTradeSharpe(values){
 #panel-performance[data-trend-reviewed] #performance-selection{display:none!important}
 #panel-performance[data-trend-reviewed] #fa-directional-fills:not([hidden]){display:block!important}
 </style>
+<style>
+.mm-markov{margin:12px 0;min-width:0}.mm-markov summary{cursor:pointer;font-weight:650;color:var(--perf-gold,#edce99)}.mm-markov .mm-trade-comparison th,.mm-markov .mm-trade-comparison td{white-space:nowrap}
+</style>
+<section id="mm-performance-markov" aria-label="Markov trade-outcome research" hidden></section>
 <div id="fa-directional-table" hidden>
 <section id="fa-validation" aria-label="Independent validation" hidden>
   <div class="fa-validation-head"><span id="fa-validation-label">Independent validation</span><strong id="fa-validation-status" data-evidence="not-tested">Not yet validated</strong></div>
@@ -9804,6 +9876,7 @@ setInterval(load,15*60*1000);
        monteCarlo:{reason:"At least 10 resolved trades are needed."}}:{})});
  }
  function render(){
+   $("mm-performance-markov").hidden=true;
    panel.removeAttribute("data-mm-basket");
    const vwap=book.value==="VWAP"&&window.miscMonkReviewedVwap?.assets.has(asset.value)?window.miscMonkReviewedVwapChoice?.get():null;
    const wasVwap=panel.hasAttribute("data-vwap-reviewed");
@@ -10058,6 +10131,8 @@ setInterval(load,15*60*1000);
    plot(selectedRows,start,end,label,coverage);
    plotOutcomes(selectedRows);
    plotScorecard(selectedRows);
+   const markov=miscMonkTradeAnalytics;
+   markov.renderMarkov($("mm-performance-markov"),markov.markovOutcomes(selectedRows,markov.utcSegments(coverage)),returnBasis(),label);
    if(panel.hasAttribute("data-vwap-reviewed"))updateReturnCopy(true);
    if(options.qqq&&!options.monteCarlo){selectedMC.hidden=true;}
    else{
@@ -11056,4 +11131,4 @@ main>#panel-performance{
 #panel-overview .review-paper-actions small{color:#bdc6d7;font-size:11px}
 </style>
 
-<script src="cme-private-results.js?v=mc-trade-horizons-1" defer></script>
+<script src="cme-private-results.js?v=markov-outcomes-1" defer></script>

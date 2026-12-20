@@ -417,6 +417,10 @@ function render(){
         trend.append(el('h4','','Cumulative '+c.rBasis+' R'+(mixed?' by session':'')),chart(stats(daily??trades).curve));
         charts.append(trend);target.body.append(charts);
       }else target.body.append(el('p','comparison-note','No resolved trades in this setup, timeframe and date range.'));
+      const markov=el('section');markov.setAttribute('aria-label','Markov session-outcome research');
+      const engine=root.miscMonkTradeAnalytics;
+      engine.renderMarkov(markov,engine.markovOutcomes(trades,view.segments,'session'),c.rBasis,(mixed?components.length+' selected setups':c.setup)+' · '+selection.frame);
+      target.body.append(markov);
       showQuestions(target.body,view,trades,c.rBasis);
       resultMatrix(target.body,view,selection.book,c,jump);
     }else{
