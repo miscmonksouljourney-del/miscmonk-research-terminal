@@ -151,7 +151,7 @@ function dateScope(asset,mode='all',from=asset.start,to=asset.end){
 if(typeof module!=='undefined'&&module.exports)module.exports={parse,stats,makeSampler,dateScope};
 if(!root||!root.document)return;
 const doc=root.document, cache=new WeakMap(), performanceScopes=new WeakMap();
-let bundle=null, selection=null, generation=0, performance,research, mixScope='';
+let bundle=null, selection=null, generation=0, performance,research, mixScope='',resultsView='backtest';
 const mixes=new Map();
 const cellKey=c=>JSON.stringify([c.setup,c.timeframe]);
 function clearMix(){mixes.clear();mixScope='';}
@@ -187,11 +187,64 @@ const metric=(rows,basis,dailyRows=null)=>{
   }
   return d;
 };
+function performanceScorecard(rows,basis){
+  const host=el('div','cme-match-scorehead'), s=byId('fa-directional-scorecard').cloneNode(true);
+  const vals=rows.map(t=>t[1]), m=stats(rows), p=vals.filter(x=>x>0), l=vals.filter(x=>x<0);
+  const w=p.length, loss=l.length, flats=m.flats, pw=w?p.reduce((a,b)=>a+b,0)/w:null, pl=loss?-l.reduce((a,b)=>a+b,0)/loss:null;
+  const ratio=pw!=null&&pl!=null?pw/pl:null, be=ratio!=null?1/(1+ratio):null, observed=w+loss?w/(w+loss):null;
+  const byDay=new Map();for(const [d,v] of rows){const k=byDay.get(d)??[0,0];k[0]+=v;k[1]++;byDay.set(d,k);}
+  const daily=[...byDay].sort((a,b)=>a[0].localeCompare(b[0])).map(([d,[v]])=>[d,v]);
+  const streak=values=>{
+    let prior=0,run=0,win=0,lose=0;
+    for(const v of values){const sign=Math.sign(v);run=sign?(sign===prior?run+1:1):0;prior=sign;if(sign>0)win=Math.max(win,run);if(sign<0)lose=Math.max(lose,run);}
+    return [prior,run,win,lose];
+  };
+  const spans=(values,unit)=>{
+    if(!values.length)return ['—','No resolved '+unit+'s'];
+    const [sign,run,win,lose]=streak(values);
+    return [sign?run+' '+unit+(run===1?'':'s')+(sign>0?' winning':' losing'):'Flat '+unit,'Longest: '+win+' W · '+lose+' L'];
+  };
+  const [day,dayNote]=spans(daily.map(t=>t[1]),'day'),[trade,tradeNote]=[...byDay.values()].every(x=>x[1]===1)?spans(vals,'trade'):['—','No intraday exit order in import'];
+  const f=n=>n==null?'—':(100*n).toFixed(2)+'%';
+  const put=(id,v)=>{const n=s.querySelector('#fa-score-'+id);if(n)n.textContent=v;};
+  put('win-gauge',f(m.win));put('win-counts',w+' W · '+flats+' BE · '+loss+' L');
+  put('break-even',be==null?'Break-even unavailable':f(observed)+' observed vs '+f(be)+' '+basis+' break-even');
+  put('win-gap',be==null?String(m.n)+' resolved trades':((observed-be)*100>=0?'+':'')+((observed-be)*100).toFixed(2)+' pp · '+(w+loss)+' trades excluding flats');
+  put('pf',m.pf==null?(w?'∞':'—'):m.pf.toFixed(2));
+  put('sharpe',root.miscMonkTradeSharpe?.(vals)??'—');put('variance',root.miscMonkTradeAnalytics.varianceLabel(vals));
+  put('win-uncertainty',root.miscMonkTradeAnalytics.sampleUncertaintyLabel(m.n));
+  put('win-uncertainty-note',m.n?'1 ÷ √'+m.n+' resolved trades':'No resolved trades');
+  put('expectancy',r(m.expect));put('payoff',ratio==null?'—':ratio.toFixed(2)+'×');put('avg',r(pw)+' avg win / '+r(pl==null?null:-pl)+' avg loss');
+  put('pnl',m.n?r(m.total):'—');put('drawdown',m.n?stats(daily).maxDD.toFixed(2)+'R':'—');
+  put('day',day);put('day-best',dayNote);put('trade',trade);put('trade-best',tradeNote);
+  s.querySelector('#fa-score-drawdown + small').textContent='Peak to trough · session close';
+  s.querySelector('#fa-score-day').parentElement.querySelector('button').dataset.explanation='Runs of consecutive winning or losing active CME trade dates, measured using each date’s total R. Flat dates break a streak.';
+  s.querySelector('#fa-score-drawdown').parentElement.querySelector('button').dataset.explanation='Peak-to-trough decline measured at session close. The private file has session dates, not intraday exit times.';
+  s.querySelector('#fa-score-trade').parentElement.querySelector('button').dataset.explanation='Shown only when there is one trade per active session. The private file does not establish intraday exit order.';
+  const gauge=s.querySelector('#fa-score-gauge-segments');gauge.replaceChildren();let offset=0;
+  [w,flats,loss].forEach((count,i)=>{if(!m.n||!count)return;const size=count/m.n*100,path=doc.createElementNS(svgNS,'path');path.setAttribute('d','M 6,54 A 48,48 0 0 1 102,54');path.setAttribute('pathLength','100');path.setAttribute('stroke-dasharray',size+' '+(100-size));path.setAttribute('stroke-dashoffset',String(-offset));path.style.setProperty('--outcome',['#63d5a5','#aab8cb','#ee9a8b'][i]);gauge.append(path);offset+=size;});
+  s.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));s.removeAttribute('id');s.classList.add('cme-match-scorecard');
+  if(basis==='net'){
+    for(const n of s.querySelectorAll('span,small,button')){
+      for(const child of n.childNodes)if(child.nodeType===3)child.textContent=child.textContent.replace(/Before costs/g,'After modeled costs').replace(/gross/gi,m=>m[0]==='G'?'Net':'net');
+      for(const k of ['aria-label','data-explanation'])if(n.hasAttribute(k))n.setAttribute(k,n.getAttribute(k).replace(/before costs/gi,'after modeled costs').replace(/gross/gi,m=>m[0]==='G'?'Net':'net'));
+    }
+  }
+  for(const button of s.querySelectorAll('.fa-metric-help')){
+    button.removeAttribute('aria-controls');button.addEventListener('click',()=>{
+      const detail=button.closest('.fa-metric-label').parentElement.querySelector('.cme-metric-inline');
+      if(detail){detail.remove();button.setAttribute('aria-expanded','false');}else{
+        button.closest('.fa-metric-label').parentElement.append(el('small','cme-metric-inline',button.dataset.explanation));button.setAttribute('aria-expanded','true');
+      }
+    });
+  }
+  host.append(s);return host;
+}
 const svgNS='http://www.w3.org/2000/svg';
-function chart(series,mc=false,mcLength='20,000 sessions'){
+function chart(series,mc=false,mcLength='20,000 sessions',seriesUnit='trades'){
   const svg=doc.createElementNS(svgNS,'svg');
   svg.setAttribute('viewBox','0 0 620 152');svg.setAttribute('role','img');
-  svg.setAttribute('aria-label',mc?'Monte Carlo: 10th, 50th and 90th percentile R paths':'Cumulative R across resolved trades');
+  svg.setAttribute('aria-label',mc?'Monte Carlo: 10th, 50th and 90th percentile R paths':'Cumulative R across '+seriesUnit);
   function node(tag,attrs,text){const n=doc.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(text)n.textContent=text;svg.append(n);}
   const stride=Math.max(1,Math.ceil(series.length/750));
   let sampled=series.filter((_,i)=>(i%stride===0||i===series.length-1));
@@ -204,7 +257,7 @@ function chart(series,mc=false,mcLength='20,000 sessions'){
   node('polyline',{points:points(1).join(' '),fill:'none',stroke:'#edce99','stroke-width':1.6});
   node('text',{x:56,y:y(0)+4,'text-anchor':'end',fill:'#c8bed3','font-size':11},'0R');
   node('text',{x:62,y:148,fill:'#c8bed3','font-size':11},'Start');
-  node('text',{x:610,y:148,fill:'#c8bed3','font-size':11,'text-anchor':'end'},mc?mcLength:(series.length-1).toLocaleString()+' trades');
+  node('text',{x:610,y:148,fill:'#c8bed3','font-size':11,'text-anchor':'end'},mc?mcLength:(series.length-1).toLocaleString()+' '+seriesUnit);
   return svg;
 }
 function optionList(sel,values,value,display=v=>v){
@@ -222,7 +275,21 @@ function card(parent,title){
   labelImport.append(file);
   const clear=el('button','','Clear imported data');clear.type='button';
   msg.setAttribute('role','status');
-  tools.append(source,labelImport,clear);box.append(heading,tools,msg,filters,body);parent.prepend(box);
+  tools.append(source,labelImport,clear);
+  if(title==='Performance'){
+    box.classList.add('cme-parity');
+    const header=el('header','performance-toolbar'),switcher=el('div','performance-results-switch'),importer=el('details','cme-import-options');
+    switcher.setAttribute('role','group');switcher.setAttribute('aria-label','Results source');
+    for(const [key,name] of [['backtest','Backtested Results'],['forward','Forward-Tested Results']]){
+      const b=el('button','',name);b.type='button';b.dataset.cmeResults=key;
+      b.onclick=()=>{resultsView=key;render();};switcher.append(b);
+    }
+    importer.append(el('summary','','Private CME results'),tools,msg);
+    filters.className='performance-controls cme-match-filters';
+    header.append(heading,switcher,filters);box.append(header,importer,body);
+    box.importer=importer;box.switcher=switcher;
+  }else box.append(heading,tools,msg,filters,body);
+  parent.prepend(box);
   clear.addEventListener('click',()=>{bundle=null;selection=null;clearMix();generation++;reset();render();});
   file.addEventListener('change',async()=>{
     const f=file.files?.[0];file.value='';if(!f)return;
@@ -235,7 +302,7 @@ function card(parent,title){
 }
 function reset(){for(const x of [performance,research])if(x)x.variant='';}
 function makeSelect(to,labelText,values,wanted,change,display){
-  const wrapper=el('label','',labelText),s=el('select');optionList(s,values,wanted,display);
+  const wrapper=el('label','',labelText),s=el('select');s.setAttribute('aria-label',labelText);optionList(s,values,wanted,display);
   wrapper.append(s);to.append(wrapper);s.addEventListener('change',()=>change(s.value));return s.value;
 }
 function dateControls(to,asset,state){
@@ -270,6 +337,13 @@ function dateControls(to,asset,state){
   group.append(presets,form,caption,error);to.append(group);
 }
 let performanceHorizon='sessions',tradeComparisonCache;
+function monteTiles(ends,negative,draw){
+  const dl=el('dl','cme-pr-monte-metrics');
+  for(const [label,value] of [['Typical finish (median)',r(ends[1])],['Middle 80% of finishes',r(ends[0])+' to '+r(ends[2])],['Finished at a loss',pct(negative)],['Large drawdown (90th percentile)',Math.abs(draw).toFixed(2)+'R']]){
+    const group=el('div');group.append(el('dt','',label),el('dd','',value));dl.append(group);
+  }
+  return dl;
+}
 function showMonte(to,a,rows,rBasis,scope='',auto=false,performanceMode=false){
   const wrap=el('div','cme-pr-mc'),btn=el('button','','Run Monte Carlo'),out=el('div'),note=el('p','comparison-note');
   wrap.append(el('h4','','Monte Carlo'+scope),note,btn,out);to.append(wrap);
@@ -286,21 +360,20 @@ function showMonte(to,a,rows,rBasis,scope='',auto=false,performanceMode=false){
     if(performanceHorizon!=='sessions'){
       const n=Number(performanceHorizon),length=n.toLocaleString('en-IN')+' trades';
       btn.hidden=true;
-      note.textContent='1,500 paths · '+length+' per path · blocks of up to five consecutive sessions. Drawdown is measured at trade close. Not a forecast.';
+      note.textContent='1,500 paths · '+length+' per path · blocks of up to five consecutive sessions. Trade mode uses the import’s row order within each session; intraday exit order is not verified.';
       const engine=root.miscMonkTradeAnalytics;
       const key=JSON.stringify([a.segments,rows]);
       if(tradeComparisonCache?.key!==key)tradeComparisonCache={key,results:engine.simulateTradeHorizons(rows,a.segments)};
       const results=tradeComparisonCache.results,data=results[n],m=data.m;
-      if(!m){out.textContent=data.reason;return;}
-      out.append(el('p','',rBasis+' R finish (P10 / P50 / P90): '+m.end.map(v=>r(v)).join(' / ')+
-        ' · Finish below zero: '+pct(m.negative)+' · Drawdown P90: '+r(-m.draw)),
+      if(!m){out.textContent=data.reason;return wrap;}
+      out.append(monteTiles(m.end,m.negative,m.draw),
         el('p','','Losing trades (typical / P90): '+m.lossCount.slice(1).join(' / ')+' · Longest losing streak (typical / P90): '+m.lossStreak.slice(1).join(' / ')),
         chart(m.series,true,length));
-      const comparison=el('div','mm-trade-comparison');engine.renderTradeComparison(comparison,results);out.append(comparison);return;
+      const comparison=el('div','mm-trade-comparison');engine.renderTradeComparison(comparison,results);out.append(comparison);return wrap;
     }
   }
   const sampler=makeSampler(a,rows);
-  if(!sampler){btn.hidden=true;note.textContent='Unavailable: requires the eligible-session calendar, ten trading sessions and sufficient uninterrupted five-session blocks.';return;}
+  if(!sampler){btn.hidden=true;note.textContent='Unavailable: requires the eligible-session calendar, ten trading sessions and sufficient uninterrupted five-session blocks.';return wrap;}
   note.textContent='1,500 paths × 20,000 sessions. Five-session block bootstrap including eligible sessions with no fills. Not a forecast.';
   btn.onclick=()=>{
     btn.disabled=true;
@@ -308,7 +381,7 @@ function showMonte(to,a,rows,rBasis,scope='',auto=false,performanceMode=false){
     const save=cache.get(rows);
     const finish=v=>{
       const p=v.fan[v.fan.length-1],s=el('p','',rBasis+' R finish (P10 / P50 / P90): '+p.map(n=>r(n)).join(' / ')+' · Finish below zero: '+pct(v.pLoss)+' · Drawdown P90: '+r(-v.dd90));
-      out.replaceChildren(s,chart(v.fan,true));btn.hidden=true;
+      out.replaceChildren(performanceMode?monteTiles(p,v.pLoss,v.dd90):s,chart(v.fan,true));btn.hidden=true;
     };
     if(save){finish(save);return;}
     out.textContent='Running simulation…';
@@ -320,10 +393,11 @@ function showMonte(to,a,rows,rBasis,scope='',auto=false,performanceMode=false){
     root.setTimeout(tick,0);
   };
   if(auto||cache.has(rows))btn.onclick();
+  return wrap;
 }
-function showQuestions(to,a,rows,rBasis){
+function showQuestions(to,a,rows,rBasis,heading=true){
   const wrap=el('section','cme-pr-questions'), host=el('div');
-  wrap.append(el('h4','','Monte Carlo questions'),host);
+  if(heading)wrap.append(el('h4','','Monte Carlo questions'));wrap.append(host);
   to.append(wrap);
   const shared=root.miscMonkPerformanceEvidence;
   if(!shared?.attachQuestions){host.append(el('p','comparison-note','Reload to load the current question panel.'));return;}
@@ -334,10 +408,41 @@ function showQuestions(to,a,rows,rBasis){
     'Historical resampling of the private CME backtest, not a live forecast or out-of-sample validation.',
     {segments:a.segments,hasTargetHits:false,basis:rBasis});
 }
+function showResolvedHistory(to,rows,basis){
+  const detail=el('details','cme-resolved-history');
+  detail.append(el('summary','','Historical fills · '+rows.length.toLocaleString()));
+  detail.append(el('p','comparison-note','Showing up to 30 recent resolved results. CME imports do not include intraday fill timestamps or prices.'));
+  const table=el('table'),head=el('thead'),hr=el('tr'),body=el('tbody');
+  hr.append(el('th','','CME trade date'),el('th','',(basis==='gross'?'Gross':'Net')+' R'));head.append(hr);
+  for(const [date,value] of rows.slice(-30).reverse()){const tr=el('tr');tr.append(el('td','',date),el('td','',r(value,3)));body.append(tr);}
+  table.append(head,body);detail.append(table);to.append(detail);
+}
+function overallMatrix(to,a,book,current,choose){
+  const eligible=a.cohorts.filter(c=>c.playbook===book&&c.status==='tested'&&c.rBasis===current.rBasis);
+  const wrap=el('div','cme-pr-matrix'),table=el('table'),head=el('thead'),header=el('tr'),body=el('tbody'),row=el('tr');
+  table.setAttribute('aria-label','Overall results by entry timeframe');wrap.tabIndex=0;
+  header.append(el('th','','Event family'));for(const frame of frames)header.append(el('th','',frame));head.append(header);
+  const label=el('th','','All backtested events');label.scope='row';row.append(label);
+  for(const frame of frames){
+    const td=el('td'),cohorts=eligible.filter(c=>c.timeframe===frame),n=cohorts.reduce((t,c)=>t+c.trades.length,0);
+    const total=cohorts.reduce((v,c)=>c.trades.reduce((z,t)=>z+t[1],v),0);
+    if(!cohorts.length)td.textContent='—';
+    else{
+      const b=el('button','',n?r(total):'0 trades');b.type='button';
+      b.setAttribute('aria-pressed',String(mixes.size===cohorts.length&&cohorts.every(k=>mixes.has(cellKey(k)))));
+      b.setAttribute('aria-label','All backtested events, '+frame+', '+n+' trades'+(n?', '+current.rBasis+' expectancy '+r(total/n,3)+'/trade':''));
+      if(n)b.append(el('small','',n.toLocaleString()+' trades'),el('small','',r(total/n,3)+'/trade'));
+      b.onclick=()=>choose(cohorts,frame);td.append(b);
+    }
+    row.append(td);
+  }
+  body.append(row);table.append(head,body);wrap.append(table);
+  to.append(el('h4','','Overall results'),wrap,el('p','comparison-note','Groups same-basis setups at each timeframe. Overlapping variants are counted separately.'));
+}
 function resultMatrix(to, a, book, current, jump){
   const wrap=el('div','cme-pr-matrix'),table=el('table'),head=el('thead'),hdr=el('tr'),body=el('tbody');
   wrap.setAttribute('aria-label','Results by setup and timeframe');wrap.tabIndex=0;
-  hdr.append(el('th','','Setup'));for(const f of frames)hdr.append(el('th','',f));head.append(hdr);
+  hdr.append(el('th','','Events'));for(const f of frames)hdr.append(el('th','',f));head.append(hdr);
   const list=a.cohorts.filter(c=>c.playbook===book),names=[...new Set(list.map(c=>c.setup))];
   for(const name of names){
     const row=el('tr'),nameCell=el('th','',name);nameCell.scope='row';row.append(nameCell);
@@ -348,9 +453,10 @@ function resultMatrix(to, a, book, current, jump){
         b.disabled=c.status!=='tested';
         const n=c.trades?.length??0;
         const total=c.status==='tested'&&n?c.trades.reduce((sum,t)=>sum+t[1],0):null;
-        b.textContent=c.status!=='tested'?'Not tested':n?r(total)+' · '+n.toLocaleString():'0 trades';
+        b.textContent=c.status!=='tested'?'Not tested':n?r(total):'0 trades';
         const perTrade=c.status==='tested'&&n?r(total/n,3)+'/trade':'';
-        b.setAttribute('aria-label',name+', '+f+': '+b.textContent+(perTrade?' · '+c.rBasis+' expectancy '+perTrade:''));
+        b.setAttribute('aria-label',name+', '+f+': '+b.textContent+(perTrade?' · '+n+' trades · '+c.rBasis+' expectancy '+perTrade:''));
+        if(n)b.append(el('small','',n.toLocaleString()+' trades'));
         if(perTrade){const small=el('small','',perTrade);small.title='Expectancy: average '+c.rBasis+' R per resolved trade.';b.append(small);}
         b.onclick=()=>jump(c);td.append(b);
       }
@@ -358,7 +464,7 @@ function resultMatrix(to, a, book, current, jump){
     }
     body.append(row);
   }
-  table.append(head,body);wrap.append(table);to.append(el('h4','','Backtest summary · total R, resolved trades, and expectancy'),wrap);
+  table.append(head,body);wrap.append(table);to.append(el('h4','','Playbook events'),wrap);
 }
 function render(){
   if(!performance||!research)return;
@@ -368,7 +474,12 @@ function render(){
     target.box.hidden=!cme;
     target.filters.replaceChildren();target.body.replaceChildren();
     if(!cme)continue;
-    target.heading.textContent=symbol+' · '+page;target.clear.hidden=!bundle;
+    if(page==='Performance'){
+      target.heading.replaceChildren(doc.createTextNode('Playbook performance '),el('span','comparison-note','· '+symbol));
+      if(!bundle||!a)target.box.importer.open=true;
+      for(const b of target.box.switcher.children)b.setAttribute('aria-pressed',String(b.dataset.cmeResults===resultsView));
+    }else target.heading.textContent=symbol+' · '+page;
+    target.clear.hidden=!bundle;
     target.msg.textContent=a?(bundle.source+' · '+a.start+' to '+a.end+' (CME trade dates). '+(a.note?a.note+' ':'')+'Private file loaded for this page only.'):(bundle?'No results for '+symbol+' in this file. ':'No private results loaded. ')+'Download the JSON from the private repo and open it here. Nothing is uploaded or stored by this page.';
   }
   if(!cme||!a)return;
@@ -377,9 +488,19 @@ function render(){
   const period=performanceScopes.get(a)??{mode:'all',view:a};
   const update=(key,value)=>{clearMix();selection[key]=value;reset();render();};
   for(const [target,page] of [[performance,'Performance'],[research,'Research']]){
-    selection.book=makeSelect(target.filters,'Playbook',books,selection.book,k=>{selection.setup=null;selection.frame=null;update('book',k);});
+    if(page==='Performance'&&resultsView==='forward'){
+      target.body.append(el('p','comparison-note','No forward-tested results are connected for '+symbol+'. Imported backtests stay under Backtested Results.'));continue;
+    }
+    const selectorHost=page==='Performance'?el('div','performance-playbook-actions'):target.filters;
+    if(page==='Performance')target.filters.append(selectorHost);
+    selection.book=makeSelect(selectorHost,'Playbook',books,selection.book,k=>{selection.setup=null;selection.frame=null;update('book',k);});
+    if(page==='Performance'){
+      const guide=el('button','','Open rulebook');guide.type='button';guide.onclick=()=>{
+        if(!root.miscMonkOpenCmeRulebook?.(selection.book,selection.setup,selection.frame))byId('tab-playbook').click();
+      };selectorHost.append(guide);
+    }
     const setups=[...new Set(a.cohorts.filter(c=>c.playbook===selection.book).map(c=>c.setup))];
-    selection.setup=makeSelect(target.filters,'Setup',setups,selection.setup,k=>update('setup',k));
+    selection.setup=makeSelect(target.filters,page==='Performance'?'Event':'Setup',setups,selection.setup,k=>update('setup',k));
     const view=page==='Performance'?period.view:a;
     const choices=view.cohorts.filter(c=>c.playbook===selection.book&&c.setup===selection.setup);
     const available=frames.filter(f=>choices.some(c=>c.timeframe===f));
@@ -410,19 +531,32 @@ function render(){
         ' · Session Sharpe: '+(root.miscMonkTradeSharpe?.(daily.map(t=>t[1]))??'—')+
         ' (not annualized). Selected versions are counted separately, even when trades overlap. Click a highlighted cell to remove it.'
         :basis+stop+(c.reason?' · '+c.reason:'');
-      target.body.append(el('h3','',(mixed?components.length+' selected setups':c.setup)+' · '+(mixed?[...new Set(components.map(o=>o.timeframe))].join(' + '):c.timeframe)),el('p','comparison-note',note),metric(trades,c.rBasis,daily));
-      if(trades.length){
-        const charts=el('div','cme-pr-charts'), trend=el('div','cme-pr-trend');
-        showMonte(charts,view,trades,c.rBasis,'',mixed||mixScope!=='',true);
-        trend.append(el('h4','','Cumulative '+c.rBasis+' R'+(mixed?' by session':'')),chart(stats(daily??trades).curve));
-        charts.append(trend);target.body.append(charts);
-      }else target.body.append(el('p','comparison-note','No resolved trades in this setup, timeframe and date range.'));
+      const label=(mixed?components.length+' selected setups':c.setup)+' · '+(mixed?[...new Set(components.map(o=>o.timeframe))].join(' + '):c.timeframe);
+      target.body.append(performanceScorecard(trades,c.rBasis),el('p','comparison-note',label+' · '+note));
+      const charts=el('div','cme-pr-charts cme-match-charts'),trend=el('figure','cme-pr-trend');
+      const mc=showMonte(charts,view,trades,c.rBasis,'',true,true);
+      showQuestions(mc,view,trades,c.rBasis,false);
+      const bySession=new Map();
+      for(const [d,v] of trades)bySession.set(d,(bySession.get(d)??0)+v);
+      const curve=stats([...bySession].sort((a,b)=>a[0].localeCompare(b[0])));
+      const heading=el('figcaption'),text=el('div');
+      text.append(el('h4','','Cumulative '+c.rBasis+' R'),el('p','comparison-note',label+' · '+trades.length+' resolved trades · by CME session close'));
+      heading.append(text,el('strong','',trades.length?r(curve.total):'—'));trend.append(heading);
+      if(trades.length)trend.append(chart(curve.curve,false,'','sessions'));
+      else trend.append(el('p','comparison-note','No resolved trades in this selection.'));
       const markov=el('section');markov.setAttribute('aria-label','Markov session-outcome research');
       const engine=root.miscMonkTradeAnalytics;
-      engine.renderMarkov(markov,engine.markovOutcomes(trades,view.segments,'session'),c.rBasis,(mixed?components.length+' selected setups':c.setup)+' · '+selection.frame);
-      target.body.append(markov);
-      showQuestions(target.body,view,trades,c.rBasis);
+      engine.renderMarkov(markov,engine.markovOutcomes(trades,view.segments,'session'),c.rBasis,label);
+      trend.append(markov);charts.append(trend);target.body.append(charts);
+      const choose=(cohorts,frame)=>{
+        const all=mixes.size===cohorts.length&&cohorts.every(k=>mixes.has(cellKey(k)));
+        clearMix();
+        if(!all){mixScope=[symbol,selection.book,c.rBasis].join('|');for(const k of cohorts)mixes.set(cellKey(k),k);}
+        selection.setup=cohorts[0].setup;selection.frame=frame;reset();render();
+      };
+      overallMatrix(target.body,view,selection.book,c,choose);
       resultMatrix(target.body,view,selection.book,c,jump);
+      showResolvedHistory(target.body,trades,c.rBasis);
     }else{
       if(!c.variants.some(v=>v.name===target.variant))target.variant='';
       const afterChoices=['No alternative loaded',...c.variants.map(v=>v.name)];

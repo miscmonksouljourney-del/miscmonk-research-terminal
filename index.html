@@ -2206,7 +2206,13 @@ function miscMonkTradeSharpe(values){
 .mm-markov>details{background:transparent!important;box-shadow:none!important;border:1px solid var(--perf-line,var(--reading-line,#ffffff24));border-radius:8px}
 .mm-markov summary{cursor:pointer;font-weight:650;color:var(--perf-gold,#edce99);background:transparent}
 .mm-markov .mm-trade-comparison :is(table,thead,tbody,tr,th,td){background:transparent!important}
-.mm-markov .mm-trade-comparison :is(th,td){white-space:nowrap}
+#panel-performance .mm-markov{background:none!important;box-shadow:none!important;min-width:0;max-width:100%;box-sizing:border-box}
+#panel-performance .mm-markov .mm-trade-comparison{width:100%;min-width:0;overflow:visible}
+#panel-performance .mm-markov table{width:100%;min-width:0!important;table-layout:fixed;border-collapse:collapse}
+#panel-performance .mm-markov :is(th,td){white-space:normal;overflow-wrap:anywhere;padding:4px clamp(2px,.42vw,7px)}
+#panel-performance .mm-markov :is(th,td):first-child{width:25%}
+#panel-performance .mm-markov :is(th,td):last-child{width:20%}
+@media(max-width:560px){#panel-performance .mm-markov table{font-size:10px}#panel-performance .mm-markov :is(th,td){padding:3px 2px}}
 </style>
 <div id="fa-directional-table" hidden>
 <section id="fa-validation" aria-label="Independent validation" hidden>
@@ -8099,6 +8105,18 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     updateChart();
   }
   asset.addEventListener("change",()=>{if(!playbookPanel.hidden&&catalogGuideStudies.has(rulebookName))refreshRulebook();});
+  window.miscMonkOpenCmeRulebook=(book,setup,frame)=>{
+    const key=book==="Volume Profile / Value Migration"?"research-profile":book;
+    if(!orderedRulebookGroups.some(group=>group.events.some(([id])=>id===key)))return false;
+    rulebookSelections.set(rulebookName,[rulebookEvent,rulebookTiming]);
+    rulebookName=key;
+    const norm=text=>String(text).normalize("NFKC").toLowerCase().replace(/[^a-z0-9σ]+/g,"");
+    const events=rulebookGroups().flatMap(g=>g.events);
+    const exact=events.filter(([id,name])=>norm(id)===norm(setup)||norm(name)===norm(setup));
+    rulebookEvent=exact.length===1?exact[0][0]:events[0]?.[0];
+    rulebookTiming=frame==="1H"?"original":String(parseInt(frame,10));eventChartOpen=exact.length===1;showWickExample=false;
+    byId("tab-playbook").click();refreshRulebook();return true;
+  };
   window.miscMonkOpenTrendGuide=(id,frame=60)=>{
     if(!trendRulebookGroups.some(group=>group.events.some(([key])=>key===id)))return;
     rulebookSelections.set(rulebookName,[rulebookEvent,rulebookTiming]);
@@ -10296,28 +10314,28 @@ main>#panel-performance{
 #panel-performance #fa-directional-clear-dates[hidden]{display:none}
 #fa-directional-outcome-legend li :not(:first-child){text-align:right}
 .fa-outcome-label::before{content:"";display:inline-block;width:7px;height:7px;margin-right:5px;border-radius:50%;background:var(--outcome)}
-#fa-directional-scorecard{grid-column:1/-1;display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:0;border-block:1px solid var(--perf-line)}
-#fa-directional-scorecard>div{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:5px 8px;border-inline-end:1px solid var(--perf-line);min-width:0}
-#fa-directional-scorecard>div:last-child{border-inline-end:0}
-#panel-performance #fa-directional-scorecard,#panel-performance #fa-directional-scorecard>div{background:transparent;box-shadow:none}
-#fa-directional-scorecard>.fa-score-win{align-items:center;text-align:center}
-#fa-directional-scorecard>div>span{font-size:11px;color:var(--perf-gold)}
-#fa-directional-scorecard strong{font-size:clamp(12px,1.15vw,15px);font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums}
-#fa-directional-scorecard small{font-size:10px;color:var(--perf-muted)}
+:is(#fa-directional-scorecard,.cme-match-scorecard){grid-column:1/-1;display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:0;border-block:1px solid var(--perf-line)}
+:is(#fa-directional-scorecard,.cme-match-scorecard)>div{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:5px 8px;border-inline-end:1px solid var(--perf-line);min-width:0}
+:is(#fa-directional-scorecard,.cme-match-scorecard)>div:last-child{border-inline-end:0}
+#panel-performance :is(#fa-directional-scorecard,.cme-match-scorecard),#panel-performance :is(#fa-directional-scorecard,.cme-match-scorecard)>div{background:transparent;box-shadow:none}
+:is(#fa-directional-scorecard,.cme-match-scorecard)>.fa-score-win{align-items:center;text-align:center}
+:is(#fa-directional-scorecard,.cme-match-scorecard)>div>span{font-size:11px;color:var(--perf-gold)}
+:is(#fa-directional-scorecard,.cme-match-scorecard) strong{font-size:clamp(12px,1.15vw,15px);font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums}
+:is(#fa-directional-scorecard,.cme-match-scorecard) small{font-size:10px;color:var(--perf-muted)}
 .fa-score-gauge{width:min(68px,100%);position:relative;margin:1px 0 0}
 .fa-score-gauge svg{display:block;width:100%;height:auto}
 .fa-score-gauge path{fill:none;stroke-width:8;stroke:var(--outcome,#7488a63d)}
 .fa-score-gauge strong{position:absolute;inset:auto 0 0;text-align:center}
 @media(max-width:950px){
-  #fa-directional-scorecard{grid-template-columns:repeat(4,minmax(0,1fr))}
-  #fa-directional-scorecard>div:nth-child(n+5){border-block-start:1px solid var(--perf-line)}
+  :is(#fa-directional-scorecard,.cme-match-scorecard){grid-template-columns:repeat(4,minmax(0,1fr))}
+  :is(#fa-directional-scorecard,.cme-match-scorecard)>div:nth-child(n+5){border-block-start:1px solid var(--perf-line)}
 }
 @media(max-width:620px){
   #fa-directional-charts{grid-template-columns:minmax(0,1fr)}
-  #fa-directional-scorecard{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #fa-directional-scorecard>.fa-score-win{grid-row:auto}
-  #fa-directional-scorecard>div:nth-child(n+3){border-block-start:1px solid var(--perf-line)}
-  #fa-directional-scorecard>div:nth-child(even){border-inline-end:0}
+  :is(#fa-directional-scorecard,.cme-match-scorecard){grid-template-columns:repeat(2,minmax(0,1fr))}
+  :is(#fa-directional-scorecard,.cme-match-scorecard)>.fa-score-win{grid-row:auto}
+  :is(#fa-directional-scorecard,.cme-match-scorecard)>div:nth-child(n+3){border-block-start:1px solid var(--perf-line)}
+  :is(#fa-directional-scorecard,.cme-match-scorecard)>div:nth-child(even){border-inline-end:0}
 }
 
 </style>
@@ -10448,7 +10466,7 @@ main>#panel-performance{
 #panel-performance .performance-results-switch button{min-height:27px;padding:3px 8px;background:transparent;border-color:var(--perf-line);font-size:11px}
 #panel-performance .performance-results-switch [aria-pressed="true"]{color:#ffe2b1;background:#edce9919;border-color:#edce9980}
 #panel-performance[data-results-view="forward"]>.performance-toolbar>:not(h2,.performance-results-switch),
-#panel-performance[data-results-view="forward"]>:not(.performance-toolbar,#reviewed-forward-results),
+#panel-performance[data-results-view="forward"]>:not(.performance-toolbar,#reviewed-forward-results,.cme-private-result),
 #panel-performance #reviewed-forward-results[hidden]{display:none!important}
 #panel-performance :is(#performance-playbook,#forward-playbook-filter){color-scheme:dark;max-width:min(100%,36ch);min-height:34px;color:var(--perf-text);background-color:#252137;border-color:#726296}
 #panel-performance :is(#performance-playbook,#forward-playbook-filter):focus-visible{outline:2px solid #edce99;outline-offset:2px}
@@ -10486,10 +10504,10 @@ main>#panel-performance{
   color:var(--reading-muted);font-size:12px;line-height:1.4;margin-block:4px 6px;
 }
 #panel-performance #fa-directional-charts{gap:8px 12px}
-#panel-performance #fa-directional-scorecard{padding:0;border-color:var(--reading-line);border-radius:8px}
-#panel-performance #fa-directional-scorecard>div{padding:6px 8px;gap:2px}
-#panel-performance #fa-directional-scorecard strong{line-height:1.2;color:#b5ddff}
-#panel-performance #fa-directional-scorecard small{line-height:1.28;color:var(--reading-muted)}
+#panel-performance :is(#fa-directional-scorecard,.cme-match-scorecard){padding:0;border-color:var(--reading-line);border-radius:8px}
+#panel-performance :is(#fa-directional-scorecard,.cme-match-scorecard)>div{padding:6px 8px;gap:2px}
+#panel-performance :is(#fa-directional-scorecard,.cme-match-scorecard) strong{line-height:1.2;color:#b5ddff}
+#panel-performance :is(#fa-directional-scorecard,.cme-match-scorecard) small{line-height:1.28;color:var(--reading-muted)}
 #panel-performance #fa-directional-trend-svg{height:clamp(115px,12vw,152px)}
 #panel-performance #reviewed-forward-results>details{
   margin:6px 0;padding:7px 9px;border:1px solid var(--reading-line);border-radius:8px;
@@ -10514,7 +10532,7 @@ main>#panel-performance{
   .terminal-header .mm-tabs [role=tab]{min-height:36px}
   :is(#panel-performance,#panel-playbook) .performance-controls{row-gap:5px}
   #mm-stop-controls label{min-width:0}
-  #panel-performance #fa-directional-scorecard>div{padding:7px 8px}
+  #panel-performance :is(#fa-directional-scorecard,.cme-match-scorecard)>div{padding:7px 8px}
   :is(#reviewed-forward-results,#mm-stop-compare) .fa-structure-scroll :is(th,td){padding:5px 6px}
 }
 </style>
@@ -10569,28 +10587,28 @@ main>#panel-performance{
 </style>
 
 <style>
-#panel-performance #fa-header-stats{min-width:0}
-#panel-performance #fa-header-stats[hidden]{display:none}
-#panel-performance #fa-header-stats #fa-directional-scorecard{grid-template-columns:repeat(4,minmax(0,1fr))}
-#panel-performance #fa-header-stats #fa-directional-scorecard>div{padding:5px 7px;overflow-wrap:anywhere}
-#panel-performance #fa-header-stats #fa-directional-scorecard>div:nth-child(n){border-block-start:0;border-inline-end:1px solid var(--perf-line)}
-#panel-performance #fa-header-stats #fa-directional-scorecard>div:nth-child(n+5){border-block-start:1px solid var(--perf-line)}
-#panel-performance #fa-header-stats #fa-directional-scorecard>div:nth-child(4n){border-inline-end:0}
-#panel-performance #fa-header-stats .fa-score-gauge{width:min(46px,100%)}
-#panel-performance #fa-header-stats .fa-score-gauge strong{font-size:12px}
-#panel-performance #fa-header-stats #fa-score-break-even{font-size:10px}
+#panel-performance :is(#fa-header-stats,.cme-match-scorehead){min-width:0}
+#panel-performance :is(#fa-header-stats,.cme-match-scorehead)[hidden]{display:none}
+#panel-performance :is(#fa-header-stats,.cme-match-scorehead) :is(#fa-directional-scorecard,.cme-match-scorecard){grid-template-columns:repeat(4,minmax(0,1fr))}
+#panel-performance :is(#fa-header-stats,.cme-match-scorehead) :is(#fa-directional-scorecard,.cme-match-scorecard)>div{padding:5px 7px;overflow-wrap:anywhere}
+#panel-performance :is(#fa-header-stats,.cme-match-scorehead) :is(#fa-directional-scorecard,.cme-match-scorecard)>div:nth-child(n){border-block-start:0;border-inline-end:1px solid var(--perf-line)}
+#panel-performance :is(#fa-header-stats,.cme-match-scorehead) :is(#fa-directional-scorecard,.cme-match-scorecard)>div:nth-child(n+5){border-block-start:1px solid var(--perf-line)}
+#panel-performance :is(#fa-header-stats,.cme-match-scorehead) :is(#fa-directional-scorecard,.cme-match-scorecard)>div:nth-child(4n){border-inline-end:0}
+#panel-performance :is(#fa-header-stats,.cme-match-scorehead) .fa-score-gauge{width:min(46px,100%)}
+#panel-performance :is(#fa-header-stats,.cme-match-scorehead) .fa-score-gauge strong{font-size:12px}
+#panel-performance :is(#fa-header-stats,.cme-match-scorehead) #fa-score-break-even{font-size:10px}
 @media(min-width:1100px){
- #panel-performance .performance-toolbar:has(>#fa-header-stats:not([hidden])){grid-template-columns:minmax(395px,0.86fr) minmax(0,1.14fr);align-items:start}
- #panel-performance .performance-toolbar:has(>#fa-header-stats:not([hidden]))>:is(h2,.performance-results-switch,.performance-controls,#fa-panel-controls,#playbook-live-match){grid-column:1}
- #panel-performance #fa-header-stats{grid-column:2;grid-row:1/span 4;align-self:start}
+ #panel-performance .performance-toolbar:has(>:is(#fa-header-stats,.cme-match-scorehead):not([hidden])){grid-template-columns:minmax(395px,0.86fr) minmax(0,1.14fr);align-items:start}
+ #panel-performance .performance-toolbar:has(>:is(#fa-header-stats,.cme-match-scorehead):not([hidden]))>:is(h2,.performance-results-switch,.performance-controls,#fa-panel-controls,#playbook-live-match){grid-column:1}
+ #panel-performance :is(#fa-header-stats,.cme-match-scorehead){grid-column:2;grid-row:1/span 4;align-self:start}
 }
 @media(max-width:1099px){
- #panel-performance #fa-header-stats{grid-column:1/-1;margin-top:3px}
+ #panel-performance :is(#fa-header-stats,.cme-match-scorehead){grid-column:1/-1;margin-top:3px}
 }
 @media(max-width:620px){
- #panel-performance #fa-header-stats #fa-directional-scorecard{grid-template-columns:repeat(2,minmax(0,1fr))}
- #panel-performance #fa-header-stats #fa-directional-scorecard>div:nth-child(n+3){border-block-start:1px solid var(--perf-line)}
- #panel-performance #fa-header-stats #fa-directional-scorecard>div:nth-child(2n){border-inline-end:0}
+ #panel-performance :is(#fa-header-stats,.cme-match-scorehead) :is(#fa-directional-scorecard,.cme-match-scorecard){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #panel-performance :is(#fa-header-stats,.cme-match-scorehead) :is(#fa-directional-scorecard,.cme-match-scorecard)>div:nth-child(n+3){border-block-start:1px solid var(--perf-line)}
+ #panel-performance :is(#fa-header-stats,.cme-match-scorehead) :is(#fa-directional-scorecard,.cme-match-scorecard)>div:nth-child(2n){border-inline-end:0}
 }
 @media(min-width:790px){
  #panel-performance #fa-selection-mc-body{grid-template-columns:minmax(0,1fr) minmax(300px,1.4fr)}
@@ -10600,19 +10618,19 @@ main>#panel-performance{
 
 <style id="performance-layout-fit">
 #panel-performance{padding:clamp(9px,1.1vw,15px)}
-#panel-performance .performance-toolbar:has(>#fa-header-stats:not([hidden])){
+#panel-performance .performance-toolbar:has(>:is(#fa-header-stats,.cme-match-scorehead):not([hidden])){
   grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;align-content:start;
 }
-#panel-performance .performance-toolbar:has(>#fa-header-stats:not([hidden]))>h2{grid-column:1;grid-row:1}
-#panel-performance .performance-toolbar:has(>#fa-header-stats:not([hidden]))>.performance-results-switch{grid-column:2;grid-row:1;justify-self:end}
-#panel-performance .performance-toolbar:has(>#fa-header-stats:not([hidden]))>:is(.performance-controls,#fa-panel-controls,#playbook-live-match,#fa-header-stats){grid-column:1/-1;grid-row:auto}
-#panel-performance #fa-header-stats{margin-top:1px}
-#panel-performance #fa-header-stats #fa-directional-scorecard{
+#panel-performance .performance-toolbar:has(>:is(#fa-header-stats,.cme-match-scorehead):not([hidden]))>h2{grid-column:1;grid-row:1}
+#panel-performance .performance-toolbar:has(>:is(#fa-header-stats,.cme-match-scorehead):not([hidden]))>.performance-results-switch{grid-column:2;grid-row:1;justify-self:end}
+#panel-performance .performance-toolbar:has(>:is(#fa-header-stats,.cme-match-scorehead):not([hidden]))>:is(.performance-controls,#fa-panel-controls,#playbook-live-match,:is(#fa-header-stats,.cme-match-scorehead)){grid-column:1/-1;grid-row:auto}
+#panel-performance :is(#fa-header-stats,.cme-match-scorehead){margin-top:1px}
+#panel-performance :is(#fa-header-stats,.cme-match-scorehead) :is(#fa-directional-scorecard,.cme-match-scorecard){
   background:linear-gradient(120deg,#ba935a0c,#17162644);border-color:#bf995340;
 }
-#panel-performance #fa-header-stats #fa-directional-scorecard>div{padding:6px 8px;justify-content:center}
-#panel-performance #fa-header-stats #fa-directional-scorecard strong{color:#f4d8a5}
-#panel-performance #fa-header-stats #fa-directional-scorecard small{line-height:1.24}
+#panel-performance :is(#fa-header-stats,.cme-match-scorehead) :is(#fa-directional-scorecard,.cme-match-scorecard)>div{padding:6px 8px;justify-content:center}
+#panel-performance :is(#fa-header-stats,.cme-match-scorehead) :is(#fa-directional-scorecard,.cme-match-scorecard) strong{color:#f4d8a5}
+#panel-performance :is(#fa-header-stats,.cme-match-scorehead) :is(#fa-directional-scorecard,.cme-match-scorecard) small{line-height:1.24}
 #panel-performance #fa-directional-history #fa-directional-charts{gap:7px 9px}
 #panel-performance #fa-directional-history #fa-directional-charts>:is(#fa-selection-mc,#fa-directional-trend){
   min-width:0;margin:0;padding:7px 9px;border:1px solid #bf995340;border-radius:8px;
@@ -10623,9 +10641,9 @@ main>#panel-performance{
 #panel-performance .fa-matrix-windows button{font-variant-numeric:tabular-nums}
 #panel-performance #reviewed-forward-results .fa-structure-scroll{min-width:0;max-width:100%}
 @media(min-width:1100px){
-  #panel-performance #fa-header-stats #fa-directional-scorecard{grid-template-columns:repeat(11,minmax(0,1fr))}
-  #panel-performance #fa-header-stats #fa-directional-scorecard>div:nth-child(n){border-block-start:0;border-inline-end:1px solid var(--perf-line)}
-  #panel-performance #fa-header-stats #fa-directional-scorecard>div:last-child{border-inline-end:0}
+  #panel-performance :is(#fa-header-stats,.cme-match-scorehead) :is(#fa-directional-scorecard,.cme-match-scorecard){grid-template-columns:repeat(11,minmax(0,1fr))}
+  #panel-performance :is(#fa-header-stats,.cme-match-scorehead) :is(#fa-directional-scorecard,.cme-match-scorecard)>div:nth-child(n){border-block-start:0;border-inline-end:1px solid var(--perf-line)}
+  #panel-performance :is(#fa-header-stats,.cme-match-scorehead) :is(#fa-directional-scorecard,.cme-match-scorecard)>div:last-child{border-inline-end:0}
 }
 @media(min-width:900px){
   #panel-performance #fa-directional-history #fa-directional-charts:has(>#fa-selection-mc:not([hidden])){
@@ -10635,8 +10653,8 @@ main>#panel-performance{
   #panel-performance #fa-directional-history #fa-selection-mc-body{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
 }
 @media(max-width:620px){
-  #panel-performance .performance-toolbar:has(>#fa-header-stats:not([hidden])){grid-template-columns:minmax(0,1fr)}
-  #panel-performance .performance-toolbar:has(>#fa-header-stats:not([hidden]))>.performance-results-switch{grid-column:1;grid-row:auto;justify-self:start}
+  #panel-performance .performance-toolbar:has(>:is(#fa-header-stats,.cme-match-scorehead):not([hidden])){grid-template-columns:minmax(0,1fr)}
+  #panel-performance .performance-toolbar:has(>:is(#fa-header-stats,.cme-match-scorehead):not([hidden]))>.performance-results-switch{grid-column:1;grid-row:auto;justify-self:start}
   #panel-performance .performance-controls{min-width:0;row-gap:5px}
 }
 </style>
@@ -11075,10 +11093,10 @@ main>#panel-performance{
   color:var(--perf-gold);
   letter-spacing:.012em;
 }
-#panel-performance :is(#fa-directional-scorecard,#fa-selection-mc-body,#fa-mc-answer,#reviewed-forward-results) {
+#panel-performance :is(:is(#fa-directional-scorecard,.cme-match-scorecard),#fa-selection-mc-body,#fa-mc-answer,#reviewed-forward-results) {
   font-variant-numeric:tabular-nums;
 }
-#panel-performance #fa-directional-scorecard .fa-metric-label {
+#panel-performance :is(#fa-directional-scorecard,.cme-match-scorecard) .fa-metric-label {
   color:var(--perf-gold);
   line-height:1.35;
 }
@@ -11142,4 +11160,34 @@ main>#panel-performance{
 #panel-overview .review-paper-actions small{color:#bdc6d7;font-size:11px}
 </style>
 
-<script src="cme-private-results.js?v=markov-outcomes-1" defer></script>
+<style>
+#panel-performance>.cme-parity{background:transparent;border:0;box-shadow:none;padding:0;margin:0;min-width:0}
+#panel-performance .cme-parity .performance-toolbar{grid-template-columns:minmax(0,1fr) auto}
+#panel-performance .cme-parity .performance-results-switch{margin:0;justify-self:end}
+#panel-performance .cme-parity .cme-match-filters{grid-column:1/-1;justify-content:flex-start}
+#panel-performance .cme-match-filters .performance-playbook-actions{margin-inline-end:auto}
+#panel-performance .cme-match-filters select{min-width:0;max-width:min(34ch,100%);min-height:34px;background:#252137;color:var(--perf-text);border-color:#726296}
+#panel-performance .cme-import-options{margin:6px 0;padding:3px 7px;background:transparent;border-color:var(--perf-line)}
+#panel-performance .cme-import-options summary{cursor:pointer;color:var(--perf-muted)}
+#panel-performance .cme-parity .cme-pr-period{margin:4px 0 7px}
+#panel-performance .cme-match-scorehead{min-width:0}
+#panel-performance .cme-match-scorecard{color:var(--perf-text)}
+#panel-performance .cme-match-scorecard .cme-metric-inline{overflow-wrap:anywhere}
+#panel-performance .cme-parity .cme-match-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 9px}
+#panel-performance .cme-match-charts>:is(.cme-pr-mc,.cme-pr-trend){min-width:0;margin:0;padding:7px 9px;border:1px solid var(--perf-line);border-radius:10px;background:var(--performance-sheen,transparent);box-shadow:none}
+#panel-performance .cme-match-charts h4{color:var(--perf-gold);margin:0 0 3px}
+#panel-performance .cme-match-charts figcaption{display:flex;justify-content:space-between;align-items:start;gap:6px}
+#panel-performance .cme-match-charts figcaption strong{color:var(--perf-gold);white-space:nowrap}
+#panel-performance .cme-match-charts .mm-markov{border:0;border-top:1px solid var(--perf-line);border-radius:0;margin:6px 0 0;padding:7px 0 0}
+#panel-performance .cme-match-charts .mm-markov>details{border:0;margin:0;padding:0}
+#panel-performance .cme-parity .cme-pr-monte-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:6px 0;gap:4px}
+#panel-performance .cme-pr-monte-metrics>div{border:1px solid var(--perf-line);border-radius:6px;padding:4px;min-width:0}
+#panel-performance .cme-parity .cme-pr-matrix{border:1px solid var(--perf-line);border-radius:8px}
+#panel-performance .cme-parity .cme-pr-matrix table{background:transparent}
+#panel-performance .cme-parity .cme-pr-matrix :is(th,td){background:transparent;border-bottom:1px solid var(--perf-line)}
+#panel-performance .cme-parity .cme-pr-matrix td button{width:100%;background:transparent;border-color:transparent}
+#panel-performance .cme-parity .cme-pr-matrix td button:is(:hover,[aria-pressed=true]){background:#edce9910;border-color:#edce9980}
+@media(max-width:850px){#panel-performance .cme-parity .cme-match-charts{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){#panel-performance .cme-parity .performance-toolbar{grid-template-columns:minmax(0,1fr)}#panel-performance .cme-parity .performance-results-switch{justify-self:start}#panel-performance .cme-parity .cme-pr-monte-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<script src="cme-private-results.js?v=performance-parity-1" defer></script>
