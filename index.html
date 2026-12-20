@@ -2196,7 +2196,11 @@ function miscMonkTradeSharpe(values){
 #panel-performance[data-trend-reviewed] #fa-directional-fills:not([hidden]){display:block!important}
 </style>
 <style>
-.mm-markov{margin:12px 0;min-width:0}.mm-markov summary{cursor:pointer;font-weight:650;color:var(--perf-gold,#edce99)}.mm-markov .mm-trade-comparison th,.mm-markov .mm-trade-comparison td{white-space:nowrap}
+.mm-markov{margin:12px 0;min-width:0}
+.mm-markov>details{background:transparent!important;box-shadow:none!important;border:1px solid var(--perf-line,var(--reading-line,#ffffff24));border-radius:8px}
+.mm-markov summary{cursor:pointer;font-weight:650;color:var(--perf-gold,#edce99);background:transparent}
+.mm-markov .mm-trade-comparison :is(table,thead,tbody,tr,th,td){background:transparent!important}
+.mm-markov .mm-trade-comparison :is(th,td){white-space:nowrap}
 </style>
 <section id="mm-performance-markov" aria-label="Markov trade-outcome research" hidden></section>
 <div id="fa-directional-table" hidden>
