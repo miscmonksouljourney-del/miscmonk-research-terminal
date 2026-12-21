@@ -2,7 +2,7 @@
 const fs=require("node:fs"), z=require("node:zlib"), a=require("node:assert/strict"), M=require("../vwap-continuation.js");
 const load=f=>JSON.parse(z.gunzipSync(Buffer.from(fs.readFileSync(f,"utf8").trim(),"base64")));
 a.equal(M.reviewedKeys().length,24);
-for(const symbol of ["XAUTUSD","BTCUSD","ETHUSD","SOLUSD","QQQBUSD"]){
+for(const symbol of ["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"]){
  const d=load("vwap-continuation-"+symbol+".txt"),base=load("vwap-reviewed-"+symbol+".txt");
  a.equal(d.symbol,symbol);a.equal(d.version,1);a.deepEqual(d.fields,base.fields);
  // Independent, versioned archive: a new baseline day must never be shown as a day of continuation history.
@@ -22,3 +22,16 @@ for(const symbol of ["XAUTUSD","BTCUSD","ETHUSD","SOLUSD","QQQBUSD"]){
  }
  a(hits>0);console.log(symbol,d.usable.length,"sessions, continuation fills:",hits);
 }
+
+// Keep retired symbols out of the published dashboard and its derived archives.
+const liveHtml=fs.readFileSync("index.html","utf8");
+const retired="QQQBUSD";
+if(new RegExp(retired,"i").test(liveHtml)||fs.readdirSync(".").some(n=>n.includes(retired))) throw Error("Retired Delta asset found in dashboard");
+const zl=require("node:zlib");
+const decode=s=>JSON.parse(zl.gunzipSync(Buffer.from(s.trim(),"base64")));
+for(const id of ["rf-reviewed-bundle","rf-reviewed-monte-carlo"]){
+ const encoded=liveHtml.match(new RegExp('id="'+id+'"[^>]*>([^<]+)</script>'))?.[1];
+ const data=decode(encoded);
+ if(Object.keys(data.assets??data.results).some(k=>k.split("|")[0]===retired)) throw Error("Retired Delta asset found in "+id);
+}
+if(retired in decode(fs.readFileSync("trend-reviewed.b64","utf8")).assets) throw Error("Retired Delta asset found in trend archive");

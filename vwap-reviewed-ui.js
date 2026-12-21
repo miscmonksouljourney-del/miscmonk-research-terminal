@@ -18,7 +18,7 @@ function ensureContinuation(symbol){
     extraLoading.delete(symbol);document.dispatchEvent(new CustomEvent("miscmonk:vwap-reviewed-history",{detail:{symbol}}));
   });
 }
-const frames=[60,1,2,3,5,15], assets=new Set(["XAUTUSD","BTCUSD","ETHUSD","SOLUSD","QQQBUSD"]);
+const frames=[60,1,2,3,5,15], assets=new Set(["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"]);
 const history=new Map(), loading=new Map(), failures=new Map(), DAY=86400;
 function ensure(symbol){
   if(!assets.has(symbol)||history.has(symbol)||loading.has(symbol)||Date.now()-(failures.get(symbol)||0)<60000)return;

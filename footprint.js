@@ -9,7 +9,7 @@
   const totals=document.getElementById("footprint-totals");
   const body=document.getElementById("footprint-rows");
   const primarySymbols=["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"];
-  const qqqSymbol="QQQBUSD", symbols=[...primarySymbols,qqqSymbol];
+  const symbols=primarySymbols;
   const minute=60000, interval=2*minute, halfHour=30*minute, fourHours=240*minute;
   const retained=96*minute;
   const candlesHost="https://api.india.delta.exchange/v2/history/candles";
@@ -23,7 +23,7 @@
   const floor=time=>Math.floor(time/interval)*interval;
 
   let socket, running=false, retry, heartbeat, ticker, lastMessage=0;
-  let subscribed=false, qqqStreamStart=0, firstBar=0, attempts=0;
+  let subscribed=false, firstBar=0, attempts=0;
   let states=new Map();
   let auction, prices, pricesRequest;
   let lastAnalysisKey="", streamStart=0;
@@ -33,7 +33,7 @@
     ["15m",15*minute,0],["30m",halfHour,0],["1H",60*minute,1],
     ["4H",fourHours,2],["Daily",day,4],["Weekly",week,8],["Monthly",0,16]
   ];
-  const priceSteps={XAUTUSD:.25,BTCUSD:5,ETHUSD:.25,SOLUSD:.01,QQQBUSD:.05};
+  const priceSteps={XAUTUSD:.25,BTCUSD:5,ETHUSD:.25,SOLUSD:.01};
   const boardStamp=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 
   function boardStart(label,span,time){
@@ -115,7 +115,6 @@
   }
   function invalidate(){
     subscribed=false;
-    qqqStreamStart=0;
     firstBar=0;
     streamStart=0;
     previousPrint=null;
@@ -145,15 +144,13 @@
           streamStart=Date.now();
           firstBar=floor(streamStart)+interval;
           states=new Map(symbols.map(symbol=>[symbol,{bars:new Map(),windows:new Map(),tradeTape:[],fillSequence:0,cvd:0,revision:0}]));
-          connection.send(JSON.stringify({type:"subscribe",payload:{channels:[{name:"trades",symbols:[qqqSymbol]}]}}));
         }
-        if(subscribed&&!qqqStreamStart&&tradeSymbols.includes(qqqSymbol))qqqStreamStart=Date.now();
         return;
       }
       if(!subscribed||data.type!=="trades")return;
       const state=states.get(data.sy);
       const fill=trade(data.p,data.s,{m:"maker",t:"taker"}[data.r],data.t);
-      const since=data.sy===qqqSymbol?qqqStreamStart:streamStart;
+      const since=streamStart;
       if(!state||!fill||!since||fill.time<since||fill.time>Date.now()+2000)return;
       captureBoard(state,data.sy,fill);
       captureBubble(state,fill);
@@ -255,7 +252,7 @@
   // A read-only view of the existing verified tape. Only the last completed,
   // fully elapsed 2m window before the simulated entry may confirm the gate.
   window.miscMonkGateFootprint=(symbol,entryAt,side)=>{
-    if(symbol===qqqSymbol||!subscribed||prices?.symbol!==symbol||![1,-1].includes(side)||!Number.isFinite(entryAt))return null;
+    if(!subscribed||prices?.symbol!==symbol||![1,-1].includes(side)||!Number.isFinite(entryAt))return null;
     const end=Math.floor(entryAt*1000/interval)*interval, start=end-interval;
     if(prices.cut<end)return null;
     const sample=verifiedFootprint(states.get(symbol),start,end);
@@ -543,7 +540,6 @@
   let activePlan;
   function updateAnalysis(now){
     const symbol=asset.value;
-    if(symbol===qqqSymbol)return;
     const state=states.get(symbol);
     const closedCut=Math.floor((now-3000)/halfHour)*halfHour;
     const cut=Math.floor((now-3000)/minute)*minute;
@@ -1188,13 +1184,13 @@
   }
 
   window.miscMonkChartFootprint=(symbol,now=Date.now())=>{
-    if(!symbols.includes(symbol)||!subscribed||(symbol===qqqSymbol&&!qqqStreamStart))return null;
+    if(!symbols.includes(symbol)||!subscribed)return null;
     const frame=boardFrames.find(row=>row[0]===orderFrame.value);
     if(!frame)return null;
     const start=boardStart(frame[0],frame[1],now);
     const w=states.get(symbol)?.windows.get(frame[0]), sample=w?.start===start?w.sample:null;
     if(!sample||!Number.isFinite(volume(sample))||volume(sample)<=0)return null;
-    const capturedFrom=symbol===qqqSymbol?qqqStreamStart:streamStart;
+    const capturedFrom=streamStart;
     return {frame:frame[0],total:volume(sample),delta:delta(sample),partial:capturedFrom>start};
   };
   function renderBoard(state,symbol,now,footprint,big){
@@ -1286,7 +1282,7 @@
     publishFormingMinute(state,symbol,now);
     renderBoard(state,symbol,now,footprint,big);
     const supported=symbols.includes(symbol);
-    const symbolStream=symbol===qqqSymbol?qqqStreamStart:subscribed;
+    const symbolStream=subscribed;
     const status=!supported?"Delta feed unavailable for "+symbol:symbolStream?"Delta trade stream connected":
       socket?"Connecting to Delta trades…":"Delta trade stream reconnecting…";
     if(details.textContent!==status)details.textContent=status;
@@ -1296,7 +1292,7 @@
     const live=state?.windows.get("30m");
     const sample=live?.start===cut?live.sample:null;
     const cvd=state&&now>=firstBar?state.cvd:null;
-    const capturedFrom=symbol===qqqSymbol?qqqStreamStart:streamStart;
+    const capturedFrom=streamStart;
     const label=!supported?"Live footprint is available for supported Delta instruments.":
       !symbolStream?"Waiting for the Delta trade stream.":
       clock(cut)+"–"+clock(cut+halfHour)+" · Forming · "+

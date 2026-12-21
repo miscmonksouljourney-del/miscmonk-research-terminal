@@ -2,7 +2,7 @@
 const fs=require("node:fs"),z=require("node:zlib"),assert=require("node:assert/strict");
 const M=require("../vwap-study");
 const read=s=>JSON.parse(z.gunzipSync(Buffer.from(fs.readFileSync("vwap-reviewed-"+s+".txt","utf8").trim(),"base64")));
-for(const sym of ["XAUTUSD","BTCUSD","ETHUSD","SOLUSD","QQQBUSD"]){
+for(const sym of ["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"]){
  const a=read(sym);assert.equal(a.version,2);assert.equal(a.symbol,sym);
  assert.equal(new Set(a.usable).size,a.usable.length);
  assert(a.usable.every((t,i)=>t%86400===0&&(!i||a.usable[i-1]<t)));
