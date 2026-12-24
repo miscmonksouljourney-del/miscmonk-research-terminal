@@ -3882,7 +3882,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     layout(left,right,top,bottom,axis=right){Object.assign(geometry,{left,right,top,bottom,axis});}
   };
 };
-</script><script src="footprint.js?v=delta-feed-4"></script><script>
+</script><script src="footprint.js?v=delta-plevel-candle-1"></script><script>
 (()=>{
   "use strict";
   const get=id=>document.getElementById(id);
@@ -4482,6 +4482,10 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       },v=>{state.series=v;});
     }
   }
+  window.miscMonkChartPercentiles=symbol=>{
+    if(symbol!==activeSymbol||guide?.anchor!==Math.floor(Date.now()/day)*day||!guide?.prior)return null;
+    return window.miscMonkPLevels.levels(symbol,guide.prior,window.miscMonkPLevels.base(symbol));
+  };
   function guides(){
     if(!guide||guide.anchor!==Math.floor(Date.now()/day)*day)return [];
     const result=[];

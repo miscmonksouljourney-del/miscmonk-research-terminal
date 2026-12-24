@@ -725,6 +725,7 @@
   }
   const showVwap=overlayToggle("xaut-session-vwap","Session VWAP");
   const showNodes=overlayToggle("xaut-prior-nodes","Prior-day LVN / HVN");
+  const showPlevels=overlayToggle("xaut-prior-percentiles","P10 / P50 / P95");
   const overlayNote=document.createElement("p");
   overlayNote.className="comparison-note";
   overlayTools.append(overlayNote);
@@ -952,7 +953,10 @@
     chart.width=width*scale;
     chart.height=height*scale;
     const ctx=chart.getContext("2d");
-    const guideList=Object.entries(levelColors).filter(([name])=>Number.isFinite(levels?.[name]));
+    const percentiles=overlays?.percentiles??[];
+    levels={...levels,...Object.fromEntries(percentiles.map(l=>[l.name,l.price]))};
+    const guideList=[...Object.entries(levelColors),...percentiles.map(l=>[l.name,l.color])].filter(([name])=>Number.isFinite(levels[name]));
+    const percentileNames=new Set(percentiles.map(l=>l.name));
     byId("footprint-candle-levels").textContent=guideList.length?guideList.map(([name])=>name+" "+decimal.format(levels[name])).join(" · "):
       "Key levels appear after the 1H auction context loads.";
     if(!ctx||!rows.length){
@@ -969,7 +973,7 @@
     viewport.layout(left,right,top,bottom);
     rows=rows.slice(Math.floor(start),Math.ceil(end));
     const latest=rows.at(-1);
-    chart.setAttribute("aria-label",selection+" candlestick chart showing "+rows.length+" candles");
+    chart.setAttribute("aria-label",selection+" candlestick chart showing "+rows.length+" candles"+(percentiles.length?" and "+percentiles.length+" P-level guides":""));
     byId("footprint-candle-status").textContent=rows.length+" "+selection+" candles · "+
       (latest.partial?"live capture only":latest.forming?"last forming":"completed only")+(feedError?" · feed retrying":"");
     const slot=(right-left)/(end-start), xAt=i=>left+slot*(i+Math.floor(start)-start+.5);
@@ -1052,12 +1056,12 @@
     let labelY=top-15;
     for(const [name,color] of visibleLevels){
       const at=y(levels[name]);
-      ctx.setLineDash([4,3]);
+      ctx.setLineDash(percentileNames.has(name)?[2,4]:[4,3]);
       line(left,at,right,at,color);
       ctx.setLineDash([]);
       labelY=Math.max(at,labelY+14);
       if(labelY>bottom+2)continue;
-      const text=touchedLevelLabel(name,levels[name],now);
+      const text=percentileNames.has(name)?name+" "+(asset.value==="SOLUSD"?decimal:overlayPrice).format(levels[name]):touchedLevelLabel(name,levels[name],now);
       ctx.fillStyle="#101622d9";
       ctx.fillRect(left+1,labelY-8,ctx.measureText(text).width+6,12);
       ctx.fillStyle=color;
@@ -1208,7 +1212,9 @@
     updateCountdown(candle,candleStart,now);
     const liveCandle=state?.windows?.get(candle[0]);
     const levels=auction?.symbol===symbol&&auction.cut*1000===Math.floor(now/3600000)*3600000?auction.levels:null;
-    const key=[symbol,candle[0],frame[0],chartVersion,overlayVersion,overlay?.anchor,showVwap.checked,showNodes.checked,fitLevels.checked,showBubbles.checked,chart.clientWidth,chart.clientHeight,streamStart,start,
+    const calibration=window.miscMonkPLevels?.base(symbol);
+    const percentiles=showPlevels.checked?(window.miscMonkChartPercentiles?.(symbol)??window.miscMonkPLevels?.levels(symbol,levels,calibration)??[]):[];
+    const key=[symbol,candle[0],frame[0],chartVersion,overlayVersion,overlay?.anchor,showVwap.checked,showNodes.checked,showPlevels.checked,calibration?.through,...percentiles.flatMap(l=>[l.name,l.price]),fitLevels.checked,showBubbles.checked,chart.clientWidth,chart.clientHeight,streamStart,start,
       Math.floor(now/minute),state?.fillSequence,
       sample?.count,candleStart,liveCandle?.sample.count,...Object.keys(levelColors).map(name=>levels?.[name])].join("|");
     if(key===boardKey)return;
@@ -1226,11 +1232,12 @@
     const data=chartData?.key===symbol+":"+candle[0]?chartData:null;
     const rows=displayedCandles(data,liveCandle,candleStart);
     if(!showBubbles.checked)big=null;
-    const displayed=overlay?{
-      anchor:overlay.anchor,cut:overlay.cut,
-      vwap:showVwap.checked&&intraday?overlay.vwap:null,
-      nodes:showNodes.checked?overlay.nodes:null
-    }:null;
+    const displayed={
+      anchor:overlay?.anchor,cut:overlay?.cut,
+      vwap:showVwap.checked&&intraday?overlay?.vwap:null,
+      nodes:showNodes.checked?overlay?.nodes:null,
+      percentiles
+    };
     drawCandles(rows,levels,candle,big?.fills||[],displayed,data?.error);
     if(supported){
       const levelPrice=symbol==="SOLUSD"?decimal:overlayPrice;
@@ -1242,6 +1249,7 @@
         "Estimated "+utcDate(displayed.anchor-day)+" UTC nodes (1m candles): "+(displayed.nodes.length?
         displayed.nodes.map(n=>n.kind+" "+levelPrice.format(n.price)).join(" · "):"no distinct nodes"):
         overlay?.nodesError?"Prior-day LVN / HVN unavailable: candles incomplete.":"Loading prior-day LVN / HVN…");
+      if(showPlevels.checked)parts.push(percentiles.length?`P10/P50/P95 · through ${calibration.through} UTC · n ${calibration.PDH.n}/${calibration.PDL.n}`+(calibration.through<utcDate(Math.floor(now/day)*day-day)?" (stale)":""):"P-levels awaiting verified prior-day data.");
       overlayNote.textContent=parts.join(" | ");
     }
     bubbleStatus.textContent=!big?"":big.waiting?"Large-trade overlay is sampling live executions.":
