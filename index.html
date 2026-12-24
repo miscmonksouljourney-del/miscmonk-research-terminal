@@ -1,5 +1,99 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MiscMonk Research Terminal</title>
 <script>
+window.miscMonkPLevels=(()=>{
+  "use strict";
+  const seed={"schema":1,"method":"Delta 1h OHLC, paired complete UTC days; first prior extreme breakout, no gap opens, confirmed 1H close outside before first 1H close back inside, excursion through reversal hour; tick quantiles rounded to nearest tick. Conditional historical event reference, not backtest profitability.","start":"2026-05-25","through":"2026-12-23","assets":{"XAUTUSD":{"tickSize":0.01,"completeDays":213,"pairedSessions":212,"first":"2026-05-26","through":"2026-12-23","PDH":{"n":37,"P10":146,"P50":1300,"P95":3704},"PDL":{"n":34,"P10":317,"P50":1470,"P95":3942},"samples":{"PDH":[156,1698,233,1447,2179,476,859,4659,3120,65,12,1806,3549,2345,617,3277,1022,813,355,1300,4322,1416,1974,634,1213,506,1515,1353,132,88,1999,783,559,1724,317,1369,1324],"PDL":[536,3801,422,852,2085,803,1273,5054,272,1133,1701,1989,2738,1416,3473,4164,431,2936,912,507,3137,1726,150,983,625,3822,1523,71,2377,207,1671,2626,1329,2593]},"referenceCheck":{"PDH":3617.16,"PDL":3560.27}},"BTCUSD":{"tickSize":0.5,"completeDays":213,"pairedSessions":212,"first":"2026-05-26","through":"2026-12-23","PDH":{"n":29,"P10":291,"P50":774,"P95":2729},"PDL":{"n":38,"P10":435,"P50":1109,"P95":3209},"samples":{"PDH":[396,451,386,305,871,982,358,774,236,404,645,867,2572,2140,227,557,2653,682,1237,192,2178,3947,1729,519,1057,727,1437,2780,901],"PDL":[873,730,355,1193,1515,5430,443,2004,2227,1047,417,1095,961,413,971,1414,650,1426,1123,855,965,1384,2862,1317,368,2622,5173,1869,677,2270,1368,754,1483,1841,593,640,2743,590]},"referenceCheck":{"PDH":48137.0,"PDL":46108.0}},"ETHUSD":{"tickSize":0.05,"completeDays":213,"pairedSessions":212,"first":"2026-05-26","through":"2026-12-23","PDH":{"n":22,"P10":152,"P50":350,"P95":1071},"PDL":{"n":38,"P10":237,"P50":584,"P95":1632},"samples":{"PDH":[328,277,369,332,507,202,190,545,114,1033,626,121,1174,169,634,261,163,444,151,511,1073,367],"PDL":[425,1037,700,149,393,416,402,324,321,294,135,575,532,754,938,779,682,675,1776,741,548,1387,593,1160,960,363,256,872,547,304,680,628,3137,1607,192,162,296,937]},"referenceCheck":{"PDH":1549.25,"PDL":1482.75}},"SOLUSD":{"tickSize":0.0001,"completeDays":213,"pairedSessions":212,"first":"2026-05-26","through":"2026-12-23","PDH":{"n":29,"P10":4384,"P50":9600,"P95":39406},"PDL":{"n":30,"P10":4447,"P50":10111,"P95":33858},"samples":{"PDH":[3810,13210,9230,6610,7180,13300,8110,7100,4528,6610,3119,8110,78230,41470,15900,6280,36310,19610,25580,12000,19810,6480,14250,20370,9600,3563,20220,14010,9060],"PDL":[8610,4550,42528,13553,6680,17010,4550,11210,13896,3520,1643,9741,9210,6890,10480,37710,29150,12500,8300,5950,4630,12331,25640,14160,25690,11740,22682,4810,9560,2244]},"referenceCheck":{"PDH":60.531,"PDL":57.94}}}}, DAY=86400, MIN=3600;
+  const allowed=new Set(["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"]);
+  const state=new Map(), pending=new Map();
+  const utcDate=t=>new Date(t*1000).toISOString().slice(0,10);
+  const asDay=d=>Date.parse(d+"T00:00:00Z")/1000;
+  const quant=(v,p)=>{const a=[...v].sort((x,y)=>x-y),i=(a.length-1)*p;return Math.round(a[Math.floor(i)]+(a[Math.ceil(i)]-a[Math.floor(i)])*(i-Math.floor(i)));};
+  function result(samples){
+    const a={};
+    for(const side of ["PDH","PDL"]){
+      const v=samples[side];
+      a[side]={n:v.length,...(v.length?Object.fromEntries([10,50,95].map(p=>["P"+p,quant(v,p/100)])):{})};
+    }
+    return a;
+  }
+  function base(symbol){
+    if(!allowed.has(symbol))return null;
+    if(!state.has(symbol)){
+      const v=seed.assets[symbol];
+      state.set(symbol,{tickSize:v.tickSize,through:v.through,samples:{PDH:[...v.samples.PDH],PDL:[...v.samples.PDL]},
+        pairedSessions:v.pairedSessions,referenceCheck:{...v.referenceCheck},...result(v.samples)});
+    }
+    return state.get(symbol);
+  }
+  function readDay(rows,day){
+    const a=[];
+    for(let i=0;i<24;i++){const b=rows.get(day+i*MIN);if(!b)throw Error("Incomplete hourly UTC session "+utcDate(day));a.push(b);}
+    return a;
+  }
+  function extremes(a){return {PDH:Math.max(...a.map(b=>b.h)),PDL:Math.min(...a.map(b=>b.l))};}
+  function excursions(b,prior,tick){
+    const out={PDH:[],PDL:[]};
+    for(const [name,sign] of [["PDH",1],["PDL",-1]]){
+      const level=prior[name];
+      if(sign*(b[0].o-level)>1e-8)continue;
+      let peak=null,confirmed=false;
+      for(const x of b){
+        const extreme=sign*(sign===1?x.h:x.l);
+        if(peak===null&&extreme>sign*level+1e-8)peak=extreme;
+        else if(peak!==null)peak=Math.max(peak,extreme);
+        if(peak!==null){
+          const close=sign*(x.c-level);
+          if(close>1e-8)confirmed=true;
+          else if(close<-1e-8){if(confirmed)out[name].push(Math.round((peak-sign*level)/tick));break;}
+        }
+      }
+    }
+    return out;
+  }
+  async function refresh(symbol,anchor){
+    const initial=base(symbol);if(!initial)return null;
+    const last=Math.floor(anchor/1000/DAY)*DAY-DAY,start=asDay(initial.through);
+    if(start>=last)return initial;
+    if(pending.has(symbol))return pending.get(symbol);
+    const job=(async()=>{
+      const rows=new Map(),samples={PDH:[...initial.samples.PDH],PDL:[...initial.samples.PDL]};
+      for(let from=start;from<=last;from+=30*DAY){
+        const end=Math.min(last+DAY,from+30*DAY);
+        const q=new URLSearchParams({symbol,resolution:"1h",start:String(from),end:String(end-MIN)});
+        const res=await fetch("https://api.india.delta.exchange/v2/history/candles?"+q,{cache:"no-store",signal:AbortSignal.timeout(15000)});
+        if(!res.ok)throw Error("Percentile hourly candles unavailable");
+        const j=await res.json();if(!j.success||!Array.isArray(j.result))throw Error("Invalid percentile history");
+        for(const x of j.result){
+          const t=+x.time;if(t<from||t>=end)continue;
+          const b={o:+x.open,h:+x.high,l:+x.low,c:+x.close,v:+x.volume};
+          if(t%MIN||[x.open,x.high,x.low,x.close,x.volume].some(v=>v==null||v==="")||!Object.values(b).every(Number.isFinite)||b.l<=0||b.l>Math.min(b.o,b.c)||b.h<Math.max(b.o,b.c)||b.v<0||rows.has(t))throw Error("Invalid percentile hour");
+          rows.set(t,b);
+        }
+      }
+      let prev=extremes(readDay(rows,start)),pairedSessions=initial.pairedSessions;
+      if(["PDH","PDL"].some(k=>Math.abs(prev[k]-initial.referenceCheck[k])>1e-8))throw Error("Percentile reference day revised; preserve dated calibration");
+      for(let d=start+DAY;d<=last;d+=DAY){
+        const day=readDay(rows,d),e=excursions(day,prev,initial.tickSize);
+        for(const side of ["PDH","PDL"])samples[side].push(...e[side]);
+        pairedSessions++;prev=extremes(day);
+      }
+      const next={tickSize:initial.tickSize,through:utcDate(last),samples,pairedSessions,referenceCheck:prev,...result(samples)};
+      state.set(symbol,next);return next;
+    })().finally(()=>pending.delete(symbol));
+    pending.set(symbol,job);return job;
+  }
+  function levels(symbol,prior,cal=base(symbol)){
+    if(!cal||!prior||!Number.isFinite(prior.PDH)||!Number.isFinite(prior.PDL))return [];
+    const tick=cal.tickSize;
+    return ["PDH","PDL"].flatMap(side=>[10,50,95].flatMap(p=>{
+      const name="P"+p,offset=cal[side]?.[name];if(!Number.isFinite(offset)||offset<=0)return [];
+      const price=Number((prior[side]+(side==="PDH"?1:-1)*offset*tick).toFixed(10));
+      return Number.isFinite(price)&&price>0?[{name:side+" "+name,price,color:side==="PDH"?"#89c8ef":"#f4bb89",kind:"percentile",side,percentile:name,ticks:offset,n:cal[side].n}]:[];
+    }));
+  }
+  return Object.freeze({base,refresh,levels,excursions,quant});
+})();
+
   // Both live views use the same newest observed trade for the selected instrument.
   window.miscMonkChartTrade=(()=>{
     const latest=new Map(), assets=new Set(["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"]), maxAge=30000;
@@ -1096,6 +1190,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
             <label><input id="liq-key-poc" type="checkbox" checked> POC</label>
             <label><input id="liq-key-val" type="checkbox" checked> VAL</label>
             <label><input id="liq-key-pdl" type="checkbox" checked> PDL</label>
+            <label title="Historical excursion percentiles, not predicted targets."><input id="liq-plevels" type="checkbox" checked> P10 / P50 / P95</label>
             <label><input id="liq-vwap" type="checkbox" checked> VWAP</label>
             <label><input id="liq-nodes" type="checkbox" checked> HVN / LVN</label>
           </div>
@@ -1191,6 +1286,7 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
             <div id="live-chart-read" class="chart-narrative">
               <p id="chart-read-price">Loading the selected chart…</p>
               <p id="chart-read-levels"></p>
+              <p id="chart-read-percentiles"></p>
               <p id="chart-read-depth"></p>
               <p id="chart-read-candle"></p>
               <p id="chart-read-flow"></p>
@@ -4179,7 +4275,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   const overlayNote=$("liq-overlay-note");
   const priorNames=["PDH","VAH","POC","VAL","PDL"];
   const keyChecked=name=>checked("key-"+name.toLowerCase());
-  const shownKeys=()=>priorNames.some(keyChecked);
+  const shownKeys=()=>priorNames.some(keyChecked)||checked("plevels")||analyticsVisible();
   const workspaceStyle=getComputedStyle($("live-chart-workspace"));
   const colors={
     ...Object.fromEntries(priorNames.map(name=>[name,workspaceStyle.getPropertyValue("--key-level-"+name.toLowerCase()).trim()])),
@@ -4317,6 +4413,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
   }
   function printLevelEnabled(name){
     if(priorNames.includes(name))return keyChecked(name);
+    if(/^(PDH|PDL) P(10|50|95)$/.test(name))return checked("plevels");
     if(name==="VWAP")return checked("vwap");
     const band=name.match(/^[+−]([123])σ$/);
     if(band)return checked("sigma"+band[1]);
@@ -4366,6 +4463,12 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
     }
     if(shownKeys()&&!state.prior)
       run("prior",()=>window.miscMonkDeltaPriorLevels(symbol),v=>{state.prior=v;});
+    if(checked("plevels")||analyticsVisible()){
+      state.plevel=window.miscMonkPLevels.base(symbol);
+      const expected=new Date(anchor-day).toISOString().slice(0,10);
+      if(state.plevel&&state.plevel.through<expected)
+        run("plevel",()=>window.miscMonkPLevels.refresh(symbol,anchor),v=>{state.plevel=v;});
+    }
     if((checked("vwap")||[1,2,3].some(n=>checked("sigma"+n)))&&cut>state.series.cut){
       const from=state.series.cut;
       run("vwap",async()=>{
@@ -4386,6 +4489,7 @@ window.miscMonkChartViewport=(canvas,redraw)=>{
       const price=guide.prior?.[name];
       if(Number.isFinite(price))result.push({name,price,color:colors[name]});
     }
+    if(checked("plevels"))result.push(...window.miscMonkPLevels.levels(activeSymbol,guide.prior,guide.plevel));
     if(checked("nodes")&&guide.nodesState?.anchor===guide.anchor){
       const nodes=guide.nodesState.nodes||[];
       for(const kind of ["HVN","LVN"]){
@@ -5394,7 +5498,7 @@ function migrationStop(setup,entry){
   function renderChartRead(now){
     if(!analyticsVisible())return;
     const write=(id,value)=>{const el=$("chart-read-"+id);if(el.textContent!==value)el.textContent=value;};
-    const ids=["price","levels","depth","candle","flow"];
+    const ids=["price","levels","percentiles","depth","candle","flow"];
     if(!supportedDepth(activeSymbol)){ids.forEach(id=>write(id,""));renderChartSetup(now,null);return;}
     const trade=window.miscMonkChartTrade.recent(activeSymbol,now);
     const marks=guides();
@@ -5416,6 +5520,16 @@ function migrationStop(setup,entry){
     const at=trade?marks.filter(l=>l.price===trade.price):[];
     const levels=[lo?"Below: "+name(lo):"",at.length?"At price: "+at.map(name).join(", "):"",hi?"Above: "+name(hi):""].filter(Boolean);
     write("levels",levels.length?"Nearest chart levels · "+levels.join(" · ")+".":"");
+    const cal=guide?.plevel??window.miscMonkPLevels.base(activeSymbol);
+    const plevels=window.miscMonkPLevels.levels(activeSymbol,guide?.prior,cal);
+    if(plevels.length&&cal){
+      const nearest=trade?[...plevels].sort((a,b)=>Math.abs(a.price-trade.price)-Math.abs(b.price-trade.price))[0]:null;
+      const expected=new Date(Math.floor(now/day)*day-day).toISOString().slice(0,10);
+      const group=side=>side+" "+plevels.filter(l=>l.side===side).map(l=>l.percentile+" "+formatPrice(l.price)).join(" / ")+" (n="+cal[side].n+")";
+      write("percentiles","P-levels · "+group("PDH")+" · "+group("PDL")+" · calibration through "+cal.through+" UTC"+(cal.through<expected?" (stale; awaiting complete data)":"")+
+        (nearest?" · Price "+where(trade.price,nearest)+" ("+formatPrice(nearest.price)+").":"")+
+        " Historical extensions, not trade probabilities.");
+    }else write("percentiles","P-levels awaiting verified prior-day levels.");
     const book=lastBook&&gold.dataset.stale!=="true"&&Math.abs(now-lastBook.stamp)<=30000?lastBook:null;
     const displayedBook=checked("show-bids")||checked("show-asks");
     const bid=book&&checked("show-bids")?rankResting(book.bids,true)[0]:null;
@@ -5462,6 +5576,10 @@ function migrationStop(setup,entry){
     renderPocScenarios(now);
     const context=[];
       if(shownKeys())context.push(guide?.prior?"Prior UTC day · estimated value area":"Awaiting prior-day levels");
+      if(checked("plevels")){
+        const cal=guide?.plevel??window.miscMonkPLevels.base(activeSymbol);
+        context.push(cal?"P10/P50/P95 · through "+cal.through+" UTC · n "+cal.PDH.n+"/"+cal.PDL.n:"P-levels unavailable");
+      }
       if(checked("nodes"))context.push(guide?.nodesState?.anchor===guide?.anchor&&Array.isArray(guide?.nodesState?.nodes)?
         (guide.nodesState.nodes.length?"HVN/LVN · prior-day volume estimates":"No distinct prior-day volume nodes"):
         guide?.nodesState?.error?"HVN/LVN unavailable":"Loading prior-day HVN/LVN");
@@ -6017,7 +6135,7 @@ function migrationStop(setup,entry){
       if(onHeatmap())drawHeat();else renderChartRead(Date.now());
     }else stopDepth();
   }
-  for(const name of [...priorNames.map(n=>"key-"+n.toLowerCase()),"vwap","nodes","sigma1","sigma2","sigma3","fit"])
+  for(const name of [...priorNames.map(n=>"key-"+n.toLowerCase()),"vwap","nodes","plevels","sigma1","sigma2","sigma3","fit"])
     $("liq-"+name).addEventListener("change",()=>{if(enabled())refreshGuides(Date.now());renderGuide();});
   $("liq-trades").addEventListener("change",()=>renderGuide());
   $("liq-print-scope").addEventListener("change",()=>renderGuide());
