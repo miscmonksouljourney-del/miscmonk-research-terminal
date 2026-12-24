@@ -11091,17 +11091,18 @@ main>#panel-performance{
 #panel-overview #live-chart-workspace>.analytics-chart-controls{display:flex;grid-column:1/-1;grid-row:1;justify-content:flex-end;padding-bottom:6px}
 #analytics-chart-toggle{padding:4px 10px;color:#efd29e;border-color:#b89c6659;font-size:12px}
 #analytics-chart-toggle[aria-expanded="true"]{background:#edce9919}
-#panel-overview #live-chart-workspace[data-analytics-chart-open]{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:12px;align-items:start}
-#panel-overview #live-chart-workspace[data-analytics-chart-open]>.chart-decision{grid-column:1;grid-row:2/4}
-#panel-overview #live-chart-workspace[data-analytics-chart-open]>.liq-chart-header{display:flex!important;grid-column:2;grid-row:2;background:transparent}
-#panel-overview #live-chart-workspace[data-analytics-chart-open]>#panel-liquidity{display:block!important;grid-column:2;grid-row:3}
+/* Explicit tracks override the generic hidden-footprint single-column grid. */
+#panel-overview #panel-footprint #live-chart-workspace[data-analytics-chart-open]{grid-template-columns:minmax(0,1fr) minmax(0,1.75fr);grid-template-rows:auto auto;column-gap:12px;align-items:start}
+#panel-overview #panel-footprint #live-chart-workspace[data-analytics-chart-open]>.analytics-chart-controls{grid-column:1;grid-row:1}
+#panel-overview #panel-footprint #live-chart-workspace[data-analytics-chart-open]>.chart-decision{grid-column:1;grid-row:2;min-width:0;align-self:start}
+#panel-overview #panel-footprint #live-chart-workspace[data-analytics-chart-open]>.liq-chart-header{display:none!important}
+#panel-overview #panel-footprint #live-chart-workspace[data-analytics-chart-open]>#panel-liquidity{display:block!important;grid-column:2;grid-row:2;min-width:0;align-self:start}
 #panel-overview #live-chart-workspace .liq-modebar>:not(#standard-frame-wrap){display:none!important}
 #panel-overview #live-chart-workspace #footprint-candle-chart{background:transparent;height:clamp(280px,44vh,540px)}
 @media(max-width:860px){
-  #panel-overview #live-chart-workspace[data-analytics-chart-open]{grid-template-columns:minmax(0,1fr)}
-  #panel-overview #live-chart-workspace[data-analytics-chart-open]>.liq-chart-header{grid-column:1;grid-row:2}
-  #panel-overview #live-chart-workspace[data-analytics-chart-open]>#panel-liquidity{grid-column:1;grid-row:3}
-  #panel-overview #live-chart-workspace[data-analytics-chart-open]>.chart-decision{grid-column:1;grid-row:4}
+  #panel-overview #panel-footprint #live-chart-workspace[data-analytics-chart-open]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto}
+  #panel-overview #panel-footprint #live-chart-workspace[data-analytics-chart-open]>#panel-liquidity{grid-column:1;grid-row:2}
+  #panel-overview #panel-footprint #live-chart-workspace[data-analytics-chart-open]>.chart-decision{grid-column:1;grid-row:3}
 }
 </style>
 
