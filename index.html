@@ -1868,7 +1868,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
         <option value="tc-pdl-short">PDL breakdown → retest · Short</option>
         <option value="tc-vah-long">VAH acceptance → retest · Long</option>
         <option value="tc-val-short">VAL acceptance → retest · Short</option>
-      </optgroup><optgroup label="Breakout close · No retest"><option value="tc-direct-pdh">PDH breakout · Long</option><option value="tc-direct-pdl">PDL breakdown · Short</option><option value="tc-direct-vah">VAH breakout · Long</option><option value="tc-direct-val">VAL breakdown · Short</option></optgroup></select></label>
+      </optgroup><optgroup label="Breakout close · No retest"><option value="tc-direct-pdh">PDH breakout · Long</option><option value="tc-direct-pdl">PDL breakdown · Short</option><option value="tc-direct-vah">VAH breakout · Long</option><option value="tc-direct-val">VAL breakdown · Short</option></optgroup><optgroup label="PDH percentile targets · 1H only"><option value="tc-pdh-p10">PDH breakout → P10 · Long</option><option value="tc-pdh-p50">PDH breakout → P50 · Long</option><option value="tc-pdh-p95">PDH breakout → P95 · Long</option></optgroup></select></label>
       <label id="trend-reviewed-frame-label">Entry timeframe <select id="trend-reviewed-frame"><option value="60">1H close</option><option value="1">1m BOS/CHoCH</option><option value="2">2m BOS/CHoCH</option><option value="3">3m BOS/CHoCH</option><option value="5">5m BOS/CHoCH</option><option value="15">15m BOS/CHoCH</option></select></label>
     </div>
     <div id="rf-performance-controls" class="fa-mc-selectors" hidden>
@@ -2252,7 +2252,7 @@ function miscMonkTradeSharpe(values){
 <section id="trend-results-matrix" aria-labelledby="trend-results-title" hidden>
   <h4 id="trend-results-title">Playbook events</h4>
   <div class="fa-structure-scroll"><table aria-labelledby="trend-results-title"><thead><tr><th scope="col">Event</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="trend-results-rows"></tbody></table></div>
-  <p class="comparison-note">Gross R uses modeled exit prices before fees. Lower timeframes require a fresh BOS/CHoCH after the qualifying 1H retest close. Earlier variants remain available in archived trend studies.</p>
+  <p class="comparison-note">Legacy rows show gross R before fees. PDH percentile rows show net R after modeled fees and slippage; 1H only. Select a percentile row to view its own metrics and Monte Carlo.</p>
 </section>
 <section id="vwap-results-matrix" aria-labelledby="vwap-results-title" hidden>
   <h4 id="vwap-results-title">Playbook events</h4>
@@ -6517,9 +6517,20 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     {id:"tc-direct-pdh",edge:"PDH",stop:"VAH",down:false,title:"PDH breakout · Long"},
     {id:"tc-direct-pdl",edge:"PDL",stop:"VAL",down:true,title:"PDL breakdown · Short"},
     {id:"tc-direct-vah",edge:"VAH",stop:"POC",down:false,target:"PDH",title:"VAH breakout · Long"},
-    {id:"tc-direct-val",edge:"VAL",stop:"POC",down:true,target:"PDL",title:"VAL breakdown · Short"}
+    {id:"tc-direct-val",edge:"VAL",stop:"POC",down:true,target:"PDL",title:"VAL breakdown · Short"},
+    ...["P10","P50","P95"].map(p=>({id:"tc-pdh-"+p.toLowerCase(),edge:"PDH",stop:"VAH",down:false,percentile:p,title:"PDH breakout → "+p+" · Long"}))
   ];
   function trendDirectChart(spec,frame){
+    if(spec.percentile){
+      const p=spec.percentile,rows=[
+        ["Calibrate "+p,"From prior completed sessions only, measure PDH extensions that first confirm outside on 1H and subsequently close back below PDH that session. Use at least 10 completed reversal samples; freeze the outward percentile ticks before today.",0],
+        ["Enter long at 1H close","First non-gap PDH breakout with a completed 1H close strictly above PDH. No retest. Enter only when "+p+" is still ahead and VAH is below entry.",2],
+        ["Objective stop and target","Fixed stop at prior VAH. Target = prior PDH + "+p+" extension ticks × tick size. No trailing. Exit at session cutoff if neither hits.",6]];
+      return {profile:true,kind:"direct-trend",down:false,rows,detail:"PDH percentile target · 1H close",
+        path:[.72,.65,.48,.42,.37,.26,.12],levels:[[.59,"Prior PDH"],[.66,"Stop · prior VAH",2],[.12,"Target · "+p,2]],
+        points:rows.map(x=>x[2]),rules:rows.map(x=>x[0]+": "+x[1]),shortLabels:rows.map(x=>x[0]),
+        assumptions:[["Coverage","Only prior complete calibration sessions. P-levels are conditional excursion percentiles, not guaranteed hit probabilities."],["Entry","First qualifying break per session; skip target already at or behind entry, or invalid stop."],["Exit model","Next minute onward; gap stop at open, target at planned level, stop first for ambiguous touches; session-end cutoff. Net results include modeled fees/costs, not funding."]]};}
+
     const {down,edge,stop,target}=spec, direction=down?"below":"above",side=down?"short":"long",hour=frame===60,swing=down?"low":"high";
     const rows=[
       [hour?"Enter at the 1H breakout close":"Confirm the 1H breakout",
@@ -8171,7 +8182,9 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     const reversalEntryVariants=rulebookName==="Order Flow Reversal"&&rangeFailure.some(x=>x.id===rulebookEvent);
     const catalogSpec=catalogGuideStudies.has(rulebookName)?MMCatalog.specs[rulebookEvent]:null;
     const catalogStudy=!!catalogSpec&&hasEvent;
-    const timingHidden=(study&&!showStudy&&!profileEntryVariants&&!reversalEntryVariants&&!catalogStudy)||!hasEvent;
+    const percentileGuide=rulebookName==="Trend Continuation"&&/^tc-pdh-p(?:10|50|95)$/.test(rulebookEvent);
+    if(percentileGuide)rulebookTiming="original";
+    const timingHidden=percentileGuide||(study&&!showStudy&&!profileEntryVariants&&!reversalEntryVariants&&!catalogStudy)||!hasEvent;
     byId("rulebook-entry-label").textContent=showStudy||catalogStudy?"Study timeframe":"Entry timeframe";
     const frameGroup=byId("rulebook-entry-choice-group-guide-frames");
     if(frameGroup)frameGroup.textContent=showStudy?"Study timeframe":"Entry timeframe";
@@ -9619,7 +9632,7 @@ setInterval(load,15*60*1000);
  }
  const charts=get("charts"),scorecard=get("scorecard"),headerStats=$("fa-header-stats");
  const vwapMatrix=$("vwap-results-matrix");
- const returnBasis=()=>panel.hasAttribute("data-vwap-reviewed")?"net":"gross";
+ const returnBasis=()=>panel.hasAttribute("data-vwap-reviewed")||panel.hasAttribute("data-percentile-reviewed")?"net":"gross";
  // Keep the shared tables, metric hints and chart captions on the same return basis as the selected replay.
  const returnCopy=[...scorecard.querySelectorAll(".fa-metric-label,[data-explanation],small"),
    ...$("fa-directional-trend").querySelectorAll("h4"),$("fa-underwater").querySelector("p"),
@@ -9703,7 +9716,14 @@ setInterval(load,15*60*1000);
  const trendFrame=$("trend-reviewed-frame");
  trendFrame.onchange=()=>{clearPicks();limit=20;render();};
  const trendSelect=$("trend-reviewed-event"),trendMatrix=$("trend-results-matrix");
- const directRisk={"tc-direct-pdh":["long","VAH","2R"],"tc-direct-pdl":["short","VAL","2R"],"tc-direct-vah":["long","POC","PDH"],"tc-direct-val":["short","POC","PDL"]};
+ const directRisk={"tc-direct-pdh":["long","VAH","2R"],"tc-direct-pdl":["short","VAL","2R"],"tc-direct-vah":["long","POC","PDH"],"tc-direct-val":["short","POC","PDL"],...Object.fromEntries(["P10","P50","P95"].map(p=>["tc-pdh-"+p.toLowerCase(),["long","VAH",p]]))};
+ const isPdhPercentile=id=>/^tc-pdh-p(?:10|50|95)$/.test(id);
+ let percentileData,percentileLoading,percentileFailed=false;
+ function loadPdhPercentiles(){
+   if(!percentileData&&!percentileLoading&&!percentileFailed)percentileLoading=fetch("trend-percentile-reviewed.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Percentile replay unavailable");return r.json();}).then(d=>{if(d.version!==1||!d.assets)throw Error("Invalid percentile replay");percentileData=d;}).catch(()=>{percentileFailed=true;}).finally(render);
+ }
+ function percentileScoreRows(trades){return trades.map(t=>[t.entryAt,t.exitAt%86400===0&&t.exitAt>t.entryAt?t.exitAt-1:t.exitAt,Number(t.outcome==="target"),t.netR,"long",null,t.entry,t.stop,t.target,t.outcome,t.amb,t.exit]);}
+
  let trendData,trendLoading,trendFailed=false;
  trendSelect.onchange=()=>{clearPicks();limit=20;render();};
  $("trend-reviewed-guide").onclick=()=>window.miscMonkOpenTrendGuide?.(trendSelect.value,Number(trendFrame.value));
@@ -9771,26 +9791,37 @@ setInterval(load,15*60*1000);
    table.hidden=vpMatrix.hidden=rfMatrix.hidden=true;
    trendMatrix.hidden=fills.hidden=charts.hidden=headerStats.hidden=!tape;
    if(!tape){status.textContent=trendFailed?"Trend Continuation backtest unavailable.":"Loading revised Trend Continuation results…";return;}
-   const coverage=tape.coverage.map(date),first=coverage[0],last=coverage.at(-1);
+   loadPdhPercentiles();
    const activeOption=trendSelect.selectedOptions[0];
-   const id=activeOption.value,direct=directRisk[id],direction=direct?.[0]??(id.endsWith("long")?"long":"short");
+   const id=activeOption.value,direct=directRisk[id],direction=direct?.[0]??(id.endsWith("long")?"long":"short"),pct=isPdhPercentile(id),pt=percentileData?.assets[asset.value];
+   if(pct)trendFrame.value="60";
+   for(const o of trendFrame.options)o.disabled=pct&&o.value!=="60";
+   trendFrame.disabled=pct;
+   const coverage=(pct?(pt?.coverage??[]):tape.coverage).map(date),first=coverage[0],last=coverage.at(-1);
    const tf=Number(trendFrame.value), tfLabel=tf===60?"1H close":tf+"m BOS/CHoCH";
-   const rows=trendScoreRows(tape.tapes[id+":"+tf]?.rows??[]);
+   const read=(key,f)=>isPdhPercentile(key)?f===60?percentileScoreRows(pt?.tapes[key.slice(-3).toUpperCase()]?.rows??[]):[]:trendScoreRows(tape.tapes[key+":"+f]?.rows??[]);
+   const rows=read(id,tf);
    status.textContent="Full sample · "+first+" to "+last+" UTC · "+coverage.length+" verified sessions. "+tfLabel+" · "+(direct?"No retest · prior "+direct[1]+" stop · "+(direct[2]==="2R"?"2R":"prior "+direct[2])+" target.":id.startsWith("tc-pd")?"prior "+(direction==="long"?"VAH":"VAL")+" stop · 2R target.":"prior POC stop · prior "+(direction==="long"?"PDH":"PDL")+" target.")+" Gross R before fees and funding.";
-   $("fa-validation-summary").textContent="Full-sample historical replay. Independent validation is unavailable.";
+   if(pct)status.textContent=pt?"Walk-forward calibration · "+first+" to "+last+" UTC · "+coverage.length+" eligible sessions after warm-up. Net R after modeled fees/slippage; first non-gap breakout only, target still ahead; "+(pt.tapes[direct[2]]?.skipped??0)+" invalid or passed brackets skipped. Data through "+percentileData.through+".":"Percentile replay "+(percentileFailed?"unavailable.":"loading…");
+   $("fa-validation-summary").textContent=pct?"Causal percentile calibration from prior completed samples (minimum 10). No independent validation. Missing or incomplete minutes excluded.":"Full-sample historical replay. Independent validation is unavailable.";
    if(scorecard.parentElement!==headerStats)headerStats.append(scorecard);
    const scored=Array.from(trendSelect.options,option=>{
      const row=el("tr",""),title=el("th",option.textContent);
      title.scope="row";row.append(title);
      for(const [frame,label] of frames){
-       const sample=trendScoreRows(tape.tapes[option.value+":"+frame]?.rows??[]);
+       const sample=read(option.value,frame),available=!isPdhPercentile(option.value)||frame===60&&!!pt;
        const cell=el("td",""),button=el("button",sample.length?r(sum(sample)):"—");
        button.type="button";
        button.setAttribute("aria-label",option.textContent+" · "+label+" · "+sample.length+" resolved trades");
        button.setAttribute("aria-pressed",String(chosenCell(option.value,frame,option.value===id&&frame===tf)));
        button.append(el("small",sample.length+" trades"));
        addCellExpectancy(button,sum(sample),sample.length);
-       button.onclick=()=>{const cell=togglePick(option.value,frame);trendSelect.value=cell.id;trendFrame.value=String(cell.tf);limit=20;render();};
+       const basis=isPdhPercentile(option.value)?"Net":"Gross",tip=button.querySelector("small[title]");
+       if(tip)tip.title=basis+" expectancy: average R per resolved trade.";
+       button.setAttribute("aria-label",(button.getAttribute("aria-label")||"").replace(/(?:Net|Gross) expectancy/,basis+" expectancy"));
+       button.disabled=!available;
+       if(isPdhPercentile(option.value)&&available)button.append(el("small","Net R"));
+       button.onclick=()=>{if(isPdhPercentile(option.value)!==pct)clearPicks();const cell=togglePick(option.value,frame);trendSelect.value=cell.id;trendFrame.value=String(cell.tf);limit=20;render();};
        cell.append(button);row.append(cell);
      }
      return row;
@@ -9798,9 +9829,13 @@ setInterval(load,15*60*1000);
    const band=el("tr",""),bandTitle=el("th","Breakout close · No retest");
    bandTitle.colSpan=frames.length+1;band.append(bandTitle);
    band.className="fa-matrix-band";
-   $("trend-results-rows").replaceChildren(...scored.slice(0,4),band,...scored.slice(4));
-   renderSelection([id,activeOption.textContent,id,direction],tfLabel,tf,rows,sec(first),sec(last)+86400,coverage,{paperAnchor:"trend-reviewed-controls",directionalSelection:true,
-     mix:pickedMix((key,entryTf)=>{const o=Array.from(trendSelect.options).find(o=>o.value===key),g=tape.tapes[key+":"+entryTf];return o&&g?{label:o.textContent,rows:trendScoreRows(g.rows)}:null;})});
+   const pb=el("tr",""),ph=el("th","PDH percentile targets · Net R · 1H only");ph.colSpan=frames.length+1;pb.append(ph);pb.className="fa-matrix-band";
+   $("trend-results-rows").replaceChildren(...scored.slice(0,4),band,...scored.slice(4,8),pb,...scored.slice(8));
+   if(!coverage.length){headerStats.hidden=charts.hidden=fills.hidden=true;return;}
+   const mix=pickedMix((key,entryTf)=>{const o=Array.from(trendSelect.options).find(o=>o.value===key);return o&&isPdhPercentile(key)===pct?{label:o.textContent,rows:read(key,entryTf)}:null;});
+   const options={paperAnchor:"trend-reviewed-controls",directionalSelection:true,mix};
+   if(pct){options.disablePaper=true;options.cutoffOutcomes=true;options.monteCarlo=mix?.length>1?{}:mixedMonteCarlo([asset.value,id,percentileData.through,rows.length,sum(rows)].join("|"),rows,coverage);}
+   renderSelection([id,activeOption.textContent,id,direction],tfLabel,tf,rows,sec(first),sec(last)+86400,coverage,options);
  }
  let reversalMC,reversalMCPending,reversalMCFailed=false;
  function loadReversalMC(encoded){
@@ -9864,9 +9899,11 @@ setInterval(load,15*60*1000);
    $("mm-performance-markov").hidden=true;
    panel.removeAttribute("data-mm-basket");
    const vwap=book.value==="VWAP"&&window.miscMonkReviewedVwap?.assets.has(asset.value)?window.miscMonkReviewedVwapChoice?.get():null;
-   const wasVwap=panel.hasAttribute("data-vwap-reviewed");
+   const wasNet=returnBasis()==="net";
+   const isPercentile=book.value==="Trend Continuation"&&/^tc-pdh-p(?:10|50|95)$/.test(trendSelect.value)&&["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"].includes(asset.value);
    panel.toggleAttribute("data-vwap-reviewed",!!vwap);
-   if(wasVwap!==!!vwap)updateReturnCopy(!!vwap);
+   panel.toggleAttribute("data-percentile-reviewed",isPercentile);
+   if(wasNet!==(!!vwap||isPercentile))updateReturnCopy(!!vwap||isPercentile);
    if(!vwap)vwapMatrix.hidden=true;
    if(panel.dataset.resultsView==="forward")return;
    window.miscMonkClearManualPaperSelection?.();
@@ -10103,7 +10140,7 @@ setInterval(load,15*60*1000);
    const paperHost=$("manual-paper-setup");
    const anchor=$(options.paperAnchor??(basket&&book.value==="Failed Auction"?"manual-paper-home":isProfile?"vp-reviewed-frame-label":"manual-paper-home"));
    if(anchor.nextElementSibling!==paperHost)anchor.after(paperHost);
-   if(!panel.hasAttribute("data-vwap-reviewed")&&(basket||!options.disablePaper))window.miscMonkManualPaperSelection?.(asset.value,paperEvents,selectedFrame,paperLabel,book.value,!!basket);
+   if(!panel.hasAttribute("data-vwap-reviewed")&&!panel.hasAttribute("data-percentile-reviewed")&&(basket||!options.disablePaper))window.miscMonkManualPaperSelection?.(asset.value,paperEvents,selectedFrame,paperLabel,book.value,!!basket);
    const label=(allEvents?"All events · preview: ":emptyPicked?"Default preview · ":"")+selected[1]+" · "+tfLabel+" · Full sample";
    get("trend-context").textContent=label+" · "+selectedRows.length+" resolved "+(selectedRows.length===1?"trade":"trades")+" · by exit time";
    get("trend-result").textContent=selectedRows.length?r(sum(selectedRows)):"—";
@@ -10112,7 +10149,7 @@ setInterval(load,15*60*1000);
    plotScorecard(selectedRows);
    const markov=miscMonkTradeAnalytics;
    markov.renderMarkov($("mm-performance-markov"),markov.markovOutcomes(selectedRows,markov.utcSegments(coverage)),returnBasis(),label);
-   if(panel.hasAttribute("data-vwap-reviewed"))updateReturnCopy(true);
+   if(returnBasis()==="net")updateReturnCopy(true);
    if(options.qqq&&!options.monteCarlo){selectedMC.hidden=true;}
    else{
      plotSelectionMC(selectedRows,label,coverage);
