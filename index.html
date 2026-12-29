@@ -1808,7 +1808,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
           <option value="research-liquidity">Liquidity Trading</option>
           <option value="research-smc">SMC · Market Structure</option>
           <option value="research-ict">ICT · Time and Execution</option>
-          <option value="research-session">Session / Opening Range</option>
+          <option value="research-session">Session Smart</option>
           <option value="research-profile">Volume Profile / Value Migration</option>
         </optgroup>
         <optgroup label="Swing Trading" data-track="swing">
@@ -6347,7 +6347,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   window.miscMonkCatalogSelection=()=>catalogBook()?{id:catalogCurrent().id,frame:specificFrame()}:null;
   function currentResearch(){
     const book=catalogBook();
-    if(book)return {name:book.name,list:book.specs,key:catalogCurrent().id,archive:window.miscMonkCatalog?.archive(asset.value),catalog:true};
+    if(book)return {name:book.id==="research-session"?"Session Smart · legacy studies":book.name,list:book.specs,key:catalogCurrent().id,archive:window.miscMonkCatalog?.archive(asset.value),catalog:true};
     const f=cryptoFamily();
     if(f){const list=publicSpecs(f);return {name:playbook.value,list,key:cryptoKey[f]??list[0]?.id,archive:window.miscMonkCryptoHistory?.adapter(asset.value,f),crypto:true};}
     if(trendSelected())return {name:"Trend Continuation",list:trendSpecs,key:trendKey,archive:window.miscMonkTrend};
@@ -7200,8 +7200,8 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       "The Inner Circle Trader (ICT) playbook studies when price sweeps a reference level, shifts structure, or revisits a fair value gap. A fair value gap is the non-overlapping price interval between the first and third candles: the third candle’s low is above the first candle’s high in a bullish gap, or its high is below the first candle’s low in a bearish gap. Some events only qualify in a specified New York time window."
     ],
     "research-session": [
-      "What is Session / Opening Range?",
-      "An opening range is the high and low traded during a fixed period after a session opens. This playbook freezes those levels or a completed session’s range, then tests whether price breaks and holds an edge, returns inside it, or sweeps one side and moves toward the other."
+      "What is Session Smart?",
+      "Freeze the high and low of each of the previous two completed sessions. Asia uses the preceding New York and London ranges; London uses completed Asia and preceding New York; New York uses completed London and Asia. At any of those four fixed levels, a completed 1H close confirms either a breakout (continuation) or a sweep and reclaim (reversal). Use objective key-level stops and targets. New Session Smart setups are research candidates awaiting backtests; the legacy opening-range studies remain available separately."
     ],
     "swing-vcp": ["Volatility Contraction Pattern breakout","Look for progressively tighter pullbacks forming below resistance, then a breakout above the pattern pivot."],
     "swing-wedge-pop": ["Wedge Pop breakout","Look for price to tighten in a wedge during a pullback, then break through the upper boundary."],
@@ -7236,6 +7236,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       setSwingDefinition(!isSwing);
     }
     definitionText.textContent=intro;
+    const sessionSmart=rulebookName==="research-session"?sessionSmartDrafts.find(e=>e.id===rulebookEvent):null;
     const catalogEvent=MMCatalog.books[rulebookName]?.specs.find(e=>e.id===rulebookEvent&&visibleCatalogEvent(e));
     const isProfile=rulebookName==="research-profile", isTrend=rulebookName==="Trend Continuation";
     const directTrend=isTrend?trendDirect.find(x=>x.id===rulebookEvent):null;
@@ -7246,7 +7247,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     wickButton.setAttribute("aria-pressed",String(wickResearch));
     wickButton.textContent=wickResearch?"Show standard example":"Show wick-only example";
     const reviewed=rulebookName==="VWAP"&&reviewedVwap(rulebookEvent);
-    const compactGuide=!!failedExtreme||isProfile||isTrend||reviewed;
+    const compactGuide=!!failedExtreme||isProfile||isTrend||reviewed||!!sessionSmart;
     const selectedEvent=rulebookGroups().flatMap(group=>group.events).find(([id])=>id===rulebookEvent)?.[1];
     const context=byId("performance-guide-event");
     context.hidden=!selectedEvent;
@@ -7288,7 +7289,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
       syncPlayback();
       return;
     }
-    const model=failedExtreme?(wickResearch?wickResearchChart(failedExtreme.down):rangeFailureChart(failedExtreme,frame)):directTrend?trendDirectChart(directTrend,frame):isProfile?vpProfileGuide(rulebookEvent,frame):variantGuide?faVariantGuide(guide.variant,singleSide??"long",guideFrame).model:reclaimGuide?faExample(singleSide??"long",guideFrame):chartModel(rulebookName,rulebookEvent,frame,catalogEvent);
+    const model=sessionSmart?sessionSmartChart(sessionSmart):failedExtreme?(wickResearch?wickResearchChart(failedExtreme.down):rangeFailureChart(failedExtreme,frame)):directTrend?trendDirectChart(directTrend,frame):isProfile?vpProfileGuide(rulebookEvent,frame):variantGuide?faVariantGuide(guide.variant,singleSide??"long",guideFrame).model:reclaimGuide?faExample(singleSide??"long",guideFrame):chartModel(rulebookName,rulebookEvent,frame,catalogEvent);
     const signature=[rulebookName,rulebookEvent,catalogEvent&&!isProfile&&!model.studyFrame?"study":rulebookTiming,wickResearch?"wick-only":"standard"].join("|");
     if(playback?.signature!==signature){
       const displayStatic=reducedEventMotion.matches;
@@ -8130,7 +8131,41 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     ["guide-vp-rotate-long","Long · VAL → VAH · Inside-value rotation"],
     ["guide-vp-rotate-short","Short · VAH → VAL · Inside-value rotation"]
   ]);
-  const rulebookCatalogGroups=catalogGroups.map(g=>g.id==="research-profile"?{...g,events:[...profileEdgeDrafts,...g.events]}:g);
+  // New Session Smart definitions are separate from legacy engine IDs and results.
+  const sessionSmartDrafts=[];
+  const sessionSmartGroups=[["break","Session Breakout"],["reclaim","Session Sweep & Reclaim"]].map(([mode,title])=>{
+    const events=[];
+    for(const ref of [1,2])for(const down of [false,true]){
+      const side=down?"Short":"Long",edge=mode==="break"?(down?"low":"high"):(down?"high":"low");
+      const id="session-smart-"+mode+"-"+ref+"-"+side.toLowerCase();
+      const label=side+" · Prior session "+ref+" "+edge+" "+(mode==="break"?"breakout":"sweep & reclaim");
+      sessionSmartDrafts.push({id,label,mode,ref,down,edge,kind:"draft",group:"research-session"});
+      events.push([id,label]);
+    }
+    return {id:"session-smart-"+mode,title:"Research candidate · "+title,events};
+  });
+  function sessionSmartChart(spec){
+    const {mode,ref,down,edge}=spec,side=down?"short":"long",dir=down?"below":"above",opposed=down?"above":"below";
+    const refLabel="Prior session "+ref+" "+edge;
+    const isBreak=mode==="break";
+    const rows=[
+      ["Freeze reference levels","Session 1 = most recently completed named session; session 2 = the preceding completed named session. Freeze both highs and lows before the active session starts. Use only objectively available levels.",0],
+      [isBreak?"Confirm breakout":"Confirm sweep & reclaim",isBreak?"Price crosses "+refLabel+" from the other side and a completed 1H candle closes strictly "+dir+" it. A wick alone is insufficient.":"Price trades strictly "+opposed+" "+refLabel+" and a completed 1H candle closes strictly "+dir+" it, back inside the reference range.",2],
+      ["Entry","Enter "+side+" at the qualifying 1H candle close. Do not use an intrabar entry or wait for a separate lower-timeframe structure break.",3],
+      ["Objective Stop and target","Freeze the nearest eligible objective key level strictly "+opposed+" entry as stop and the next eligible objective key level strictly "+dir+" entry as target. Never use the signal candle extreme as the stop. Skip when a valid distinct bracket is unavailable.",6]
+    ];
+    return {profile:true,kind:"draft",down,rows,detail:"Session Smart · research candidate · 1H close · no validated results",
+      path:isBreak?[.73,.64,.48,.42,.39,.26,.12]:[.46,.69,.48,.42,.35,.24,.12],
+      levels:[[.57,refLabel],[isBreak?.79:.79,"Objective stop",3],[.12,"Next objective target",3]],
+      points:rows.map(x=>x[2]),rules:rows.map(x=>x[0]+": "+x[1]),shortLabels:rows.map(x=>x[0]),
+      assumptions:[
+        ["Reference mapping","Asia: previous New York (1) and London (2). London: completed Asia (1) and previous New York (2). New York: completed London (1) and Asia (2). Only completed, frozen ranges are eligible; respect session boundaries, daylight saving and trading holidays."],
+        ["Eligible key levels","Previous two completed session highs/lows, prior PDH, VAH, POC, VAL, PDL and precomputed P10/P50/P95 levels. Deduplicate equal prices. Select strict nearest levels on opposite sides of the entry, freeze them, and do not move the stop or target."],
+        ["Entry and invalidation","Use completed 1H closes only; skip a missing or invalid stop-target bracket. Evaluate subsequent minute bars; stop first if ordering is ambiguous. Exit at the trading-day cutoff if neither is reached. One position per asset; no automatic reversal or hedging."],
+        ["Status","Proposed rulebook only. Session Smart backtests and performance results are pending. Legacy opening-range and session-sweep results are not evidence for these new setups."]
+      ]};
+  }
+  const rulebookCatalogGroups=catalogGroups.flatMap(g=>g.id==="research-profile"?[{...g,events:[...profileEdgeDrafts,...g.events]}]:g.id==="research-session"?[...sessionSmartGroups,{...g,title:"Legacy opening-range studies"}]:[g]);
   const orderedRulebookGroups=playbookGroups.map(g=>g.id==="day"?{...g,events:[
     ...g.events.filter(([id])=>id==="research-profile"),...g.events.filter(([id])=>id!=="research-profile")
   ]}:g);
@@ -8142,6 +8177,7 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     if(rulebookName==="VWAP")return vwapGroups;
     if(rulebookName==="Order Flow Reversal")return reversalRulebookGroups;
     if(rulebookName==="Trend Continuation")return trendRulebookGroups;
+    if(rulebookName==="research-session")return rulebookCatalogGroups.filter(group=>group.id==="research-session"||group.id.startsWith("session-smart-"));
     return rulebookCatalogGroups.filter(group=>group.id===rulebookName);
   }
   const syncRulebookName=mountPerformancePicker("rulebook-playbook-choice",orderedRulebookGroups,value=>{
@@ -8181,10 +8217,12 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
     const profileEntryVariants=profile&&profileEdgeDrafts.has(rulebookEvent);
     const reversalEntryVariants=rulebookName==="Order Flow Reversal"&&rangeFailure.some(x=>x.id===rulebookEvent);
     const catalogSpec=catalogGuideStudies.has(rulebookName)?MMCatalog.specs[rulebookEvent]:null;
+    const sessionSmart=rulebookName==="research-session"&&sessionSmartDrafts.some(e=>e.id===rulebookEvent);
+    if(sessionSmart)rulebookTiming="original";
     const catalogStudy=!!catalogSpec&&hasEvent;
     const percentileGuide=rulebookName==="Trend Continuation"&&/^tc-pdh-p(?:10|50|95)$/.test(rulebookEvent);
     if(percentileGuide)rulebookTiming="original";
-    const timingHidden=percentileGuide||(study&&!showStudy&&!profileEntryVariants&&!reversalEntryVariants&&!catalogStudy)||!hasEvent;
+    const timingHidden=sessionSmart||percentileGuide||(study&&!showStudy&&!profileEntryVariants&&!reversalEntryVariants&&!catalogStudy)||!hasEvent;
     byId("rulebook-entry-label").textContent=showStudy||catalogStudy?"Study timeframe":"Entry timeframe";
     const frameGroup=byId("rulebook-entry-choice-group-guide-frames");
     if(frameGroup)frameGroup.textContent=showStudy?"Study timeframe":"Entry timeframe";
