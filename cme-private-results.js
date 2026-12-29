@@ -17,7 +17,7 @@ function label(v,required=true){
 function parse(file){
   const input=JSON.parse(file);
   assertion(record(input)&&input.version===1&&record(input.assets),'This is not a version 1 CME results bundle.');
-  const out={source:label(input.source),assets:Object.create(null),vwapOnly:input.kind==='reviewed-vwap'};
+  const out={source:label(input.source),assets:Object.create(null),vwapOnly:input.kind==='reviewed-vwap',sessionSmart:input.kind==='session-smart'};
   if(out.vwapOnly) {
     const base=['VWAP Hold','VWAP Cross','VWAP Failure'].flatMap(k=>['Long','Short'].map(side=>k+' · '+side));
     const rotations=[['−','Long'],['+','Short']].flatMap(([sign,side])=>[1,2,3].map(n=>sign+n+'σ Rejection → '+(n===1?'VWAP':sign+(n-1)+'σ')+' · '+side));
@@ -151,7 +151,7 @@ function dateScope(asset,mode='all',from=asset.start,to=asset.end){
 if(typeof module!=='undefined'&&module.exports)module.exports={parse,stats,makeSampler,dateScope};
 if(!root||!root.document)return;
 const doc=root.document, cache=new WeakMap(), performanceScopes=new WeakMap();
-let bundle=null, selection=null, generation=0, performance,research, mixScope='',resultsView='backtest';
+let bundle=null, sessionBundle=null, selection=null, generation=0, performance,research, mixScope='',resultsView='backtest';
 const mixes=new Map();
 const cellKey=c=>JSON.stringify([c.setup,c.timeframe]);
 function clearMix(){mixes.clear();mixScope='';}
@@ -290,13 +290,13 @@ function card(parent,title){
     box.importer=importer;box.switcher=switcher;
   }else box.append(heading,tools,msg,filters,body);
   parent.prepend(box);
-  clear.addEventListener('click',()=>{bundle=null;selection=null;clearMix();generation++;reset();render();});
+  clear.addEventListener('click',()=>{bundle=null;sessionBundle=null;selection=null;clearMix();generation++;reset();render();});
   file.addEventListener('change',async()=>{
     const f=file.files?.[0];file.value='';if(!f)return;
     try{
       assertion(f.size<=64*1024*1024,'Use a results JSON up to 64 MB.');
-      const fresh=parse(await f.text());bundle=combine(bundle,fresh);selection=null;clearMix();generation++;reset();render();
-    }catch(e){msg.textContent='File not loaded. '+e.message+(bundle?' The previous file is still loaded.':'');}
+      const fresh=parse(await f.text());if(fresh.sessionSmart){assertion(Object.values(fresh.assets).every(a=>a.cohorts.length===8&&a.cohorts.every(c=>c.playbook==='Session Smart'&&c.timeframe==='1H'&&c.rBasis==='net')),'Invalid Session Smart cohort set.');sessionBundle=fresh;selection={symbol:byId('asset').value,book:'Session Smart'};}else{bundle=combine(bundle,fresh);selection=null;}clearMix();generation++;reset();render();
+    }catch(e){msg.textContent='File not loaded. '+e.message+(bundle||sessionBundle?' The previous file is still loaded.':'');}
   });
   return {box,heading,msg,filters,body,clear};
 }
@@ -469,22 +469,25 @@ function resultMatrix(to, a, book, current, jump){
 function render(){
   if(!performance||!research)return;
   generation++;
-  const symbol=byId('asset').value,cme=assets.includes(symbol), a=bundle?.assets[symbol];
+  const symbol=byId('asset').value,cme=assets.includes(symbol), baseAsset=bundle?.assets[symbol], smartAsset=sessionBundle?.assets[symbol];
+  const books=[...new Set([...(baseAsset?.cohorts??[]),...(smartAsset?.cohorts??[])].map(c=>c.playbook))];
+  if(selection?.symbol!==symbol){selection={symbol};clearMix();}
+  if(!books.includes(selection.book))selection.book=books[0];
+  const a=selection.book==='Session Smart'?smartAsset:baseAsset, activeBundle=selection.book==='Session Smart'?sessionBundle:bundle;
   for(const [target,page] of [[performance,'Performance'],[research,'Research']]){
     target.box.hidden=!cme;
     target.filters.replaceChildren();target.body.replaceChildren();
     if(!cme)continue;
     if(page==='Performance'){
       target.heading.replaceChildren(doc.createTextNode('Playbook performance '),el('span','comparison-note','· '+symbol));
-      if(!bundle||!a)target.box.importer.open=true;
+      if(!a)target.box.importer.open=true;
       for(const b of target.box.switcher.children)b.setAttribute('aria-pressed',String(b.dataset.cmeResults===resultsView));
     }else target.heading.textContent=symbol+' · '+page;
-    target.clear.hidden=!bundle;
-    target.msg.textContent=a?(bundle.source+' · '+a.start+' to '+a.end+' (CME trade dates). '+(a.note?a.note+' ':'')+'Private file loaded for this page only.'):(bundle?'No results for '+symbol+' in this file. ':'No private results loaded. ')+'Download the JSON from the private repo and open it here. Nothing is uploaded or stored by this page.';
+    target.clear.hidden=!bundle&&!sessionBundle;
+    target.msg.textContent=a?(activeBundle.source+' · '+a.start+' to '+a.end+' (CME trade dates). '+(a.note?a.note+' ':'')+'Private file loaded for this page only.'):(bundle||sessionBundle?'No results for '+symbol+' in this file. ':'No private results loaded. ')+'Download the JSON from the private repo and open it here. Nothing is uploaded or stored by this page.';
   }
   if(!cme||!a)return;
-  if(selection?.symbol!==symbol){selection={symbol};clearMix();}
-  const books=[...new Set(a.cohorts.map(c=>c.playbook))];
+  // Source-specific coverage remains separate for the Session Smart import.
   const period=performanceScopes.get(a)??{mode:'all',view:a};
   const update=(key,value)=>{clearMix();selection[key]=value;reset();render();};
   for(const [target,page] of [[performance,'Performance'],[research,'Research']]){
