@@ -1862,6 +1862,7 @@ status.textContent=(stale?"Check overdue. Last verified ":"Last verified ")+date
   </div>
     <p class="comparison-note" id="playbook-live-match" hidden></p><button type="button" id="fa-directional-view" hidden>Show legacy research</button><label id="vp-reviewed-side-label" hidden>Event <select id="vp-reviewed-side"><option value="vp-edge|long">Long · VAL Rejection → POC</option><option value="vp-edge|short">Short · VAH Rejection → POC</option><option value="vp-rotation|long">Long · VAL → VAH inside-value rotation</option><option value="vp-rotation|short">Short · VAH → VAL inside-value rotation</option><option value="vp-migrate|both">Developing Value Migrates</option></select></label>
       <label id="vp-reviewed-frame-label" hidden>Entry timeframe <select id="vp-reviewed-frame"><option value="60">1H close</option><option value="1">1m BOS/CHoCH</option><option value="2">2m BOS/CHoCH</option><option value="3">3m BOS/CHoCH</option><option value="5">5m BOS/CHoCH</option><option value="15">15m BOS/CHoCH</option></select></label><p class="comparison-note" id="fa-legacy-note" hidden>Legacy Failed Auction research: no 1H candle-color requirement. The old POC-retest variant can fill on touch.</p>
+    <div id="session-smart-controls" class="fa-mc-selectors" hidden><span>Entry timeframe · 1H close</span><fieldset id="session-smart-lookback" class="fa-directional-day-options"><legend>Lookback</legend><button type="button" data-smart-days="5">5D</button><button type="button" data-smart-days="11">11D</button><button type="button" data-smart-days="22">22D</button><button type="button" data-smart-days="55">55D</button><button type="button" data-smart-days="100">100D</button><button type="button" data-smart-days="200">200D</button><button type="button" data-smart-days="all" aria-pressed="true">Full</button></fieldset></div>
     <div id="trend-reviewed-controls" class="fa-mc-selectors" hidden>
       <label id="trend-reviewed-event-label">Event <select id="trend-reviewed-event"><optgroup label="Breakout → Retest">
         <option value="tc-pdh-long">PDH breakout → retest · Long</option>
@@ -2254,21 +2255,22 @@ function miscMonkTradeSharpe(values){
   <div class="fa-structure-scroll"><table aria-labelledby="trend-results-title"><thead><tr><th scope="col">Event</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="trend-results-rows"></tbody></table></div>
   <p class="comparison-note">Legacy rows show gross R before fees. PDH percentile rows show net R after modeled fees and slippage; 1H only. Select a percentile row to view its own metrics and Monte Carlo.</p>
 </section>
+<section id="session-smart-results-matrix" aria-labelledby="session-smart-results-title" hidden><h4 id="session-smart-results-title">Playbook events</h4><div class="fa-structure-scroll"><table aria-labelledby="session-smart-results-title"><thead><tr><th scope="col">Event</th><th scope="col">1H close</th><th scope="col">Target hit rate</th><th scope="col">Win rate</th></tr></thead><tbody id="session-smart-results-rows"></tbody></table></div><p class="comparison-note">Select an event to update the scorecard, Monte Carlo, Markov and fills. Net R includes modeled costs. Each event is tested independently.</p></section>
 <section id="vwap-results-matrix" aria-labelledby="vwap-results-title" hidden>
   <h4 id="vwap-results-title">Playbook events</h4>
   <div class="fa-structure-scroll"><table aria-labelledby="vwap-results-title"><thead><tr><th scope="col">Event</th><th scope="col">1H</th><th scope="col">1m</th><th scope="col">2m</th><th scope="col">3m</th><th scope="col">5m</th><th scope="col">15m</th></tr></thead><tbody id="vwap-results-rows"></tbody></table></div>
   <p class="comparison-note">Each cell shows net R after modeled costs, resolved trades, and net expectancy per trade. Select cells to update the scorecard, charts, and Monte Carlo. A dash means no resolved trades.</p>
 </section>
 <style>
-#panel-performance :is(#trend-reviewed-controls,#trend-reviewed-event-label,#trend-reviewed-frame-label,#trend-reviewed-guide,:is(#trend-results-matrix,#vwap-results-matrix))[hidden]{display:none!important}
+#panel-performance :is(#trend-reviewed-controls,#trend-reviewed-event-label,#trend-reviewed-frame-label,#trend-reviewed-guide,:is(#trend-results-matrix,#vwap-results-matrix,#session-smart-results-matrix))[hidden]{display:none!important}
 #panel-performance #trend-reviewed-controls{margin:5px 0}
-#panel-performance :is(#trend-results-matrix,#vwap-results-matrix){margin:8px 0;background:transparent;box-shadow:none}
-#panel-performance :is(#trend-results-title,#vwap-results-title){margin:3px 0;color:var(--perf-gold)}
-#panel-performance :is(#trend-results-matrix,#vwap-results-matrix) th{text-align:left}
-#panel-performance :is(#trend-results-matrix,#vwap-results-matrix) td{text-align:center}
-#panel-performance :is(#trend-results-matrix,#vwap-results-matrix) button{width:100%;background:transparent;border-color:transparent;font:inherit}
-#panel-performance :is(#trend-results-matrix,#vwap-results-matrix) button:is(:hover,[aria-pressed="true"]){background:#edce9910;border-color:#edce9980}
-#panel-performance :is(#trend-results-matrix,#vwap-results-matrix) button small{display:block;color:var(--perf-muted)}
+#panel-performance :is(#trend-results-matrix,#vwap-results-matrix,#session-smart-results-matrix){margin:8px 0;background:transparent;box-shadow:none}
+#panel-performance :is(#trend-results-title,#vwap-results-title,#session-smart-results-title){margin:3px 0;color:var(--perf-gold)}
+#panel-performance :is(#trend-results-matrix,#vwap-results-matrix,#session-smart-results-matrix) th{text-align:left}
+#panel-performance :is(#trend-results-matrix,#vwap-results-matrix,#session-smart-results-matrix) td{text-align:center}
+#panel-performance :is(#trend-results-matrix,#vwap-results-matrix,#session-smart-results-matrix) button{width:100%;background:transparent;border-color:transparent;font:inherit}
+#panel-performance :is(#trend-results-matrix,#vwap-results-matrix,#session-smart-results-matrix) button:is(:hover,[aria-pressed="true"]){background:#edce9910;border-color:#edce9980}
+#panel-performance :is(#trend-results-matrix,#vwap-results-matrix,#session-smart-results-matrix) button small{display:block;color:var(--perf-muted)}
 #panel-performance[data-trend-reviewed] #performance-selection{display:none!important}
 #panel-performance[data-trend-reviewed] #fa-directional-fills:not([hidden]){display:block!important}
 </style>
@@ -2487,6 +2489,7 @@ function archive(symbol){
  ensure();
  return {failed:()=>failed,bounds:()=>data?.[symbol]?[data[symbol].start,data[symbol].end]:null,
   coverage:(a,b)=>data?.[symbol]?.coverage.filter(t=>t>=a&&t<b).length,
+  dates:(a,b)=>data?.[symbol]?.coverage.filter(t=>t>=a&&t<b),
   read(id,frame,a,b){
    const p=data?.[symbol]?.tapes[id];if(!p||frame!==60)return null;
    return {rows:p.rows.filter(r=>r.signal>=a&&r.signal<b),skip:p.skip.filter(r=>r[0]>=a&&r[0]<b),observations:[]};
@@ -8720,7 +8723,8 @@ selectHistory.addEventListener("change",renderHistory);get("fa-structure-histori
   document.addEventListener("miscmonk:trend-history",()=>{if(trendSelected()&&trendSpecs.length)render();});
   document.addEventListener("miscmonk:catalog-history",()=>{if(catalogBook())render();});
   document.addEventListener("miscmonk:session-smart-history",()=>{if(smartSelected())render();});
-  window.miscMonkOpenSessionSmart=id=>{if(!MMCatalog.assets[asset.value]||!window.miscMonkSessionSmart.isId(id))return;catalogKeys["research-session"]=id;structureDefaults["research-session"]="original";selectOption(playbook,"research-session");selectOption(timing,"original");byId("tab-performance").click();refresh();};
+  window.miscMonkSessionSmartChoice={get:()=>smartSelected()?{id:catalogCurrent().id,frame:60}:null,set:id=>{if(!smartSelected()||!window.miscMonkSessionSmart.isId(id))return;catalogKeys["research-session"]=id;timing.value="original";syncEntry();syncEvent(id,false,"",catalogEventTracks(catalogBook()));limit=20;render();document.dispatchEvent(new Event("miscmonk:catalog-selection"));}};
+  window.miscMonkOpenSessionSmart=id=>{if(!MMCatalog.assets[asset.value]||!window.miscMonkSessionSmart.isId(id))return;catalogKeys["research-session"]=id;structureDefaults["research-session"]="original";selectOption(playbook,"research-session");selectOption(timing,"original");byId("tab-performance").click();refresh();document.dispatchEvent(new Event("miscmonk:catalog-selection"));};
   document.addEventListener("miscmonk:crypto-history",()=>{if(cryptoFamily())render();});
   document.addEventListener("miscmonk:hourly-history",()=>{if(isNetResearch()&&specificFrame()===60)render();});
   new ResizeObserver(drawChart).observe(canvas);
@@ -9304,12 +9308,25 @@ setInterval(load,15*60*1000);
 <style>
 #panel-performance[data-fa-directional] :is(#fa-date-controls,#performance-scope,#fa-paper-results,#mm-stop-unavailable,#playbook-live-match,#fa-stats-toggle,#fa-log-toggle,#fa-monte-carlo-toggle,#fa-monte-carlo){display:none}
 #panel-performance[data-fa-directional] :is(#fa-directional-view,#fa-forward-toggle,#outlier-events-toggle){display:none!important}
-#panel-performance[data-vwap-reviewed] :is(#manual-paper-setup,#fa-trend-export){display:none!important}
-#panel-performance[data-fa-directional]:not([data-vp-reviewed]):not([data-rf-reviewed]):not([data-trend-reviewed]):not([data-vwap-reviewed]) #fa-directional-fills{display:none!important}
+#panel-performance:is([data-vwap-reviewed],[data-session-smart-reviewed]) :is(#manual-paper-setup,#fa-trend-export){display:none!important}
+#panel-performance[data-session-smart-reviewed] .performance-picker:has(#performance-entry-choice){display:none!important}
+#panel-performance #session-smart-controls[hidden]{display:none!important}
+#panel-performance #session-smart-controls{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;color:var(--perf-muted);font-size:11px}
+#panel-performance #session-smart-lookback{display:flex;align-items:center;gap:4px;flex-wrap:wrap;border:0;padding:0;margin:0;min-width:0}
+#panel-performance #session-smart-lookback legend{float:left;margin-right:6px;font-size:11px}
+#panel-performance #session-smart-lookback button{padding:3px 7px;min-height:28px;background:transparent;border:1px solid var(--perf-line)}
+#panel-performance #session-smart-lookback button[aria-pressed="true"]{border-color:var(--perf-gold);color:var(--perf-gold)}
+#panel-performance #session-smart-results-matrix :is(table,tbody,tr,td,th){background:transparent;box-shadow:none}
+#panel-performance #session-smart-results-matrix table{width:100%;min-width:0;table-layout:fixed;font-variant-numeric:tabular-nums}
+#panel-performance #session-smart-results-matrix tr>:first-child{width:40%;text-align:left;white-space:normal;overflow-wrap:anywhere}
+#panel-performance #session-smart-results-matrix :is(td,th):not(:first-child){text-align:center;white-space:normal}
+#panel-performance #session-smart-results-matrix small{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:600px){#panel-performance #session-smart-results-matrix :is(td,th){font-size:10px;padding:3px 2px}#panel-performance #session-smart-results-matrix button{white-space:normal;min-width:0;padding:3px 2px}}
+#panel-performance[data-fa-directional]:not([data-vp-reviewed]):not([data-rf-reviewed]):not([data-trend-reviewed]):not([data-vwap-reviewed]):not([data-session-smart-reviewed]) #fa-directional-fills{display:none!important}
 #panel-performance :is(#vp-reviewed-side-label,#vp-reviewed-frame-label)[hidden]{display:none}
 #panel-performance :is(#vp-reviewed-side-label,#vp-reviewed-frame-label){display:flex;align-items:center;gap:5px;font-size:11px}
 #panel-performance :is(#vp-reviewed-side,#vp-reviewed-frame){padding:3px 5px;min-height:27px;font:inherit;max-width:100%}
-#panel-performance[data-fa-directional]:not([data-vwap-reviewed]) .performance-controls :is(.performance-picker:has(#performance-event),.performance-picker:has(#performance-entry-choice)){display:none}
+#panel-performance[data-fa-directional]:not([data-vwap-reviewed]):not([data-session-smart-reviewed]) .performance-controls :is(.performance-picker:has(#performance-event),.performance-picker:has(#performance-entry-choice)){display:none}
 #panel-performance :is(#fa-directional-view,#fa-legacy-note){justify-self:start}
 #panel-performance :is(#fa-directional-view,#fa-legacy-note,#fa-directional-table,#fa-directional-fills,#fa-directional-more,#fa-directional-filters)[hidden]{display:none}
 #fa-directional-return-wrap[hidden]{display:none}
@@ -9936,8 +9953,11 @@ setInterval(load,15*60*1000);
    display();
  }
  const charts=get("charts"),scorecard=get("scorecard"),headerStats=$("fa-header-stats");
- const vwapMatrix=$("vwap-results-matrix");
- const returnBasis=()=>panel.hasAttribute("data-vwap-reviewed")||panel.hasAttribute("data-percentile-reviewed")?"net":"gross";
+ const vwapMatrix=$("vwap-results-matrix"),smartMatrix=$("session-smart-results-matrix"),smartControls=$("session-smart-controls");
+ let smartDays="all";
+ const smartLookback=$("session-smart-lookback");
+ smartLookback.addEventListener("click",ev=>{const b=ev.target.closest("button[data-smart-days]");if(!b)return;smartDays=b.dataset.smartDays;for(const x of smartLookback.querySelectorAll("button"))x.setAttribute("aria-pressed",String(x===b));clearPicks();limit=20;render();});
+ const returnBasis=()=>panel.hasAttribute("data-vwap-reviewed")||panel.hasAttribute("data-percentile-reviewed")||panel.hasAttribute("data-session-smart-reviewed")?"net":"gross";
  // Keep the shared tables, metric hints and chart captions on the same return basis as the selected replay.
  const returnCopy=[...scorecard.querySelectorAll(".fa-metric-label,[data-explanation],small"),
    ...$("fa-directional-trend").querySelectorAll("h4"),$("fa-underwater").querySelector("p"),
@@ -10035,6 +10055,26 @@ setInterval(load,15*60*1000);
  function trendScoreRows(trades){
    return trades.map(t=>[t.entryAt,t.exitAt%86400===0&&t.exitAt>t.entryAt?t.exitAt-1:t.exitAt,Number(t.outcome==="target"),t.side*(t.exit-t.entry)/t.unit,
      t.side===1?"long":"short",null,t.entry,t.stop,t.target,t.outcome,t.amb,t.exit]);
+ }
+ function renderSessionSmart(selection){
+   table.hidden=vpMatrix.hidden=rfMatrix.hidden=trendMatrix.hidden=vwapMatrix.hidden=true;
+   const a=window.miscMonkSessionSmart.archive(asset.value),bounds=a.bounds();
+   smartMatrix.hidden=charts.hidden=headerStats.hidden=!bounds;fills.hidden=true;
+   if(!bounds){status.textContent=a.failed()?"Verified Session Smart replay unavailable.":"Loading Session Smart history…";return;}
+   const [first,end]=bounds,start=smartDays==="all"?first:Math.max(first,end-Number(smartDays)*86400),coverage=(a.dates(start,end)??[]).map(date);
+   const sampleLabel=smartDays==="all"?"Full sample":"Last "+smartDays+"D";
+   const items=window.miscMonkSessionSmart.specs,active=items.find(e=>e.id===selection.id);if(!active)return;
+   const rowsFor=id=>(a.read(id,60,start,end)?.rows??[]).filter(t=>Number.isFinite(t.netR)).map(t=>{const row=[t.entryAt,t.exitAt>t.entryAt&&t.exitAt%86400===0?t.exitAt-1:t.exitAt,Number(t.outcome==="target"),t.netR,t.side===1?"long":"short",null,t.entry,t.stop,t.target,t.outcome,t.amb,t.exit];row.actualExit=t.exitAt;row.trigger=t.trigger;return row;});
+   const rows=rowsFor(active.id);
+   status.textContent=sampleLabel+" · "+date(start)+" to "+date(end-86400)+" UTC · "+coverage.length+" verified sessions after calibration. 1H close · nearest frozen objective stop/target · net R, including modeled fees and exit slippage. Independent setups; no automatic trades.";
+   $("fa-validation-status").textContent="Not yet validated";$("fa-validation-status").dataset.evidence="not-tested";$("fa-validation-summary").textContent="Historical causal replay; no independent validation. Earlier calibration and incomplete days are excluded; selected events are not pooled.";
+   if(scorecard.parentElement!==headerStats)headerStats.append(scorecard);
+   const body=$("session-smart-results-rows"),pct=(n,d)=>d?(100*n/d).toFixed(1)+"%":"—";
+   const groups=[["break","Session Breakout"],["reclaim","Session Sweep & Reclaim"]];
+   body.replaceChildren(...groups.flatMap(([mode,label])=>{const band=el("tr",""),title=el("th",label);band.className="fa-matrix-band";title.colSpan=4;band.append(title);return [band,...items.filter(e=>e.mode===mode).map(e=>{
+     const sample=rowsFor(e.id),result=el("tr",""),name=el("th",e.label);name.scope="row";const cell=el("td",""),btn=el("button",sample.length?r(sum(sample)):"—");btn.type="button";btn.setAttribute("aria-pressed",String(e.id===active.id));btn.setAttribute("aria-label",e.label+" · "+sample.length+" resolved trades");btn.append(el("small",sample.length+" trades"));addCellExpectancy(btn,sum(sample),sample.length);btn.onclick=()=>{clearPicks();limit=20;window.miscMonkSessionSmartChoice.set(e.id);};cell.append(btn);result.append(name,cell,el("td",pct(sample.filter(r=>r[2]).length,sample.length)),el("td",pct(sample.filter(r=>r[3]>0).length,sample.length)));return result;})];}));
+   const token=[asset.value,"session-smart-net",active.id,start,end,rows.length,sum(rows)].join("|");
+   renderSelection([active.id,active.label,active.id,active.side===1?"long":"short"],"1H close",60,rows,start,end,coverage,{disablePaper:true,directionalSelection:true,cutoffOutcomes:true,paperAnchor:"session-smart-controls",sampleLabel,monteCarlo:mixedMonteCarlo(token,rows,coverage)});
  }
  function renderReviewedVwap(selection){
    table.hidden=vpMatrix.hidden=rfMatrix.hidden=trendMatrix.hidden=true;
@@ -10204,11 +10244,13 @@ setInterval(load,15*60*1000);
    $("mm-performance-markov").hidden=true;
    panel.removeAttribute("data-mm-basket");
    const vwap=book.value==="VWAP"&&window.miscMonkReviewedVwap?.assets.has(asset.value)?window.miscMonkReviewedVwapChoice?.get():null;
+   const smart=book.value==="research-session"&&window.miscMonkSessionSmartChoice?.get();
    const wasNet=returnBasis()==="net";
    const isPercentile=book.value==="Trend Continuation"&&/^tc-pdh-p(?:10|50|95)$/.test(trendSelect.value)&&["XAUTUSD","BTCUSD","ETHUSD","SOLUSD"].includes(asset.value);
    panel.toggleAttribute("data-vwap-reviewed",!!vwap);
    panel.toggleAttribute("data-percentile-reviewed",isPercentile);
-   if(wasNet!==(!!vwap||isPercentile))updateReturnCopy(!!vwap||isPercentile);
+   panel.toggleAttribute("data-session-smart-reviewed",!!smart);smartControls.hidden=!smart;if(!smart)smartMatrix.hidden=true;
+   if(wasNet!==(!!vwap||isPercentile||!!smart))updateReturnCopy(!!vwap||isPercentile||!!smart);
    if(!vwap)vwapMatrix.hidden=true;
    if(panel.dataset.resultsView==="forward")return;
    window.miscMonkClearManualPaperSelection?.();
@@ -10220,7 +10262,7 @@ setInterval(load,15*60*1000);
    $("trend-reviewed-event-label").hidden=$("trend-reviewed-frame-label").hidden=$("trend-reviewed-guide").hidden=!trend;
    panel.toggleAttribute("data-trend-reviewed",trend);
    trendMatrix.hidden=!trend;
-   const show=fa&&active||profile||rf||trend||!!vwap;
+   const show=fa&&active||profile||rf||trend||!!vwap||!!smart;
    $("rf-performance-controls").hidden=!rfSupported;
    $("rf-event-control").hidden=$("rf-rulebook").hidden=!rf;
    panel.toggleAttribute("data-rf-reviewed",rf);
@@ -10232,14 +10274,15 @@ setInterval(load,15*60*1000);
    frameLabel.firstChild.textContent=vpMode==="vp-migrate"?"Study timeframe ":"Entry timeframe ";
    for(const option of vpFrame.options)option.textContent=option.value==="60"?(vpMode==="vp-migrate"?"1H study":"1H close"):option.value+(vpMode==="vp-migrate"?"m study":"m BOS/CHoCH");
    panel.toggleAttribute("data-vp-reviewed",show&&profile);
-   card.setAttribute("aria-label",vwap?"Reviewed VWAP results":rf?"Reviewed reversal results":trend?"Reviewed Trend Continuation results":profile?"Volume Profile results":"Failed Auction results");
+   card.setAttribute("aria-label",smart?"Session Smart results":vwap?"Reviewed VWAP results":rf?"Reviewed reversal results":trend?"Reviewed Trend Continuation results":profile?"Volume Profile results":"Failed Auction results");
    view.hidden=!fa;view.textContent=active?"Show legacy research":"Show reviewed results";
    $("fa-legacy-note").hidden=!fa||active;panel.toggleAttribute("data-fa-directional",show);card.hidden=!show;
-   eventPicker.hidden=!!vwap||profile||rf||trend||!show||!!bundle&&!bundle.assets[asset.value];
+   eventPicker.hidden=!!smart||!!vwap||profile||rf||trend||!show||!!bundle&&!bundle.assets[asset.value];
    $("fa-reviewed-timeframe-label").hidden=eventPicker.hidden;
    faTimeframe.value=String(frame);
    headerStats.hidden=!show||!bundle?.assets[asset.value];
    if(!show||panel.hidden)return;
+   if(smart){renderSessionSmart(smart);return;}
    if(vwap){renderReviewedVwap(vwap);return;}
    if(rf){renderRangeFailure();return;}
    if(trend){renderReviewedTrend();return;}
@@ -10446,7 +10489,7 @@ setInterval(load,15*60*1000);
    const anchor=$(options.paperAnchor??(basket&&book.value==="Failed Auction"?"manual-paper-home":isProfile?"vp-reviewed-frame-label":"manual-paper-home"));
    if(anchor.nextElementSibling!==paperHost)anchor.after(paperHost);
    if(!panel.hasAttribute("data-vwap-reviewed")&&!panel.hasAttribute("data-percentile-reviewed")&&(basket||!options.disablePaper))window.miscMonkManualPaperSelection?.(asset.value,paperEvents,selectedFrame,paperLabel,book.value,!!basket);
-   const label=(allEvents?"All events · preview: ":emptyPicked?"Default preview · ":"")+selected[1]+" · "+tfLabel+" · Full sample";
+   const label=(allEvents?"All events · preview: ":emptyPicked?"Default preview · ":"")+selected[1]+" · "+tfLabel+" · "+(options.sampleLabel??"Full sample");
    get("trend-context").textContent=label+" · "+selectedRows.length+" resolved "+(selectedRows.length===1?"trade":"trades")+" · by exit time";
    get("trend-result").textContent=selectedRows.length?r(sum(selectedRows)):"—";
    plot(selectedRows,start,end,label,coverage);
@@ -10485,6 +10528,8 @@ setInterval(load,15*60*1000);
  document.addEventListener("miscmonk:vwap-reviewed-history",e=>{
    if(book.value==="VWAP"&&e.detail.symbol===asset.value)render();
  });
+ document.addEventListener("miscmonk:catalog-selection",()=>{if(book.value==="research-session"){clearPicks();limit=20;render();}});
+ document.addEventListener("miscmonk:session-smart-history",()=>{if(book.value==="research-session")render();});
  more.addEventListener("click",()=>{limit+=20;render();});
  new MutationObserver(render).observe(panel,{attributes:true,attributeFilter:["hidden"]});
  if(new URLSearchParams(location.search).get("playbook")==="volume-profile"){
@@ -10575,7 +10620,7 @@ main>#panel-performance{
 #panel-performance :is(button[data-paper-candidate="challenger"],.fa-candidate-challenger){--fa-candidate-line:#a9caf4;--fa-candidate-fill:#a9caf424}
 #panel-performance #fa-directional-table .fa-matrix-windows button[data-paper-candidate]{background:var(--fa-candidate-fill);border-color:var(--fa-candidate-line)}
 #panel-performance #fa-directional-table .fa-matrix-windows button[data-paper-candidate][aria-pressed="true"]{background:var(--fa-candidate-fill);border-color:var(--fa-candidate-line);box-shadow:inset 0 -2px var(--perf-gold)}
-#panel-performance[data-mm-basket] :is(#fa-directional-table,#vp-results-matrix,#rf-results-matrix,:is(#trend-results-matrix,#vwap-results-matrix)) button[aria-pressed="true"]{outline:1px solid var(--perf-gold);outline-offset:-2px}
+#panel-performance[data-mm-basket] :is(#fa-directional-table,#vp-results-matrix,#rf-results-matrix,:is(#trend-results-matrix,#vwap-results-matrix,#session-smart-results-matrix)) button[aria-pressed="true"]{outline:1px solid var(--perf-gold);outline-offset:-2px}
 #panel-performance #fa-paper-candidate-legend{display:none;flex-wrap:wrap;align-items:center;gap:5px 12px;margin-top:12px;padding-top:8px;border-top:1px solid var(--perf-line);color:var(--perf-muted);font-size:11px}
 #panel-performance[data-fa-directional]:not([data-results-view="forward"]):has(#fa-directional-table:not([hidden]) button[data-paper-candidate])>#fa-paper-candidate-legend{display:flex}
 #fa-paper-candidate-legend>span{display:inline-flex;align-items:center;gap:5px}
