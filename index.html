@@ -11543,6 +11543,64 @@ main>#panel-performance{
   const fields=['Asset','Playbook','Setup',...windows.flatMap(w=>metrics.map(m=>w+' '+m))];
   const storageKey='miscmonk.edge-shortlist.2026-2027.v2';
   const privateURL='https://github.com/miscmonksouljourney-del/miscmonk-data-engine/blob/main/research/2027/MiscMonk_2026_to_2027_Edge_Analytics.csv';
+  // Match objective levels used by the replay; filtering does not calculate
+  // a conditional probability for touches of the selected level.
+  const structural=['PDH','VAH','POC','VAL','PDL'],percentiles=['P10','P50','P95'];
+  const keySections=[
+    ['Structural levels',structural.map(k=>[k,k])],
+    ['P-levels · all anchors',percentiles.map(k=>[k,k+' · all anchors'])],
+    ['P-levels · exact anchor',structural.flatMap(a=>percentiles.map(p=>[a+' '+p,a+' '+p]))],
+    ['VWAP / other',[['VWAP-family','VWAP · all bands'],['VWAP','VWAP'],...[-3,-2,-1,1,2,3].map(k=>['VWAP '+(k>0?'+':'')+k+'σ','VWAP '+(k>0?'+':'')+k+'σ']),['FVG 50%','FVG 50% midpoint']]]
+  ];
+  const keyLabel=k=>keySections.flatMap(x=>x[1]).find(x=>x[0]===k)?.[1]||'All key levels';
+  function levelLinks(x){
+    const s=x.Setup.replace(/−/g,'-').trim(),p=x.Playbook,items=[];
+    const link=(level,role)=>{if(level&&!items.some(q=>q.level===level&&q.role===role))items.push({level,role});};
+    const band=n=>n===0?'VWAP':'VWAP '+(n>0?'+':'')+n+'σ';
+    const fixedStop={PDH:'VAH',PDL:'VAL',VAH:'POC',VAL:'POC'};
+    let m;
+    if(p==='Failed Auction'){
+      const levels=[...s.matchAll(/\b(PDH|VAH|POC|VAL|PDL)\b/g)].map(z=>z[1]);
+      if(levels.length>=3){link(levels[0],'Sequence origin');link(levels[1],'Trigger');link(levels.at(-1),'Target');link(levels.at(-1)==='VAH'?'VAL':'VAH','Stop');}
+      else if(levels.length===2){const [a,b]=levels;link(a,'Trigger');link(b,'Target');link(a==='VAH'?'PDH':a==='VAL'?'PDL':null,'Stop');if((a==='VAH'&&b==='VAL')||(a==='VAL'&&b==='VAH'))link('POC','Rotation path');}
+    }else if(p==='Trend Continuation'){
+      if(m=s.match(/^(PDH|PDL|VAH|VAL)\s+breakout\s*→\s*(P10|P50|P95)\b/)){
+        link(m[1],'Trigger');link(m[1]+' '+m[2],'Target');link(fixedStop[m[1]],'Stop');
+      }else if(m=s.match(/^(PDH|PDL|VAH|VAL)\s+(P10|P50|P95)\s*→\s*(PDH|VAH|POC|VAL|PDL|P10|P50|P95)\b/)){
+        link(m[1]+' '+m[2],'Trigger');link(/^P(?:10|50|95)$/.test(m[3])?m[1]+' '+m[3]:m[3],'Target');link(m[1],'Stop');
+      }else if(m=s.match(/^(PDH|PDL|VAH|VAL)\s+P95\s+continuation\b/)){
+        link(m[1]+' P95','Trigger');link(m[1]+' P50','Stop');
+      }else if(m=s.match(/^(PDH|PDL|VAH|VAL)\s+(?:breakout|retest)\b/)){
+        link(m[1],'Trigger');link(fixedStop[m[1]],'Stop');if(m[1]==='VAH')link('PDH','Target');if(m[1]==='VAL')link('PDL','Target');
+      }
+    }else if(p==='Orderflow Reversal'){
+      if(m=s.match(/^(PDH|PDL|VAH|VAL)\s+(P10|P50|P95)\s+rejection\s*→\s*(PDH|VAH|POC|VAL|PDL|P10|P50|P95)\b/)){
+        link(m[1]+' '+m[2],'Trigger');link(/^P(?:10|50|95)$/.test(m[3])?m[1]+' '+m[3]:m[3],'Target');
+        if(m[1]==='VAH')link('PDH','Stop');if(m[1]==='VAL')link('PDL','Stop');
+      }else if(m=s.match(/^(PDH|PDL|VAH|VAL)\s+reclaim\s*→\s*(PDH|VAH|POC|VAL|PDL)\b/)){
+        link(m[1],'Trigger');link(m[2],'Target');
+      }
+    }else if(p==='VWAP'){
+      const d=/\blong\b/.test(s)?1:-1;
+      if(/^Cross\b/i.test(s)){link('VWAP','Trigger');link(band(d),'Target');link(band(-d),'Stop');}
+      else if(m=s.match(/^([+-]\d)σ\s+(?:rejection|continuation)\b/)){
+        const k=Number(m[1]);link(band(k),'Trigger');link(band(k+d),'Target');link(band(k-d),'Stop');
+      }
+    }else if(p==='FVG'&&/midpoint/i.test(s))link('FVG 50%','Trigger');
+    if(!items.length){for(const m of s.matchAll(/\b(PDH|VAH|POC|VAL|PDL)(?:\s+(P10|P50|P95))?/g))link(m[1]+(m[2]?' '+m[2]:''),'Named reference');}
+    return items;
+  }
+  function levelMatch(level,link){
+    if(level==='all'||level===link.level)return true;
+    if(level==='VWAP-family')return /^VWAP(?: |$)/.test(link.level);
+    if(percentiles.includes(level))return link.level.endsWith(' '+level);
+    if(structural.includes(level))return link.level.startsWith(level+' ');
+    return false;
+  }
+  function matchingLinks(x,level){return levelLinks(x).filter(q=>levelMatch(level,q));}
+  function describeLinks(x,level){
+    return matchingLinks(x,level).map(q=>structural.includes(level)&&q.level!==level?'Anchor · '+q.level+' ('+q.role.toLowerCase()+')':q.role+' · '+q.level).join('  |  ');
+  }
   const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
   function parseCSV(text){
     text=text.replace(/^\uFEFF/,'');
@@ -11630,6 +11688,9 @@ main>#panel-performance{
       #mm-edge-shortlist .mm-edge-event:last-child{border-bottom:0}\
       #mm-edge-shortlist .mm-edge-event>summary{padding:8px 4px;font-size:12px;grid-template-columns:12px minmax(0,1fr) minmax(0,auto)}\
       #mm-edge-shortlist .mm-edge-event-name{font-weight:620;overflow-wrap:anywhere}\
+      #mm-edge-shortlist .mm-edge-level-match{display:block;margin-top:3px;font-size:10px;line-height:1.3;font-weight:500;color:var(--perf-gold,#edce99);overflow-wrap:anywhere}\
+      #mm-edge-shortlist #mm-edge-key-level{max-width:100%;min-width:0}\
+      #mm-edge-shortlist .mm-edge-tools label{min-width:0}\
       #mm-edge-shortlist .mm-edge-kpis{display:flex;flex-wrap:wrap;gap:5px 10px;justify-content:flex-end;font-variant-numeric:tabular-nums}\
       #mm-edge-shortlist .mm-edge-kpi{display:inline-flex;white-space:nowrap;align-items:baseline;gap:3px;font-size:11px}\
       #mm-edge-shortlist .mm-edge-pos{color:var(--perf-mint,#86e8bd)}\
@@ -11681,10 +11742,13 @@ main>#panel-performance{
     const top=el('div','mm-edge-tools');
     const select=(id,caption,choices)=>{const l=el('label',null,caption+' '),s=el('select');s.id=id;for(const [v,t] of choices){const o=el('option',null,t);o.value=v;s.append(o);}l.append(s);top.append(l);return s;};
     const asset=select('mm-edge-asset','Asset',[['MGC','MGC · Micro Gold'],['MNQ','MNQ · Micro Nasdaq']]);asset.value=['MGC','MNQ'].includes(globalAsset?.value)?globalAsset.value:'MGC';
+    const keyWrap=el('label',null,'Key level '),keySel=el('select');keySel.id='mm-edge-key-level';keySel.setAttribute('aria-label','Key level');keyWrap.append(keySel);top.append(keyWrap);
+    const keyOptions=new Map();const allOption=el('option',null,'All key levels');allOption.value='all';keySel.append(allOption);for(const [group,items] of keySections){const og=el('optgroup');og.label=group;for(const [value,label] of items){const o=el('option',null,label);o.value=value;keyOptions.set(value,{o,label});og.append(o);}keySel.append(og);}keySel.value='all';
     const windowSel=select('mm-edge-window','Summary window',windows.map(w=>[w,w==='Full'?'Full history':w]));windowSel.value='200D';
     const queryLabel=el('label',null,'Find event '),search=el('input');search.type='search';search.id='mm-edge-search';search.placeholder='Filter playbook or event';queryLabel.append(search);top.append(queryLabel);
     const compareToggle=action('2026 vs 2027',()=>showCompare(!comparing));compareToggle.id='mm-edge-year-toggle';compareToggle.setAttribute('aria-pressed','false');
     top.append(exportCSV,compareToggle);
+    const levelNote=el('p','comparison-note','Matches fixed triggers, targets, stops, rotation paths and P-level anchors. Results are for the entire tested setup, not just touches of this key level.');levelNote.hidden=true;
     const status=el('p','comparison-note');status.id='mm-edge-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
     const groupHeading=el('div','mm-edge-heading'),assetName=el('strong','mm-edge-asset'),statsCap=el('small');groupHeading.append(assetName,statsCap);
     const groups=el('div');groups.id='mm-edge-playbooks';
@@ -11693,7 +11757,7 @@ main>#panel-performance{
     const compareNote=el('p','mm-edge-compare-note','2026 reference: trailing 200 sessions through 23 Dec 2026, not a full calendar-year comparison. The 2027 fields and change in expectancy are reserved for comparable forward results, still pending.'); 
     const yearRows=el('tbody');yearRows.id='mm-edge-compare-rows';const tbl=tableWithHeading(['Asset','Playbook','Event','2026 N (200D)','2026 Win %','2026 Net E','2026 PF','2027 N','2027 Win %','2027 Net E','2027 PF','Δ Net E'],yearRows);compare.append(compareTitle,compareNote,tbl);
     const method=el('p','comparison-note','Net statistics include four modeled ticks per trade. Fixed shortlist Monte Carlo: 100 trades, 20,000 IID resamples. Interactive Monte Carlo below uses 1,500 five-session block-bootstrap paths, so values can differ. Alternative exits are not independent trades. Data through 23 Dec 2026.');
-    box.append(header,blurb,top,status,importPanel,groupHeading,groups,compare,method);host.append(box);
+    box.append(header,blurb,top,status,levelNote,importPanel,groupHeading,groups,compare,method);host.append(box);
     let data=[],rawCSV='',saved=false,comparing=false,active=false;
     function localRead(){try{return localStorage.getItem(storageKey)||'';}catch(e){return '';}}
     function localRemove(){try{localStorage.removeItem(storageKey);return true;}catch(e){return false;}}
@@ -11814,9 +11878,10 @@ main>#panel-performance{
       range.addEventListener('change',refresh);basis.addEventListener('change',refresh);unit.addEventListener('change',()=>{count.max=unit.value==='trades'?'10000':'20000';count.value=unit.value==='trades'?'100':'200';simulate();});count.addEventListener('change',simulate);mu.addEventListener('change',updateMarkov);questions.addEventListener('toggle',()=>{if(questions.open&&!qout.children.length)loadQuestions();});
       refresh();
     }
-    function eventCard(x,w){
+    function eventCard(x,w,level='all'){
       const d=el('details','mm-edge-event'),s=el('summary'),nm=el('span','mm-edge-event-name',x.Setup),k=el('span','mm-edge-kpis');
       k.append(kpi('N',fmt(stat(x,w,'Trades'),0)),kpi('Win',pc(stat(x,w,'Win %'))),kpi('E',fmt(stat(x,w,'Net expectancy R/trade'),3,true)+(stat(x,w,'Net expectancy R/trade')?'R':''),tone(stat(x,w,'Net expectancy R/trade'))),kpi('PF',fmt(stat(x,w,'Net profit factor'),2)));
+      if(level!=='all'){const match=el('small','mm-edge-level-match',describeLinks(x,level));nm.append(match);}
       s.append(nm,k);
       const result=el('div','mm-edge-result'),b=el('tbody'),mc=el('tbody');
       for(const period of windows)rowOf(b,[period==='Full'?'Full history':period,fmt(stat(x,period,'Trades'),0),pc(stat(x,period,'Win %')),fmt(stat(x,period,'Gross R/trade'),3,true),fmt(stat(x,period,'Cumulative gross R'),2,true),fmt(stat(x,period,'Net expectancy R/trade'),3,true),fmt(stat(x,period,'Net profit factor'),2)],5,stat(x,period,'Net expectancy R/trade'));
@@ -11825,10 +11890,11 @@ main>#panel-performance{
     }
     function showCompare(flag){comparing=flag;compareToggle.setAttribute('aria-pressed',String(flag));groups.hidden=flag;groupHeading.hidden=flag;compare.hidden=!flag;windowSel.disabled=flag;render();}
     function render(){
-      const selected=data.filter(x=>x.Asset===asset.value),q=search.value.trim().toLowerCase(),filtered=selected.filter(x=>!q||(x.Playbook+' '+x.Setup).toLowerCase().includes(q)),w=windowSel.value;
+      const selected=data.filter(x=>x.Asset===asset.value),q=search.value.trim().toLowerCase(),level=keySel.value||'all',filtered=selected.filter(x=>(level==='all'||matchingLinks(x,level).length)&&(!q||(x.Playbook+' '+x.Setup).toLowerCase().includes(q))),w=windowSel.value;
+      allOption.textContent='All key levels'+(data.length?' ('+selected.length+')':'');for(const [key,v] of keyOptions)v.o.textContent=v.label+(data.length?' ('+selected.filter(x=>matchingLinks(x,key).length).length+')':'');levelNote.hidden=level==='all';
       const openGroups=new Set([...groups.children].filter(e=>e.open).map(e=>e.dataset.book));const openEvents=new Set();for(const g of groups.querySelectorAll('.mm-edge-event[open]'))openEvents.add(g.dataset.event);
       groups.replaceChildren();yearRows.replaceChildren();
-      assetName.textContent=asset.value;statsCap.textContent=selected.length+' potential setups · '+(w==='Full'?'Full history':w)+' summary';
+      assetName.textContent=asset.value+(level==='all'?'':' · '+keyLabel(level));statsCap.textContent=(level==='all'?selected.length:filtered.length+' of '+selected.length)+' potential setups · '+(w==='Full'?'Full history':w)+' summary';
       if(!data.length){
         groups.append(el('p','mm-edge-empty','No private results loaded. Open the private shortlist CSV above to display the 2026 events.'));
         const row=el('tr'),cell=el('td',null,'Awaiting private baseline and 2027 comparable data.');cell.colSpan=12;row.append(cell);yearRows.append(row);
@@ -11836,19 +11902,19 @@ main>#panel-performance{
       }else{
         for(const book of playbooks){
           const rows=filtered.filter(x=>x.Playbook===book);if(!rows.length)continue;
-          const d=el('details','mm-edge-playbook');d.dataset.book=book;d.open=openGroups.has(book)||!!q;const sum=el('summary');sum.append(el('span',null,book),el('span',null,rows.length+' events'));const events=el('div','mm-edge-events');
-          for(const x of rows){const event=eventCard(x,w);event.dataset.event=x.Asset+'|'+x.Playbook+'|'+x.Setup;event.open=openEvents.has(event.dataset.event);events.append(event);}d.append(sum,events);groups.append(d);
+          const d=el('details','mm-edge-playbook');d.dataset.book=book;d.open=openGroups.has(book)||!!q||level!=='all';const sum=el('summary');sum.append(el('span',null,book),el('span',null,rows.length+' events'));const events=el('div','mm-edge-events');
+          for(const x of rows){const event=eventCard(x,w,level);event.dataset.event=x.Asset+'|'+x.Playbook+'|'+x.Setup;event.open=openEvents.has(event.dataset.event);events.append(event);}d.append(sum,events);groups.append(d);
         }
         for(const x of filtered)rowOf(yearRows,[x.Asset,x.Playbook,x.Setup,fmt(stat(x,'200D','Trades'),0),pc(stat(x,'200D','Win %')),fmt(stat(x,'200D','Net expectancy R/trade'),3,true),fmt(stat(x,'200D','Net profit factor'),2),'Pending','—','—','—','—'],5,stat(x,'200D','Net expectancy R/trade'));
-        if(!filtered.length)groups.append(el('p','mm-edge-empty','No edge candidates match the filter.'));
-        const total=data.length;status.textContent=filtered.length+' of '+selected.length+' '+asset.value+' candidates · '+total+' total · '+(saved?'remembered privately on this device':'private local file');
+        if(!filtered.length){groups.append(el('p','mm-edge-empty',level==='all'?'No edge candidates match the filter.':'No shortlisted '+asset.value+' events match '+keyLabel(level)+(q?' and your event search':'')+'.'));const row=el('tr'),cell=el('td',null,'No matching candidates for this filter.');cell.colSpan=12;row.append(cell);yearRows.append(row);}
+        const total=data.length;status.textContent=filtered.length+' of '+selected.length+' '+asset.value+' candidates · '+(level==='all'?'':keyLabel(level)+' · ')+total+' total · '+(saved?'remembered privately on this device':'private local file');
       }
       exportCSV.disabled=!rawCSV;forget.disabled=!rawCSV&&!saved;method.hidden=!data.length;
     }
     function setData(text){const validated=parseCSV(text);data=validated;rawCSV=text;search.value='';render();}
     remember.addEventListener('change',()=>{if(remember.checked&&rawCSV){saved=localWrite();if(!saved)remember.checked=false;render();if(!saved)status.textContent+=' · browser storage unavailable';}else if(!remember.checked){const removed=localRemove();saved=!removed&&saved;render();if(!removed)status.textContent+=' · browser blocked removing saved data';}});
     file.addEventListener('change',async()=>{const f=file.files[0];if(!f)return;try{if(f.size>2*1024*1024)throw Error('This file is too large.');setData(await f.text());let failed=false;if(remember.checked){saved=localWrite();failed=!saved;if(failed){remember.checked=false;localRemove();}}else{failed=!localRemove();saved=failed&&saved;}render();if(failed)status.textContent+=' · browser storage unavailable or blocked';if(!failed)importPanel.open=false;}catch(e){status.textContent='Could not open shortlist: '+e.message+'; previous data retained.';file.value='';}});
-    for(const s of [asset,windowSel])s.addEventListener('change',render);search.addEventListener('input',render);
+    for(const s of [asset,keySel,windowSel])s.addEventListener('change',render);search.addEventListener('input',render);
     function openEdge(){if(!active){active=true;host.setAttribute('data-mm-edge-active','true');box.hidden=false;if(['MGC','MNQ'].includes(globalAsset?.value))asset.value=globalAsset.value;render();}}
     function leaveEdge(mode){active=false;host.removeAttribute('data-mm-edge-active');box.hidden=true;const cme=['MGC','MNQ'].includes(globalAsset?.value);const selector=cme?'.cme-parity [data-cme-results="'+mode+'"]':'.performance-toolbar [data-results-view="'+mode+'"]';const native=host.querySelector(selector);if(native)native.click();}
     function installSwitches(){for(const s of host.querySelectorAll('.performance-results-switch')){if(s===switcher||s.querySelector('[data-mm-edge-open]'))continue;const b=action('2026 Edge',openEdge);b.setAttribute('data-mm-edge-open','true');b.setAttribute('aria-pressed','false');s.append(b);}}
