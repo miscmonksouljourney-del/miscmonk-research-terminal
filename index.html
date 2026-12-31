@@ -11966,8 +11966,7 @@ function readCSV(text){
  if(quoted)throw Error('Incomplete quoted value.');row.push(cell);if(row.some(v=>v!==''))lines.push(row);const h=lines.shift();if(!h||new Set(h).size!==h.length)throw Error('Missing or duplicate column names.');
  const rows=lines.map(r=>{if(r.length!==h.length)throw Error('Inconsistent number of CSV columns.');return Object.fromEntries(h.map((k,i)=>[k,r[i]]));});return{h,rows};
 }
-function validDate(s,year){if(!new RegExp('^'+year+'-\\d{2}-\\d{2}
-).test(s))return false;const d=new Date(s+'T00:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===s;}
+function validDate(s,year){if(!new RegExp('^'+year+'-\\d{2}-\\d{2}$').test(s))return false;const d=new Date(s+'T00:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===s;}
 function validateBaseline(text){
  const f=readCSV(text);if(!required.every(k=>f.h.includes(k)))throw Error('Choose the full Research baseline CSV, not the 43-setup Edge Analytics CSV.');
  if(!f.rows.length||f.rows.length>3000)throw Error('Baseline must contain 1–3,000 reviewed setups.');
