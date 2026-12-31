@@ -11581,104 +11581,147 @@ main>#panel-performance{
     return records;
   }
   function init(){
-    const host=document.getElementById('panel-research-chat');
+    const host=document.getElementById('panel-performance'),ask=document.getElementById('panel-research-chat'),globalAsset=document.getElementById('asset');
     if(!host||document.getElementById('mm-edge-shortlist'))return;
-    const css=el('style');css.textContent=`
-      #mm-edge-shortlist{margin:0 0 16px;padding:0 0 12px;min-width:0;background:transparent!important;box-shadow:none!important;border:0;border-bottom:1px solid var(--line,currentColor)}
-      #mm-edge-shortlist .seq-head{margin:0 0 5px;align-items:center}
-      #mm-edge-shortlist h2{font-size:15px;margin:0}
-      #mm-edge-shortlist p{margin:5px 0}
-      #mm-edge-shortlist .seq-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
-      #mm-edge-shortlist .seq-controls label{display:inline-flex;align-items:center;gap:4px}
-      #mm-edge-shortlist .seq-controls button,#mm-edge-shortlist select,#mm-edge-shortlist input{background:transparent!important;box-shadow:none;color:inherit;border:1px solid var(--terminal-line,var(--line,currentColor));font:inherit;padding:4px 7px}
-      #mm-edge-shortlist #mm-edge-file{max-width:100%;font-size:12px}
-      #mm-edge-shortlist input::file-selector-button{background:transparent;color:inherit;border:1px solid var(--terminal-line,var(--line,currentColor));border-radius:3px;padding:3px 6px}
-      #mm-edge-shortlist .seq-controls>button{width:auto;flex:0 0 auto}
-      #mm-edge-shortlist .mm-edge-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 3px}
-      #mm-edge-shortlist .mm-edge-tabs button{background:transparent!important;border:1px solid var(--terminal-line,var(--line,currentColor));color:inherit;width:auto;padding:5px 9px;font:inherit;box-shadow:none}
-      #mm-edge-shortlist .mm-edge-tabs button[aria-pressed=true]{border-color:var(--gold,#edce99);color:var(--gold,#edce99)}
-      #mm-edge-shortlist .mm-edge-compare-title{font-size:14px;margin:8px 0 4px}
-      #mm-edge-shortlist .mm-edge-empty{white-space:normal;text-align:left;font-style:italic;padding:12px 6px}
-      #mm-edge-shortlist #mm-edge-download[disabled]{opacity:.5;cursor:not-allowed}
-      #mm-edge-shortlist #mm-edge-search{width:180px;max-width:100%}
-      #mm-edge-shortlist .fa-structure-scroll{overflow-x:auto;margin-top:6px;max-width:100%;background:transparent!important}
-      #mm-edge-shortlist table{min-width:940px;width:100%;border-collapse:collapse;background:transparent!important;font-size:12px}
-      #mm-edge-shortlist :is(thead,tbody,tr,th,td){background:transparent!important}
-      #mm-edge-shortlist th,#mm-edge-shortlist td{border-bottom:1px solid var(--terminal-line,var(--line,currentColor));padding:7px 6px;white-space:nowrap}
-      #mm-edge-shortlist td:nth-child(n+4),#mm-edge-shortlist th:nth-child(n+4){text-align:right;font-variant-numeric:tabular-nums}
-      #mm-edge-shortlist th:nth-child(3),#mm-edge-shortlist td:nth-child(3){text-align:left;white-space:normal;min-width:180px}
-      #mm-edge-shortlist [hidden]{display:none!important}
-      @media(max-width:640px){#mm-edge-shortlist .seq-controls{gap:6px}#mm-edge-shortlist .seq-head{flex-wrap:wrap}}
-    `;document.head.append(css);
-    const box=el('section','cme-availability');box.id='mm-edge-shortlist';box.setAttribute('aria-labelledby','mm-edge-title');
-    const head=el('div','seq-head');const title=el('h2',null,'2026 → 2027 Edge Shortlist');title.id='mm-edge-title';head.append(title);
-    const note=el('p','comparison-note','MGC / MNQ potential setups from our year-end research. Forward-validation candidates, not guaranteed edges.');
-    const privateNote=el('p','comparison-note','Load the private CSV once per browser and enable Remember on this device to reopen this table automatically. Data stays on this device, is never uploaded, and can be removed with Forget data.');
-    const controls=el('div','seq-controls'),download=el('a',null,'Get original private CSV');download.href=privateURL;download.target='_blank';download.rel='noopener noreferrer';
-    const exportCSV=el('button',null,'Download CSV');exportCSV.type='button';exportCSV.id='mm-edge-download';exportCSV.disabled=true;
-    const fileLabel=el('label',null,'Open CSV '),file=el('input');file.type='file';file.id='mm-edge-file';file.accept='.csv,text/csv';fileLabel.append(file);const rememberLabel=el('label',null,'Remember on this device '),remember=el('input');remember.type='checkbox';remember.id='mm-edge-remember';rememberLabel.append(remember);controls.append(download,fileLabel,rememberLabel,exportCSV);
-    const status=el('p','comparison-note','No private data loaded yet. Open the CSV once to populate this table.');status.id='mm-edge-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
-    const filter=el('div','seq-controls');
-    function select(id,caption,choices){const label=el('label',null,caption+' '),s=el('select');s.id=id;for(const [val,txt] of choices){const o=el('option',null,txt);o.value=val;s.append(o);}label.append(s);filter.append(label);return s;}
-    const asset=select('mm-edge-asset','Asset',[['all','All assets'],['MGC','MGC'],['MNQ','MNQ']]);
-    const playbook=select('mm-edge-playbook','Playbook',[['all','All playbooks'],...playbooks.map(x=>[x,x])]);
-    const windowSel=select('mm-edge-window','History',windows.map(x=>[x,x==='Full'?'Full history':x]));windowSel.value='200D';
-    const searchLabel=el('label',null,'Setup '),search=el('input');search.type='search';search.placeholder='Filter setups';search.id='mm-edge-search';searchLabel.append(search);filter.append(searchLabel);
-    const sort=select('mm-edge-sort','Order',[['original','Playbook order'],['net','Net expectancy ↓'],['win','Win rate ↓'],['mc','MC profitability ↓']]);
-    const clear=el('button',null,'Forget data');clear.type='button';filter.append(clear);
-    const wrap=el('div','fa-structure-scroll');const table=el('table');table.setAttribute('aria-label','2026 to 2027 asset-specific playbook shortlist');
-    const thead=el('thead'),tr=el('tr');
-    for(const h of ['Asset','Playbook','Setup','Trades','Win %','Gross R/trade','Cum. gross R','Net E (R/trade)','PF','MC positive %','Full net E']){const th=el('th',null,h);th.scope='col';tr.append(th);}
-    thead.append(tr);const tbody=el('tbody');tbody.id='mm-edge-rows';table.append(thead,tbody);wrap.append(table);
-    const method=el('p','comparison-note','Net metrics include four modeled ticks per trade. MC uses 100 trades / 20,000 resamples (available for 200D and full history). The same event may have alternative exits; rows are not independent trade opportunities. Data cutoff: 23 Dec 2026.');method.hidden=true;
-    const tabs=el('div','mm-edge-tabs'),shortTab=el('button',null,'2026 → 2027 shortlist'),yearTab=el('button',null,'2026 vs 2027 comparison');shortTab.type=yearTab.type='button';shortTab.id='mm-edge-view-shortlist';yearTab.id='mm-edge-view-compare';tabs.append(shortTab,yearTab);
-    const compare=el('section');compare.id='mm-edge-comparison';compare.setAttribute('aria-labelledby','mm-edge-compare-title');compare.hidden=true;
-    const compareTitle=el('h3','mm-edge-compare-title','2026 vs 2027');compareTitle.id='mm-edge-compare-title';
-    const compareNote=el('p','comparison-note','Reserved for the year-on-year review. The 2026 reference is the 200-session shortlist through 23 Dec 2026, not a complete calendar-year sample. 2027 outcomes and changes remain pending until comparable forward data is available.');
-    const compareWrap=el('div','fa-structure-scroll'),compareTable=el('table');compareTable.setAttribute('aria-label','2026 vs 2027 comparison');const compareHead=el('thead'),compareTR=el('tr');
-    for(const h of ['Asset','Playbook','Setup','2026 trades (200D)','2026 Win %','2026 Net E','2026 PF','2027 trades','2027 Win %','2027 Net E','2027 PF','Δ Net E']){const th=el('th',null,h);th.scope='col';compareTR.append(th);}
-    compareHead.append(compareTR);const compareBody=el('tbody');compareBody.id='mm-edge-compare-rows';compareTable.append(compareHead,compareBody);compareWrap.append(compareTable);compare.append(compareTitle,compareNote,compareWrap);
-    box.append(head,note,privateNote,controls,status,tabs,filter,wrap,method,compare);host.prepend(box);
-    let data=[],rawCSV='',view='shortlist',saved=false;
+    const css=el('style');css.textContent='\
+      #panel-performance[data-mm-edge-active="true"]>:not(#mm-edge-shortlist){display:none!important}\
+      #panel-performance #mm-edge-shortlist[hidden]{display:none!important}\
+      #panel-performance[data-mm-edge-active="true"]>#mm-edge-shortlist{display:block!important}\
+      #panel-performance #mm-edge-shortlist{min-width:0;padding:0;margin:0;background:transparent!important;box-shadow:none!important;border:0;color:var(--perf-text,inherit)}\
+      #mm-edge-shortlist .mm-edge-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--perf-line);padding:0 0 8px}\
+      #mm-edge-shortlist .mm-edge-header h2{font-size:clamp(16px,2vw,21px);margin:0}\
+      #mm-edge-shortlist .mm-edge-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 8px;font-size:11px}\
+      #mm-edge-shortlist .mm-edge-tools label{display:inline-flex;align-items:center;gap:4px;max-width:100%}\
+      #mm-edge-shortlist :is(button,select,input){background:transparent!important;color:inherit;border:1px solid var(--perf-line,var(--line,currentColor));box-shadow:none!important;padding:4px 7px;font:inherit;width:auto}\
+      #mm-edge-shortlist input[type="checkbox"]{width:auto}\
+      #mm-edge-shortlist input::file-selector-button{background:transparent;color:inherit;border:1px solid var(--perf-line,var(--line,currentColor));padding:3px 6px;border-radius:4px}\
+      #mm-edge-shortlist [aria-pressed="true"]{border-color:#edce99;color:#ffe2b1}\
+      #mm-edge-shortlist #mm-edge-file{max-width:100%;font-size:11px}\
+      #mm-edge-shortlist #mm-edge-search{width:min(180px,100%)}\
+      #mm-edge-shortlist .mm-edge-heading{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin:12px 0 4px}\
+      #mm-edge-shortlist .mm-edge-heading h3{margin:0;font-size:14px;font-weight:700;letter-spacing:.01em}\
+      #mm-edge-shortlist .mm-edge-heading small,#mm-edge-shortlist small{color:var(--perf-muted,inherit);font-size:10px}\
+      #mm-edge-shortlist .mm-edge-asset{color:#edce99;font-size:17px;font-weight:700;letter-spacing:.04em}\
+      #mm-edge-shortlist details{margin:0;background:transparent!important;box-shadow:none!important;border:0;border-bottom:1px solid var(--perf-line,var(--line,currentColor));border-radius:0;min-width:0}\
+      #mm-edge-shortlist details>summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:14px minmax(0,1fr) auto;align-items:center;gap:7px;padding:10px 4px;background:transparent!important;min-width:0}\
+      #mm-edge-shortlist details>summary::-webkit-details-marker{display:none}\
+      #mm-edge-shortlist details>summary:before{content:"▸";color:#edce99;font-size:13px;transition:transform .15s}\
+      #mm-edge-shortlist details[open]>summary:before{transform:rotate(90deg)}\
+      #mm-edge-shortlist .mm-edge-playbook>summary{font-size:13px;font-weight:700;color:var(--perf-text,inherit)}\
+      #mm-edge-shortlist .mm-edge-playbook>summary span:last-child{font-size:11px;font-weight:400;color:var(--perf-muted,inherit)}\
+      #mm-edge-shortlist .mm-edge-events{padding:0 0 0 20px;min-width:0}\
+      #mm-edge-shortlist .mm-edge-event{border-bottom:1px solid var(--perf-line,var(--line,currentColor))}\
+      #mm-edge-shortlist .mm-edge-event:last-child{border-bottom:0}\
+      #mm-edge-shortlist .mm-edge-event>summary{padding:8px 4px;font-size:12px;grid-template-columns:12px minmax(0,1fr) minmax(0,auto)}\
+      #mm-edge-shortlist .mm-edge-event-name{font-weight:620;overflow-wrap:anywhere}\
+      #mm-edge-shortlist .mm-edge-kpis{display:flex;flex-wrap:wrap;gap:5px 10px;justify-content:flex-end;font-variant-numeric:tabular-nums}\
+      #mm-edge-shortlist .mm-edge-kpi{display:inline-flex;white-space:nowrap;align-items:baseline;gap:3px;font-size:11px}\
+      #mm-edge-shortlist .mm-edge-pos{color:var(--perf-mint,#86e8bd)}\
+      #mm-edge-shortlist .mm-edge-neg{color:#e8a4a4}\
+      #mm-edge-shortlist .mm-edge-result{padding:3px 6px 10px 19px;min-width:0}\
+      #mm-edge-shortlist .mm-edge-tablewrap{overflow-x:auto;width:100%;min-width:0;background:transparent!important}\
+      #mm-edge-shortlist table{min-width:600px;width:100%;border-collapse:collapse;background:transparent!important;font-size:11px}\
+      #mm-edge-shortlist :is(thead,tbody,tr,th,td){background:transparent!important}\
+      #mm-edge-shortlist th,#mm-edge-shortlist td{padding:7px 6px;border-bottom:1px solid var(--perf-line,var(--line,currentColor));white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}\
+      #mm-edge-shortlist th:first-child,#mm-edge-shortlist td:first-child{text-align:left}\
+      #mm-edge-shortlist .mm-edge-comparison table{min-width:1050px}\
+      #mm-edge-shortlist .mm-edge-comparison :is(td,th):nth-child(-n+3){text-align:left}\
+      #mm-edge-shortlist .mm-edge-compare-note{font-size:11px;color:var(--perf-muted,inherit)}\
+      #mm-edge-shortlist .mm-edge-empty{margin:12px 0;padding:8px 0;border-bottom:1px solid var(--perf-line);font-size:12px}\
+      #mm-edge-shortlist [hidden]{display:none!important}\
+      #mm-edge-shortlist .mm-edge-import{margin:5px 0;padding:4px 0;border:0}\
+      #mm-edge-shortlist .mm-edge-import summary{display:flex;align-items:center;gap:6px;padding:4px 0;font-size:11px;color:var(--perf-muted,inherit)}\
+      #mm-edge-shortlist #mm-edge-download[disabled]{opacity:.5;cursor:not-allowed}\
+      #mm-edge-ask-link{padding:0 0 10px;margin:0 0 9px;background:transparent!important;box-shadow:none;border:0;border-bottom:1px solid var(--line,currentColor)}\
+      #mm-edge-ask-link button{background:transparent!important;color:inherit;border:1px solid var(--line,currentColor);width:auto;font:inherit;padding:5px 8px}\
+      @media(max-width:640px){#mm-edge-shortlist .mm-edge-tools{gap:6px}#mm-edge-shortlist .mm-edge-event>summary{grid-template-columns:12px minmax(0,1fr)}#mm-edge-shortlist .mm-edge-kpis{grid-column:2;justify-content:flex-start}#mm-edge-shortlist .mm-edge-events{padding-left:12px}#mm-edge-shortlist .mm-edge-result{padding-left:10px}}';
+    document.head.append(css);
+    const box=el('section','cme-availability cme-private-result');box.id='mm-edge-shortlist';box.hidden=true;box.setAttribute('aria-labelledby','mm-edge-title');
+    const header=el('header','mm-edge-header'),title=el('h2',null,'Playbook performance · 2026 Edge');title.id='mm-edge-title';
+    const switcher=el('div','performance-results-switch');switcher.setAttribute('role','group');switcher.setAttribute('aria-label','Results source');
+    function action(caption,handler){const b=el('button',null,caption);b.type='button';b.addEventListener('click',e=>{e.stopImmediatePropagation();handler();},true);return b;}
+    const back=action('Backtested Results',()=>leaveEdge('backtest')),forward=action('Forward-Tested Results',()=>leaveEdge('forward')),edge=action('2026 Edge',()=>{});back.setAttribute('aria-pressed','false');forward.setAttribute('aria-pressed','false');edge.setAttribute('aria-pressed','true');switcher.append(back,forward,edge);header.append(title,switcher);
+    const blurb=el('p','comparison-note','Verified year-end candidate shortlist · 1H confirmation · 2026 research, forward testing in 2027. Positive historical expectancy is not a guarantee.');
+    const importPanel=el('details','mm-edge-import'),importSummary=el('summary',null,'Private results file & CSV');importPanel.append(importSummary);
+    const note=el('p','comparison-note','Open your private CSV once. Enable Remember on this device if you want the stats to appear automatically next time. Figures are never uploaded by this page; use Forget data to remove them.');
+    const importTools=el('div','mm-edge-tools'),source=el('a',null,'Get original private CSV');source.href=privateURL;source.target='_blank';source.rel='noopener noreferrer';
+    const fileLabel=el('label',null,'Open CSV '),file=el('input');file.type='file';file.id='mm-edge-file';file.accept='.csv,text/csv';fileLabel.append(file);
+    const rememberLabel=el('label',null,'Remember on this device '),remember=el('input');remember.type='checkbox';remember.id='mm-edge-remember';rememberLabel.append(remember);
+    const exportCSV=action('Download CSV',()=>downloadCSV());exportCSV.id='mm-edge-download';exportCSV.disabled=true;
+    const forget=action('Forget data',()=>forgetData());forget.id='mm-edge-forget';forget.disabled=true;
+    importTools.append(source,fileLabel,rememberLabel,forget);importPanel.append(note,importTools);
+    const top=el('div','mm-edge-tools');
+    const select=(id,caption,choices)=>{const l=el('label',null,caption+' '),s=el('select');s.id=id;for(const [v,t] of choices){const o=el('option',null,t);o.value=v;s.append(o);}l.append(s);top.append(l);return s;};
+    const asset=select('mm-edge-asset','Asset',[['MGC','MGC · Micro Gold'],['MNQ','MNQ · Micro Nasdaq']]);asset.value=['MGC','MNQ'].includes(globalAsset?.value)?globalAsset.value:'MGC';
+    const windowSel=select('mm-edge-window','Summary window',windows.map(w=>[w,w==='Full'?'Full history':w]));windowSel.value='200D';
+    const queryLabel=el('label',null,'Find event '),search=el('input');search.type='search';search.id='mm-edge-search';search.placeholder='Filter playbook or event';queryLabel.append(search);top.append(queryLabel);
+    const compareToggle=action('2026 vs 2027',()=>showCompare(!comparing));compareToggle.id='mm-edge-year-toggle';compareToggle.setAttribute('aria-pressed','false');
+    top.append(exportCSV,compareToggle);
+    const status=el('p','comparison-note');status.id='mm-edge-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+    const groupHeading=el('div','mm-edge-heading'),assetName=el('strong','mm-edge-asset'),statsCap=el('small');groupHeading.append(assetName,statsCap);
+    const groups=el('div');groups.id='mm-edge-playbooks';
+    const compare=el('section','mm-edge-comparison');compare.id='mm-edge-comparison';compare.hidden=true;
+    const compareTitle=el('h3',null,'2026 vs 2027 · forward review');compareTitle.style.margin='12px 0 5px';
+    const compareNote=el('p','mm-edge-compare-note','2026 reference: trailing 200 sessions through 23 Dec 2026, not a full calendar-year comparison. The 2027 fields and change in expectancy are reserved for comparable forward results, still pending.'); 
+    const yearRows=el('tbody');yearRows.id='mm-edge-compare-rows';const tbl=tableWithHeading(['Asset','Playbook','Event','2026 N (200D)','2026 Win %','2026 Net E','2026 PF','2027 N','2027 Win %','2027 Net E','2027 PF','Δ Net E'],yearRows);compare.append(compareTitle,compareNote,tbl);
+    const method=el('p','comparison-note','Net statistics include four modeled ticks per trade. Monte Carlo: 100 trades, 20,000 resamples for 200D/full. Alternative exits are not independent trades. Data through 23 Dec 2026.');
+    box.append(header,blurb,top,status,importPanel,groupHeading,groups,compare,method);host.append(box);
+    let data=[],rawCSV='',saved=false,comparing=false,active=false;
     function localRead(){try{return localStorage.getItem(storageKey)||'';}catch(e){return '';}}
     function localRemove(){try{localStorage.removeItem(storageKey);return true;}catch(e){return false;}}
     function localWrite(){try{localStorage.setItem(storageKey,rawCSV);return true;}catch(e){return false;}}
-    function showView(next){view=next;windowSel.disabled=view==='compare';wrap.hidden=view!=='shortlist';compare.hidden=view!=='compare';method.hidden=view!=='shortlist'||!data.length;shortTab.setAttribute('aria-pressed',String(view==='shortlist'));yearTab.setAttribute('aria-pressed',String(view==='compare'));render();}
-    shortTab.addEventListener('click',()=>showView('shortlist'));yearTab.addEventListener('click',()=>showView('compare'));
-    const numeric=(v,d,signed=false)=>v==null||v===''?'—':v==='No losses'?'No losses':(Number.isFinite(Number(v))?((signed&&Number(v)>0?'+':'')+Number(v).toFixed(d)):'—');
-    function render(){
-      let w=view==='compare'?'200D':windowSel.value,q=search.value.trim().toLowerCase();
-      let visible=data.filter(x=>(asset.value==='all'||x.Asset===asset.value)&&(playbook.value==='all'||x.Playbook===playbook.value)&&(!q||x.Setup.toLowerCase().includes(q)));
-      if(sort.value!=='original'){
-        const key=sort.value==='net'?w+' Net expectancy R/trade':sort.value==='win'?w+' Win %':w+' MC positive %';
-        visible.sort((a,b)=>(b[key]===''||b[key]==null?-Infinity:Number(b[key]))-(a[key]===''||a[key]==null?-Infinity:Number(a[key])));
-      }
-      tbody.replaceChildren();compareBody.replaceChildren();
-      if(!visible.length){for(const [body,colspan] of [[tbody,11],[compareBody,12]]){const row=el('tr'),cell=el('td','mm-edge-empty',data.length?'No setups match these filters.':'No private data loaded. Open the original shortlist CSV to display your setup statistics.');cell.colSpan=colspan;row.append(cell);body.append(row);}}
-      for(const x of visible){
-        const row=el('tr');
-        const values=[x.Asset,x.Playbook,x.Setup,numeric(x[w+' Trades'],0),numeric(x[w+' Win %'],1),numeric(x[w+' Gross R/trade'],3,true),numeric(x[w+' Cumulative gross R'],2,true),numeric(x[w+' Net expectancy R/trade'],3,true),numeric(x[w+' Net profit factor'],2),numeric(x[w+' MC positive %'],1),numeric(x['Full Net expectancy R/trade'],3,true)];
-        for(const val of values)row.append(el('td',null,val));tbody.append(row);
-        const cr=el('tr');for(const val of [x.Asset,x.Playbook,x.Setup,numeric(x['200D Trades'],0),numeric(x['200D Win %'],1),numeric(x['200D Net expectancy R/trade'],3,true),numeric(x['200D Net profit factor'],2),'Pending','—','—','—','—'])cr.append(el('td',null,val));compareBody.append(cr);
-      }
-      const counts=['MGC','MNQ'].map(a=>a+' '+data.filter(x=>x.Asset===a).length).join(' · ');
-      status.textContent=data.length?visible.length+' of '+data.length+' candidates · '+counts+' · '+(view==='compare'?'2026 reference / 2027 pending':w==='Full'?'Full history':w)+' · '+(saved?'remembered privately on this device':'private local file'):'No private data loaded yet. Open the CSV once to populate this table.';
-      exportCSV.disabled=!rawCSV;clear.disabled=!rawCSV&&!saved;method.hidden=view!=='shortlist'||!data.length;
+    function downloadCSV(){if(!rawCSV)return;const url=URL.createObjectURL(new Blob([rawCSV],{type:'text/csv;charset=utf-8'}));const a=el('a');a.href=url;a.download='MiscMonk_2026_to_2027_Master_Edge_Shortlist.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    function forgetData(){const removed=localRemove();rawCSV='';data=[];saved=false;remember.checked=false;file.value='';importPanel.open=true;render();if(!removed)status.textContent='Table cleared, but browser storage removal was blocked. Use your browser site-data settings.';}
+    function tableWithHeading(labels,body){const wrapper=el('div','mm-edge-tablewrap'),table=el('table'),thead=el('thead'),tr=el('tr');for(const h of labels){const th=el('th',null,h);th.scope='col';tr.append(th);}thead.append(tr);table.append(thead,body);wrapper.append(table);return wrapper;}
+    const fmt=(v,d,signed=false)=>v==null||v===''?'—':v==='No losses'?'No losses':Number.isFinite(Number(v))?((signed&&Number(v)>0?'+':'')+Number(v).toFixed(d)):'—';
+    const pc=(v)=>fmt(v,1)==='—'?'—':fmt(v,1)+'%';
+    const tone=v=>Number(v)>0?'mm-edge-pos':Number(v)<0?'mm-edge-neg':'';
+    function rowOf(body,values,netIndex=-1,netValue=null){const row=el('tr');values.forEach((v,i)=>row.append(el('td',i===netIndex?tone(netValue):null,v)));body.append(row);}
+    function stat(x,w,m){return x[w+' '+m];}
+    function kpi(label,value,style){const s=el('span','mm-edge-kpi');s.append(el('small',null,label),el('strong',style,value));return s;}
+    function eventCard(x,w){
+      const d=el('details','mm-edge-event'),s=el('summary'),nm=el('span','mm-edge-event-name',x.Setup),k=el('span','mm-edge-kpis');
+      k.append(kpi('N',fmt(stat(x,w,'Trades'),0)),kpi('Win',pc(stat(x,w,'Win %'))),kpi('E',fmt(stat(x,w,'Net expectancy R/trade'),3,true)+(stat(x,w,'Net expectancy R/trade')?'R':''),tone(stat(x,w,'Net expectancy R/trade'))),kpi('PF',fmt(stat(x,w,'Net profit factor'),2)));
+      s.append(nm,k);
+      const result=el('div','mm-edge-result'),b=el('tbody'),mc=el('tbody');
+      for(const period of windows)rowOf(b,[period==='Full'?'Full history':period,fmt(stat(x,period,'Trades'),0),pc(stat(x,period,'Win %')),fmt(stat(x,period,'Gross R/trade'),3,true),fmt(stat(x,period,'Cumulative gross R'),2,true),fmt(stat(x,period,'Net expectancy R/trade'),3,true),fmt(stat(x,period,'Net profit factor'),2)],5,stat(x,period,'Net expectancy R/trade'));
+      for(const period of ['200D','Full'])rowOf(mc,[period==='Full'?'Full history':period,pc(stat(x,period,'MC positive %')),fmt(stat(x,period,'MC P10 R'),2,true),fmt(stat(x,period,'MC P50 R'),2,true),fmt(stat(x,period,'MC P90 R'),2,true)]);
+      result.append(el('p','comparison-note',(x.Confirmation||'1H')+' · '+(x.Status||'Potential setup')),tableWithHeading(['History','Trades','Win rate','Gross R/trade','Cum. Gross R','Net E','PF'],b),el('p','comparison-note','Monte Carlo · 100 trades / 20,000 simulations'),tableWithHeading(['History','Positive finish','P10 R','P50 R','P90 R'],mc));d.append(s,result);return d;
     }
-    for(const s of [asset,playbook,windowSel,sort])s.addEventListener('change',render);search.addEventListener('input',render);
-    function setData(text){const validated=parseCSV(text);data=validated;rawCSV=text;asset.value=playbook.value='all';windowSel.value='200D';search.value='';sort.value='original';render();}
-    clear.addEventListener('click',()=>{const removed=localRemove();data=[];rawCSV='';saved=false;remember.checked=false;file.value='';render();if(!removed)status.textContent='Table cleared, but this browser blocked removing saved data. Use browser site-data settings to remove it.';});
+    function showCompare(flag){comparing=flag;compareToggle.setAttribute('aria-pressed',String(flag));groups.hidden=flag;groupHeading.hidden=flag;compare.hidden=!flag;windowSel.disabled=flag;render();}
+    function render(){
+      const selected=data.filter(x=>x.Asset===asset.value),q=search.value.trim().toLowerCase(),filtered=selected.filter(x=>!q||(x.Playbook+' '+x.Setup).toLowerCase().includes(q)),w=windowSel.value;
+      const openGroups=new Set([...groups.children].filter(e=>e.open).map(e=>e.dataset.book));const openEvents=new Set();for(const g of groups.querySelectorAll('.mm-edge-event[open]'))openEvents.add(g.dataset.event);
+      groups.replaceChildren();yearRows.replaceChildren();
+      assetName.textContent=asset.value;statsCap.textContent=selected.length+' potential setups · '+(w==='Full'?'Full history':w)+' summary';
+      if(!data.length){
+        groups.append(el('p','mm-edge-empty','No private results loaded. Open the private shortlist CSV above to display the 2026 events.'));
+        const row=el('tr'),cell=el('td',null,'Awaiting private baseline and 2027 comparable data.');cell.colSpan=12;row.append(cell);yearRows.append(row);
+        status.textContent='No private data loaded yet.';importPanel.open=true;
+      }else{
+        for(const book of playbooks){
+          const rows=filtered.filter(x=>x.Playbook===book);if(!rows.length)continue;
+          const d=el('details','mm-edge-playbook');d.dataset.book=book;d.open=openGroups.has(book)||!!q;const sum=el('summary');sum.append(el('span',null,book),el('span',null,rows.length+' events'));const events=el('div','mm-edge-events');
+          for(const x of rows){const event=eventCard(x,w);event.dataset.event=x.Asset+'|'+x.Playbook+'|'+x.Setup;event.open=openEvents.has(event.dataset.event);events.append(event);}d.append(sum,events);groups.append(d);
+        }
+        for(const x of filtered)rowOf(yearRows,[x.Asset,x.Playbook,x.Setup,fmt(stat(x,'200D','Trades'),0),pc(stat(x,'200D','Win %')),fmt(stat(x,'200D','Net expectancy R/trade'),3,true),fmt(stat(x,'200D','Net profit factor'),2),'Pending','—','—','—','—'],5,stat(x,'200D','Net expectancy R/trade'));
+        if(!filtered.length)groups.append(el('p','mm-edge-empty','No edge candidates match the filter.'));
+        const total=data.length;status.textContent=filtered.length+' of '+selected.length+' '+asset.value+' candidates · '+total+' total · '+(saved?'remembered privately on this device':'private local file');
+      }
+      exportCSV.disabled=!rawCSV;forget.disabled=!rawCSV&&!saved;method.hidden=!data.length;
+    }
+    function setData(text){const validated=parseCSV(text);data=validated;rawCSV=text;search.value='';render();}
     remember.addEventListener('change',()=>{if(remember.checked&&rawCSV){saved=localWrite();if(!saved)remember.checked=false;render();if(!saved)status.textContent+=' · browser storage unavailable';}else if(!remember.checked){const removed=localRemove();saved=!removed&&saved;render();if(!removed)status.textContent+=' · browser blocked removing saved data';}});
-    exportCSV.addEventListener('click',()=>{if(!rawCSV)return;const url=URL.createObjectURL(new Blob([rawCSV],{type:'text/csv;charset=utf-8'}));const a=el('a');a.href=url;a.download='MiscMonk_2026_to_2027_Master_Edge_Shortlist.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-    file.addEventListener('change',async()=>{
-      const f=file.files[0];if(!f)return;
-      try{
-        if(f.size>2*1024*1024)throw Error('This file is too large for the shortlist.');
-        setData(await f.text());let storageFailed=false;if(remember.checked){saved=localWrite();storageFailed=!saved;if(!saved){remember.checked=false;localRemove();}}else{storageFailed=!localRemove();saved=storageFailed&&saved;}render();if(storageFailed)status.textContent+=' · browser storage unavailable or blocked';
-      }catch(e){status.textContent='Could not open shortlist: '+e.message+'; previous data retained.';file.value='';}
-    });
-    const cached=localRead();if(cached){try{saved=true;remember.checked=true;setData(cached);}catch(e){localRemove();saved=false;remember.checked=false;}}
-    showView('shortlist');
+    file.addEventListener('change',async()=>{const f=file.files[0];if(!f)return;try{if(f.size>2*1024*1024)throw Error('This file is too large.');setData(await f.text());let failed=false;if(remember.checked){saved=localWrite();failed=!saved;if(failed){remember.checked=false;localRemove();}}else{failed=!localRemove();saved=failed&&saved;}render();if(failed)status.textContent+=' · browser storage unavailable or blocked';if(!failed)importPanel.open=false;}catch(e){status.textContent='Could not open shortlist: '+e.message+'; previous data retained.';file.value='';}});
+    for(const s of [asset,windowSel])s.addEventListener('change',render);search.addEventListener('input',render);
+    function openEdge(){if(!active){active=true;host.setAttribute('data-mm-edge-active','true');box.hidden=false;if(['MGC','MNQ'].includes(globalAsset?.value))asset.value=globalAsset.value;render();}}
+    function leaveEdge(mode){active=false;host.removeAttribute('data-mm-edge-active');box.hidden=true;const cme=['MGC','MNQ'].includes(globalAsset?.value);const selector=cme?'.cme-parity [data-cme-results="'+mode+'"]':'.performance-toolbar [data-results-view="'+mode+'"]';const native=host.querySelector(selector);if(native)native.click();}
+    function installSwitches(){for(const s of host.querySelectorAll('.performance-results-switch')){if(s===switcher||s.querySelector('[data-mm-edge-open]'))continue;const b=action('2026 Edge',openEdge);b.setAttribute('data-mm-edge-open','true');b.setAttribute('aria-pressed','false');s.append(b);}}
+    installSwitches();const watcher=new MutationObserver(()=>installSwitches());watcher.observe(host,{childList:true});
+    globalAsset?.addEventListener('change',()=>{if(active&&['MGC','MNQ'].includes(globalAsset.value)){asset.value=globalAsset.value;render();}});
+    if(ask&&!document.getElementById('mm-edge-ask-link')){const jump=el('section','cme-availability');jump.id='mm-edge-ask-link';const hint=el('p','comparison-note','2026 → 2027 Edge Shortlist is in Performance.');const button=action('Open 2026 Edge',()=>{document.getElementById('tab-performance')?.click();openEdge();});jump.append(hint,button);ask.prepend(jump);}
+    const cached=localRead();if(cached){try{saved=true;remember.checked=true;setData(cached);importPanel.open=false;}catch(e){localRemove();saved=false;remember.checked=false;}}
+    render();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
