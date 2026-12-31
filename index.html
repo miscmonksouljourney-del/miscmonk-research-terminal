@@ -11542,7 +11542,7 @@ main>#panel-performance{
   const playbooks=['Failed Auction','Trend Continuation','Orderflow Reversal','VWAP','FVG','Volume Profile','Session Smart'];
   const fields=['Asset','Playbook','Setup',...windows.flatMap(w=>metrics.map(m=>w+' '+m))];
   const storageKey='miscmonk.edge-shortlist.2026-2027.v2';
-  const privateURL='https://github.com/miscmonksouljourney-del/miscmonk-data-engine/blob/main/research/2027/MiscMonk_2026_to_2027_Master_Edge_Shortlist.csv';
+  const privateURL='https://github.com/miscmonksouljourney-del/miscmonk-data-engine/blob/main/research/2027/MiscMonk_2026_to_2027_Edge_Analytics.csv';
   const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
   function parseCSV(text){
     text=text.replace(/^\uFEFF/,'');
@@ -11576,9 +11576,25 @@ main>#panel-performance{
       for(const w of ['200D','Full']){
         const v=obj[w+' MC positive %'];if(v&&(!Number.isFinite(Number(v))||Number(v)<0||Number(v)>100))throw Error('A Monte Carlo probability is invalid.');
       }
+      if(obj['Analytics schema']||obj['Eligible session calendar']||obj['Chronological trade outcomes'])obj.analytics=parseAnalytics(obj);
       return obj;
     });
     return records;
+  }
+  function parseAnalytics(obj){
+    if(obj['Analytics schema']!=='1')throw Error('Unknown analytics file version.');
+    const calendar=JSON.parse(obj['Eligible session calendar']),tape=JSON.parse(obj['Chronological trade outcomes']);
+    if(!Array.isArray(calendar)||calendar.length<1||calendar.length>10000||!Number.isInteger(calendar[0])||calendar[0]<10000||calendar[0]>40000||calendar.slice(1).some(v=>!Number.isInteger(v)||v<1||v>1000))throw Error('Invalid covered-session calendar.');
+    const days=[];let current=calendar[0];for(let i=0;i<calendar.length;i++){if(i)current+=calendar[i];days.push(new Date(current*86400000).toISOString().slice(0,10));}
+    if(!Array.isArray(tape)||tape.length>100000||tape.some(t=>!Array.isArray(t)||t.length!==5||!Number.isInteger(t[0])||t[0]<0||t[0]>=days.length||!Number.isFinite(t[1])||!Number.isFinite(t[2])||!Number.isSafeInteger(t[3])||!Number.isSafeInteger(t[4])||t[4]<t[3]))throw Error('Invalid chronological trade outcomes.');
+    const sorted=tape.slice().sort((a,b)=>a[0]-b[0]||a[3]-b[3]||a[4]-b[4]);
+    for(const w of windows){const n=w==='Full'?days.length:Number(w.slice(0,-1)),a=sorted.filter(t=>t[0]>=days.length-n),N=a.length;if(N!==Number(obj[w+' Trades']))throw Error('Trade count does not reconcile with '+w+' summary.');if(!N)continue;
+      const g=a.reduce((s,t)=>s+t[2],0),net=a.reduce((s,t)=>s+t[1],0),win=100*a.filter(t=>t[1]>0).length/N,profit=a.reduce((s,t)=>s+Math.max(t[1],0),0),loss=a.reduce((s,t)=>s-Math.min(t[1],0),0);
+      for(const [name,value] of [['Win %',win],['Gross R/trade',g/N],['Cumulative gross R',g],['Net expectancy R/trade',net/N],['Net profit factor',loss>1e-12?profit/loss:Infinity]]){
+        const raw=obj[w+' '+name];if(raw==='No losses'?value!==Infinity:Math.abs(Number(raw)-value)>0.000052)throw Error('Trade outcomes do not reconcile with '+w+' '+name+'.');
+      }
+    }
+    return {days,tape:sorted};
   }
   function init(){
     const host=document.getElementById('panel-performance'),ask=document.getElementById('panel-research-chat'),globalAsset=document.getElementById('asset');
@@ -11619,6 +11635,18 @@ main>#panel-performance{
       #mm-edge-shortlist .mm-edge-pos{color:var(--perf-mint,#86e8bd)}\
       #mm-edge-shortlist .mm-edge-neg{color:#e8a4a4}\
       #mm-edge-shortlist .mm-edge-result{padding:3px 6px 10px 19px;min-width:0}\
+      #mm-edge-shortlist .mm-edge-analysis{border-top:1px solid var(--perf-line);margin-top:8px;padding-top:8px;min-width:0;background:transparent!important}\
+      #mm-edge-shortlist .mm-edge-analysis h4{font-size:12px;margin:6px 0;font-weight:650;color:var(--perf-text)}\
+      #mm-edge-shortlist .mm-edge-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;margin:5px 0 8px}\
+      #mm-edge-shortlist .mm-edge-tiles>div{border:1px solid var(--perf-line);border-radius:6px;padding:6px;min-width:0;background:transparent!important}\
+      #mm-edge-shortlist .mm-edge-tiles dt{font-size:10px;color:var(--perf-muted);margin:0 0 4px}\
+      #mm-edge-shortlist .mm-edge-tiles dd{font-size:13px;font-variant-numeric:tabular-nums;font-weight:650;margin:0;overflow-wrap:anywhere}\
+      #mm-edge-shortlist .mm-edge-analysis-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}\
+      #mm-edge-shortlist .mm-edge-analysis-grid>div{min-width:0;background:transparent!important}\
+      #mm-edge-shortlist .mm-edge-analysis svg{width:100%;height:auto;background:transparent!important}\
+      #mm-edge-shortlist .mm-edge-analysis .mm-trade-comparison{overflow-x:auto;width:100%}\
+      #mm-edge-shortlist .mm-edge-analysis .mm-markov details>summary{display:flex;gap:6px;justify-content:flex-start;text-align:left}\
+      @media(max-width:850px){#mm-edge-shortlist .mm-edge-analysis-grid{grid-template-columns:minmax(0,1fr)}}\
       #mm-edge-shortlist .mm-edge-tablewrap{overflow-x:auto;width:100%;min-width:0;background:transparent!important}\
       #mm-edge-shortlist table{min-width:600px;width:100%;border-collapse:collapse;background:transparent!important;font-size:11px}\
       #mm-edge-shortlist :is(thead,tbody,tr,th,td){background:transparent!important}\
@@ -11643,7 +11671,7 @@ main>#panel-performance{
     const back=action('Backtested Results',()=>leaveEdge('backtest')),forward=action('Forward-Tested Results',()=>leaveEdge('forward')),edge=action('2026 Edge',()=>{});back.setAttribute('aria-pressed','false');forward.setAttribute('aria-pressed','false');edge.setAttribute('aria-pressed','true');switcher.append(back,forward,edge);header.append(title,switcher);
     const blurb=el('p','comparison-note','Verified year-end candidate shortlist · 1H confirmation · 2026 research, forward testing in 2027. Positive historical expectancy is not a guarantee.');
     const importPanel=el('details','mm-edge-import'),importSummary=el('summary',null,'Private results file & CSV');importPanel.append(importSummary);
-    const note=el('p','comparison-note','Open your private CSV once. Enable Remember on this device if you want the stats to appear automatically next time. Figures are never uploaded by this page; use Forget data to remove them.');
+    const note=el('p','comparison-note','Open the private Edge Analytics CSV once for historical trade outcomes and Monte Carlo. Enable Remember on this device to reopen automatically. Figures remain on this device; use Forget data to remove them.');
     const importTools=el('div','mm-edge-tools'),source=el('a',null,'Get original private CSV');source.href=privateURL;source.target='_blank';source.rel='noopener noreferrer';
     const fileLabel=el('label',null,'Open CSV '),file=el('input');file.type='file';file.id='mm-edge-file';file.accept='.csv,text/csv';fileLabel.append(file);
     const rememberLabel=el('label',null,'Remember on this device '),remember=el('input');remember.type='checkbox';remember.id='mm-edge-remember';rememberLabel.append(remember);
@@ -11664,13 +11692,13 @@ main>#panel-performance{
     const compareTitle=el('h3',null,'2026 vs 2027 · forward review');compareTitle.style.margin='12px 0 5px';
     const compareNote=el('p','mm-edge-compare-note','2026 reference: trailing 200 sessions through 23 Dec 2026, not a full calendar-year comparison. The 2027 fields and change in expectancy are reserved for comparable forward results, still pending.'); 
     const yearRows=el('tbody');yearRows.id='mm-edge-compare-rows';const tbl=tableWithHeading(['Asset','Playbook','Event','2026 N (200D)','2026 Win %','2026 Net E','2026 PF','2027 N','2027 Win %','2027 Net E','2027 PF','Δ Net E'],yearRows);compare.append(compareTitle,compareNote,tbl);
-    const method=el('p','comparison-note','Net statistics include four modeled ticks per trade. Monte Carlo: 100 trades, 20,000 resamples for 200D/full. Alternative exits are not independent trades. Data through 23 Dec 2026.');
+    const method=el('p','comparison-note','Net statistics include four modeled ticks per trade. Fixed shortlist Monte Carlo: 100 trades, 20,000 IID resamples. Interactive Monte Carlo below uses 1,500 five-session block-bootstrap paths, so values can differ. Alternative exits are not independent trades. Data through 23 Dec 2026.');
     box.append(header,blurb,top,status,importPanel,groupHeading,groups,compare,method);host.append(box);
     let data=[],rawCSV='',saved=false,comparing=false,active=false;
     function localRead(){try{return localStorage.getItem(storageKey)||'';}catch(e){return '';}}
     function localRemove(){try{localStorage.removeItem(storageKey);return true;}catch(e){return false;}}
     function localWrite(){try{localStorage.setItem(storageKey,rawCSV);return true;}catch(e){return false;}}
-    function downloadCSV(){if(!rawCSV)return;const url=URL.createObjectURL(new Blob([rawCSV],{type:'text/csv;charset=utf-8'}));const a=el('a');a.href=url;a.download='MiscMonk_2026_to_2027_Master_Edge_Shortlist.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    function downloadCSV(){if(!rawCSV)return;const url=URL.createObjectURL(new Blob([rawCSV],{type:'text/csv;charset=utf-8'}));const a=el('a');a.href=url;a.download=data.some(x=>x.analytics)?'MiscMonk_2026_to_2027_Edge_Analytics.csv':'MiscMonk_2026_to_2027_Master_Edge_Shortlist.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
     function forgetData(){const removed=localRemove();rawCSV='';data=[];saved=false;remember.checked=false;file.value='';importPanel.open=true;render();if(!removed)status.textContent='Table cleared, but browser storage removal was blocked. Use your browser site-data settings.';}
     function tableWithHeading(labels,body){const wrapper=el('div','mm-edge-tablewrap'),table=el('table'),thead=el('thead'),tr=el('tr');for(const h of labels){const th=el('th',null,h);th.scope='col';tr.append(th);}thead.append(tr);table.append(thead,body);wrapper.append(table);return wrapper;}
     const fmt=(v,d,signed=false)=>v==null||v===''?'—':v==='No losses'?'No losses':Number.isFinite(Number(v))?((signed&&Number(v)>0?'+':'')+Number(v).toFixed(d)):'—';
@@ -11679,6 +11707,113 @@ main>#panel-performance{
     function rowOf(body,values,netIndex=-1,netValue=null){const row=el('tr');values.forEach((v,i)=>row.append(el('td',i===netIndex?tone(netValue):null,v)));body.append(row);}
     function stat(x,w,m){return x[w+' '+m];}
     function kpi(label,value,style){const s=el('span','mm-edge-kpi');s.append(el('small',null,label),el('strong',style,value));return s;}
+    function scopeTape(x,w,basis){
+      const a=x.analytics,n=w==='Full'?a.days.length:Number(w.slice(0,-1)),start=Math.max(0,a.days.length-n),days=a.days.slice(start),segments=[];
+      let prev=null;
+      for(const day of days){const d=Date.parse(day+'T00:00:00Z'),pd=prev==null?null:new Date(prev),expected=prev==null?null:prev+(pd.getUTCDay()===5?3:1)*86400000;if(prev==null||expected!==d)segments.push([]);segments[segments.length-1].push(day);prev=d;}
+      const idx=basis==='Gross'?2:1,rows=a.tape.filter(t=>t[0]>=start).map(t=>({day:a.days[t[0]],r:t[idx],entry:t[3],exit:t[4]})).sort((a,b)=>a.entry-b.entry||a.exit-b.exit);
+      const daily=new Map(days.map(d=>[d,[]]));for(const t of rows)daily.get(t.day).push(t.r);return {days,segments,rows,daily};
+    }
+    function tiles(items){const dl=el('dl','mm-edge-tiles');for(const [caption,value,style] of items){const tile=el('div');tile.append(el('dt',null,caption),el('dd',style,value));dl.append(tile);}return dl;}
+    function returnChart(series,mc,label){
+      const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 620 152');svg.setAttribute('role','img');svg.setAttribute('aria-label',mc?'Monte Carlo P10, P50, P90 paths':'Cumulative historical R');
+      const draw=(tag,attrs,label)=>{const node=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));if(label!=null)node.textContent=label;svg.append(node);};
+      const stride=Math.max(1,Math.ceil(series.length/600)),sample=series.filter((_,i)=>i%stride===0||i===series.length-1).map(s=>mc?s:[s,s,s]),min=Math.min(-.1,...sample.map(s=>s[0])),max=Math.max(.1,...sample.map(s=>s[2]));
+      const x=i=>62+546*i/Math.max(1,sample.length-1),y=v=>129-118*(v-min)/(max-min),points=k=>sample.map((s,i)=>x(i).toFixed(1)+','+y(s[k]).toFixed(1));
+      if(mc)draw('polygon',{points:points(0).concat(points(2).reverse()).join(' '),fill:'#b493ee35'});
+      draw('line',{x1:61,x2:609,y1:y(0),y2:y(0),stroke:'#a89bb8','stroke-dasharray':'4 4'});
+      draw('polyline',{points:points(1).join(' '),fill:'none',stroke:'#edce99','stroke-width':1.6});
+      draw('text',{x:56,y:y(0)+4,'text-anchor':'end',fill:'#c8bed3','font-size':11},'0R');
+      draw('text',{x:62,y:148,fill:'#c8bed3','font-size':11},'Start');
+      draw('text',{x:610,y:148,fill:'#c8bed3','font-size':11,'text-anchor':'end'},label);return svg;
+    }
+    function blockProjection(scoped,unit,horizon,paths=1500){
+      if(scoped.rows.length<10)return {reason:'At least 10 actual resolved trades are needed in this history window.'};
+      const active=[...scoped.daily.values()].filter(x=>x.length).length;
+      if(unit==='sessions'&&active<10)return {reason:'At least ten active historical sessions are needed for a session projection.'};
+      const blocks=[];let verified=0;
+      for(const seg of scoped.segments){const k=Math.min(seg.length,5);for(let i=0;k>0&&i+k<=seg.length;i++){
+        verified++;const ds=seg.slice(i,i+k).map(day=>scoped.daily.get(day)??[]);
+        const b=unit==='sessions'?ds.map(v=>v.reduce((a,r)=>a+r,0)):ds.flat();
+        if(b.length)blocks.push(b);
+      }}
+      if(verified<3||!blocks.length)return {reason:'At least three verified session blocks are needed.'};
+      const steps=Math.min(horizon,100),marks=Array.from({length:steps+1},(_,i)=>Math.floor(i*horizon/steps)),fan=marks.map(()=>[]),draw=[],loss=[],streak=[],under=[],ends=[];
+      let path=0,positive=0,negative=0;
+      const pct=vs=>{vs.sort((a,b)=>a-b);return [.1,.5,.9].map(p=>vs[Math.max(0,Math.ceil(p*vs.length)-1)]);};
+      return {step(batch){for(let end=Math.min(paths,path+batch);path<end;path++){
+        let seed=Math.imul(path+1,0x9e3779b9)>>>0,count=0,sum=0,peak=0,dd=0,losing=0,lrun=0,maxrun=0,below=0,maxBelow=0,next=1;fan[0].push(0);
+        while(count<horizon){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const b=blocks[Math.floor(seed/4294967296*blocks.length)];
+          for(const r of b){sum+=r;peak=Math.max(peak,sum);const dip=peak-sum;dd=Math.max(dd,dip);below=dip>1e-10?below+1:0;maxBelow=Math.max(maxBelow,below);
+            if(r<0){losing++;maxrun=Math.max(maxrun,++lrun);}else lrun=0;count++;
+            if(next<marks.length&&count===marks[next])fan[next++].push(sum);if(count===horizon)break;}
+        }
+        ends.push(sum);draw.push(dd);loss.push(losing);streak.push(maxrun);under.push(maxBelow);if(sum>1e-10)positive++;if(sum< -1e-10)negative++;
+      }return path===paths;},result(){return{end:pct(ends),draw:pct(draw)[2],positive:positive/paths,negative:negative/paths,series:fan.map(pct),lossCount:pct(loss),lossStreak:pct(streak),underwater90:pct(under)[2]};}};
+    }
+    // Same Markov table as Performance; explicit CME trade date avoids UTC-midnight
+    // misclassification. Trade pairs require unique entry timestamps and no overlap.
+    function actualTradeMarkov(scoped){
+      const map=new Map(scoped.segments.flatMap((s,i)=>s.map(day=>[day,i]))),seq=scoped.rows;
+      const state=r=>r>0?'win':r<0?'loss':'flat',empty=()=>({n:0,win:0,loss:0,flat:0,sum:0});
+      const states={win:empty(),loss:empty(),flat:empty()},depth={one:empty(),two:empty(),three:empty(),fourToSeven:empty(),eightPlus:empty()},baseline=empty();
+      const add=(b,r)=>{b.n++;b[state(r)]++;b.sum+=r;};let pairs=0,streak=0;
+      const unique=i=>i>=0&&i<seq.length&&seq[i-1]?.entry!==seq[i].entry&&seq[i+1]?.entry!==seq[i].entry;
+      for(let i=0;i<seq.length;i++){const x=seq[i],p=seq[i-1];add(baseline,x.r);if(!p||map.get(p.day)===undefined||map.get(p.day)!==map.get(x.day)||!unique(i-1)||!unique(i)||p.exit>=x.entry){streak=0;continue;}const s=state(p.r);add(states[s],x.r);pairs++;streak=s==='loss'?streak+1:0;if(streak)add(depth[streak===1?'one':streak===2?'two':streak===3?'three':streak<8?'fourToSeven':'eightPlus'],x.r);}
+      return {unit:'trade',baseline,states,depth,pairs,skipped:Math.max(0,seq.length-1-pairs)};
+    }
+    function createAnalytics(target,x,w){
+      if(!x.analytics){target.append(el('p','comparison-note','Interactive Monte Carlo and Markov require the enhanced private Edge Analytics CSV. Get the original private CSV above and reload it to enable them.'));return;}
+      const engine=window.miscMonkTradeAnalytics,shared=window.miscMonkPerformanceEvidence,heading=el('h4',null,'Monte Carlo & historical diagnostics'),controls=el('div','mm-edge-tools'),summary=el('div'),grid=el('div','mm-edge-analysis-grid'),left=el('div'),right=el('div'),mcOut=el('div'),historical=el('div');
+      function pick(caption,choices,initial){const l=el('label',null,caption+' '),s=el('select');for(const [v,t] of choices){const o=el('option',null,t);o.value=v;s.append(o);}s.value=initial;l.append(s);controls.append(l);return s;}
+      const range=pick('History',windows.map(k=>[k,k==='Full'?'Full history':k]),w);
+      const basis=pick('Return basis',[['Net','Net (4 ticks)'],['Gross','Gross']], 'Net');
+      const unit=pick('Simulation length',[['trades','Trades'],['sessions','Sessions']],'trades');
+      const countLabel=el('label',null,'Count '),count=el('input');count.type='number';count.min='1';count.max='10000';count.step='1';count.value='100';count.style.width='82px';countLabel.append(count);controls.append(countLabel);
+      const run=action('Run Monte Carlo',()=>simulate());controls.append(run);
+      const explain=el('p','comparison-note','1,500 paths · block bootstrap of up to five consecutive verified CME sessions. Sessions include eligible no-trade days; trade mode uses historical entry order. Not an account-survival forecast.');
+      mcOut.setAttribute('role','status');mcOut.setAttribute('aria-live','polite');
+      left.append(el('h4',null,'Monte Carlo projection'),mcOut);
+      right.append(el('h4',null,'Cumulative R · historical sessions'),historical);
+      grid.append(left,right);
+      const markTools=el('div','mm-edge-tools'),ml=el('label',null,'Markov unit '),mu=el('select');for(const [v,t] of [['session','Active sessions'],['trade','Non-overlapping trades']]){const o=el('option',null,t);o.value=v;mu.append(o);}mu.value='session';ml.append(mu);markTools.append(ml);const mark=el('section');mark.className='mm-edge-markov-host';
+      const tradeCompare=action('Compare 100–10,000 trades',()=>compareHorizons()),compOut=el('div');compOut.className='mm-trade-comparison';
+      const questions=el('details','mm-edge-mc-questions'),qs=el('summary',null,'Monte Carlo questions'),qout=el('div');questions.append(qs,qout);
+      target.append(heading,controls,explain,summary,grid,tradeCompare,compOut,markTools,mark,questions);
+      let scoped,runId=0,comparisonId=0;
+      function r(v,d=2){return fmt(v,d,true)+'R';}
+      function percent(v){return (v*100).toFixed(1)+'%';}
+      function updateMarkov(){if(!engine?.renderMarkov||!scoped){mark.textContent='Markov engine unavailable; refresh the dashboard.';return;}
+        const rows=scoped.rows.map(t=>[t.day,t.r]),res=mu.value==='trade'?actualTradeMarkov(scoped):engine.markovOutcomes(rows,scoped.segments,'session');engine.renderMarkov(mark,res,basis.value.toLowerCase(),x.Setup+' · '+(range.value==='Full'?'Full history':range.value));
+        if(mu.value==='session'){const tip=mark.querySelector('details p:nth-of-type(2)');if(tip)tip.textContent='Net or gross R is summed within each active CME session; this compares the next active session in the same verified stretch. It is not an individual-trade probability.';}
+      }
+      function loadQuestions(){qout.replaceChildren();if(!shared?.attachQuestions||!scoped){qout.append(el('p','comparison-note','Question engine unavailable.'));return;}const tape=scoped.rows.map(t=>{const sec=Date.parse(t.day+'T00:00:00Z')/1000;return [sec,sec,null,t.r];});shared.attachQuestions(qout,tape,scoped.days,'Historical resampling of the selected event; not a live forecast or out-of-sample validation.',{segments:scoped.segments,hasTargetHits:false,basis:basis.value.toLowerCase()});}
+      function refresh(){
+        scoped=scopeTape(x,range.value,basis.value);const vals=scoped.rows.map(t=>t.r),wins=vals.filter(r=>r>0).length,n=vals.length,mean=n?vals.reduce((a,b)=>a+b,0)/n:0;
+        const variance=engine?.sampleVariance?engine.sampleVariance(vals):n>1?vals.reduce((s,v)=>s+(v-mean)**2,0)/(n-1):null;
+        summary.replaceChildren(tiles([['Resolved trades',String(n)],['Eligible sessions',String(scoped.days.length)],['Win rate',n?percent(wins/n):'—'],['Average R/trade',n?r(mean,3):'—',tone(mean)],['Trade variance',variance==null?'—':Number(variance.toPrecision(4))+' R²'],['Sample uncertainty',n?(100/Math.sqrt(n)).toFixed(1)+'%':'—'],['95% win-rate interval',engine?.winIntervalLabel?engine.winIntervalLabel(wins,n):'—'],['Trade Sharpe',variance>0?fmt(mean/Math.sqrt(variance),2):'—']]));
+        let sum=0;const curve=[0];for(const d of scoped.days){sum+=(scoped.daily.get(d)||[]).reduce((s,v)=>s+v,0);curve.push(sum);}
+        historical.replaceChildren(el('p','comparison-note',scoped.days[0]+' → '+scoped.days[scoped.days.length-1]+' · '+r(sum)+' cumulative '+basis.value.toLowerCase()+' R'),returnChart(curve,false,scoped.days.length+' sessions'));
+        updateMarkov();comparisonId++;compOut.replaceChildren();tradeCompare.disabled=n<10;if(questions.open)loadQuestions();simulate();
+      }
+      function simulate(){
+        if(!scoped)return;const n=Number(count.value),max=unit.value==='trades'?10000:20000;const token=++runId;
+        if(!Number.isInteger(n)||n<1||n>max){run.disabled=false;mcOut.textContent='Choose 1–'+max+' '+unit.value+'.';return;}
+        const sim=blockProjection(scoped,unit.value,n);
+        if(!sim.step){mcOut.textContent=sim.reason;run.disabled=false;return;}
+        run.disabled=true;mcOut.textContent='Running 1,500 paths…';
+        const label=n.toLocaleString()+' '+unit.value,mode=unit.value;
+        const tick=()=>{if(token!==runId||!target.isConnected)return;if(!sim.step(24)){setTimeout(tick,0);return;}const m=sim.result();
+          mcOut.replaceChildren(tiles([['Typical finish (median)',r(m.end[1]),tone(m.end[1])],['Middle 80% (P10–P90)',r(m.end[0])+' to '+r(m.end[2])],['Finished profitable',percent(m.positive)],['Finished below 0R',percent(m.negative)],['Large drawdown (P90)',r(m.draw)],['Losing '+mode+' (median / P90)',m.lossCount.slice(1).join(' / ')],['Longest losing streak (P50 / P90)',m.lossStreak.slice(1).join(' / ')],['Drawdown duration (P90)',String(m.underwater90)+' '+mode]]),returnChart(m.series,true,label));run.disabled=false;};
+        setTimeout(tick,0);
+      }
+      function compareHorizons(){if(!engine?.simulateTradeHorizons||!engine.renderTradeComparison){compOut.textContent='Comparison engine unavailable.';return;}
+        const token=++comparisonId,local=scoped;tradeCompare.disabled=true;compOut.textContent='Comparing trade horizons…';
+        setTimeout(()=>{if(token!==comparisonId||!target.isConnected)return;try{const result=engine.simulateTradeHorizons(local.rows.map(t=>[t.day,t.r]),local.segments);engine.renderTradeComparison(compOut,result);if(!compOut.children.length)compOut.textContent=result[100]?.reason||'Insufficient historical data.';}catch(e){compOut.textContent='Comparison unavailable: '+e.message;}tradeCompare.disabled=false;},0);
+      }
+      range.addEventListener('change',refresh);basis.addEventListener('change',refresh);unit.addEventListener('change',()=>{count.max=unit.value==='trades'?'10000':'20000';count.value=unit.value==='trades'?'100':'200';simulate();});count.addEventListener('change',simulate);mu.addEventListener('change',updateMarkov);questions.addEventListener('toggle',()=>{if(questions.open&&!qout.children.length)loadQuestions();});
+      refresh();
+    }
     function eventCard(x,w){
       const d=el('details','mm-edge-event'),s=el('summary'),nm=el('span','mm-edge-event-name',x.Setup),k=el('span','mm-edge-kpis');
       k.append(kpi('N',fmt(stat(x,w,'Trades'),0)),kpi('Win',pc(stat(x,w,'Win %'))),kpi('E',fmt(stat(x,w,'Net expectancy R/trade'),3,true)+(stat(x,w,'Net expectancy R/trade')?'R':''),tone(stat(x,w,'Net expectancy R/trade'))),kpi('PF',fmt(stat(x,w,'Net profit factor'),2)));
@@ -11686,7 +11821,7 @@ main>#panel-performance{
       const result=el('div','mm-edge-result'),b=el('tbody'),mc=el('tbody');
       for(const period of windows)rowOf(b,[period==='Full'?'Full history':period,fmt(stat(x,period,'Trades'),0),pc(stat(x,period,'Win %')),fmt(stat(x,period,'Gross R/trade'),3,true),fmt(stat(x,period,'Cumulative gross R'),2,true),fmt(stat(x,period,'Net expectancy R/trade'),3,true),fmt(stat(x,period,'Net profit factor'),2)],5,stat(x,period,'Net expectancy R/trade'));
       for(const period of ['200D','Full'])rowOf(mc,[period==='Full'?'Full history':period,pc(stat(x,period,'MC positive %')),fmt(stat(x,period,'MC P10 R'),2,true),fmt(stat(x,period,'MC P50 R'),2,true),fmt(stat(x,period,'MC P90 R'),2,true)]);
-      result.append(el('p','comparison-note',(x.Confirmation||'1H')+' · '+(x.Status||'Potential setup')),tableWithHeading(['History','Trades','Win rate','Gross R/trade','Cum. Gross R','Net E','PF'],b),el('p','comparison-note','Monte Carlo · 100 trades / 20,000 simulations'),tableWithHeading(['History','Positive finish','P10 R','P50 R','P90 R'],mc));d.append(s,result);return d;
+      result.append(el('p','comparison-note',(x.Confirmation||'1H')+' · '+(x.Status||'Potential setup')),tableWithHeading(['History','Trades','Win rate','Gross R/trade','Cum. Gross R','Net E','PF'],b),el('p','comparison-note','Fixed Monte Carlo · 100 trades / 20,000 IID simulations'),tableWithHeading(['History','Positive finish','P10 R','P50 R','P90 R'],mc));const analysis=el('section','mm-edge-analysis');result.append(analysis);d.append(s,result);let hydrated=false;const hydrate=()=>{if(d.open&&!hydrated){hydrated=true;createAnalytics(analysis,x,w);}};d.addEventListener('toggle',hydrate);return d;
     }
     function showCompare(flag){comparing=flag;compareToggle.setAttribute('aria-pressed',String(flag));groups.hidden=flag;groupHeading.hidden=flag;compare.hidden=!flag;windowSel.disabled=flag;render();}
     function render(){
