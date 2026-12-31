@@ -11538,11 +11538,15 @@ main>#panel-performance{
 (()=>{
   'use strict';
   const windows=['22D','55D','100D','200D','Full'];
+  const edgeAssets=['MGC','MNQ','XAUTUSD','BTCUSD','ETHUSD','SOLUSD'];
+  const assetLabels=[['MGC','MGC · Micro Gold'],['MNQ','MNQ · Micro Nasdaq'],['XAUTUSD','XAUTUSD · Gold'],['BTCUSD','BTCUSD · Bitcoin'],['ETHUSD','ETHUSD · Ethereum'],['SOLUSD','SOLUSD · Solana']];
+  const isCME=a=>a==='MGC'||a==='MNQ';
+  const globalToEdge=v=>String(v||'').replace(/\.P$/,'');
   const metrics=['Trades','Win %','Gross R/trade','Cumulative gross R','Net expectancy R/trade','Net profit factor'];
   const playbooks=['Failed Auction','Trend Continuation','Orderflow Reversal','VWAP','FVG','Volume Profile','Session Smart'];
   const fields=['Asset','Playbook','Setup',...windows.flatMap(w=>metrics.map(m=>w+' '+m))];
   const storageKey='miscmonk.edge-shortlist.2026-2027.v2';
-  const privateURL='https://github.com/miscmonksouljourney-del/miscmonk-data-engine/blob/main/research/2027/MiscMonk_2026_to_2027_Edge_Analytics.csv';
+  const privateURL='https://github.com/miscmonksouljourney-del/miscmonk-data-engine/blob/main/research/2027/MiscMonk_2026_Edge_Analytics_All_Assets.csv';
   // Match objective levels used by the replay; filtering does not calculate
   // a conditional probability for touches of the selected level.
   const structural=['PDH','VAH','POC','VAL','PDL'],percentiles=['P10','P50','P95'];
@@ -11622,7 +11626,7 @@ main>#panel-performance{
     const records=lines.map(cells=>{
       if(cells.length!==headers.length)throw Error('A row has an unexpected number of columns.');
       const obj=Object.fromEntries(headers.map((k,i)=>[k,cells[i]]));
-      if(!['MGC','MNQ'].includes(obj.Asset)||!playbooks.includes(obj.Playbook)||!obj.Setup||obj.Setup.length>160)
+      if(!edgeAssets.includes(obj.Asset)||!playbooks.includes(obj.Playbook)||!obj.Setup||obj.Setup.length>160)
         throw Error('The file contains an unrecognized asset, playbook, or setup name.');
       for(const w of windows){
         const n=obj[w+' Trades'];
@@ -11732,7 +11736,7 @@ main>#panel-performance{
     const back=action('Backtested Results',()=>leaveEdge('backtest')),forward=action('Forward-Tested Results',()=>leaveEdge('forward')),edge=action('2026 Edge',()=>{});back.setAttribute('aria-pressed','false');forward.setAttribute('aria-pressed','false');edge.setAttribute('aria-pressed','true');switcher.append(back,forward,edge);header.append(title,switcher);
     const blurb=el('p','comparison-note','Verified year-end candidate shortlist · 1H confirmation · 2026 research, forward testing in 2027. Positive historical expectancy is not a guarantee.');
     const importPanel=el('details','mm-edge-import'),importSummary=el('summary',null,'Private results file & CSV');importPanel.append(importSummary);
-    const note=el('p','comparison-note','Open the private Edge Analytics CSV once for historical trade outcomes and Monte Carlo. Enable Remember on this device to reopen automatically. Figures remain on this device; use Forget data to remove them.');
+    const note=el('p','comparison-note','Open the all-asset Edge Analytics CSV once for historical trade outcomes and Monte Carlo. Enable Remember on this device to reopen automatically. Figures remain on this device; use Forget data to remove them.');
     const importTools=el('div','mm-edge-tools'),source=el('a',null,'Get original private CSV');source.href=privateURL;source.target='_blank';source.rel='noopener noreferrer';
     const fileLabel=el('label',null,'Open CSV '),file=el('input');file.type='file';file.id='mm-edge-file';file.accept='.csv,text/csv';fileLabel.append(file);
     const rememberLabel=el('label',null,'Remember on this device '),remember=el('input');remember.type='checkbox';remember.id='mm-edge-remember';rememberLabel.append(remember);
@@ -11741,7 +11745,7 @@ main>#panel-performance{
     importTools.append(source,fileLabel,rememberLabel,forget);importPanel.append(note,importTools);
     const top=el('div','mm-edge-tools');
     const select=(id,caption,choices)=>{const l=el('label',null,caption+' '),s=el('select');s.id=id;for(const [v,t] of choices){const o=el('option',null,t);o.value=v;s.append(o);}l.append(s);top.append(l);return s;};
-    const asset=select('mm-edge-asset','Asset',[['MGC','MGC · Micro Gold'],['MNQ','MNQ · Micro Nasdaq']]);asset.value=['MGC','MNQ'].includes(globalAsset?.value)?globalAsset.value:'MGC';
+    const asset=select('mm-edge-asset','Asset',assetLabels);asset.value=isCME(globalAsset?.value)?globalAsset.value:'MGC';
     const keyWrap=el('label',null,'Key level '),keySel=el('select');keySel.id='mm-edge-key-level';keySel.setAttribute('aria-label','Key level');keyWrap.append(keySel);top.append(keyWrap);
     const keyOptions=new Map();const allOption=el('option',null,'All key levels');allOption.value='all';keySel.append(allOption);for(const [group,items] of keySections){const og=el('optgroup');og.label=group;for(const [value,label] of items){const o=el('option',null,label);o.value=value;keyOptions.set(value,{o,label});og.append(o);}keySel.append(og);}keySel.value='all';
     const windowSel=select('mm-edge-window','Summary window',windows.map(w=>[w,w==='Full'?'Full history':w]));windowSel.value='200D';
@@ -11754,15 +11758,16 @@ main>#panel-performance{
     const groups=el('div');groups.id='mm-edge-playbooks';
     const compare=el('section','mm-edge-comparison');compare.id='mm-edge-comparison';compare.hidden=true;
     const compareTitle=el('h3',null,'2026 vs 2027 · forward review');compareTitle.style.margin='12px 0 5px';
-    const compareNote=el('p','mm-edge-compare-note','2026 reference: trailing 200 sessions through 23 Dec 2026, not a full calendar-year comparison. The 2027 fields and change in expectancy are reserved for comparable forward results, still pending.'); 
+    const compareNote=el('p','mm-edge-compare-note','2026 reference: trailing 200 eligible sessions (CME through Dec 23; Delta through Dec 28). For actual year-on-year updates and all reviewed setups, see 2026 vs 2027 Edge Review in Research.'); 
     const yearRows=el('tbody');yearRows.id='mm-edge-compare-rows';const tbl=tableWithHeading(['Asset','Playbook','Event','2026 N (200D)','2026 Win %','2026 Net E','2026 PF','2027 N','2027 Win %','2027 Net E','2027 PF','Δ Net E'],yearRows);compare.append(compareTitle,compareNote,tbl);
-    const method=el('p','comparison-note','Net statistics include four modeled ticks per trade. Fixed shortlist Monte Carlo: 100 trades, 20,000 IID resamples. Interactive Monte Carlo below uses 1,500 five-session block-bootstrap paths, so values can differ. Alternative exits are not independent trades. Data through 23 Dec 2026.');
+    const method=el('p','comparison-note','Net statistics use the recorded cost model: CME four ticks/trade; Delta archived fee/GST and execution assumptions (no funding). Fixed Monte Carlo: 100 trades, 20,000 IID paths; interactive MC: 1,500 five-session block-bootstrap paths. Alternative exits are not independent trades. CME data through Dec 23; Delta through Dec 28. Gross-only or insufficient-sample Delta cohorts are not qualified net edges.');
     box.append(header,blurb,top,status,levelNote,importPanel,groupHeading,groups,compare,method);host.append(box);
     let data=[],rawCSV='',saved=false,comparing=false,active=false;
+    const covered=()=>new Set(data.flatMap(x=>(x['Universe covered']||x.Asset).split('|').filter(a=>edgeAssets.includes(a))));
     function localRead(){try{return localStorage.getItem(storageKey)||'';}catch(e){return '';}}
     function localRemove(){try{localStorage.removeItem(storageKey);return true;}catch(e){return false;}}
     function localWrite(){try{localStorage.setItem(storageKey,rawCSV);return true;}catch(e){return false;}}
-    function downloadCSV(){if(!rawCSV)return;const url=URL.createObjectURL(new Blob([rawCSV],{type:'text/csv;charset=utf-8'}));const a=el('a');a.href=url;a.download=data.some(x=>x.analytics)?'MiscMonk_2026_to_2027_Edge_Analytics.csv':'MiscMonk_2026_to_2027_Master_Edge_Shortlist.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    function downloadCSV(){if(!rawCSV)return;const url=URL.createObjectURL(new Blob([rawCSV],{type:'text/csv;charset=utf-8'}));const a=el('a');a.href=url;a.download=data.some(x=>x['Universe covered'])?'MiscMonk_2026_Edge_Analytics_All_Assets.csv':data.some(x=>x.analytics)?'MiscMonk_2026_to_2027_Edge_Analytics.csv':'MiscMonk_2026_to_2027_Master_Edge_Shortlist.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
     function forgetData(){const removed=localRemove();rawCSV='';data=[];saved=false;remember.checked=false;file.value='';importPanel.open=true;render();if(!removed)status.textContent='Table cleared, but browser storage removal was blocked. Use your browser site-data settings.';}
     function tableWithHeading(labels,body){const wrapper=el('div','mm-edge-tablewrap'),table=el('table'),thead=el('thead'),tr=el('tr');for(const h of labels){const th=el('th',null,h);th.scope='col';tr.append(th);}thead.append(tr);table.append(thead,body);wrapper.append(table);return wrapper;}
     const fmt=(v,d,signed=false)=>v==null||v===''?'—':v==='No losses'?'No losses':Number.isFinite(Number(v))?((signed&&Number(v)>0?'+':'')+Number(v).toFixed(d)):'—';
@@ -11774,7 +11779,7 @@ main>#panel-performance{
     function scopeTape(x,w,basis){
       const a=x.analytics,n=w==='Full'?a.days.length:Number(w.slice(0,-1)),start=Math.max(0,a.days.length-n),days=a.days.slice(start),segments=[];
       let prev=null;
-      for(const day of days){const d=Date.parse(day+'T00:00:00Z'),pd=prev==null?null:new Date(prev),expected=prev==null?null:prev+(pd.getUTCDay()===5?3:1)*86400000;if(prev==null||expected!==d)segments.push([]);segments[segments.length-1].push(day);prev=d;}
+      for(const day of days){const d=Date.parse(day+'T00:00:00Z'),pd=prev==null?null:new Date(prev),expected=prev==null?null:prev+(isCME(x.Asset)&&pd.getUTCDay()===5?3:1)*86400000;if(prev==null||expected!==d)segments.push([]);segments[segments.length-1].push(day);prev=d;}
       const idx=basis==='Gross'?2:1,rows=a.tape.filter(t=>t[0]>=start).map(t=>({day:a.days[t[0]],r:t[idx],entry:t[3],exit:t[4]})).sort((a,b)=>a.entry-b.entry||a.exit-b.exit);
       const daily=new Map(days.map(d=>[d,[]]));for(const t of rows)daily.get(t.day).push(t.r);return {days,segments,rows,daily};
     }
@@ -11831,11 +11836,11 @@ main>#panel-performance{
       const engine=window.miscMonkTradeAnalytics,shared=window.miscMonkPerformanceEvidence,heading=el('h4',null,'Monte Carlo & historical diagnostics'),controls=el('div','mm-edge-tools'),summary=el('div'),grid=el('div','mm-edge-analysis-grid'),left=el('div'),right=el('div'),mcOut=el('div'),historical=el('div');
       function pick(caption,choices,initial){const l=el('label',null,caption+' '),s=el('select');for(const [v,t] of choices){const o=el('option',null,t);o.value=v;s.append(o);}s.value=initial;l.append(s);controls.append(l);return s;}
       const range=pick('History',windows.map(k=>[k,k==='Full'?'Full history':k]),w);
-      const basis=pick('Return basis',[['Net','Net (4 ticks)'],['Gross','Gross']], 'Net');
+      const basis=pick('Return basis',[['Net',isCME(x.Asset)?'Net (4 ticks)':'Net (archived fees)'],['Gross','Gross']], 'Net');
       const unit=pick('Simulation length',[['trades','Trades'],['sessions','Sessions']],'trades');
       const countLabel=el('label',null,'Count '),count=el('input');count.type='number';count.min='1';count.max='10000';count.step='1';count.value='100';count.style.width='82px';countLabel.append(count);controls.append(countLabel);
       const run=action('Run Monte Carlo',()=>simulate());controls.append(run);
-      const explain=el('p','comparison-note','1,500 paths · block bootstrap of up to five consecutive verified CME sessions. Sessions include eligible no-trade days; trade mode uses historical entry order. Not an account-survival forecast.');
+      const explain=el('p','comparison-note','1,500 paths · block bootstrap of up to five consecutive verified sessions (CME trade dates or Delta UTC dates). Sessions include eligible no-trade days; trade mode uses historical entry order. Not an account-survival forecast.');
       mcOut.setAttribute('role','status');mcOut.setAttribute('aria-live','polite');
       left.append(el('h4',null,'Monte Carlo projection'),mcOut);
       right.append(el('h4',null,'Cumulative R · historical sessions'),historical);
@@ -11849,7 +11854,7 @@ main>#panel-performance{
       function percent(v){return (v*100).toFixed(1)+'%';}
       function updateMarkov(){if(!engine?.renderMarkov||!scoped){mark.textContent='Markov engine unavailable; refresh the dashboard.';return;}
         const rows=scoped.rows.map(t=>[t.day,t.r]),res=mu.value==='trade'?actualTradeMarkov(scoped):engine.markovOutcomes(rows,scoped.segments,'session');engine.renderMarkov(mark,res,basis.value.toLowerCase(),x.Setup+' · '+(range.value==='Full'?'Full history':range.value));
-        if(mu.value==='session'){const tip=mark.querySelector('details p:nth-of-type(2)');if(tip)tip.textContent='Net or gross R is summed within each active CME session; this compares the next active session in the same verified stretch. It is not an individual-trade probability.';}
+        if(mu.value==='session'){const tip=mark.querySelector('details p:nth-of-type(2)');if(tip)tip.textContent='Net or gross R is summed within each active session; this compares the next active session in the same verified stretch. It is not an individual-trade probability.';}
       }
       function loadQuestions(){qout.replaceChildren();if(!shared?.attachQuestions||!scoped){qout.append(el('p','comparison-note','Question engine unavailable.'));return;}const tape=scoped.rows.map(t=>{const sec=Date.parse(t.day+'T00:00:00Z')/1000;return [sec,sec,null,t.r];});shared.attachQuestions(qout,tape,scoped.days,'Historical resampling of the selected event; not a live forecast or out-of-sample validation.',{segments:scoped.segments,hasTargetHits:false,basis:basis.value.toLowerCase()});}
       function refresh(){
@@ -11878,6 +11883,16 @@ main>#panel-performance{
       range.addEventListener('change',refresh);basis.addEventListener('change',refresh);unit.addEventListener('change',()=>{count.max=unit.value==='trades'?'10000':'20000';count.value=unit.value==='trades'?'100':'200';simulate();});count.addEventListener('change',simulate);mu.addEventListener('change',updateMarkov);questions.addEventListener('toggle',()=>{if(questions.open&&!qout.children.length)loadQuestions();});
       refresh();
     }
+    function fixedMC(x,w){
+      if(stat(x,w,'MC positive %')!==''&&stat(x,w,'MC positive %')!=null)return [pc(stat(x,w,'MC positive %')),fmt(stat(x,w,'MC P10 R'),2,true),fmt(stat(x,w,'MC P50 R'),2,true),fmt(stat(x,w,'MC P90 R'),2,true)];
+      if(!x.analytics)return ['—','—','—','—'];
+      x.browserFixed=x.browserFixed||{};if(x.browserFixed[w])return x.browserFixed[w];
+      const n=w==='Full'?x.analytics.days.length:Number(w.slice(0,-1)),vals=x.analytics.tape.filter(t=>t[0]>=x.analytics.days.length-n).map(t=>t[1]);
+      if(vals.length<10)return ['—','—','—','—'];
+      const sums=new Float64Array(20000);let seed=20261231,positive=0;
+      for(let i=0;i<sums.length;i++){let sum=0;for(let k=0;k<100;k++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;sum+=vals[Math.floor(seed/4294967296*vals.length)];}sums[i]=sum;if(sum>0)positive++;}
+      sums.sort();const q=p=>sums[Math.ceil(p*sums.length)-1];return x.browserFixed[w]=[(100*positive/sums.length).toFixed(1)+'%',fmt(q(.1),2,true),fmt(q(.5),2,true),fmt(q(.9),2,true)];
+    }
     function eventCard(x,w,level='all'){
       const d=el('details','mm-edge-event'),s=el('summary'),nm=el('span','mm-edge-event-name',x.Setup),k=el('span','mm-edge-kpis');
       k.append(kpi('N',fmt(stat(x,w,'Trades'),0)),kpi('Win',pc(stat(x,w,'Win %'))),kpi('E',fmt(stat(x,w,'Net expectancy R/trade'),3,true)+(stat(x,w,'Net expectancy R/trade')?'R':''),tone(stat(x,w,'Net expectancy R/trade'))),kpi('PF',fmt(stat(x,w,'Net profit factor'),2)));
@@ -11885,8 +11900,8 @@ main>#panel-performance{
       s.append(nm,k);
       const result=el('div','mm-edge-result'),b=el('tbody'),mc=el('tbody');
       for(const period of windows)rowOf(b,[period==='Full'?'Full history':period,fmt(stat(x,period,'Trades'),0),pc(stat(x,period,'Win %')),fmt(stat(x,period,'Gross R/trade'),3,true),fmt(stat(x,period,'Cumulative gross R'),2,true),fmt(stat(x,period,'Net expectancy R/trade'),3,true),fmt(stat(x,period,'Net profit factor'),2)],5,stat(x,period,'Net expectancy R/trade'));
-      for(const period of ['200D','Full'])rowOf(mc,[period==='Full'?'Full history':period,pc(stat(x,period,'MC positive %')),fmt(stat(x,period,'MC P10 R'),2,true),fmt(stat(x,period,'MC P50 R'),2,true),fmt(stat(x,period,'MC P90 R'),2,true)]);
-      result.append(el('p','comparison-note',(x.Confirmation||'1H')+' · '+(x.Status||'Potential setup')),tableWithHeading(['History','Trades','Win rate','Gross R/trade','Cum. Gross R','Net E','PF'],b),el('p','comparison-note','Fixed Monte Carlo · 100 trades / 20,000 IID simulations'),tableWithHeading(['History','Positive finish','P10 R','P50 R','P90 R'],mc));const analysis=el('section','mm-edge-analysis');result.append(analysis);d.append(s,result);let hydrated=false;const hydrate=()=>{if(d.open&&!hydrated){hydrated=true;createAnalytics(analysis,x,w);}};d.addEventListener('toggle',hydrate);return d;
+      for(const period of ['200D','Full'])rowOf(mc,[period==='Full'?'Full history':period,...fixedMC(x,period)]);
+      result.append(el('p','comparison-note',(x.Confirmation||'1H')+' · '+(x.Status||'Potential setup')+' · '+(x['Cost model']||'Recorded cost model')+' · through '+(x['History cutoff']||'recorded cutoff')),tableWithHeading(['History','Trades','Win rate','Gross R/trade','Cum. Gross R','Net E','PF'],b),el('p','comparison-note','Fixed Monte Carlo · 100 trades / 20,000 IID simulations'),tableWithHeading(['History','Positive finish','P10 R','P50 R','P90 R'],mc));const analysis=el('section','mm-edge-analysis');result.append(analysis);d.append(s,result);let hydrated=false;const hydrate=()=>{if(d.open&&!hydrated){hydrated=true;createAnalytics(analysis,x,w);}};d.addEventListener('toggle',hydrate);return d;
     }
     function showCompare(flag){comparing=flag;compareToggle.setAttribute('aria-pressed',String(flag));groups.hidden=flag;groupHeading.hidden=flag;compare.hidden=!flag;windowSel.disabled=flag;render();}
     function render(){
@@ -11906,7 +11921,7 @@ main>#panel-performance{
           for(const x of rows){const event=eventCard(x,w,level);event.dataset.event=x.Asset+'|'+x.Playbook+'|'+x.Setup;event.open=openEvents.has(event.dataset.event);events.append(event);}d.append(sum,events);groups.append(d);
         }
         for(const x of filtered)rowOf(yearRows,[x.Asset,x.Playbook,x.Setup,fmt(stat(x,'200D','Trades'),0),pc(stat(x,'200D','Win %')),fmt(stat(x,'200D','Net expectancy R/trade'),3,true),fmt(stat(x,'200D','Net profit factor'),2),'Pending','—','—','—','—'],5,stat(x,'200D','Net expectancy R/trade'));
-        if(!filtered.length){groups.append(el('p','mm-edge-empty',level==='all'?'No edge candidates match the filter.':'No shortlisted '+asset.value+' events match '+keyLabel(level)+(q?' and your event search':'')+'.'));const row=el('tr'),cell=el('td',null,'No matching candidates for this filter.');cell.colSpan=12;row.append(cell);yearRows.append(row);}
+        if(!filtered.length){const msg=!covered().has(asset.value)?'This asset is not covered by the loaded file. Open the new all-asset Edge Analytics CSV.':selected.length===0?'No verified '+asset.value+' net-edge candidate met the 2026 screening criteria. See all reviewed setups (including unqualified cohorts) in Research.':level==='all'?'No edge candidates match the filter.':'No shortlisted '+asset.value+' events match '+keyLabel(level)+(q?' and your event search':'')+'.';groups.append(el('p','mm-edge-empty',msg));const row=el('tr'),cell=el('td',null,'No matching candidates for this filter.');cell.colSpan=12;row.append(cell);yearRows.append(row);}
         const total=data.length;status.textContent=filtered.length+' of '+selected.length+' '+asset.value+' candidates · '+(level==='all'?'':keyLabel(level)+' · ')+total+' total · '+(saved?'remembered privately on this device':'private local file');
       }
       exportCSV.disabled=!rawCSV;forget.disabled=!rawCSV&&!saved;method.hidden=!data.length;
@@ -11915,15 +11930,161 @@ main>#panel-performance{
     remember.addEventListener('change',()=>{if(remember.checked&&rawCSV){saved=localWrite();if(!saved)remember.checked=false;render();if(!saved)status.textContent+=' · browser storage unavailable';}else if(!remember.checked){const removed=localRemove();saved=!removed&&saved;render();if(!removed)status.textContent+=' · browser blocked removing saved data';}});
     file.addEventListener('change',async()=>{const f=file.files[0];if(!f)return;try{if(f.size>2*1024*1024)throw Error('This file is too large.');setData(await f.text());let failed=false;if(remember.checked){saved=localWrite();failed=!saved;if(failed){remember.checked=false;localRemove();}}else{failed=!localRemove();saved=failed&&saved;}render();if(failed)status.textContent+=' · browser storage unavailable or blocked';if(!failed)importPanel.open=false;}catch(e){status.textContent='Could not open shortlist: '+e.message+'; previous data retained.';file.value='';}});
     for(const s of [asset,keySel,windowSel])s.addEventListener('change',render);search.addEventListener('input',render);
-    function openEdge(){if(!active){active=true;host.setAttribute('data-mm-edge-active','true');box.hidden=false;if(['MGC','MNQ'].includes(globalAsset?.value))asset.value=globalAsset.value;render();}}
+    function openEdge(){if(!active){active=true;host.setAttribute('data-mm-edge-active','true');box.hidden=false;const a=globalToEdge(globalAsset?.value);if(edgeAssets.includes(a)&&(isCME(a)||covered().has(a)))asset.value=a;render();}}
     function leaveEdge(mode){active=false;host.removeAttribute('data-mm-edge-active');box.hidden=true;const cme=['MGC','MNQ'].includes(globalAsset?.value);const selector=cme?'.cme-parity [data-cme-results="'+mode+'"]':'.performance-toolbar [data-results-view="'+mode+'"]';const native=host.querySelector(selector);if(native)native.click();}
     function installSwitches(){for(const s of host.querySelectorAll('.performance-results-switch')){if(s===switcher||s.querySelector('[data-mm-edge-open]'))continue;const b=action('2026 Edge',openEdge);b.setAttribute('data-mm-edge-open','true');b.setAttribute('aria-pressed','false');s.append(b);}}
     installSwitches();const watcher=new MutationObserver(()=>installSwitches());watcher.observe(host,{childList:true});
-    globalAsset?.addEventListener('change',()=>{if(active&&['MGC','MNQ'].includes(globalAsset.value)){asset.value=globalAsset.value;render();}});
+    globalAsset?.addEventListener('change',()=>{const a=globalToEdge(globalAsset.value);if(active&&edgeAssets.includes(a)&&(isCME(a)||covered().has(a))){asset.value=a;render();}});
     if(ask&&!document.getElementById('mm-edge-ask-link')){const jump=el('section','cme-availability');jump.id='mm-edge-ask-link';const hint=el('p','comparison-note','2026 → 2027 Edge Shortlist is in Performance.');const button=action('Open 2026 Edge',()=>{document.getElementById('tab-performance')?.click();openEdge();});jump.append(hint,button);ask.prepend(jump);}
     const cached=localRead();if(cached){try{saved=true;remember.checked=true;setData(cached);importPanel.open=false;}catch(e){localRemove();saved=false;remember.checked=false;}}
     render();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
+</script>
+<script>
+/* MiscMonk Research: independent frozen baseline / 2027 forward review. */
+(()=>{
+'use strict';
+const STORE='miscmonk.research-edge-review.v1',baselineLink='https://github.com/miscmonksouljourney-del/miscmonk-data-engine/blob/main/research/2027/MiscMonk_2026_Research_Baseline_All_Assets.csv';
+const assets=['MGC','MNQ','XAUTUSD','BTCUSD','ETHUSD','SOLUSD'],books=['Failed Auction','Trend Continuation','Orderflow Reversal','VWAP','FVG','Volume Profile','Session Smart'];
+const scopes=[['2026','2026 calendar year (through cutoff)'],['200D','Frozen 200-session reference (if available)'],['100D','100-session reference'],['55D','55-session reference'],['22D','22-session reference'],['Full','Full historical reference (not just 2026)']];
+const metricDefs=[['Net expectancy R/trade','Net E (R/trade)'],['Win %','Win rate (%)'],['Net profit factor','Net profit factor'],['Gross R/trade','Gross R/trade'],['Cumulative gross R','Cum. gross R'],['Cumulative net R','Cum. net R'],['Trades','Resolved trades']];
+const sourceDefs=[['Replay','2027 replay · same rules'],['Paper','2027 forward paper tests'],['Live','2027 live execution']];
+const tradeHeaders=['Asset','Setup ID','Trade date','Trade ID','Source','Rule version','Gross R','Net R'];
+const optional=['Win basis','Coverage start','Eligible sessions full','2026 eligible sessions','200D eligible sessions','Net availability'];
+const required=['Asset','Playbook','Setup','Setup ID','Shortlisted','Rule version','Confirmation','History cutoff','Cost model',...scopes.flatMap(([w])=>metricDefs.map(([m])=>w+' '+m))];
+const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
+const key=x=>x.Asset+'|'+x['Setup ID'],tradeKey=x=>x.Source+'|'+key(x)+'|'+x['Trade ID'];
+const exactNumber=v=>v!==''&&Number.isFinite(Number(v));
+function readCSV(text){
+ text=text.replace(/^\uFEFF/,'');let row=[],cell='',quoted=false,lines=[];
+ for(let i=0;i<text.length;i++){let c=text[i];if(quoted){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++;}else quoted=false;}else cell+=c;continue;}
+  if(c==='"'&&cell===''){quoted=true;continue;}if(c===','){row.push(cell);cell='';continue;}
+  if(c==='\r'||c==='\n'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);if(row.some(v=>v!==''))lines.push(row);row=[];cell='';continue;}cell+=c;
+ }
+ if(quoted)throw Error('Incomplete quoted value.');row.push(cell);if(row.some(v=>v!==''))lines.push(row);const h=lines.shift();if(!h||new Set(h).size!==h.length)throw Error('Missing or duplicate column names.');
+ const rows=lines.map(r=>{if(r.length!==h.length)throw Error('Inconsistent number of CSV columns.');return Object.fromEntries(h.map((k,i)=>[k,r[i]]));});return{h,rows};
+}
+function validDate(s,year){if(!new RegExp('^'+year+'-\\d{2}-\\d{2}
+).test(s))return false;const d=new Date(s+'T00:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===s;}
+function validateBaseline(text){
+ const f=readCSV(text);if(!required.every(k=>f.h.includes(k)))throw Error('Choose the full Research baseline CSV, not the 43-setup Edge Analytics CSV.');
+ if(!f.rows.length||f.rows.length>3000)throw Error('Baseline must contain 1–3,000 reviewed setups.');
+ const seen=new Set();for(const x of f.rows){if(!assets.includes(x.Asset)||!books.includes(x.Playbook)||!x.Setup||!x['Setup ID']||!['Yes','No'].includes(x.Shortlisted)||!x['Rule version']||!x['Cost model']||!validDate(x['History cutoff'],'2026'))throw Error('Invalid asset, playbook, status or baseline cutoff.');
+  if(seen.has(key(x)))throw Error('Duplicate setup ID in baseline.');seen.add(key(x));
+  for(const [scope] of scopes){const n=x[scope+' Trades'];if(n===''&&metricDefs.every(([m])=>x[scope+' '+m]===''))continue;if(!/^\d+(?:\.0+)?$/.test(n)||!Number.isSafeInteger(Number(n)))throw Error('Invalid baseline trade count.');
+   for(const [m] of metricDefs){if(m==='Trades')continue;const v=x[scope+' '+m];if(v!==''&&!(m==='Net profit factor'&&v==='No losses')&&!exactNumber(v))throw Error('Invalid baseline metric.');if(m==='Win %'&&v!==''&&(Number(v)<0||Number(v)>100))throw Error('Invalid win rate.');if(m==='Net profit factor'&&exactNumber(v)&&Number(v)<0)throw Error('Invalid profit factor.');}
+  }
+ }return f.rows;
+}
+function parseTradeCSV(text,baseline){const f=readCSV(text);if(!tradeHeaders.every(k=>f.h.includes(k)))throw Error('Choose a 2027 trade log using the downloadable template.');
+ const map=new Map(baseline.map(x=>[key(x),x]));const out=[];for(const x of f.rows){if(!x['Trade date']&&!x['Trade ID']&&!x['Gross R']&&!x['Net R'])continue;
+  const b=map.get(key(x));if(!b)throw Error('A trade references an unknown asset/setup ID. Load its 2026 baseline first.');
+  if(x['Rule version']!==b['Rule version'])throw Error('Rule version does not match the frozen baseline for '+x['Setup ID']+'.');
+  if(!validDate(x['Trade date'],'2027')||!/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}$/.test(x['Trade ID'])||!sourceDefs.some(z=>z[0]===x.Source)||!exactNumber(x['Gross R'])||!exactNumber(x['Net R']))throw Error('Invalid 2027 date, Trade ID, Source or R value.');
+  if(x.Source!=='Live'&&Number(x['Net R'])>Number(x['Gross R'])+1e-8)throw Error('Modeled net R cannot exceed gross R in replay or paper results.');
+  out.push(Object.fromEntries(tradeHeaders.map(k=>[k,x[k]])));
+ }if(out.length>100000)throw Error('Use a smaller trade-log file.');return out;
+}
+function mergeBaseline(a,b){const m=new Map(a.map(x=>[key(x),x]));for(const x of b){const old=m.get(key(x));if(old&&required.some(k=>old[k]!==x[k]))throw Error('Frozen baseline already exists with different values for '+x.Asset+' '+x.Setup+'. Existing baseline retained.');m.set(key(x),x);}return [...m.values()];}
+function mergeTrades(a,b){const m=new Map(a.map(x=>[tradeKey(x),x]));let added=0,duplicates=0;
+ for(const x of b){const old=m.get(tradeKey(x));if(old){if(tradeHeaders.some(k=>k==='Gross R'||k==='Net R'?Number(old[k])!==Number(x[k]):old[k]!==x[k]))throw Error('Conflicting duplicate trade ID '+x['Trade ID']+'. No changes made.');duplicates++;}else{m.set(tradeKey(x),x);added++;}}return{rows:[...m.values()],added,duplicates};}
+function stats(rows,winBasis='Net'){const n=rows.length;if(!n)return Object.fromEntries(metricDefs.map(([m])=>[m,m==='Trades'?0:null]));
+ const g=rows.reduce((a,x)=>a+Number(x['Gross R']),0),r=rows.reduce((a,x)=>a+Number(x['Net R']),0),win=rows.filter(x=>Number(x[winBasis==='Gross'?'Gross R':'Net R'])>0).length,p=rows.reduce((a,x)=>a+Math.max(Number(x['Net R']),0),0),l=rows.reduce((a,x)=>a-Math.min(Number(x['Net R']),0),0);
+ return {'Trades':n,'Win %':100*win/n,'Gross R/trade':g/n,'Cumulative gross R':g,'Net expectancy R/trade':r/n,'Net profit factor':l>1e-12?p/l:p>1e-12?'No losses':null,'Cumulative net R':r};}
+function baseStats(x,w){return Object.fromEntries(metricDefs.map(([k])=>{const v=x[w+' '+k];return[k,v===''?null:v==='No losses'?v:Number(v)];}));}
+const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+function csv(h,rows){return '\uFEFF'+[h,...rows.map(r=>h.map(k=>r[k]??''))].map(a=>a.map(quote).join(',')).join('\r\n')+'\r\n';}
+function download(name,text){const url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'})),a=el('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function init(){
+ const host=document.getElementById('panel-research');if(!host||document.getElementById('mm-research-edge-review'))return;
+ const css=el('style');css.textContent='\
+ #panel-research>#mm-research-edge-review{min-width:0;margin:18px 0 0;padding:12px 0 0;border:0;border-top:1px solid var(--line,var(--terminal-line,#554b65));background:transparent!important;box-shadow:none!important}\
+ #mm-research-edge-review h2{font-size:15px;margin:0 0 5px;font-weight:700}\
+ #mm-research-edge-review p{margin:5px 0;line-height:1.4}\
+ #mm-research-edge-review .mm-rr-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}\
+ #mm-research-edge-review .mm-rr-tools{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:8px 0;font-size:12px}\
+ #mm-research-edge-review .mm-rr-tools label{display:inline-flex;align-items:center;gap:4px;max-width:100%;min-width:0}\
+ #mm-research-edge-review :is(select,button,input){background:transparent!important;color:inherit;border:1px solid var(--line,var(--terminal-line,#554b65));border-radius:5px;padding:4px 7px;font:inherit;width:auto;max-width:100%;box-shadow:none!important}\
+ #mm-research-edge-review input[type=file]{max-width:min(100%,260px);min-width:0}\
+ #mm-research-edge-review input::file-selector-button{background:transparent;color:inherit;border:1px solid var(--line,var(--terminal-line,#554b65));border-radius:4px;padding:3px 5px}\
+ #mm-research-edge-review .mm-rr-import{border:0;border-bottom:1px solid var(--line,var(--terminal-line,#554b65));padding:5px 0;background:transparent!important;box-shadow:none!important}\
+ #mm-research-edge-review .mm-rr-import summary{cursor:pointer;color:var(--terminal-gold,#edce99);font-size:12px}\
+ #mm-research-edge-review .mm-rr-group{margin:4px 0;border:0;border-bottom:1px solid var(--line,var(--terminal-line,#554b65));background:transparent!important;box-shadow:none!important}\
+ #mm-research-edge-review .mm-rr-group>summary{cursor:pointer;padding:8px 2px;font-size:13px;font-weight:650;color:inherit;background:transparent!important}\
+ #mm-research-edge-review .mm-rr-wrap{overflow-x:auto;max-width:100%;background:transparent!important}\
+ #mm-research-edge-review table{border-collapse:collapse;width:100%;min-width:700px;font-size:11px;background:transparent!important}\
+ #mm-research-edge-review :is(thead,tbody,tr,th,td){background:transparent!important}\
+ #mm-research-edge-review :is(th,td){border-bottom:1px solid var(--line,var(--terminal-line,#554b65));padding:6px 5px;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}\
+ #mm-research-edge-review :is(th,td):nth-child(-n+3){text-align:left}\
+ #mm-research-edge-review td:nth-child(2){white-space:normal;min-width:180px}\
+ #mm-research-edge-review .mm-rr-event{background:transparent!important;cursor:pointer;border:0;text-align:left;padding:1px 0;color:inherit;white-space:normal}\
+ #mm-research-edge-review .mm-rr-event[aria-expanded=true]{color:#edce99}\
+ #mm-research-edge-review .mm-rr-detail td{white-space:normal;padding:8px 10px;min-width:0}\
+ #mm-research-edge-review .mm-rr-detail table{min-width:420px}\
+ #mm-research-edge-review .mm-rr-up{color:#86e8bd}#mm-research-edge-review .mm-rr-down{color:#e8a4a4}\
+ #mm-research-edge-review .mm-rr-short{color:#edce99;font-weight:650}\
+ #mm-research-edge-review [hidden]{display:none!important}\
+ #mm-research-edge-review button:disabled{opacity:.5}\
+ @media(max-width:640px){#mm-research-edge-review .mm-rr-tools{gap:6px}#mm-research-edge-review .mm-rr-tools select{max-width:100%}}';
+ document.head.append(css);
+ const box=el('section','cme-availability cme-private-result');box.id='mm-research-edge-review';box.setAttribute('aria-labelledby','mm-rr-title');
+ const top=el('div','mm-rr-top'),h=el('h2',null,'2026 vs 2027 Edge Review');h.id='mm-rr-title';top.append(h);
+ const note=el('p','comparison-note','A frozen reference for every reviewed 1H setup across six assets, not only the 2026 shortlist. Track improvements and deterioration as 2027 observations accumulate. Existing Research panels are unchanged.');
+ const emptyNote=el('p','comparison-note','2026 baselines are frozen to the available source coverage (CME through Dec 23; Delta through Dec 28, some cohorts start later). Gross-only Delta rows cannot qualify as net edges. Win-rate comparisons use the same gross or net basis. Replay, paper and live remain separate; sample sizes matter.');
+ const imp=el('details','mm-rr-import');imp.open=true;const impTitle=el('summary',null,'Private research files & 2027 result imports');imp.append(impTitle);
+ const impControls=el('div','mm-rr-tools'),getFile=el('a',null,'Get all-asset private baseline');getFile.href=baselineLink;getFile.target='_blank';getFile.rel='noopener noreferrer';impControls.append(getFile);
+ const bl=el('label',null,'Open 2026 baseline '),bi=el('input');bi.type='file';bi.accept='.csv,text/csv';bi.multiple=true;bi.id='mm-rr-baseline-file';bl.append(bi);impControls.append(bl);
+ const tl=el('label',null,'Import 2027 trade results '),ti=el('input');ti.type='file';ti.accept='.csv,text/csv';ti.multiple=true;ti.id='mm-rr-trade-file';tl.append(ti);impControls.append(tl);
+ const rememberLabel=el('label',null,'Remember on this device '),remember=el('input');remember.type='checkbox';remember.id='mm-rr-remember';rememberLabel.append(remember);impControls.append(rememberLabel);
+ const button=(t,fn)=>{const b=el('button',null,t);b.type='button';b.addEventListener('click',fn);return b;};
+ const forget=button('Forget review data',()=>{baseline=[];trades=[];try{localStorage.removeItem(STORE);}catch(e){}remember.checked=false;render();message.textContent='Review data cleared. Other dashboard views are untouched.';});impControls.append(forget);
+ const template=button('Download 2027 template',()=>download('MiscMonk_2027_Research_Trade_Template.csv',csv(tradeHeaders,baseline.map(x=>({Asset:x.Asset,'Setup ID':x['Setup ID'],Source:'Replay','Rule version':x['Rule version']})))));
+ const exportLog=button('Download 2027 log',()=>download('MiscMonk_2027_Research_Trade_Log.csv',csv(tradeHeaders,trades)));
+ impControls.append(template,exportLog);imp.append(impControls,el('p','comparison-note','Import the private baseline once, then append dated 2027 resolved-trade CSVs using the template. Re-importing identical trade IDs does not double-count; conflicting IDs or changed rule versions are rejected. Only remember if this device is private.'));
+ const ctl=el('div','mm-rr-tools');
+ function select(id,caption,opts,initial){const l=el('label',null,caption+' '),s=el('select');s.id=id;s.setAttribute('aria-label',caption);for(const [v,t] of opts){const o=el('option',null,t);o.value=v;s.append(o);}s.value=initial;l.append(s);ctl.append(l);s.addEventListener('change',render);return s;}
+ const asset=select('mm-rr-asset','Asset',[['all','All assets'],...assets.map(a=>[a,a])],'all');
+ const book=select('mm-rr-playbook','Playbook',[['all','All playbooks'],...books.map(b=>[b,b])],'all');
+ const statusFilter=select('mm-rr-shortlist','2026 cohort',[['all','All reviewed setups'],['Yes','Shortlisted edges'],['No','Beyond shortlist']],'all');
+ const window=select('mm-rr-window','2026 baseline',scopes,'2026');
+ const source=select('mm-rr-source','2027 source',sourceDefs,'Replay');
+ const metric=select('mm-rr-metric','Compare metric',metricDefs,metricDefs[0][0]);
+ const dateLabel=el('label',null,'2027 through '),through=el('input');through.type='date';through.id='mm-rr-through';through.min='2027-01-01';through.max='2027-12-31';through.setAttribute('aria-label','2027 through');through.addEventListener('change',render);dateLabel.append(through);ctl.append(dateLabel);
+ const exportReview=button('Download comparison CSV',()=>download('MiscMonk_2026_vs_2027_Research_Comparison.csv',makeExport()));ctl.append(exportReview);
+ const status=el('p','comparison-note');status.id='mm-rr-status';status.setAttribute('role','status');
+ const message=el('p','comparison-note');message.id='mm-rr-message';message.setAttribute('role','status');
+ const groups=el('div');groups.id='mm-rr-groups';box.append(top,note,emptyNote,ctl,status,imp,message,groups);host.append(box);
+ let baseline=[],trades=[];
+ const store=()=>{if(!remember.checked)return true;try{localStorage.setItem(STORE,JSON.stringify({baseline,trades}));return true;}catch(e){return false;}};
+ remember.addEventListener('change',()=>{if(remember.checked){if(!store()){remember.checked=false;message.textContent='Browser storage unavailable; download your files before leaving.';}}else{try{localStorage.removeItem(STORE);}catch(e){message.textContent='Could not remove the local cache; clear browser site data.';}}});
+ const strNum=(v,m)=>v==null?'—':v==='No losses'?'No losses':m==='Trades'?String(v):m==='Win %'?Number(v).toFixed(1)+'%':m==='Net profit factor'?Number(v).toFixed(2):Number(v).toFixed(m.startsWith('Cumulative')?2:3)+'R';
+ const delta=(a,b,m)=>a==null||b==null||typeof a!=='number'||typeof b!=='number'?null:b-a;
+ const deltaText=(v,m)=>v==null?'—':(v>0?'+':'')+Number(v).toFixed(m==='Trades'?0:m==='Win %'?1:m.startsWith('Cumulative')||m==='Net profit factor'?2:3)+(m==='Win %'?' pp':m==='Trades'||m==='Net profit factor'?'':'R');
+ function current(){const applicable=trades.filter(x=>x.Source===source.value&&(!through.value||x['Trade date']<=through.value)),by=new Map();for(const t of applicable){let k=key(t);if(!by.has(k))by.set(k,[]);by.get(k).push(t);}
+  return baseline.filter(x=>(asset.value==='all'||x.Asset===asset.value)&&(book.value==='all'||x.Playbook===book.value)&&(statusFilter.value==='all'||x.Shortlisted===statusFilter.value)).map(x=>({x,a:baseStats(x,window.value),b:stats(by.get(key(x))||[],x['Win basis']||'Net')}));}
+ function tableWith(heads,body){const wrap=el('div','mm-rr-wrap'),table=el('table'),thead=el('thead'),tr=el('tr');for(const h of heads){const th=el('th',null,h);th.scope='col';tr.append(th);}thead.append(tr);table.append(thead,body);wrap.append(table);return wrap;}
+ function rowOf(body,values){const r=el('tr');values.forEach(v=>r.append(el('td',null,v)));body.append(r);return r;}
+ function render(){const open=new Set([...groups.children].filter(x=>x.open).map(x=>x.dataset.book));groups.replaceChildren();
+  const evaluated=current(),available=baseline.length,short=baseline.filter(x=>x.Shortlisted==='Yes').length,matched=evaluated.filter(x=>x.b.Trades>0).length,latest=trades.filter(x=>x.Source===source.value).map(x=>x['Trade date']).sort().pop(),m=metric.value,mLabel=metricDefs.find(x=>x[0]===m)?.[1]||m;
+  status.textContent=available?evaluated.length+' of '+available+' reviewed setups · '+short+' shortlisted in 2026 · '+matched+' have '+(sourceDefs.find(x=>x[0]===source.value)?.[1]||source.value)+' results'+(latest?' · latest imported '+latest:' · 2027 results pending'): 'No full 2026 baseline loaded. Open the private Research baseline CSV above.';
+  template.disabled=exportReview.disabled=ti.disabled=!available;exportLog.disabled=!trades.length;forget.disabled=!available&&!trades.length;
+  if(!available){groups.append(el('p','comparison-note','The comparison will appear here after the one-time private baseline import.'));imp.open=true;return;}
+  if(!evaluated.length){groups.append(el('p','comparison-note','No setups match these filters.'));return;}
+  for(const name of books){const rows=evaluated.filter(q=>q.x.Playbook===name);if(!rows.length)continue;const d=el('details','mm-rr-group');d.dataset.book=name;d.open=open.has(name)||book.value!=='all'||open.size===0&&name===books.find(b=>evaluated.some(x=>x.x.Playbook===b));const s=el('summary',null,name+' · '+rows.length+' setups · '+rows.filter(q=>q.b.Trades>0).length+' with 2027 results');d.append(s);
+   const body=el('tbody');for(const {x,a,b} of rows){const tr=el('tr'),event=button(x.Setup,()=>{dr.hidden=!dr.hidden;event.setAttribute('aria-expanded',String(!dr.hidden));});event.className='mm-rr-event';event.setAttribute('aria-expanded','false');const eventCell=el('td');eventCell.append(event);
+    const value2027=b.Trades?strNum(b[m],m)+(m==='Win %'&&x['Win basis']==='Gross'?' gross':''):'Pending',diff=b.Trades?delta(a[m],b[m],m):null;
+    tr.append(el('td',null,x.Asset),eventCell,el('td',x.Shortlisted==='Yes'?'mm-rr-short':null,x.Shortlisted==='Yes'?'Shortlisted':x['Win basis']==='Gross'?'Gross only':'Reviewed'),el('td',null,strNum(a.Trades,'Trades')),el('td',null,strNum(a[m],m)+(m==='Win %'&&x['Win basis']==='Gross'?' gross':'')),el('td',null,String(b.Trades)),el('td',null,value2027),el('td',diff>0?'mm-rr-up':diff<0?'mm-rr-down':null,deltaText(diff,m)),el('td',null,!b.Trades?'Pending':b.Trades<10?'Small sample':'Review'));
+    body.append(tr);const dr=el('tr','mm-rr-detail');dr.hidden=true;const dc=el('td');dc.colSpan=9;const dtb=el('tbody');for(const [k,l] of metricDefs)rowOf(dtb,[l+(k==='Win %'?' · '+(x['Win basis']||'Net'):''),strNum(a[k],k),b.Trades?strNum(b[k],k):'Pending',b.Trades?deltaText(delta(a[k],b[k],k),k):'—']);dc.append(el('p','comparison-note',x['Confirmation']+' · '+x['Rule version']+' · coverage '+(x['Coverage start']||'available history')+' → '+x['History cutoff']+' · '+(x['2026 eligible sessions']||'—')+' eligible 2026 sessions · '+x['Cost model']+(x['Win basis']==='Gross'?' · net 2026 performance unavailable':'')),tableWith(['Metric','2026 reference','2027 '+source.value,'Change'],dtb));dr.append(dc);body.append(dr);
+   }d.append(tableWith(['Asset','Event','2026 status','2026 N','2026 '+mLabel,'2027 N','2027 '+mLabel,'Change','Sample'],body));groups.append(d);}
+ }
+ function makeExport(){const h=['Asset','Playbook','Setup','Setup ID','2026 status','2026 cutoff','Coverage start','2026 eligible sessions','200D eligible sessions','Win basis','Net availability','2026 reference','2027 Source','2027 Through','Rule version','Cost model',...metricDefs.flatMap(([m])=>['2026 '+m,'2027 '+m,'Change '+m])];const rows=current().map(({x,a,b})=>{const r={Asset:x.Asset,Playbook:x.Playbook,Setup:x.Setup,'Setup ID':x['Setup ID'],'2026 status':x.Shortlisted,'2026 cutoff':x['History cutoff'],'Coverage start':x['Coverage start'],'2026 eligible sessions':x['2026 eligible sessions'],'200D eligible sessions':x['200D eligible sessions'],'Win basis':x['Win basis']||'Net','Net availability':x['Net availability'],'2026 reference':window.value,'2027 Source':source.value,'2027 Through':through.value||'Latest imported','Rule version':x['Rule version'],'Cost model':x['Cost model']};for(const [m] of metricDefs){r['2026 '+m]=a[m];r['2027 '+m]=b.Trades?b[m]:m==='Trades'?0:'';r['Change '+m]=b.Trades?delta(a[m],b[m],m):'';}return r;});return csv(h,rows);}
+ bi.addEventListener('change',async()=>{try{let tmp=baseline;for(const f of bi.files){if(f.size>3*1024*1024)throw Error('Use a smaller private baseline file.');tmp=mergeBaseline(tmp,validateBaseline(await f.text()));}baseline=tmp;render();if(!store())message.textContent='Loaded, but browser storage is unavailable.';else message.textContent='Frozen baseline loaded: '+baseline.length+' reviewed setup/asset combinations.';if(!trades.length)imp.open=true;}catch(e){message.textContent='Baseline not imported: '+e.message;}bi.value='';});
+ ti.addEventListener('change',async()=>{try{let tmp=trades,added=0,duplicates=0;for(const f of ti.files){if(f.size>4*1024*1024)throw Error('Use a smaller trade-log file.');const r=mergeTrades(tmp,parseTradeCSV(await f.text(),baseline));tmp=r.rows;added+=r.added;duplicates+=r.duplicates;}trades=tmp;render();message.textContent='2027 import: '+added+' new resolved trades, '+duplicates+' duplicates skipped.'+(!store()?' Browser storage unavailable; download the log before leaving.':'');}catch(e){message.textContent='2027 results not imported: '+e.message;}ti.value='';});
+ try{const cache=localStorage.getItem(STORE);if(cache){const x=JSON.parse(cache);baseline=validateBaseline(csv([...required,...optional],x.baseline||[]));trades=parseTradeCSV(csv(tradeHeaders,x.trades||[]),baseline);remember.checked=true;imp.open=false;}}catch(e){baseline=[];trades=[];message.textContent='Saved review could not be read; open the original files.';}
+ render();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 </script>
