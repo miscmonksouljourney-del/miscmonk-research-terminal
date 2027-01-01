@@ -1586,6 +1586,55 @@ html[data-asset-kind="cme"] :is(#panel-chart,#panel-heatmap) #live-chart-workspa
   </details>
 </section><section id="panel-research-chat" class="market-panel" role="tabpanel" aria-labelledby="tab-research-chat" hidden>
   <div class="seq-head"><h2>Ask MiscMonk</h2></div>
+  <!-- Frozen reference: qualitative eligibility flags and rule descriptions only; no imported results or trade observations. -->
+  <section id="mm-2026-trading-reference" class="cme-availability" aria-labelledby="mm-2026-trading-reference-title">
+    <h2 id="mm-2026-trading-reference-title">2026 Edge | Trading reference</h2>
+    <p class="comparison-note">Always available · 1H confirmation · MGC / MNQ · Full eligible 2026 gross-positive candidate screen (at least 10 trades). Yes indicates a shortlisted historical candidate, not a guarantee.</p>
+    <div class="mm-reference-scroll" role="region" aria-label="2026 trading reference table" tabindex="0">
+      <table aria-labelledby="mm-2026-trading-reference-title">
+        <thead><tr><th scope="col">Playbook</th><th scope="col">Event</th><th scope="col">Setup</th><th scope="col">MGC</th><th scope="col">MNQ</th><th scope="col">Objective Entry / Exit / Stop</th></tr></thead>
+        <tbody>
+          <tr><td>Failed Auction</td><td>Edge to POC rotation</td><th scope="row">VAH→POC short</th><td class="mm-reference-yes">Yes</td><td class="mm-reference-yes">Yes</td><td>Bearish 1H reclaim below VAH after excursion above / POC / PDH</td></tr>
+          <tr><td>Failed Auction</td><td>Edge to POC rotation</td><th scope="row">VAL→POC long</th><td class="mm-reference-yes">Yes</td><td class="mm-reference-yes">Yes</td><td>Bullish 1H reclaim above VAL after excursion below / POC / PDL</td></tr>
+          <tr><td>Failed Auction</td><td>Full value rotation</td><th scope="row">VAH→VAL short</th><td class="mm-reference-yes">Yes</td><td class="mm-reference-yes">Yes</td><td>Bearish 1H reclaim below VAH after excursion above / VAL / PDH</td></tr>
+          <tr><td>Failed Auction</td><td>Full value rotation</td><th scope="row">VAL→VAH long</th><td class="mm-reference-yes">Yes</td><td class="mm-reference-no">No</td><td>Bullish 1H reclaim above VAL after excursion below / VAH / PDL</td></tr>
+          <tr><td>Failed Auction</td><td>POC return - close</td><th scope="row">VAH→POC→VAH long · close</th><td class="mm-reference-no">No</td><td class="mm-reference-yes">Yes</td><td>After VAH→POC leg, 1H close above POC / VAH / VAL</td></tr>
+          <tr><td>Trend Continuation</td><td>Confirmed breakout retest</td><th scope="row">PDL retest (2R) short</th><td class="mm-reference-no">No</td><td class="mm-reference-yes">Yes</td><td>After 1H PDL break, retest from below; red 1H close below PDL / 2R / VAL</td></tr>
+          <tr><td>Trend Continuation</td><td>Confirmed breakout retest</td><th scope="row">VAL retest short</th><td class="mm-reference-yes">Yes</td><td class="mm-reference-yes">Yes</td><td>After 1H VAL break, retest from below; red 1H close below VAL / PDL / POC</td></tr>
+          <tr><td>Trend Continuation</td><td>Initial confirmed breakout</td><th scope="row">PDH breakout (2R) long</th><td class="mm-reference-yes">Yes</td><td class="mm-reference-yes">Yes</td><td>First 1H close above PDH / 2R / VAH</td></tr>
+          <tr><td>Trend Continuation</td><td>Initial confirmed breakout</td><th scope="row">PDL breakout (2R) short</th><td class="mm-reference-yes">Yes</td><td class="mm-reference-yes">Yes</td><td>First 1H close below PDL / 2R / VAL</td></tr>
+          <tr><td>Trend Continuation</td><td>Initial confirmed breakout</td><th scope="row">VAL breakout short</th><td class="mm-reference-yes">Yes</td><td class="mm-reference-no">No</td><td>First 1H close below VAL / PDL / POC</td></tr>
+          <tr><td>Trend Continuation</td><td>Prior-day P-level continuation</td><th scope="row">PDH P50 → P95 long</th><td class="mm-reference-no">No</td><td class="mm-reference-yes">Yes</td><td>1H close above PDH P50 after PDH breakout / PDH P95 / PDH</td></tr>
+          <tr><td>Trend Continuation</td><td>Prior-day P-level continuation</td><th scope="row">PDH P95 continuation 2R long</th><td class="mm-reference-yes">Yes</td><td class="mm-reference-yes">Yes</td><td>1H close at or above PDH P95 after breakout / 2R / PDH P50</td></tr>
+          <tr><td>Trend Continuation</td><td>Prior-day P-level continuation</td><th scope="row">PDL P50 → P95 short</th><td class="mm-reference-no">No</td><td class="mm-reference-yes">Yes</td><td>1H close below PDL P50 after PDL breakout / PDL P95 / PDL</td></tr>
+          <tr><td>Trend Continuation</td><td>Prior-day P-level continuation</td><th scope="row">PDL P95 continuation 2R short</th><td class="mm-reference-yes">Yes</td><td class="mm-reference-no">No</td><td>1H close at or below PDL P95 after breakout / 2R / PDL P50</td></tr>
+          <tr><td>Trend Continuation</td><td>Prior-day range breakout to P-level</td><th scope="row">PDH breakout → P10 long</th><td class="mm-reference-no">No</td><td class="mm-reference-yes">Yes</td><td>First 1H close above PDH / PDH P10 / VAH</td></tr>
+          <tr><td>Trend Continuation</td><td>Prior-day range breakout to P-level</td><th scope="row">PDH breakout → P50 long</th><td class="mm-reference-yes">Yes</td><td class="mm-reference-yes">Yes</td><td>First 1H close above PDH / PDH P50 / VAH</td></tr>
+          <tr><td>Trend Continuation</td><td>Prior-day range breakout to P-level</td><th scope="row">PDH breakout → P95 long</th><td class="mm-reference-no">No</td><td class="mm-reference-yes">Yes</td><td>First 1H close above PDH / PDH P95 / VAH</td></tr>
+          <tr><td>Trend Continuation</td><td>Prior-day range breakout to P-level</td><th scope="row">PDL breakout → P50 short</th><td class="mm-reference-yes">Yes</td><td class="mm-reference-yes">Yes</td><td>First 1H close below PDL / PDL P50 / VAL</td></tr>
+          <tr><td>Trend Continuation</td><td>Prior-day range breakout to P-level</td><th scope="row">PDL breakout → P95 short</th><td class="mm-reference-yes">Yes</td><td class="mm-reference-yes">Yes</td><td>First 1H close below PDL / PDL P95 / VAL</td></tr>
+          <tr><td>Trend Continuation</td><td>Value breakout to P-level</td><th scope="row">VAL breakout → P95 short</th><td class="mm-reference-yes">Yes</td><td class="mm-reference-yes">Yes</td><td>First 1H close below VAL / VAL P95 / POC</td></tr>
+          <tr><td>Trend Continuation</td><td>Value P50 to PDH/PDL</td><th scope="row">VAL P50 → PDL short</th><td class="mm-reference-yes">Yes</td><td class="mm-reference-yes">Yes</td><td>First 1H close below VAL P50; next minute open still below / PDL / VAL</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="comparison-note"><strong>Execution:</strong> Last column = Entry / Target / Stop. Levels refer to the previous completed session; P-levels are anchored to the named key level. Use completed 1H confirmation; skip if the target is already passed or initial risk is invalid. 2R = twice the initial entry-to-stop distance. Close at session end if neither target nor stop is reached. No data upload is needed for this reference.</p>
+  </section>
+  <style>
+    #panel-research-chat>#mm-2026-trading-reference{min-width:0;margin:0 0 15px;padding:0 0 12px;border:0;border-bottom:1px solid var(--terminal-line,currentColor);background:transparent!important;box-shadow:none!important;color:inherit}
+    #mm-2026-trading-reference h2{margin:0 0 5px;font-size:16px}
+    #mm-2026-trading-reference .comparison-note{margin:5px 0;font-size:11px}
+    #mm-2026-trading-reference .mm-reference-scroll{max-width:100%;overflow-x:auto;margin:8px 0}
+    #mm-2026-trading-reference .mm-reference-scroll:focus-visible{outline:2px solid var(--terminal-violet,currentColor);outline-offset:2px}
+    #mm-2026-trading-reference table{min-width:780px;width:100%;border-collapse:collapse;font-size:11px;color:inherit;line-height:1.4}
+    #mm-2026-trading-reference :is(table,thead,tbody,tr,td,th){background:transparent!important;box-shadow:none!important}
+    #mm-2026-trading-reference :is(th,td){border-bottom:1px solid var(--terminal-line,currentColor);padding:6px;text-align:left;white-space:normal;vertical-align:top;color:inherit}
+    #mm-2026-trading-reference :is(th,td):nth-child(4),#mm-2026-trading-reference :is(th,td):nth-child(5){text-align:center;white-space:nowrap}
+    #mm-2026-trading-reference .mm-reference-yes{font-weight:700;color:inherit}
+    #mm-2026-trading-reference .mm-reference-no{opacity:.7}
+    #mm-2026-trading-reference td:last-child{min-width:220px}
+  </style>
+
   <p class="comparison-note">Ask about a price target or historical event sequence. The chat uses the selected Asset and Navigator lookback unless you specify others.</p>
   <div id="research-chat-examples" class="seq-controls" aria-label="Example questions">
     <button type="button">Opened inside value, broke VAH, then touched PDH over 55 days</button>
@@ -12087,3 +12136,5 @@ function init(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 </script>
+
+<script>document.addEventListener('DOMContentLoaded',()=>{const ref=document.getElementById('mm-2026-trading-reference');const panel=document.getElementById('panel-research-chat');if(ref&&panel)panel.prepend(ref);},{once:true});</script>
